@@ -6,7 +6,7 @@ import {
   listTracks, createTrack, updateTrack, deleteTrack, getTrack,
   libraryFor, setTrackItems, autofillTrack,
   listAssignments, upsertAssignment, deleteAssignment, previewToday,
-  myGate, studentGate, setBypass, labProgress, labStudentProgress, xpLeaderboard,
+  myGate, studentGate, setBypass, labProgress, labStudentProgress, xpLeaderboard, labDayProgress, remindLabDay,
 } from '../controllers/labTrackController';
 
 const router = Router();
@@ -34,6 +34,8 @@ router.post('/', authMiddleware, tenantResolver, MANAGE, createTrack);
 router.get('/leaderboard', authMiddleware, tenantResolver, xpLeaderboard);
 router.get('/progress', authMiddleware, tenantResolver, VIEW, labProgress);
 router.get('/progress/student', authMiddleware, tenantResolver, VIEW, labStudentProgress);
+router.get('/progress/day', authMiddleware, tenantResolver, VIEW, labDayProgress);
+router.post('/progress/remind', authMiddleware, tenantResolver, VIEW, remindLabDay);
 
 router.get('/:id', authMiddleware, tenantResolver, VIEW, getTrack);
 router.put('/:id', authMiddleware, tenantResolver, MANAGE, updateTrack);

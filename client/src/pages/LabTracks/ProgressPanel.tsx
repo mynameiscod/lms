@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Lab } from '../../api/labTrackApi';
 import { Spinner } from '../../components/common';
+import DayReport from './DayReport';
+import { base, headers, get, istDay } from './progressHttp';
 
 /**
  * Who is actually doing the daily lab — one batch or every batch, over any date range.
@@ -11,22 +13,6 @@ import { Spinner } from '../../components/common';
  * has had two holidays is not measured against one that has not. Click a student for their days.
  */
 
-const base = () => (process.env.REACT_APP_API_URL || '/api/v1');
-const headers = () => {
-  const h: Record<string, string> = { 'Content-Type': 'application/json' };
-  const t = localStorage.getItem('token'); if (t) h.Authorization = `Bearer ${t}`;
-  const x = localStorage.getItem('tenantId'); if (x) h['X-Tenant-Id'] = x;
-  return h;
-};
-async function get(path: string) {
-  const r = await fetch(`${base()}${path}`, { headers: headers() });
-  const b = await r.json().catch(() => ({}));
-  if (!r.ok || b.success === false) throw new Error(b.message || 'Failed');
-  return b.data;
-}
-
-/** 'YYYY-MM-DD' in IST, `back` days ago. */
-const istDay = (back = 0) => new Date(Date.now() + 5.5 * 3600_000 - back * 86_400_000).toISOString().slice(0, 10);
 const fmt = (d?: string | null) =>
   d ? new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : '—';
 const fmtDay = (ymd: string) =>
@@ -37,20 +23,15 @@ type Sort = 'worst' | 'best' | 'name' | 'batch' | 'recent';
 const STATUS: [Status, string][] = [['', 'All students'], ['behind', 'Behind'], ['on_track', 'On track'], ['done_today', 'Done today'], ['never', 'Never started']];
 const RANGES: [string, number][] = [['Last 7 days', 6], ['Last 30 days', 29], ['Last 90 days', 89]];
 
+/**
+ * The Progress tab: TODAY (one day by name — finished / not finished, copy names, remind) and the
+ * CUSTOM report (any date range). Lab and batch are shared, so switching view keeps them.
+ */
 const ProgressPanel: React.FC = () => {
   const [batches, setBatches] = useState<any[]>([]);
   const [batchId, setBatchId] = useState('all');
   const [lab, setLab] = useState<Lab>('thinking');
-  const [from, setFrom] = useState(istDay(29));
-  const [to, setTo] = useState(istDay(0));
-  const [status, setStatus] = useState<Status>('');
-  const [search, setSearch] = useState('');
-  const [sort, setSort] = useState<Sort>('worst');
-  const [data, setData] = useState<any>(null);
-  const [loading, setLoading] = useState(false);
-  const [err, setErr] = useState('');
-  const [open, setOpen] = useState<any>(null);
-  const [downloading, setDownloading] = useState(false);
+  const [view, setView] = useState<'today' | 'range'>('today');
 
   useEffect(() => {
     fetch(`${base()}/batches`, { headers: headers() })
@@ -61,6 +42,40 @@ const ProgressPanel: React.FC = () => {
       })
       .catch(() => setBatches([]));
   }, []);
+
+  const shared = { lab, setLab, batchId, setBatchId, batches };
+  return (
+    <div className="lt-progress">
+      <div className="lt-viewtabs" role="tablist" aria-label="Progress view">
+        <button role="tab" aria-selected={view === 'today'} className={view === 'today' ? 'on' : ''} onClick={() => setView('today')}>
+          <i className="bi bi-calendar-check" aria-hidden /> Today
+        </button>
+        <button role="tab" aria-selected={view === 'range'} className={view === 'range' ? 'on' : ''} onClick={() => setView('range')}>
+          <i className="bi bi-calendar-range" aria-hidden /> Custom report
+        </button>
+      </div>
+      {view === 'today' ? <DayReport {...shared} /> : <RangeReport {...shared} />}
+    </div>
+  );
+};
+
+export interface SharedFilters {
+  lab: Lab; setLab: (l: Lab) => void;
+  batchId: string; setBatchId: (b: string) => void;
+  batches: any[];
+}
+
+const RangeReport: React.FC<SharedFilters> = ({ lab, setLab, batchId, setBatchId, batches }) => {
+  const [from, setFrom] = useState(istDay(29));
+  const [to, setTo] = useState(istDay(0));
+  const [status, setStatus] = useState<Status>('');
+  const [search, setSearch] = useState('');
+  const [sort, setSort] = useState<Sort>('worst');
+  const [data, setData] = useState<any>(null);
+  const [loading, setLoading] = useState(false);
+  const [err, setErr] = useState('');
+  const [open, setOpen] = useState<any>(null);
+  const [downloading, setDownloading] = useState(false);
 
   const qs = useMemo(() => new URLSearchParams({ batchId, lab, from, to }).toString(), [batchId, lab, from, to]);
   useEffect(() => {
@@ -108,7 +123,7 @@ const ProgressPanel: React.FC = () => {
     <div className="lt-assign">
       <div className="lt-form">
         <div className="lt-prog-head">
-          <h4>Daily lab progress</h4>
+          <h4>Custom report</h4>
           <button className="lt-btn" onClick={download} disabled={downloading || !data?.assigned}>
             <i className="bi bi-download" aria-hidden /> {downloading ? 'Preparing…' : 'Download Excel'}
           </button>

@@ -13,6 +13,7 @@ import DailyChallenge from '../models/DailyChallenge';
 import CommunicationAttempt from '../models/CommunicationAttempt';
 import StudentGameStats from '../models/StudentGameStats';
 import Batch from '../models/Batch';
+import { buildDayReport, sendLabReminder, defaultReminderMessage, ReminderError, REMIND_AGAIN_MINUTES } from '../services/labDayReport';
 
 /** Admin API for lab tracks: author a plan once, attach it to any batch. */
 
@@ -767,4 +768,69 @@ export const xpLeaderboard = async (req: AuthRequest, res: Response) => {
 
     res.json({ success: true, data: { top, me, totalRanked: ranked.length } });
   } catch (e: any) { fail(res, 500, e.message); }
+};
+
+/**
+ * One lab day by name: who finished it and who did not.
+ *
+ * GET /lab-tracks/progress/day?lab=thinking|communication&batchId=<id>|all&date=YYYY-MM-DD[&format=xlsx]
+ */
+export const labDayProgress = async (req: AuthRequest, res: Response) => {
+  try {
+    const { lab } = req.query as any;
+    if (!['thinking', 'communication'].includes(lab)) return fail(res, 400, 'lab must be thinking or communication');
+    const report: any = await buildDayReport({ tenantId: tid(req), lab, batchId: String(req.query.batchId || ''), date: String(req.query.date || '') });
+
+    if (req.query.format === 'xlsx') {
+      const XLSX = await import('xlsx');
+      const labName = lab === 'thinking' ? 'Thinking Lab' : 'Communication Lab';
+      const t = (d: any) => (d ? new Date(d).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit' }) : '');
+      const day = (d: any) => (d ? new Date(d).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric' }) : 'Never');
+      const done = XLSX.utils.aoa_to_sheet([
+        [`${labName} — completed`, report.date],
+        [],
+        ['Student', 'Email', 'Batch', 'Questions', 'Finished at'],
+        ...report.completed.map((r: any) => [r.name, r.email, r.batchName, `${r.done}/${r.total}`, t(r.finishedAt)]),
+      ]);
+      const notDone = XLSX.utils.aoa_to_sheet([
+        [`${labName} — not completed`, report.date],
+        [],
+        ['Student', 'Email', 'Batch', 'Questions done', 'Last activity', 'Reminded at'],
+        ...report.notCompleted.map((r: any) => [r.name, r.email, r.batchName, `${r.done}/${r.total}`, day(r.lastActivity), t(r.remindedAt)]),
+      ]);
+      done['!cols'] = [28, 30, 22, 11, 12].map((wch) => ({ wch }));
+      notDone['!cols'] = [28, 30, 22, 14, 15, 12].map((wch) => ({ wch }));
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, done, 'Completed');
+      XLSX.utils.book_append_sheet(wb, notDone, 'Not completed');
+      res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      res.setHeader('Content-Disposition', `attachment; filename="${lab}-lab-${report.date}.xlsx"`);
+      return res.send(XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }));
+    }
+    res.json({ success: true, data: { ...report, defaultMessage: defaultReminderMessage(lab), remindAgainMinutes: REMIND_AGAIN_MINUTES } });
+  } catch (e: any) {
+    fail(res, e.status || 500, e.message || 'Failed to load the day');
+  }
+};
+
+/**
+ * Remind the students who have not finished TODAY's lab (in-app notification + email).
+ *
+ * POST /lab-tracks/progress/remind  { lab, batchId, studentIds[], message?, force? }
+ */
+export const remindLabDay = async (req: AuthRequest, res: Response) => {
+  try {
+    const { lab, batchId, studentIds, message, force } = req.body || {};
+    if (!['thinking', 'communication'].includes(lab)) return fail(res, 400, 'lab must be thinking or communication');
+    const me: any = await User.findById(req.user?.id).select('firstName lastName email').lean();
+    const data = await sendLabReminder({
+      tenantId: tid(req), lab, batchId: String(batchId || ''), studentIds: Array.isArray(studentIds) ? studentIds.slice(0, 2000).map(String) : [],
+      message: typeof message === 'string' ? message : undefined, force: !!force,
+      sentBy: String(req.user?.id || ''), sentByName: me ? fullName(me) : '',
+    });
+    res.json({ success: true, data });
+  } catch (e: any) {
+    if (e instanceof ReminderError) return res.status(e.status).json({ success: false, message: e.message, ...(e.extra || {}) });
+    fail(res, e.status || 500, e.message || 'Failed to send the reminder');
+  }
 };

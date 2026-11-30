@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { telHref, waNumber, displayPhone, phoneNeedsCheck } from '../../utils/phone';
 import { useNavigate } from 'react-router-dom';
 import { leadApi, leadPipelineApi, leadReportApi, leadStageApi } from '../../api';
 import { useAuth } from '../../contexts/AuthContext';
@@ -246,7 +247,7 @@ const LeadDashboard: React.FC = () => {
     } catch (e: any) { notify('danger', e.message || 'Export failed'); }
   };
 
-  const callLead = (l: any) => { leadApi.logCallClick(l._id).catch(() => {}); window.location.href = `tel:${l.phone}`; };
+  const callLead = (l: any) => { leadApi.logCallClick(l._id).catch(() => {}); window.location.href = telHref(l.phone); };
 
   const saveNewLead = async () => {
     if (!addForm.name.trim() || !addForm.phone.trim()) { notify('danger', 'Name and mobile number are required'); return; }
@@ -284,7 +285,7 @@ const LeadDashboard: React.FC = () => {
   const sendWhatsApp = () => {
     leads.filter(l => selected.has(l._id) && l.phone).forEach(l => {
       const msg = encodeURIComponent(waMsg.trim() ? waMsg.replace(/\{name\}/gi, l.name) : `Hi ${l.name},`);
-      window.open(`https://wa.me/${String(l.phone).replace(/\D/g, '')}?text=${msg}`, '_blank');
+      window.open(`https://wa.me/${waNumber(l.phone)}?text=${msg}`, '_blank');
     });
     setWaOpen(false); setSelected(new Set());
   };
@@ -638,7 +639,7 @@ const LeadDashboard: React.FC = () => {
                           {l.priority && l.priority !== 'cold' && <span className={`ldb-prio ${l.priority}`} title={`Priority: ${l.priority}`}>{l.priority === 'hot' ? 'Hot' : 'Warm'}</span>}
                           {l.reEnquiryUnseen && <span className="ldb-reenq" title="Enquired again — not worked since">🔁</span>}
                         </span>
-                        <span className="ldb-sub">{l.phone}</span>
+                        <span className="ldb-sub">{displayPhone(l.phone)}{phoneNeedsCheck(l.phone) && <span title="This number can't be read as a phone number. Please check and correct it." style={{ marginLeft: 6, padding: '1px 7px', borderRadius: 999, background: '#FEF3C7', color: '#92400E', fontSize: 11, fontWeight: 700, whiteSpace: 'nowrap' }}>Check number</span>}</span>
                       </span>
                     </button>
                   </td>
@@ -665,7 +666,7 @@ const LeadDashboard: React.FC = () => {
                         { label: 'Call', icon: 'bi-telephone', onSelect: () => callLead(l) },
                         { label: l.assignedTo ? 'Reassign' : 'Assign', icon: 'bi-person-check', hidden: !canBulk, onSelect: () => { setAssignIds([l._id]); setAssignTo(l.assignedTo?._id || (typeof l.assignedTo === 'string' ? l.assignedTo : '') || ''); setAssignOpen(true); } },
                         { label: 'Move stage', icon: 'bi-arrow-left-right', onSelect: () => setStageDialog({ leadIds: [l._id], currentStageId: stage?._id, currentSubStageId: l.subStageId?._id || null }) },
-                        { label: 'WhatsApp', icon: 'bi-whatsapp', href: `https://wa.me/${String(l.phone || '').replace(/\D/g, '')}` },
+                        { label: 'WhatsApp', icon: 'bi-whatsapp', href: `https://wa.me/${waNumber(l.phone || '')}` },
                         { label: 'Delete', icon: 'bi-trash', danger: true, hidden: !canDelete, onSelect: () => deleteLead(l) },
                       ]}
                     />

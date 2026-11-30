@@ -51,5 +51,5 @@ it('accepts a repeat enquiry for an archived lead with a legacy timeline entry',
 it('a new number still creates a new lead', async () => {
   const r = await request(app).post('/public/acme-web/website-lead').send({ name: 'Fresh', phone: '9876501234', email: 'fresh@x.test' });
   expect(r.status).toBe(201);
-  expect(await Lead.countDocuments({ phone: '9876501234' })).toBe(1);
+  expect(await Lead.countDocuments({ phone: '+919876501234' })).toBe(1);
 });

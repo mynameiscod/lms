@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useCallback, useMemo } from 'react';
+import { telHref, displayPhone } from '../../utils/phone';
 import { leadApi } from '../../api';
 import './TeamActivity.css';
 import './teamActivityV2.css';
@@ -340,7 +341,7 @@ const TeamActivity: React.FC = () => {
                     <li key={idx} className="ta-lead-card">
                       <div className="ta-lead-head">
                         <b>{it.leadName || 'Unknown lead'}</b>
-                        {it.phone && <a className="ta-lead-phone" href={`tel:${it.phone}`}>📞 {it.phone}</a>}
+                        {it.phone && <a className="ta-lead-phone" href={telHref(it.phone)}>📞 {displayPhone(it.phone)}</a>}
                         {it.email && <span className="ta-lead-email">{it.email}</span>}
                       </div>
                       <div className="ta-lead-meta">
@@ -386,7 +387,7 @@ const TeamActivity: React.FC = () => {
                       <div className="ta-detail-body">
                         <div className="ta-detail-top">
                           <b>{it.leadName || 'Unknown lead'}</b>
-                          {it.phone && <a className="ta-detail-phone" href={`tel:${it.phone}`}>{it.phone}</a>}
+                          {it.phone && <a className="ta-detail-phone" href={telHref(it.phone)}>{displayPhone(it.phone)}</a>}
                         </div>
                         {it.description && <div className="ta-detail-desc">{it.description}</div>}
                         <div className="ta-detail-meta">

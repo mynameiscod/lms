@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { telHref, waNumber, displayPhone, phoneNeedsCheck } from '../../../utils/phone';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { leadApi, leadPipelineApi, qualificationApi, followUpApi, meetingApi, leadFormConfigApi } from '../../../api';
 import { leadArchiveApi, archiveError } from '../../../api/leadArchiveApi';
@@ -154,13 +155,13 @@ const LeadDetailV3: React.FC = () => {
     if (!lead?.phone) return;
     // When they come back, the app asks "How did the call go?" (components/CallOutcomePrompt).
     leadApi.logCallClick(lead._id, lead.name).catch(() => {});
-    window.location.href = `tel:${lead.phone}`;
+    window.location.href = telHref(lead.phone);
   };
   const whatsapp = () => {
     if (!lead?.phone) return;
     leadApi.logWhatsAppClick(lead._id).catch(() => {});
     if (chatAllowed) setShowChat(true);
-    else window.open(`https://wa.me/${lead.phone.replace(/\D/g, '')}`, '_blank');
+    else window.open(`https://wa.me/${waNumber(lead.phone)}`, '_blank');
   };
   const run = async (fn: () => Promise<any>, ok: string, close = true) => {
     setBusy(true);
@@ -288,7 +289,7 @@ const LeadDetailV3: React.FC = () => {
               {lead.subStageId?.name && <span className="ldv-substage">{lead.subStageId.name}{lead.reasonId?.name ? ` · ${lead.reasonId.name}` : ''}</span>}
             </div>
             <div className="ldv-contact">
-              <span><i className="bi bi-telephone" aria-hidden="true" /> <a href={`tel:${lead.phone}`} onClick={() => leadApi.logCallClick(lead._id, lead.name).catch(() => {})}>{lead.phone}</a>
+              <span><i className="bi bi-telephone" aria-hidden="true" /> <a href={telHref(lead.phone)} onClick={() => leadApi.logCallClick(lead._id, lead.name).catch(() => {})}>{displayPhone(lead.phone)}</a>{phoneNeedsCheck(lead.phone) && <span title="This number can't be read as a phone number. Please check and correct it." style={{ marginLeft: 6, padding: '1px 7px', borderRadius: 999, background: '#FEF3C7', color: '#92400E', fontSize: 11, fontWeight: 700, whiteSpace: 'nowrap' }}>Check number</span>}
                 <button className="ldv-wa" onClick={whatsapp} title="WhatsApp" aria-label="Open WhatsApp chat"><i className="bi bi-whatsapp" /></button></span>
               {lead.email && <span><i className="bi bi-envelope" aria-hidden="true" /> <a href={`mailto:${lead.email}`}>{lead.email}</a></span>}
               {location && <span><i className="bi bi-geo-alt" aria-hidden="true" /> {location}</span>}
@@ -502,9 +503,9 @@ const LeadDetailV3: React.FC = () => {
           <div className="ld2-drawer-backdrop" onClick={() => setShowChat(false)} />
           <aside className="ld2-drawer" role="dialog" aria-label={`WhatsApp chat with ${lead.name}`}>
             <div className="ld2-drawer-head">
-              <div><h3><i className="bi bi-whatsapp" /> {lead.name}</h3><small>{lead.phone}</small></div>
+              <div><h3><i className="bi bi-whatsapp" /> {lead.name}</h3><small>{displayPhone(lead.phone)}</small></div>
               <div className="ld2-drawer-tools">
-                <button type="button" className="ld2-drawer-link" onClick={() => window.open(`https://wa.me/${lead.phone.replace(/\D/g, '')}`, '_blank')}>Open in WhatsApp app</button>
+                <button type="button" className="ld2-drawer-link" onClick={() => window.open(`https://wa.me/${waNumber(lead.phone)}`, '_blank')}>Open in WhatsApp app</button>
                 <button type="button" className="ld2-drawer-close" onClick={() => { setShowChat(false); load(); }} aria-label="Close"><i className="bi bi-x-lg" /></button>
               </div>
             </div>

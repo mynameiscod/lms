@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { telHref, waNumber } from '../../utils/phone';
 import { useParams, useNavigate } from 'react-router-dom';
 import { leadApi, leadStageApi, qualificationApi } from '../../api';
 import './LeadDetailModern.css';
@@ -107,7 +108,7 @@ const LeadHeader: React.FC<{
 // 2. Lead Summary Card Component
 const LeadSummaryCard: React.FC<{ lead: Lead }> = ({ lead }) => {
   const infoItems = [
-    { icon: 'bi-telephone', label: 'Phone', value: lead.phone, link: lead.phone ? `tel:${lead.phone}` : undefined },
+    { icon: 'bi-telephone', label: 'Phone', value: lead.phone, link: lead.phone ? telHref(lead.phone) : undefined },
     { icon: 'bi-envelope', label: 'Email', value: lead.email, link: lead.email ? `mailto:${lead.email}` : undefined },
     { icon: 'bi-funnel', label: 'Source', value: lead.source },
     { icon: 'bi-book', label: 'Course', value: lead.courseInterested },
@@ -934,7 +935,7 @@ const LeadDetailModern: React.FC = () => {
 
   const handleCall = () => {
     if (lead?.phone) {
-      window.location.href = `tel:${lead.phone}`;
+      window.location.href = telHref(lead.phone);
     } else {
       showToast('No phone number available', 'warning');
     }
@@ -942,8 +943,7 @@ const LeadDetailModern: React.FC = () => {
 
   const handleWhatsApp = () => {
     if (lead?.phone) {
-      const phone = lead.phone.replace(/\D/g, '');
-      window.open(`https://wa.me/${phone}`, '_blank');
+      window.open(`https://wa.me/${waNumber(lead.phone)}`, '_blank');
     } else {
       showToast('No phone number available', 'warning');
     }

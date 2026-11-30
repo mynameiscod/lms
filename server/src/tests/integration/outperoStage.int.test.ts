@@ -66,7 +66,7 @@ describe('the after-hours WhatsApp message', () => {
     const lead: any = await newLead();
     const l = await settled(lead._id, (x) => x.outpero?.afterHoursNoticeAt && x.activities.some((a: any) => /Told on WhatsApp/.test(a.description)));
     expect(sent).toHaveLength(1);
-    expect(sent[0].slice(1)).toEqual(['9876543210', 'OUTPERO_AFTER_HOURS', ['Ravi', 'tomorrow morning']]);
+    expect(sent[0].slice(1)).toEqual(['+919876543210', 'OUTPERO_AFTER_HOURS', ['Ravi', 'tomorrow morning']]);
     expect(l.activities.some((a: any) => /will call tomorrow morning from 9 AM/.test(a.description))).toBe(true);
     expect(String(l.stageId)).toBe(String(withOutpero._id));
     expect(l.outpero.status).toBe('pending');

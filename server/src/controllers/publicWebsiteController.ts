@@ -1,3 +1,4 @@
+import { phoneTail } from '../utils/leadPhone';
 import { Request, Response } from 'express';
 import crypto from 'crypto';
 import Tenant from '../models/Tenant';
@@ -196,7 +197,8 @@ export const submitCourseLead = async (req: Request, res: Response) => {
     const profile = { degree, graduationYear: String(gradYear), designation, phoneVerified: 'yes', landingPath: pagePath, program: course.key };
 
     try {
-      const existing: any = await Lead.findOne({ tenantId, $or: [{ phone }, { email }] }).select('_id').lean();
+      // Same person whatever format the number was saved in (old leads: 10 digits; now +91…).
+      const existing: any = await Lead.findOne({ tenantId, $or: [{ phone: { $regex: `${phoneTail(phone)}$` } }, { email }] }).select('_id').lean();
       if (existing) {
         const set: any = { archivedAt: null, 'customFields.phoneVerified': 'yes', 'customFields.program': course.key, 'customFields.landingPath': pagePath };
         await Lead.updateOne({ _id: existing._id }, { $set: set, $addToSet: { courseInterest: course.name } });

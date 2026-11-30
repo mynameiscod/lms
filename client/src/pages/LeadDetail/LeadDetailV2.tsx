@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { telHref, waNumber } from '../../utils/phone';
 import { useParams, useNavigate } from 'react-router-dom';
 import { leadApi, leadStageApi, qualificationApi, followUpApi, userApi, meetingApi, leadPipelineApi } from '../../api';
 import SalesCallRecordingCard from '../../components/leads/SalesCallRecordingCard';
@@ -186,7 +187,7 @@ const LeadDetailV2: React.FC = () => {
   const handleCall = () => {
     if (lead?.phone) {
       leadApi.logCallClick(leadId!).then((r: any) => { if (r?.data?.logged) fetchData(); }).catch(() => undefined);
-      window.location.href = `tel:${lead.phone}`;
+      window.location.href = telHref(lead.phone);
       setNoteType('call');
       setNoteText('');
       setCallOutcome('');
@@ -201,7 +202,7 @@ const LeadDetailV2: React.FC = () => {
     leadApi.logWhatsAppClick(leadId!).then((r: any) => { if (r?.data?.logged) fetchData(); }).catch(() => undefined);
     if (chatAllowed) { setShowChat(true); return; }
     // Without chat permission the only option is the phone's own WhatsApp; nothing is logged for that.
-    window.open(`https://wa.me/${lead.phone.replace(/\D/g, '')}`, '_blank');
+    window.open(`https://wa.me/${waNumber(lead.phone)}`, '_blank');
   };
 
   const openReassign = async () => {
@@ -229,7 +230,7 @@ const LeadDetailV2: React.FC = () => {
   };
 
   const openInWhatsAppApp = () => {
-    if (lead?.phone) window.open(`https://wa.me/${lead.phone.replace(/\D/g, '')}`, '_blank');
+    if (lead?.phone) window.open(`https://wa.me/${waNumber(lead.phone)}`, '_blank');
   };
 
   const handleAddActivity = async (type: string, description: string) => {
@@ -543,7 +544,7 @@ const LeadDetailV2: React.FC = () => {
                 <i className="bi bi-telephone"></i>
                 <div>
                   <label>Phone</label>
-                  <a href={`tel:${lead.phone}`} onClick={() => { if (lead.phone) leadApi.logCallClick(leadId!).then((r: any) => { if (r?.data?.logged) fetchData(); }).catch(() => undefined); }}>{lead.phone || '-'}</a>
+                  <a href={telHref(lead.phone)} onClick={() => { if (lead.phone) leadApi.logCallClick(leadId!).then((r: any) => { if (r?.data?.logged) fetchData(); }).catch(() => undefined); }}>{lead.phone || '-'}</a>
                 </div>
               </div>
               <div className="ld2-summary-item">

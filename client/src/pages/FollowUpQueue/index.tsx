@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { telHref, waNumber, displayPhone } from '../../utils/phone';
 import { Link, useNavigate } from 'react-router-dom';
 import { followUpApi, leadApi, leadStageApi } from '../../api';
 import { useAuth } from '../../contexts/AuthContext';
@@ -287,7 +288,7 @@ const FollowUpQueue: React.FC = () => {
                         <span className="fq-avatar">{initials(l.name || '')}</span>
                         <div className="fq-lead-text">
                           <button className="fq-name" onClick={() => navigate(`/leads/${l._id}`)}>{l.name || '(no name)'}</button>
-                          {l.phone && <div className="fq-sub"><i className="bi bi-telephone" aria-hidden="true" />{l.phone}</div>}
+                          {l.phone && <div className="fq-sub"><i className="bi bi-telephone" aria-hidden="true" />{displayPhone(l.phone)}</div>}
                           {!!l.courseInterest?.length && <div className="fq-sub"><i className="bi bi-mortarboard" aria-hidden="true" />{l.courseInterest.join(', ')}</div>}
                         </div>
                       </div>
@@ -318,7 +319,7 @@ const FollowUpQueue: React.FC = () => {
                       ) : <span className="fq-muted">Unassigned</span>}
                     </td>
                     <td className="fq-actions">
-                      <a className="fq-btn fq-btn-icon fq-call" href={l.phone ? `tel:${l.phone}` : undefined} aria-label={`Call ${l.name}`} title="Call"
+                      <a className="fq-btn fq-btn-icon fq-call" href={l.phone ? telHref(l.phone) : undefined} aria-label={`Call ${l.name}`} title="Call"
                         onClick={() => { leadApi.logCallClick?.(l._id)?.catch?.(() => {}); }}>
                         <i className="bi bi-telephone" aria-hidden="true" />
                       </a>
@@ -332,7 +333,7 @@ const FollowUpQueue: React.FC = () => {
                             <button role="menuitem" onClick={() => navigate(`/leads/${l._id}`)}><i className="bi bi-box-arrow-up-right" /> Open lead</button>
                             <button role="menuitem" onClick={() => setSchedule({ lead: l })}><i className="bi bi-calendar-plus" /> Schedule follow-up</button>
                             <button role="menuitem" onClick={() => setStageDialog({ leadIds: [l._id], stageId: l.stageId?._id, subStageId: l.subStageId?._id || null })}><i className="bi bi-arrow-left-right" /> Move stage</button>
-                            {l.phone && <a role="menuitem" href={`https://wa.me/${l.phone.replace(/\D/g, '').replace(/^(\d{10})$/, '91$1')}`} target="_blank" rel="noreferrer"><i className="bi bi-whatsapp" /> WhatsApp</a>}
+                            {l.phone && <a role="menuitem" href={`https://wa.me/${waNumber(l.phone)}`} target="_blank" rel="noreferrer"><i className="bi bi-whatsapp" /> WhatsApp</a>}
                             {canTeam && <button role="menuitem" onClick={() => setAssign({ leadIds: [l._id], to: l.assignedTo?._id || '' })}><i className="bi bi-person-check" /> {l.assignedTo ? 'Reassign' : 'Assign'}</button>}
                           </div>
                         )}

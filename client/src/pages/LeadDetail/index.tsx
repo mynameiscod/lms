@@ -1,5 +1,6 @@
 ﻿import React, { useState, useEffect, useCallback, useRef } from 'react';
 import LeadDetailV3 from './v3/LeadDetailV3';
+import { telHref, waNumber } from '../../utils/phone';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { leadApi, leadStageApi, leadFormConfigApi, leadAIApi, qualificationApi, salesContentApi, meetingApi, leadFeeApi, leadDispositionApi } from '../../api';
@@ -777,7 +778,7 @@ const LeadDetail: React.FC = () => {
 
             {/* Quick Actions */}
             <div className="crm-quick-actions">
-              <a href={`tel:${lead.phone}`} className="crm-quick-action">
+              <a href={telHref(lead.phone)} className="crm-quick-action">
                 <span className="crm-quick-action-icon">📞</span>
                 Call
               </a>
@@ -785,7 +786,7 @@ const LeadDetail: React.FC = () => {
                 <span className="crm-quick-action-icon">✉️</span>
                 Email
               </a>
-              <a href={`https://wa.me/${lead.phone.replace(/\D/g,'')}`} target="_blank" rel="noopener noreferrer" className="crm-quick-action">
+              <a href={`https://wa.me/${waNumber(lead.phone)}`} target="_blank" rel="noopener noreferrer" className="crm-quick-action">
                 <span className="crm-quick-action-icon">💬</span>
                 WhatsApp
               </a>
@@ -825,7 +826,7 @@ const LeadDetail: React.FC = () => {
             <div className="crm-info-item">
               <div className="crm-info-label">Phone</div>
               <div className="crm-info-value">
-                <a href={`tel:${lead.phone}`}>{lead.phone}</a>
+                <a href={telHref(lead.phone)}>{lead.phone}</a>
               </div>
             </div>
             <div className="crm-info-item">

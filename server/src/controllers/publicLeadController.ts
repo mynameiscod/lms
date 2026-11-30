@@ -1,3 +1,4 @@
+import { phoneTail } from '../utils/leadPhone';
 import { recordReEnquiry } from '../services/leadReEnquiryService';
 import { Request, Response } from 'express';
 import mongoose from 'mongoose';
@@ -74,7 +75,9 @@ export const submitWebsiteLead = async (req: Request, res: Response) => {
 
     // Duplicate check by phone, then email
     const dupQuery: any[] = [];
-    if (contactPhone) dupQuery.push({ tenantId: tenant._id, phone: contactPhone });
+    // Same person whatever format the number was saved in.
+    if (contactPhone && phoneTail(contactPhone).length === 10) dupQuery.push({ tenantId: tenant._id, phone: { $regex: `${phoneTail(contactPhone)}$` } });
+    else if (contactPhone) dupQuery.push({ tenantId: tenant._id, phone: contactPhone });
     if (contactEmail) dupQuery.push({ tenantId: tenant._id, email: contactEmail });
 
     const existing = dupQuery.length ? await Lead.findOne({ $or: dupQuery }) : null;
@@ -213,7 +216,7 @@ export const submitPublicLeadForm = async (req: Request, res: Response) => {
     // Check for duplicate by phone number
     const existingLead = await Lead.findOne({
       tenantId: tenant._id,
-      phone: sanitizedPhone,
+      phone: phoneTail(sanitizedPhone).length === 10 ? { $regex: `${phoneTail(sanitizedPhone)}$` } : sanitizedPhone,
     });
 
     if (existingLead) {

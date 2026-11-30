@@ -1,4 +1,5 @@
 import { coursesFromCustomFields } from '../utils/leadCourse';
+import { normalizeLeadPhone } from '../utils/leadPhone';
 import mongoose, { Schema, Document } from 'mongoose';
 
 /** Every call outcome the server accepts. The lead page, follow-up calendar and API all use this one list. */
@@ -151,6 +152,8 @@ export interface ILead extends Document {
   name: string;
   email?: string;
   phone: string;
+  /** The saved number could not be read as a callable phone number: a person should check it. */
+  phoneCheck?: boolean;
   courseInterest: string[];
   source: string;
   stageId: mongoose.Types.ObjectId;
@@ -372,6 +375,7 @@ const LeadSchema: Schema = new Schema(
       required: true,
       trim: true
     },
+    phoneCheck: { type: Boolean, default: false },
     courseInterest: [{
       type: String,
       trim: true
@@ -788,6 +792,36 @@ LeadSchema.index({ 'outpero.status': 1, 'outpero.nextAttemptAt': 1 });
  * "automatic" (default "off"). One hook here instead of a call in each of the seven create paths.
  * Loaded lazily: the service imports this model.
  */
+/*
+ * One phone format for every lead (utils/leadPhone.ts): +91XXXXXXXXXX for an Indian mobile however it
+ * was typed. Applied here so every way a lead is saved — forms, ads, sheets, WhatsApp, imports, edits —
+ * gets it without each path remembering. A number that cannot be read is kept and flagged phoneCheck.
+ */
+const applyPhone = (target: any) => {
+  if (!target || target.phone === undefined || target.phone === null) return;
+  const n = normalizeLeadPhone(target.phone);
+  if (n.kind === 'empty') return;
+  target.phone = n.phone;
+  target.phoneCheck = !n.ok;
+};
+LeadSchema.pre('validate', function (next) {
+  if (this.isNew || this.isModified('phone')) applyPhone(this);
+  next();
+});
+LeadSchema.pre(['findOneAndUpdate', 'updateOne', 'updateMany'] as any, function (this: any, next: () => void) {
+  const u = this.getUpdate?.();
+  if (u) {
+    if (u.phone !== undefined) applyPhone(u);
+    if (u.$set && u.$set.phone !== undefined) applyPhone(u.$set);
+    if (u.$setOnInsert && u.$setOnInsert.phone !== undefined) applyPhone(u.$setOnInsert);
+  }
+  next();
+});
+LeadSchema.pre('insertMany', function (next: (err?: any) => void, docs: any[]) {
+  (Array.isArray(docs) ? docs : [docs]).forEach(applyPhone);
+  next();
+});
+
 LeadSchema.pre('save', function (next) {
   (this as any).$locals.wasNew = this.isNew;
   // Course asked in the lead form but stored only as a raw answer: show it as the course interest.

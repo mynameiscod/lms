@@ -100,7 +100,7 @@ describe('Book a demo', () => {
 
     const r = await svc.book(SLUG, { slotId: String(s._id), name: 'Asha K', phone: '9876500001', email: 'asha@x.in', verificationToken: 'x', utm: { source: 'instagram' } }, proof());
     expect((await DemoSlot.findById(s._id).lean() as any).booked).toBe(1);
-    const lead: any = await Lead.findOne({ phone: '9876500001' }).lean();
+    const lead: any = await Lead.findOne({ phone: '+919876500001' }).lean(); // saved as +91 and the 10 digits
     expect(lead.source).toBe('website');
     expect(String(lead.stageId)).toBe(demoStageId);
     const m: any = await Meeting.findById(r.booking.meetingId).lean();

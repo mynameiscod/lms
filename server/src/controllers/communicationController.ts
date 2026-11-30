@@ -18,6 +18,8 @@ import * as bunny from '../services/bunnyStorageService';
 import { transcribeFile } from '../services/speakingService';
 import { evaluateIntroduction, computeSpeechMetrics, generateTemplate } from '../services/communicationEvalService';
 import { ensureSeedChallenges } from '../seed/communicationChallenges';
+import { permissionsOf } from '../middleware/roleGuard';
+import { findCommDuplicates, removeCommDuplicates } from '../services/labDuplicates';
 import { isNoSpeechTranscript, isSilentAudio } from '../services/communicationCoachService';
 import { createNotifications } from '../notifications/notificationService';
 import { evaluateAchievements, getAchievementsForStudent, computeLeaderboard } from '../services/communicationGamificationService';
@@ -659,11 +661,25 @@ export const getProgress = async (req: Request, res: Response) => {
 };
 
 // ── Admin: challenge management ───────────────────────────────────────────────
+/**
+ * Managers (manage_communication_lab and the course-admin permissions) publish. Staff given only
+ * add_communication_questions write drafts: switched off and marked for review until a manager
+ * turns them on, and they cannot change a challenge that is already live.
+ */
+const COMM_MANAGERS = ['manage_communication_lab', 'create_courses', 'edit_courses', 'manage_own_courses', 'manage_tenant'];
+async function canManageComm(req: Request): Promise<boolean> {
+  const u: any = (req as any).user;
+  if (!u) return false;
+  if (u.role === 'SUPER_ADMIN') return true;
+  const perms = await permissionsOf(u);
+  return COMM_MANAGERS.some((p) => perms.includes(p));
+}
+
 export const listChallenges = async (req: Request, res: Response) => {
   try {
     await ensureSeedChallenges(tId(req), uId(req));
     const items = await CommunicationChallenge.find({ tenantId: tId(req), isCoach: { $ne: true } }).sort({ challengeType: 1, sequenceNumber: 1 }).lean();
-    res.json({ challenges: items });
+    res.json({ challenges: items, canApprove: await canManageComm(req) });
   } catch (err: any) { res.status(500).json({ message: err.message }); }
 };
 
@@ -671,6 +687,7 @@ export const createChallenge = async (req: Request, res: Response) => {
   try {
     const b = req.body || {};
     if (!b.title) return res.status(400).json({ message: 'title is required' });
+    const manager = await canManageComm(req);
     const last = await CommunicationChallenge.findOne({ tenantId: tId(req) }).sort({ sequenceNumber: -1 }).select('sequenceNumber').lean();
     const c = await CommunicationChallenge.create({
       tenantId: tId(req), title: b.title, description: b.description, challengeType: b.challengeType || 'self_introduction',
@@ -685,7 +702,8 @@ export const createChallenge = async (req: Request, res: Response) => {
         return picked.length ? picked : ['lms'];
       })(),
       audience: readMemberAudience(b.audience),
-      sequenceNumber: (last?.sequenceNumber || 0) + 1, active: b.active !== false, createdBy: uId(req),
+      sequenceNumber: (last?.sequenceNumber || 0) + 1, createdBy: uId(req),
+      ...(manager ? { active: b.active !== false, pendingReview: false } : { active: false, pendingReview: true }),
     });
     res.status(201).json({ challenge: c });
   } catch (err: any) { res.status(500).json({ message: err.message }); }
@@ -693,6 +711,12 @@ export const createChallenge = async (req: Request, res: Response) => {
 
 export const updateChallenge = async (req: Request, res: Response) => {
   try {
+    const manager = await canManageComm(req);
+    if (!manager) {
+      const cur: any = await CommunicationChallenge.findOne({ _id: req.params.id, tenantId: tId(req) }).select('pendingReview').lean();
+      if (!cur) return res.status(404).json({ message: 'Not found' });
+      if (!cur.pendingReview) return res.status(403).json({ message: 'This challenge is already live. Only a manager can change it.' });
+    }
     const allowed = ['title', 'description', 'instructions', 'suggestedPoints', 'minSeconds', 'targetSeconds', 'maxSeconds', 'maxAttempts', 'recordingModes', 'sequenceNumber', 'active', 'challengeType', 'batchIds', 'audiences', 'audience'];
     const listKeys = ['suggestedPoints', 'recordingModes', 'batchIds', 'audiences'];
     const set: any = {};
@@ -707,6 +731,9 @@ export const updateChallenge = async (req: Request, res: Response) => {
       }
       else set[k] = listKeys.includes(k) ? arr(req.body[k]) : req.body[k];
     }
+    // A draft writer cannot switch a challenge on; a manager switching it on approves it.
+    if (!manager) delete set.active;
+    else if (set.active === true) set.pendingReview = false;
     const c = await CommunicationChallenge.findOneAndUpdate({ _id: req.params.id, tenantId: tId(req) }, { $set: set }, { new: true });
     if (!c) return res.status(404).json({ message: 'Not found' });
     res.json({ challenge: c });
@@ -952,4 +979,26 @@ export const deleteCommSchedule = async (req: Request, res: Response) => {
     const r = await CommunicationSchedule.deleteOne({ _id: req.params.id, tenantId: tId(req) });
     res.json({ deleted: r.deletedCount || 0 });
   } catch (err: any) { res.status(500).json({ message: err.message }); }
+};
+
+/** GET /communication/admin/challenges/duplicates — what "Remove duplicates" would do. Changes nothing. */
+export const commDuplicates = async (req: Request, res: Response) => {
+  try {
+    const groups = await findCommDuplicates(tId(req));
+    res.json({
+      groups,
+      summary: {
+        groups: groups.length,
+        remove: groups.reduce((n, g) => n + g.extras.length, 0),
+        retire: groups.reduce((n, g) => n + g.extras.filter((x) => x.action === 'retire').length, 0),
+      },
+    });
+  } catch (err: any) { res.status(500).json({ message: err.message || 'Could not look for duplicates.' }); }
+};
+
+/** POST /communication/admin/challenges/duplicates/remove — keep one of each, as the preview showed. */
+export const removeCommDuplicatesHandler = async (req: Request, res: Response) => {
+  try {
+    res.json(await removeCommDuplicates(tId(req)));
+  } catch (err: any) { res.status(500).json({ message: err.message || 'Could not remove the duplicates.' }); }
 };

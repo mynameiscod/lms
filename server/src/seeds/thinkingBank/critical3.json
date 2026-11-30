@@ -1,0 +1,1043 @@
+[
+  {
+    "seedKey": "critical-211",
+    "type": "critical",
+    "subCategory": "Workplace and ethics scenarios",
+    "difficulty": "easy",
+    "years": [
+      "foundation",
+      "build"
+    ],
+    "title": "Password on a sticky note",
+    "statement": "You are an intern at a Hyderabad software company. You urgently need a report saved in your colleague Pranav's account, but Pranav is on leave today. You notice his login password written on a sticky note stuck to his monitor. What is the best thing to do?",
+    "answerFormat": "choice",
+    "choices": [
+      "Log in with the password just this once, since the report is urgent and Pranav would not mind.",
+      "Take a photo of the sticky note so you can log in whenever Pranav is away.",
+      "Wait until Pranav returns next week and miss the deadline without telling anyone.",
+      "Do not use the password; ask your manager or the IT team to get you access to the report, and later tell Pranav his password is exposed."
+    ],
+    "answer": "Do not use the password; ask your manager or the IT team to get you access to the report, and later tell Pranav his password is exposed.",
+    "acceptedAnswers": [],
+    "keySteps": [
+      "Recognises that logging in as someone else is not allowed, even with good intentions: every action would be recorded as Pranav's.",
+      "Chooses the proper channel (manager or IT) to get the report, so the urgent work still gets done.",
+      "Adds that Pranav should be told so he can change the exposed password.",
+      "Rejects 'just this once', the tempting option: urgency does not make using another person's credentials acceptable."
+    ],
+    "explanation": "Using someone else's password breaks basic security rules and makes their account responsible for what you do. The urgent need is real, so the right move is to get access the proper way through your manager or IT. Telling Pranav afterwards protects him, since anyone could have seen the note. Silently missing the deadline helps no one.",
+    "hints": [
+      "Whose name would be on any action taken in that account?",
+      "Is there an official way to get the report?",
+      "Solve the urgency through your manager or IT, not the sticky note."
+    ],
+    "estimatedMinutes": 2
+  },
+  {
+    "seedKey": "critical-212",
+    "type": "critical",
+    "subCategory": "Statement and conclusion",
+    "difficulty": "easy",
+    "years": [
+      "foundation",
+      "build"
+    ],
+    "title": "Trains cancelled for track work",
+    "statement": "Statement: All regular trains between Secunderabad and Vijayawada are cancelled today because of track maintenance.\n\nConclusions:\nI. The regular trains between Secunderabad and Vijayawada will not run today.\nII. The track maintenance will be finished by tomorrow.\n\nWhich of the conclusions logically follow from the statement?",
+    "answerFormat": "choice",
+    "choices": [
+      "Only conclusion I follows",
+      "Only conclusion II follows",
+      "Both I and II follow",
+      "Neither I nor II follows"
+    ],
+    "answer": "Only conclusion I follows",
+    "acceptedAnswers": [],
+    "keySteps": [
+      "Conclusion I simply restates the statement: if all regular trains are cancelled today, they do not run today, so I follows.",
+      "Conclusion II talks about when the work will end; the statement gives no date for that, so II does not follow.",
+      "Answers 'Only conclusion I follows'.",
+      "Rejects 'Both follow': assuming the work ends tomorrow adds information not in the statement."
+    ],
+    "explanation": "Cancelled today means the regular trains do not run today, so conclusion I follows directly. The statement says nothing about how long the maintenance will take; it might finish tonight or take a week. So only conclusion I follows.",
+    "hints": [
+      "Does the statement say anything about tomorrow?",
+      "A conclusion must follow from what is written, not from what is likely.",
+      "I is a restatement; II needs extra information."
+    ],
+    "estimatedMinutes": 2
+  },
+  {
+    "seedKey": "critical-213",
+    "type": "critical",
+    "subCategory": "Course of action",
+    "difficulty": "easy",
+    "years": [
+      "foundation",
+      "build"
+    ],
+    "title": "Water leaking near the switchboard",
+    "statement": "Late in the evening, a hostel resident notices water leaking from the ceiling and dripping onto the electrical switchboard in the corridor. Students are walking past it. What is the best immediate course of action?",
+    "answerFormat": "choice",
+    "choices": [
+      "Keep people away from the switchboard and inform the warden or the maintenance electrician at once so the power to that board can be cut and the leak fixed.",
+      "Put a bucket under the leak and go back to the room.",
+      "Touch the switches to check whether they are still working.",
+      "Post about it on the hostel's social media page and wait for someone to respond tomorrow."
+    ],
+    "answer": "Keep people away from the switchboard and inform the warden or the maintenance electrician at once so the power to that board can be cut and the leak fixed.",
+    "acceptedAnswers": [],
+    "keySteps": [
+      "Identifies the real danger: water on live wiring can give an electric shock or start a fire.",
+      "Chooses to keep people away first and get someone qualified to cut the power and fix it immediately.",
+      "Rejects touching the switches: that is the most dangerous option.",
+      "Rejects the bucket and the social media post: both leave the hazard in place for hours."
+    ],
+    "explanation": "Water on an electrical board can electrocute someone or cause a short circuit and fire, so the first job is to keep people away and get the warden or electrician to isolate the power and fix the leak right now. A bucket does not stop water reaching the board, touching switches is risky, and a post that may be seen tomorrow is far too slow.",
+    "hints": [
+      "What is the most serious risk here?",
+      "Who can safely switch off power to that board?",
+      "Safety first, then the right person, immediately."
+    ],
+    "estimatedMinutes": 2
+  },
+  {
+    "seedKey": "critical-214",
+    "type": "critical",
+    "subCategory": "Cause and effect",
+    "difficulty": "easy",
+    "years": [
+      "foundation",
+      "build"
+    ],
+    "title": "Exams next week, library till 11",
+    "statement": "Read the two statements.\n\nI. The semester-end exams at the college begin next Monday.\nII. The college has extended its library hours to 11 pm for the next two weeks.\n\nWhich option best describes the relationship between them?",
+    "answerFormat": "choice",
+    "choices": [
+      "Statement I is the cause and statement II is its effect",
+      "Statement II is the cause and statement I is its effect",
+      "Both statements are effects of some common cause",
+      "Both statements are effects of independent causes"
+    ],
+    "answer": "Statement I is the cause and statement II is its effect",
+    "acceptedAnswers": [],
+    "keySteps": [
+      "Notices that the library extension is for exactly the period around the exams.",
+      "Reasons that students need more study time before exams, so the college extends library hours: exams lead to the extension.",
+      "Rejects 'II causes I': extending library hours cannot schedule the exams.",
+      "Rejects 'independent causes': the matching two-week window links them directly."
+    ],
+    "explanation": "Exam dates are fixed by the academic calendar, and the library extension for the next two weeks is a response to them. So the exams (I) are the cause and the longer library hours (II) are the effect. The reverse makes no sense, and the timing rules out the two being unrelated.",
+    "hints": [
+      "Which of these could be a reaction to the other?",
+      "Why would a college keep the library open late for just two weeks?",
+      "The exam schedule came first."
+    ],
+    "estimatedMinutes": 2
+  },
+  {
+    "seedKey": "critical-215",
+    "type": "critical",
+    "subCategory": "Data interpretation",
+    "difficulty": "easy",
+    "years": [
+      "foundation",
+      "build"
+    ],
+    "title": "Three short packs or one long pack",
+    "statement": "A mobile operator offers two prepaid packs with exactly the same daily data and calls:\nPack A: Rs 299, valid for 28 days\nPack B: Rs 719, valid for 84 days\nSuresh needs to stay connected for 84 days. How many rupees does he save by buying Pack B once instead of buying Pack A three times?",
+    "answerFormat": "number",
+    "choices": [],
+    "answer": "178",
+    "acceptedAnswers": [
+      "Rs 178",
+      "178 rupees",
+      "Rs. 178"
+    ],
+    "keySteps": [
+      "Notes that 84 days = 3 x 28 days, so Pack A must be bought 3 times.",
+      "Cost with Pack A: 3 x 299 = Rs 897.",
+      "Cost with Pack B: Rs 719.",
+      "Saving = 897 - 719 = Rs 178."
+    ],
+    "explanation": "84 days is exactly three 28-day periods, so Pack A costs 3 x 299 = Rs 897 for the same coverage. Pack B costs Rs 719, so Suresh saves 897 - 719 = Rs 178. Check: per day Pack A is about Rs 10.7 and Pack B about Rs 8.6, so Pack B is clearly cheaper.",
+    "hints": [
+      "How many Pack A recharges cover 84 days?",
+      "Compare the total cost for the same 84 days.",
+      "3 x 299 = 897."
+    ],
+    "estimatedMinutes": 2
+  },
+  {
+    "seedKey": "critical-216",
+    "type": "critical",
+    "subCategory": "Product and business sense",
+    "difficulty": "easy",
+    "years": [
+      "foundation",
+      "build"
+    ],
+    "title": "Canteen app loses users at payment",
+    "statement": "A college canteen launched an ordering app. In the first month:\n- 2,000 students opened the menu\n- 1,500 added food to the cart\n- 1,400 reached the payment page\n- 280 completed payment\nThe payment page accepts only debit and credit cards. Most students pay by UPI. What should the team fix first?",
+    "answerFormat": "choice",
+    "choices": [
+      "Add more dishes to the menu.",
+      "Change the colour of the app's logo.",
+      "Advertise the app to get more students to open the menu.",
+      "Add UPI as a payment option on the payment page."
+    ],
+    "answer": "Add UPI as a payment option on the payment page.",
+    "acceptedAnswers": [],
+    "keySteps": [
+      "Finds the biggest drop in the funnel: 1,400 reached payment but only 280 paid, so 1,120 students (80%) leave at that step.",
+      "Links the drop to the cause given: most students use UPI, but only cards are accepted.",
+      "Chooses adding UPI because it fixes the step where most users are lost.",
+      "Rejects more advertising, the tempting option: bringing more people into a funnel that loses 80% at payment wastes them."
+    ],
+    "explanation": "Earlier steps lose few students (2,000 to 1,500 to 1,400), but payment loses 1,120 of 1,400. Since most students pay by UPI and the page takes only cards, adding UPI attacks the biggest leak. More menu items or more advertising would just send more people into the same broken step.",
+    "hints": [
+      "At which step do the most students drop off?",
+      "Why might students stop at the payment page?",
+      "How do most students in India pay small amounts?"
+    ],
+    "estimatedMinutes": 2
+  },
+  {
+    "seedKey": "critical-217",
+    "type": "critical",
+    "subCategory": "Evaluating arguments",
+    "difficulty": "easy",
+    "years": [
+      "foundation",
+      "build"
+    ],
+    "title": "Main point: labs on Saturdays",
+    "statement": "Read the argument:\n\"Many students in our college do not own laptops powerful enough to run machine-learning assignments. The computer labs are the only place where they can run them. ML assignments are due every Monday. So the college should keep the computer labs open on Saturdays.\"\n\nWhat is the main conclusion of this argument?",
+    "answerFormat": "choice",
+    "choices": [
+      "Many students do not own powerful laptops.",
+      "ML assignments are due every Monday.",
+      "The college should keep the computer labs open on Saturdays.",
+      "The computer labs are the only place to run ML assignments."
+    ],
+    "answer": "The college should keep the computer labs open on Saturdays.",
+    "acceptedAnswers": [],
+    "keySteps": [
+      "Looks for the claim the other sentences are trying to prove; the word 'So' signals it.",
+      "Identifies 'keep the labs open on Saturdays' as the conclusion.",
+      "Treats the laptop, lab-only and Monday-deadline sentences as reasons (premises) supporting it.",
+      "Rejects 'Many students do not own powerful laptops', the tempting option: it is a reason, not the point being argued for."
+    ],
+    "explanation": "The first three sentences give reasons: students lack powerful laptops, the labs are the only alternative, and assignments are due on Monday, so the weekend matters. They all lead to the recommendation introduced by 'So': keep the labs open on Saturdays. That recommendation is the main conclusion.",
+    "hints": [
+      "Which sentence is the speaker trying to convince you of?",
+      "Look for a word like 'so' or 'therefore'.",
+      "The other sentences answer 'why?' for one claim."
+    ],
+    "estimatedMinutes": 2
+  },
+  {
+    "seedKey": "critical-218",
+    "type": "critical",
+    "subCategory": "Decision making",
+    "difficulty": "easy",
+    "years": [
+      "foundation",
+      "build"
+    ],
+    "title": "Who is eligible for the drive?",
+    "statement": "A company's campus drive accepts a student only if ALL three conditions are met:\n1. CGPA of 7.0 or above\n2. No active (uncleared) backlogs\n3. Graduating in 2026\nStudents:\n- Ravi: CGPA 7.4, one active backlog, graduating 2026\n- Sneha: CGPA 6.9, no backlogs, graduating 2026\n- Imran: CGPA 8.1, no backlogs, graduated 2025\n- Divya: CGPA 7.0, had one backlog that she cleared last semester, graduating 2026\nWho is eligible?",
+    "answerFormat": "choice",
+    "choices": [
+      "Ravi",
+      "Sneha",
+      "Imran",
+      "Divya"
+    ],
+    "answer": "Divya",
+    "acceptedAnswers": [],
+    "keySteps": [
+      "Checks each student against all three conditions.",
+      "Ravi fails condition 2 (active backlog); Sneha fails condition 1 (6.9 is below 7.0); Imran fails condition 3 (2025 batch).",
+      "Divya meets all three: 7.0 counts as '7.0 or above', and her backlog is cleared, so she has no active backlog.",
+      "Rejects Imran, the tempting option: the highest CGPA does not help if another condition fails."
+    ],
+    "explanation": "Ravi has an active backlog, Sneha is just below the 7.0 cut-off, and Imran is from the 2025 batch, so each fails one condition. Divya's CGPA of exactly 7.0 meets 'or above', and a cleared backlog is not an active one, so she is the only eligible student.",
+    "hints": [
+      "Every condition must be met; one failure disqualifies.",
+      "Does exactly 7.0 meet '7.0 or above'?",
+      "A cleared backlog is not an active backlog."
+    ],
+    "estimatedMinutes": 2
+  },
+  {
+    "seedKey": "critical-219",
+    "type": "critical",
+    "subCategory": "Workplace and ethics scenarios",
+    "difficulty": "medium",
+    "years": [
+      "build",
+      "specialize",
+      "placement"
+    ],
+    "title": "Say it is fully tested",
+    "statement": "Your team is delivering a module to a client tomorrow. Only about half of the planned tests have been run; two of them found bugs that are not yet fixed. Your manager asks you to write in the delivery email that the module is 'fully tested and bug-free' so that the client does not get worried. What is the best response?",
+    "answerFormat": "choice",
+    "choices": [
+      "Write what the manager asked; it is the manager's responsibility, not yours.",
+      "Refuse to send any email and report the manager to HR straight away.",
+      "Tell the manager you are not comfortable writing that, and propose an honest status: what has been tested, the two known bugs, and a date for the remaining tests and fixes.",
+      "Write 'fully tested' but quietly fix the two bugs after delivery so nobody finds out."
+    ],
+    "answer": "Tell the manager you are not comfortable writing that, and propose an honest status: what has been tested, the two known bugs, and a date for the remaining tests and fixes.",
+    "acceptedAnswers": [],
+    "keySteps": [
+      "Recognises that 'fully tested and bug-free' is false: half the tests are not run and two known bugs are open.",
+      "Chooses to raise the concern with the manager first and offer an honest, solution-focused alternative.",
+      "Rejects 'do what the manager says': sending a false statement makes you part of misleading the client.",
+      "Rejects jumping straight to HR: talking to the manager first is proportionate and may solve it.",
+      "Rejects quietly fixing later: the client would still be relying on a false claim when they use the module."
+    ],
+    "explanation": "The claim would be untrue, and the client may make decisions based on it, so you should not write it. But the manager's worry about the client's confidence is real, so the best step is to push back respectfully and offer a better message: what is done, what is known, and when the rest will be finished. Escalating to HR is for when honest discussion fails, not the first move.",
+    "hints": [
+      "Is the requested sentence true?",
+      "Can you address the manager's concern without lying?",
+      "Push back first, with an honest alternative."
+    ],
+    "estimatedMinutes": 3
+  },
+  {
+    "seedKey": "critical-220",
+    "type": "critical",
+    "subCategory": "Workplace and ethics scenarios",
+    "difficulty": "medium",
+    "years": [
+      "build",
+      "specialize",
+      "placement"
+    ],
+    "title": "Your billing bug nobody noticed",
+    "statement": "Last week you shipped code that rounds GST incorrectly. You have just found that about 300 customers were overcharged by between Rs 2 and Rs 15 each. No customer has complained and nobody else has noticed. What is the best thing to do?",
+    "answerFormat": "choice",
+    "choices": [
+      "Tell your team lead now, fix the rounding, and share the list of affected customers so the overcharges can be refunded.",
+      "Fix the code quietly in the next release; the amounts are too small to matter.",
+      "Wait and fix it only if a customer complains.",
+      "Point out that the code reviewer also missed it, so the reviewer should report it."
+    ],
+    "answer": "Tell your team lead now, fix the rounding, and share the list of affected customers so the overcharges can be refunded.",
+    "acceptedAnswers": [],
+    "keySteps": [
+      "Recognises that customers have been charged money they do not owe, so this is more than a code fix.",
+      "Chooses to inform the lead promptly, fix the bug, and identify affected customers for refunds.",
+      "Rejects the quiet fix, the tempting option: it stops future errors but leaves 300 customers overcharged and hides a billing mistake from the company.",
+      "Rejects waiting for complaints and blaming the reviewer: neither fixes the harm, and owning your mistake builds trust."
+    ],
+    "explanation": "A small amount per person is still money taken wrongly from 300 customers, and billing errors can also create tax and legal problems for the company. The right step is to own it: tell the lead, fix the code, and provide the affected list so refunds can be made. A quiet fix hides the problem; waiting or blaming others only delays the correction.",
+    "hints": [
+      "Who has been harmed so far, and does a code fix undo that?",
+      "Would your lead want to know about a billing error?",
+      "Own the mistake: report, fix, refund."
+    ],
+    "estimatedMinutes": 3
+  },
+  {
+    "seedKey": "critical-221",
+    "type": "critical",
+    "subCategory": "Statement and conclusion",
+    "difficulty": "medium",
+    "years": [
+      "foundation",
+      "build",
+      "specialize",
+      "placement"
+    ],
+    "title": "Attended the aptitude workshop",
+    "statement": "Statement: Before a TCS drive, 400 final-year students chose to attend an optional aptitude workshop and 300 did not. In the drive's first round, 260 of those who attended cleared, and 120 of those who did not attend cleared.\n\nConclusions:\nI. A higher percentage of attendees cleared the first round than non-attendees.\nII. The workshop is what made more attendees clear the first round.\n\nWhich of the conclusions logically follow from the statement?",
+    "answerFormat": "choice",
+    "choices": [
+      "Only conclusion I follows",
+      "Only conclusion II follows",
+      "Both I and II follow",
+      "Neither I nor II follows"
+    ],
+    "answer": "Only conclusion I follows",
+    "acceptedAnswers": [],
+    "keySteps": [
+      "Attendees: 260 / 400 = 65% cleared.",
+      "Non-attendees: 120 / 300 = 40% cleared, so conclusion I follows.",
+      "Notes that students chose whether to attend, so more motivated or better-prepared students may have attended; the data cannot show the workshop caused the gap.",
+      "Answers 'Only conclusion I follows' and rejects II, which jumps from a difference to a cause."
+    ],
+    "explanation": "65% of attendees cleared against 40% of non-attendees, so conclusion I is a straight calculation from the statement. But attendance was optional: students who bother to attend an extra workshop may already be more serious or stronger, so the gap could exist even if the workshop added nothing. The statement does not establish the cause, so only I follows.",
+    "hints": [
+      "Compare percentages, not just counts.",
+      "Who decided which students attended?",
+      "A difference in results does not prove what caused it."
+    ],
+    "estimatedMinutes": 3
+  },
+  {
+    "seedKey": "critical-222",
+    "type": "critical",
+    "subCategory": "Statement and conclusion",
+    "difficulty": "medium",
+    "years": [
+      "build",
+      "specialize",
+      "placement"
+    ],
+    "title": "High offers and internships",
+    "statement": "Statement: In last year's placement season at a college, every student who got an offer above Rs 10 LPA had done at least one internship. Of the students who had done an internship, 40% got an offer above Rs 10 LPA.\n\nConclusions:\nI. Some students who had done an internship did not get an offer above Rs 10 LPA.\nII. No student without an internship got an offer above Rs 10 LPA.\n\nWhich of the conclusions logically follow from the statement?",
+    "answerFormat": "choice",
+    "choices": [
+      "Only conclusion I follows",
+      "Only conclusion II follows",
+      "Both I and II follow",
+      "Neither I nor II follows"
+    ],
+    "answer": "Both I and II follow",
+    "acceptedAnswers": [],
+    "keySteps": [
+      "Conclusion I: if 40% of internship students got above Rs 10 LPA, the other 60% did not, so some did not; I follows.",
+      "Conclusion II: 'every student above Rs 10 LPA had an internship' means a student without one cannot be in that group; II follows.",
+      "Answers 'Both I and II follow'.",
+      "Avoids the trap of reading II as 'every internship student got a high offer', which is a different (and false) claim."
+    ],
+    "explanation": "Since only 40% of the students with internships crossed Rs 10 LPA, the remaining 60% did not, so conclusion I follows. The first sentence says everyone above Rs 10 LPA had an internship; turned around, anyone without an internship was not above Rs 10 LPA, which is exactly conclusion II. Both follow.",
+    "hints": [
+      "What happened to the other 60%?",
+      "If every high-offer student had an internship, can a student without one have a high offer?",
+      "Both can be derived directly."
+    ],
+    "estimatedMinutes": 3
+  },
+  {
+    "seedKey": "critical-223",
+    "type": "critical",
+    "subCategory": "Cause and effect",
+    "difficulty": "medium",
+    "years": [
+      "build",
+      "specialize",
+      "placement"
+    ],
+    "title": "Evening packing errors",
+    "statement": "A warehouse in Bhiwandi moved its packing shift from 8 am-4 pm to 2 pm-10 pm. Packing errors rose from 1% to 4% of orders. Investigation found:\n- The same workers, the same products and the same order volume as before\n- Almost all extra errors happened after 7 pm\n- They were concentrated in Zone C, the only zone whose old tube lights were not replaced with bright LED panels\nWhat is the most likely cause of the rise in errors?",
+    "answerFormat": "choice",
+    "choices": [
+      "The workers are less skilled than before.",
+      "The number of orders increased sharply.",
+      "Customers order more confusing products in the evening.",
+      "Poor lighting in Zone C after sunset makes it hard to read labels and pick the right items."
+    ],
+    "answer": "Poor lighting in Zone C after sunset makes it hard to read labels and pick the right items.",
+    "acceptedAnswers": [],
+    "keySteps": [
+      "Uses the facts to rule out options: same workers (not skill), same volume (not more orders), same products (not product mix).",
+      "Notes the errors start after 7 pm, when daylight is gone and the zone depends on its own lights.",
+      "Notes errors cluster in Zone C, the only zone with old dim lights.",
+      "Concludes the time and place both point to lighting as the cause."
+    ],
+    "explanation": "The facts eliminate the obvious suspects: the workers, products and order volume did not change. What did change is that work now continues after dark, and the extra errors appear only after 7 pm and only in the zone that still has old tube lights. Poor lighting in Zone C after sunset fits both the timing and the location.",
+    "hints": [
+      "Which options are ruled out by 'same workers, same products, same volume'?",
+      "What changes after 7 pm?",
+      "What is different about Zone C?"
+    ],
+    "estimatedMinutes": 3
+  },
+  {
+    "seedKey": "critical-224",
+    "type": "critical",
+    "subCategory": "Cause and effect",
+    "difficulty": "medium",
+    "years": [
+      "build",
+      "specialize",
+      "placement"
+    ],
+    "title": "The repo rate goes up",
+    "statement": "The Reserve Bank of India raises the repo rate (the rate at which it lends money to banks) by 0.5 percentage points. Which of the following is the most likely direct effect in the following weeks?",
+    "answerFormat": "choice",
+    "choices": [
+      "Petrol and diesel prices fall.",
+      "Banks raise interest rates on new loans and on existing floating-rate loans such as many home loans.",
+      "Customers with fixed-rate loans see their EMIs increase.",
+      "Income tax rates go up for salaried employees."
+    ],
+    "answer": "Banks raise interest rates on new loans and on existing floating-rate loans such as many home loans.",
+    "acceptedAnswers": [],
+    "keySteps": [
+      "Understands that the repo rate is banks' cost of borrowing from the RBI.",
+      "Reasons that when banks' borrowing cost rises, they pass it on by raising lending rates, especially on new and floating-rate loans.",
+      "Rejects fixed-rate EMIs rising, the tempting option: fixed-rate loans by definition keep the agreed rate.",
+      "Rejects petrol prices and income tax: these are set by other bodies and are not directly controlled by the repo rate."
+    ],
+    "explanation": "When the RBI charges banks more to borrow, banks' own cost of money rises, and they usually pass it on through higher interest rates on new loans and on floating-rate loans linked to external benchmarks such as the repo rate. Fixed-rate loans do not change because their rate is locked. Fuel prices and income tax are decided elsewhere.",
+    "hints": [
+      "What is the repo rate the price of?",
+      "What do banks usually do when their own cost of money goes up?",
+      "Which loans have rates that can change: fixed or floating?"
+    ],
+    "estimatedMinutes": 3
+  },
+  {
+    "seedKey": "critical-225",
+    "type": "critical",
+    "subCategory": "Course of action",
+    "difficulty": "medium",
+    "years": [
+      "build",
+      "specialize",
+      "placement"
+    ],
+    "title": "Calculus gap in first year",
+    "statement": "In an engineering college, 30% of first-year students failed Engineering Mathematics-1 last year. Analysis shows most of those who failed came from boards where calculus was taught only briefly in Class 12.\n\nCourses of action:\nI. Run a four-week bridge course in basic calculus at the start of the first semester for students who need it.\nII. Make Engineering Mathematics-1 an optional subject.\nIII. Admit only students from boards that teach calculus in depth.\n\nWhich course(s) of action follow?",
+    "answerFormat": "choice",
+    "choices": [
+      "Only I",
+      "Only I and II",
+      "Only II and III",
+      "All of I, II and III"
+    ],
+    "answer": "Only I",
+    "acceptedAnswers": [],
+    "keySteps": [
+      "Identifies the root cause: a gap in calculus background, not inability.",
+      "Course I fills that gap directly before the subject gets hard, so it follows.",
+      "Course II removes a core engineering subject instead of fixing the gap; it does not follow.",
+      "Course III is extreme and unfair: it excludes capable students for a gap that can be taught; it does not follow."
+    ],
+    "explanation": "The failures trace back to a missing calculus foundation, which a short bridge course can supply, so I is practical and targeted. Making core maths optional would weaken the degree and only hide the problem. Restricting admission by board punishes students for something easily fixed. So only I follows.",
+    "hints": [
+      "What exactly is the root cause?",
+      "Which action fixes that cause rather than avoiding it?",
+      "Watch out for extreme or unfair actions."
+    ],
+    "estimatedMinutes": 3
+  },
+  {
+    "seedKey": "critical-226",
+    "type": "critical",
+    "subCategory": "Course of action",
+    "difficulty": "medium",
+    "years": [
+      "build",
+      "specialize",
+      "placement"
+    ],
+    "title": "Fake HR salary-revision email",
+    "statement": "On Monday morning, many employees of a Pune company received an email that looked like it came from HR, with a link titled 'View your salary revision'. The IT team confirms it is a phishing email that collects login passwords, and logs show that 12 employees clicked the link and entered their credentials. What is the best immediate course of action?",
+    "answerFormat": "choice",
+    "choices": [
+      "Reset the passwords of the 12 employees and check their accounts for misuse, block the sender and the link, and warn all staff not to open the email.",
+      "Do nothing for now, because no money has been lost yet.",
+      "Issue warning letters to the 12 employees and take no other action.",
+      "Mention the incident in next month's company newsletter."
+    ],
+    "answer": "Reset the passwords of the 12 employees and check their accounts for misuse, block the sender and the link, and warn all staff not to open the email.",
+    "acceptedAnswers": [],
+    "keySteps": [
+      "Recognises that 12 sets of credentials are already stolen, so attackers can log in right now.",
+      "Chooses resetting those passwords and checking the accounts to stop and detect misuse.",
+      "Adds blocking the sender/link and warning everyone so more people do not fall for it.",
+      "Rejects punishing the 12 alone: it leaves the stolen passwords working; and rejects waiting or a newsletter as far too slow."
+    ],
+    "explanation": "The danger is live: attackers hold 12 working passwords and others may still click. Resetting those passwords and checking the accounts closes the open door, blocking the sender stops new victims, and a company-wide warning covers anyone who has the email in their inbox. Warning letters do not secure anything, and waiting for a monthly newsletter gives attackers weeks.",
+    "hints": [
+      "What can an attacker do with the 12 passwords right now?",
+      "Stop the damage first, then prevent more victims.",
+      "Reset, block, warn: all three, today."
+    ],
+    "estimatedMinutes": 3
+  },
+  {
+    "seedKey": "critical-227",
+    "type": "critical",
+    "subCategory": "Product and business sense",
+    "difficulty": "medium",
+    "years": [
+      "build",
+      "specialize",
+      "placement"
+    ],
+    "title": "The cheaper small cup",
+    "statement": "A juice shop near a college sold only one size: a Rs 50 regular cup, about 200 cups a day. It then added a Rs 30 small cup. A month later, it sells about 100 regular and 140 small cups a day. The owner is puzzled: 'We sell more cups than ever, but we earn less.' Which statement is best supported by the numbers?",
+    "answerFormat": "choice",
+    "choices": [
+      "Revenue went up because more cups are sold.",
+      "The small cup attracted no new customers at all.",
+      "The shop should immediately stop selling regular cups.",
+      "Many customers who used to buy the Rs 50 cup switched to the Rs 30 cup, so daily revenue fell from Rs 10,000 to Rs 9,200 even though cups sold rose by 20%."
+    ],
+    "answer": "Many customers who used to buy the Rs 50 cup switched to the Rs 30 cup, so daily revenue fell from Rs 10,000 to Rs 9,200 even though cups sold rose by 20%.",
+    "acceptedAnswers": [],
+    "keySteps": [
+      "Before: 200 x 50 = Rs 10,000 a day.",
+      "After: 100 x 50 + 140 x 30 = 5,000 + 4,200 = Rs 9,200 a day; cups rose from 200 to 240, a 20% rise.",
+      "Regular sales fell by 100 cups, so many old customers moved to the cheaper size (cannibalisation), and the extra cups did not make up for the lost Rs 20 per switched cup.",
+      "Rejects 'no new customers': 240 cups versus 200 suggests some extra demand, and the data cannot rule it out."
+    ],
+    "explanation": "Revenue fell from Rs 10,000 to Rs 9,200 a day while cups rose 20%. Regular sales halved, which means many existing buyers simply traded down to the cheaper cup; each such switch loses Rs 20. The 40 extra cups at Rs 30 bring in only Rs 1,200, not enough to cover the loss. 'No new customers' goes too far, and dropping the regular cup would make things worse.",
+    "hints": [
+      "Work out daily revenue before and after.",
+      "Where did the small-cup buyers come from?",
+      "Each customer who trades down loses the shop Rs 20."
+    ],
+    "estimatedMinutes": 4
+  },
+  {
+    "seedKey": "critical-228",
+    "type": "critical",
+    "subCategory": "Evaluating arguments",
+    "difficulty": "medium",
+    "years": [
+      "build",
+      "specialize",
+      "placement"
+    ],
+    "title": "Same pattern of reasoning",
+    "statement": "Argument: \"Every intern must complete the security training. Arun has not completed the security training. So Arun is not an intern.\"\n\nWhich of the following arguments follows the SAME pattern of reasoning?",
+    "answerFormat": "choice",
+    "choices": [
+      "Every member of the cricket team attends morning practice. Sohail attends morning practice. So Sohail is a member of the cricket team.",
+      "Every member of the cricket team attends morning practice. Sohail is not a member of the cricket team. So Sohail does not attend morning practice.",
+      "Every member of the cricket team attends morning practice. Sohail does not attend morning practice. So Sohail is not a member of the cricket team.",
+      "Some members of the cricket team attend morning practice. Sohail is a member of the cricket team. So Sohail attends morning practice."
+    ],
+    "answer": "Every member of the cricket team attends morning practice. Sohail does not attend morning practice. So Sohail is not a member of the cricket team.",
+    "acceptedAnswers": [],
+    "keySteps": [
+      "Writes the original pattern: All A are B; X is not B; so X is not A.",
+      "Matches the option with the same shape: all team members attend; Sohail does not attend; so he is not a member.",
+      "Rejects the first option (All A are B; X is B; so X is A): a reversed and invalid pattern, the tempting one because it uses the same words.",
+      "Rejects the second (X is not A; so X is not B) and the fourth ('some', not 'all') as different patterns."
+    ],
+    "explanation": "The original says all interns have trained, Arun has not trained, so he cannot be an intern: All A are B, X is not B, therefore X is not A. The third option has exactly that shape. The first option reverses it (attending practice does not make you a member), the second argues from not being a member, and the fourth uses 'some', which cannot guarantee anything about Sohail.",
+    "hints": [
+      "Replace the specifics with letters: All A are B ...",
+      "Which option also concludes 'not A' from 'not B'?",
+      "Watch for options that swap the order of the two facts."
+    ],
+    "estimatedMinutes": 3
+  },
+  {
+    "seedKey": "critical-229",
+    "type": "critical",
+    "subCategory": "Evaluating arguments",
+    "difficulty": "medium",
+    "years": [
+      "foundation",
+      "build",
+      "specialize",
+      "placement"
+    ],
+    "title": "Role of the study sentence",
+    "statement": "Read the passage:\n(1) Many students believe that coding late at night makes them more productive. (2) However, a study of 300 engineering students found that code written after midnight had 40% more bugs per 100 lines than code written earlier in the day. (3) Therefore, students who want fewer bugs should finish important coding before midnight. (4) Of course, some students may simply have no other free time.\n\nWhat role does sentence (2) play in the passage?",
+    "answerFormat": "choice",
+    "choices": [
+      "It is the main conclusion of the passage.",
+      "It is evidence offered to support the main conclusion.",
+      "It is the view that the author argues against.",
+      "It is a limitation the author admits about the recommendation."
+    ],
+    "answer": "It is evidence offered to support the main conclusion.",
+    "acceptedAnswers": [],
+    "keySteps": [
+      "Identifies sentence (3), introduced by 'Therefore', as the main conclusion.",
+      "Sees that sentence (2) gives study data that the conclusion is drawn from, so it is supporting evidence.",
+      "Rejects 'the view the author argues against': that is sentence (1), the popular belief introduced before 'However'.",
+      "Rejects 'a limitation': that is sentence (4), introduced by 'Of course'."
+    ],
+    "explanation": "The author starts with a common belief (1), challenges it with study data (2), draws the recommendation (3) and then admits a practical limitation (4). Sentence (2) is the data the recommendation rests on, so it is evidence supporting the main conclusion. The opposing view and the limitation belong to sentences (1) and (4).",
+    "hints": [
+      "Find the main conclusion first.",
+      "Words like 'However', 'Therefore' and 'Of course' signal each sentence's job.",
+      "Which sentence gives facts that the 'Therefore' sentence relies on?"
+    ],
+    "estimatedMinutes": 3
+  },
+  {
+    "seedKey": "critical-230",
+    "type": "critical",
+    "subCategory": "Data interpretation",
+    "difficulty": "medium",
+    "years": [
+      "build",
+      "specialize",
+      "placement"
+    ],
+    "title": "Did the service meet 99.9% uptime?",
+    "statement": "A cloud service promises customers 99.9% uptime every month. In a 30-day month it had three outages lasting 12 minutes, 20 minutes and 15 minutes. Which statement is correct?",
+    "answerFormat": "choice",
+    "choices": [
+      "Yes, it met the promise: 47 minutes is tiny compared with a whole month.",
+      "No: 99.9% allows only about 43 minutes of downtime in 30 days, and the actual downtime was 47 minutes.",
+      "Yes: 99.9% allows about 432 minutes of downtime, far more than 47 minutes.",
+      "No: 99.9% uptime means zero outages are allowed."
+    ],
+    "answer": "No: 99.9% allows only about 43 minutes of downtime in 30 days, and the actual downtime was 47 minutes.",
+    "acceptedAnswers": [],
+    "keySteps": [
+      "Minutes in 30 days: 30 x 24 x 60 = 43,200.",
+      "Allowed downtime = 0.1% of 43,200 = 43.2 minutes.",
+      "Actual downtime = 12 + 20 + 15 = 47 minutes, which is more than 43.2, so the promise was missed by about 4 minutes.",
+      "Rejects the 432-minute option: that uses 1% instead of 0.1% (a factor-of-10 slip)."
+    ],
+    "explanation": "A 30-day month has 43,200 minutes, and 99.9% uptime allows 0.1% of that, which is 43.2 minutes of downtime. The outages total 47 minutes, so the service missed its promise. Check: actual uptime = (43,200 - 47) / 43,200 = about 99.89%, just below 99.9%.",
+    "hints": [
+      "How many minutes are in 30 days?",
+      "99.9% up means 0.1% down.",
+      "0.1% of 43,200 is 43.2."
+    ],
+    "estimatedMinutes": 4
+  },
+  {
+    "seedKey": "critical-231",
+    "type": "critical",
+    "subCategory": "Workplace and ethics scenarios",
+    "difficulty": "hard",
+    "years": [
+      "specialize",
+      "placement"
+    ],
+    "title": "Client data on a personal laptop",
+    "statement": "You work at an IT services company in Chennai on a bank client's project. A bug appears only with real production data. Your colleague suggests: 'Download the customer table (names, phone numbers, account balances) to your personal laptop and debug over the weekend; we will delete it on Monday.' The client contract says customer data may be processed only on approved company systems. What is the best course of action?",
+    "answerFormat": "choice",
+    "choices": [
+      "Download it as suggested but encrypt the file on your personal laptop, then delete it on Monday.",
+      "Download only the rows that trigger the bug, since a few hundred customers is a small risk.",
+      "Stop working on the bug, since the contract makes it impossible to fix.",
+      "Refuse, and instead reproduce the bug on approved systems using masked or synthetic data, asking your lead to request client approval if real data access is truly needed."
+    ],
+    "answer": "Refuse, and instead reproduce the bug on approved systems using masked or synthetic data, asking your lead to request client approval if real data access is truly needed.",
+    "acceptedAnswers": [],
+    "keySteps": [
+      "Identifies the rule: customer data may be processed only on approved company systems, so any copy on a personal laptop breaks the contract regardless of size or encryption.",
+      "Recognises the data is highly sensitive (names, phones, balances), so a leak would harm real customers.",
+      "Chooses a path that still fixes the bug: masked/synthetic data on approved systems, plus formal approval through the lead if real data is needed.",
+      "Rejects encryption, the tempting option: it reduces risk but still moves data to an unapproved device, which is exactly what the contract forbids.",
+      "Rejects 'only a few rows' and giving up: the first still breaks the rule; the second abandons the work when a compliant option exists."
+    ],
+    "explanation": "The contract draws a clear line: customer data stays on approved company systems. Encrypting it or copying only some rows still puts real customers' data on a personal device, so both break the rule. Giving up is not needed either: most bugs can be reproduced with masked or synthetic data that copies the problem pattern, and if real data is truly required, the lead can request access through the client. That fixes the bug without risking customers or the contract.",
+    "hints": [
+      "What does the contract say about where data may be processed?",
+      "Does encryption change where the data is?",
+      "Look for the option that fixes the bug and keeps the data where it is allowed."
+    ],
+    "estimatedMinutes": 4
+  },
+  {
+    "seedKey": "critical-232",
+    "type": "critical",
+    "subCategory": "Workplace and ethics scenarios",
+    "difficulty": "hard",
+    "years": [
+      "specialize",
+      "placement"
+    ],
+    "title": "A smartwatch from a bidding vendor",
+    "statement": "You lead the evaluation of three vendors bidding for a Rs 40 lakh contract at your company in Gurugram. During the evaluation, Vendor B couriers you a Rs 25,000 smartwatch with a note: 'A small token of our friendship.' Company policy says gifts worth more than Rs 1,000 must be declared to the compliance team and returned. What is the best action?",
+    "answerFormat": "choice",
+    "choices": [
+      "Declare the gift to the compliance team, return it as the policy requires, and let compliance decide whether Vendor B's conduct affects its bid or your role in the evaluation.",
+      "Keep the watch but make sure you score Vendor B fairly, since your judgement is not affected.",
+      "Return the watch quietly to Vendor B without telling anyone, so there is no fuss.",
+      "Disqualify Vendor B yourself immediately and tell the other vendors why."
+    ],
+    "answer": "Declare the gift to the compliance team, return it as the policy requires, and let compliance decide whether Vendor B's conduct affects its bid or your role in the evaluation.",
+    "acceptedAnswers": [],
+    "keySteps": [
+      "Applies the policy: the gift is far above Rs 1,000, so it must be declared AND returned.",
+      "Notes the timing: a costly gift from a bidder during evaluation looks like an attempt to influence the decision, which the company needs to know about.",
+      "Chooses declaring, returning and leaving the consequences to compliance, which follows the policy and protects the fairness of the process.",
+      "Rejects returning it quietly, the tempting option: it skips the required declaration and hides a possible attempt to influence a contract.",
+      "Rejects keeping it (breaks policy) and disqualifying the vendor on your own (not your decision; it should go through compliance)."
+    ],
+    "explanation": "The policy requires two things for a gift this size: declare it and return it. Returning it quietly feels clean but skips the declaration, so the company never learns that a bidder tried to sway the evaluator. Keeping it breaks the policy however fairly you score. Disqualifying the vendor yourself and announcing it goes beyond your authority; compliance should decide that. Declaring and returning keeps you and the process clean.",
+    "hints": [
+      "What two things does the policy require?",
+      "Why does the timing of the gift matter?",
+      "Who should decide what happens to Vendor B's bid?"
+    ],
+    "estimatedMinutes": 4
+  },
+  {
+    "seedKey": "critical-233",
+    "type": "critical",
+    "subCategory": "Statement and conclusion",
+    "difficulty": "hard",
+    "years": [
+      "specialize",
+      "placement"
+    ],
+    "title": "Java and cloud head-count",
+    "statement": "Statement: A company has 500 employees. 320 of them work on Java projects and 260 work on cloud projects. (An employee may work on both kinds, one kind, or neither.)\n\nConclusions:\nI. At least 80 employees work on both Java and cloud projects.\nII. At most 180 employees work on neither kind of project.\nIII. At least 100 employees work only on cloud projects.\n\nWhich conclusions must be true?",
+    "answerFormat": "choice",
+    "choices": [
+      "Only I",
+      "Only I and II",
+      "Only II and III",
+      "All of I, II and III"
+    ],
+    "answer": "Only I and II",
+    "acceptedAnswers": [],
+    "keySteps": [
+      "Conclusion I: Java + cloud = 580 > 500, so at least 580 - 500 = 80 must be counted twice (work on both); I must be true.",
+      "Conclusion II: at least 320 work on something (all the Java people), so at most 500 - 320 = 180 work on neither; II must be true.",
+      "Conclusion III: 'only cloud' = 260 - (both). Both can be as large as 260 (every cloud person also on Java), making 'only cloud' zero; so III need not be true.",
+      "Answers 'Only I and II'."
+    ],
+    "explanation": "Adding the groups gives 580, which is 80 more than the 500 employees, so at least 80 people are in both. At least 320 people (the Java group) are on some project, so no more than 180 can be on neither. But if all 260 cloud people are also on Java, nobody works only on cloud, so conclusion III can fail. Check: 260 both, 60 Java only, 180 neither is a valid case with zero cloud-only, and it still satisfies I and II.",
+    "hints": [
+      "Add 320 and 260; what does exceeding 500 tell you?",
+      "The smallest possible union is the bigger group.",
+      "Can every cloud employee also be on Java?"
+    ],
+    "estimatedMinutes": 6
+  },
+  {
+    "seedKey": "critical-234",
+    "type": "critical",
+    "subCategory": "Cause and effect",
+    "difficulty": "hard",
+    "years": [
+      "specialize",
+      "placement"
+    ],
+    "title": "Stroke unit, more deaths",
+    "statement": "In 2025 a district hospital opened a specialist stroke unit with trained neurologists and a 24-hour CT scanner. Over the next year, the percentage of its stroke patients who died rose from 12% to 16%. Which of the following, if true, best explains the rise while being consistent with the new unit giving BETTER care?",
+    "answerFormat": "choice",
+    "choices": [
+      "The total number of stroke cases in India rose during 2025.",
+      "The neurologists in the unit were newly hired and less experienced than the old doctors.",
+      "The hospital also opened a new cardiac ward in 2025.",
+      "After the unit opened, nearby clinics and smaller hospitals began sending their most severe stroke cases to it instead of treating them locally."
+    ],
+    "answer": "After the unit opened, nearby clinics and smaller hospitals began sending their most severe stroke cases to it instead of treating them locally.",
+    "acceptedAnswers": [],
+    "keySteps": [
+      "Notes the measure is a percentage of the hospital's own stroke patients, so a change in WHICH patients arrive can change it.",
+      "Sees that referrals of the most severe cases make the patient mix sicker, raising the death rate even if each patient gets better treatment.",
+      "Rejects 'newly hired, less experienced neurologists', the tempting option: it explains the rise only by saying care got worse, which the question rules out.",
+      "Rejects national case totals (a count, not this hospital's rate) and the cardiac ward (unrelated to stroke deaths)."
+    ],
+    "explanation": "A death rate depends on how sick the patients are as well as on how good the care is. If the new unit becomes the place where everyone sends their worst strokes, its patients are much sicker than before, so more of them die even with better treatment. The 'less experienced doctors' option would explain the rise but contradicts the condition of better care, and the national total or a cardiac ward does not change this hospital's stroke death percentage.",
+    "hints": [
+      "A rate depends on who is counted, not only on the treatment.",
+      "Who might start coming to a hospital with a new specialist unit?",
+      "Find an option where care improves but the patients get sicker."
+    ],
+    "estimatedMinutes": 4
+  },
+  {
+    "seedKey": "critical-235",
+    "type": "critical",
+    "subCategory": "Decision making",
+    "difficulty": "hard",
+    "years": [
+      "specialize",
+      "placement"
+    ],
+    "title": "Graduate trainee: select, reject or refer",
+    "statement": "A PSU recruits Graduate Engineer Trainees. A candidate is SELECTED only if all of these are true:\n(a) B.Tech with at least 60% marks\n(b) Age between 21 and 26 years (both included) on 1 July 2026\n(c) At least 50 out of 100 in the written test\n(d) No gap of more than one year in education\nExceptions:\n- If (a) is not met but the candidate has an M.Tech with at least 70%, refer the case to the HR Head.\n- If (d) is not met but the gap was spent on a documented full-time internship, refer the case to the Department Head.\nIn all other cases where a condition is not met, REJECT.\n\nCandidate: Kavya has a B.Tech with 58% and an M.Tech with 74%. She was born on 12 March 2001. She scored 61 in the written test and has no gap in her education.\nWhat is the decision?",
+    "answerFormat": "choice",
+    "choices": [
+      "Select",
+      "Reject",
+      "Refer the case to the HR Head",
+      "Refer the case to the Department Head"
+    ],
+    "answer": "Refer the case to the HR Head",
+    "acceptedAnswers": [],
+    "keySteps": [
+      "(a): 58% is below 60%, so (a) fails; but she has an M.Tech with 74% (at least 70%), so the first exception applies.",
+      "(b): born 12 March 2001, she is 25 on 1 July 2026, within 21 to 26; met.",
+      "(c): 61 is at least 50; met. (d): no gap; met.",
+      "Only (a) fails and it is covered by the M.Tech exception, so the case goes to the HR Head.",
+      "Rejects 'Reject', the tempting option: it ignores the exception that applies to a failed (a)."
+    ],
+    "explanation": "Checking each rule: her B.Tech score of 58% misses the 60% cut-off, but her M.Tech score of 74% triggers the exception that sends such cases to the HR Head. She is 25 on 1 July 2026 (birthday in March 2001), scored 61, and has no education gap, so every other condition is met. She cannot be selected outright, and she is not rejected because an exception covers her only failure, so the case is referred to the HR Head.",
+    "hints": [
+      "Check every condition, one by one.",
+      "When one condition fails, see whether an exception covers it.",
+      "Her only failure is (a); look at the M.Tech exception."
+    ],
+    "estimatedMinutes": 5
+  },
+  {
+    "seedKey": "critical-236",
+    "type": "critical",
+    "subCategory": "Course of action",
+    "difficulty": "hard",
+    "years": [
+      "specialize",
+      "placement"
+    ],
+    "title": "Customers charged twice",
+    "statement": "A food-ordering app released a new checkout version at 6 pm yesterday. Since then, logs show that 0.8% of UPI payments (about 1,900 orders) were charged twice. The old version never had this problem. Support tickets are rising.\n\nCourses of action:\nI. Roll back to the previous checkout version immediately.\nII. Keep the new version running for another week to collect more data before deciding.\nIII. Identify every double-charged order, refund the extra amount, and tell those customers what happened.\nIV. Turn off UPI payments permanently and accept only cards.\n\nWhich course(s) of action follow?",
+    "answerFormat": "choice",
+    "choices": [
+      "Only I",
+      "Only I and III",
+      "Only II and III",
+      "Only I, III and IV"
+    ],
+    "answer": "Only I and III",
+    "acceptedAnswers": [],
+    "keySteps": [
+      "Notes the problem is confirmed by logs and linked to the new release (the old version never did this), so the harm is ongoing with every hour it stays live.",
+      "Course I stops new double charges at once; it follows.",
+      "Course III repairs harm already done to about 1,900 customers and restores trust; it follows.",
+      "Course II lets real customers keep losing money while 'collecting data' that the logs already provide; it does not follow.",
+      "Course IV is an overreaction: the old version handled UPI fine, so the fault is in the release, not UPI; dropping the most popular payment method would hurt the business."
+    ],
+    "explanation": "The logs already show the cause: the release from 6 pm. Rolling back (I) stops the damage immediately, and refunding plus informing the affected customers (III) fixes the harm already caused. Waiting a week (II) means thousands more double charges for no new information. Abandoning UPI (IV) punishes the wrong thing, since UPI worked under the old version. So only I and III follow.",
+    "hints": [
+      "Is the cause already known?",
+      "What stops new harm, and what repairs harm already done?",
+      "Is UPI itself the problem, or the new release?"
+    ],
+    "estimatedMinutes": 4
+  },
+  {
+    "seedKey": "critical-237",
+    "type": "critical",
+    "subCategory": "Product and business sense",
+    "difficulty": "hard",
+    "years": [
+      "specialize",
+      "placement"
+    ],
+    "title": "Free delivery: more orders, less profit?",
+    "statement": "A cloud kitchen in Bengaluru earns a margin of Rs 90 on an average order (after food and packaging costs). Each delivery costs it Rs 40. Earlier, customers paid a Rs 30 delivery fee and the kitchen got about 1,000 orders a day. It then made delivery free, and orders rose to 1,300 a day. All other costs are unchanged. Which statement is correct?",
+    "answerFormat": "choice",
+    "choices": [
+      "Daily profit fell by Rs 15,000; orders would need to reach 1,600 a day just to match the old profit.",
+      "Daily profit rose, because orders went up by 30%.",
+      "Daily profit is unchanged, because the extra orders exactly cover the lost fee.",
+      "Daily profit fell by Rs 30,000, because the kitchen lost the Rs 30 fee on 1,000 orders."
+    ],
+    "answer": "Daily profit fell by Rs 15,000; orders would need to reach 1,600 a day just to match the old profit.",
+    "acceptedAnswers": [],
+    "keySteps": [
+      "Before: profit per order = 90 + 30 (fee) - 40 (delivery) = Rs 80; daily = 1,000 x 80 = Rs 80,000.",
+      "After: profit per order = 90 - 40 = Rs 50; daily = 1,300 x 50 = Rs 65,000.",
+      "Change = 65,000 - 80,000 = a fall of Rs 15,000 a day.",
+      "Break-even orders = 80,000 / 50 = 1,600 a day, a 60% rise over the original 1,000.",
+      "Rejects 'profit rose', the tempting option: orders rose 30% but profit per order fell 37.5% (80 to 50)."
+    ],
+    "explanation": "Earlier each order earned 90 + 30 - 40 = Rs 80, so 1,000 orders made Rs 80,000 a day. With free delivery each order earns only 90 - 40 = Rs 50, so 1,300 orders make Rs 65,000, a fall of Rs 15,000. To get back to Rs 80,000 at Rs 50 each, the kitchen needs 1,600 orders a day. The Rs 30,000 option forgets the profit from the 300 extra orders (300 x 50 = 15,000).",
+    "hints": [
+      "Work out profit per order before and after.",
+      "Who paid the Rs 30 earlier, and who pays it now?",
+      "Before: Rs 80 per order; after: Rs 50 per order."
+    ],
+    "estimatedMinutes": 5
+  },
+  {
+    "seedKey": "critical-238",
+    "type": "critical",
+    "subCategory": "Evaluating arguments",
+    "difficulty": "hard",
+    "years": [
+      "specialize",
+      "placement"
+    ],
+    "title": "Where exactly do they disagree?",
+    "statement": "Ananya: \"Our startup should hire only experienced engineers. Freshers take about six months to become productive, and we have only one year of money left.\"\nVikram: \"Freshers do take time to become productive. But experienced engineers cost three times as much, so with our budget we could hire only two of them, and two people cannot build the product in a year.\"\n\nThe two speakers disagree about which of the following?",
+    "answerFormat": "choice",
+    "choices": [
+      "Whether freshers take months to become productive.",
+      "Whether the startup has limited money.",
+      "Whether hiring only experienced engineers is the better way to build the product with the money and time available.",
+      "Whether the startup should build a product at all."
+    ],
+    "answer": "Whether hiring only experienced engineers is the better way to build the product with the money and time available.",
+    "acceptedAnswers": [],
+    "keySteps": [
+      "Lists what each accepts: Vikram openly agrees that freshers take time; both treat money and time as limited; both want the product built.",
+      "Finds the real clash: Ananya concludes 'hire only experienced engineers', while Vikram argues that plan cannot deliver within the budget.",
+      "Chooses the hiring strategy as the point of disagreement.",
+      "Rejects 'whether freshers take months', the tempting option: Vikram explicitly concedes it ('Freshers do take time')."
+    ],
+    "explanation": "To find a point of disagreement, look for a claim one speaker asserts and the other rejects. Vikram agrees freshers are slow to start, and neither questions that money is short or that the product must be built. What Vikram rejects is Ananya's conclusion: with experienced engineers costing three times as much, hiring only them leaves too few people to finish in a year. So they disagree about whether that hiring plan is the better choice under their constraints.",
+    "hints": [
+      "Which of Ananya's claims does Vikram actually agree with?",
+      "What is Ananya's conclusion, and does Vikram accept it?",
+      "The disagreement is about the plan, not the facts both accept."
+    ],
+    "estimatedMinutes": 4
+  },
+  {
+    "seedKey": "critical-239",
+    "type": "critical",
+    "subCategory": "Data interpretation",
+    "difficulty": "hard",
+    "years": [
+      "specialize",
+      "placement"
+    ],
+    "title": "Placement rate up, no branch better",
+    "statement": "A college's placement results for two years (500 final-year students each year):\nYear 1: CSE 240 students, 75% placed; ECE 160 students, 60% placed; Mechanical 100 students, 40% placed\nYear 2: CSE 300 students, 75% placed; ECE 160 students, 60% placed; Mechanical 40 students, 40% placed\nThe principal's brochure says: 'Our placement rate rose this year because every department improved its training.' Which statement is best supported by the data?",
+    "answerFormat": "choice",
+    "choices": [
+      "The overall placement rate stayed the same in both years.",
+      "The overall rate rose from 63.2% to 67.4% because every department improved.",
+      "The overall rate fell, because Mechanical placed fewer students.",
+      "The overall rate rose from 63.2% to 67.4% only because more students were in CSE and fewer in Mechanical; no department's rate improved."
+    ],
+    "answer": "The overall rate rose from 63.2% to 67.4% only because more students were in CSE and fewer in Mechanical; no department's rate improved.",
+    "acceptedAnswers": [],
+    "keySteps": [
+      "Year 1 placed: 240 x 0.75 + 160 x 0.60 + 100 x 0.40 = 180 + 96 + 40 = 316, so 316 / 500 = 63.2%.",
+      "Year 2 placed: 300 x 0.75 + 160 x 0.60 + 40 x 0.40 = 225 + 96 + 16 = 337, so 337 / 500 = 67.4%.",
+      "Notes each department's rate is identical in both years (75%, 60%, 40%), so no department improved.",
+      "Explains the rise by the change in mix: more students in the high-placement branch (CSE) and fewer in the low one (Mechanical).",
+      "Rejects the brochure's claim that every department improved, the tempting option because the overall number did rise."
+    ],
+    "explanation": "Year 1 placed 316 of 500 (63.2%) and Year 2 placed 337 of 500 (67.4%), so the overall rate did rise. But CSE stayed at 75%, ECE at 60% and Mechanical at 40%: nobody improved. The rise comes purely from shifting 60 students out of Mechanical (40%) and into CSE (75%). Check: 60 x (0.75 - 0.40) = 21 extra placements, and 316 + 21 = 337.",
+    "hints": [
+      "Compute the total placed each year.",
+      "Compare each department's rate across the two years.",
+      "What changed between the years: the rates or the number of students in each branch?"
+    ],
+    "estimatedMinutes": 6
+  },
+  {
+    "seedKey": "critical-240",
+    "type": "critical",
+    "subCategory": "Decision making",
+    "difficulty": "hard",
+    "years": [
+      "specialize",
+      "placement"
+    ],
+    "title": "Weighted vendor scores with a must-have",
+    "statement": "A fintech company is choosing a cloud-security vendor. Each vendor is scored out of 10 on three criteria, weighted Cost 40%, Quality 35%, Support 25%. Any vendor without ISO 27001 certification cannot be chosen.\nVendor P: Cost 9, Quality 7, Support 8; not ISO 27001 certified\nVendor Q: Cost 7, Quality 9, Support 8; ISO 27001 certified\nVendor R: Cost 8, Quality 8, Support 7; ISO 27001 certified\nVendor S: Cost 10, Quality 5, Support 6; ISO 27001 certified\nWhich vendor should be chosen?",
+    "answerFormat": "choice",
+    "choices": [
+      "Vendor P",
+      "Vendor Q",
+      "Vendor R",
+      "Vendor S"
+    ],
+    "answer": "Vendor Q",
+    "acceptedAnswers": [],
+    "keySteps": [
+      "Weighted scores: P = 3.6 + 2.45 + 2.0 = 8.05; Q = 2.8 + 3.15 + 2.0 = 7.95; R = 3.2 + 2.8 + 1.75 = 7.75; S = 4.0 + 1.75 + 1.5 = 7.25.",
+      "Applies the must-have: P is not ISO 27001 certified, so it is out despite the top score.",
+      "Among the eligible vendors, Q has the highest weighted score (7.95 > 7.75 > 7.25).",
+      "Rejects P, the tempting option: a must-have rule overrides any score.",
+      "Rejects S: the best cost score does not make up for weak quality and support once weights are applied."
+    ],
+    "explanation": "Weighting the scores gives P 8.05, Q 7.95, R 7.75 and S 7.25. P has the highest score but lacks the required ISO 27001 certification, and a must-have cannot be traded off for points, so P is out. Of the certified vendors, Q scores highest, so Q should be chosen. Check Q: 0.4 x 7 + 0.35 x 9 + 0.25 x 8 = 2.8 + 3.15 + 2.0 = 7.95.",
+    "hints": [
+      "Multiply each score by its weight and add.",
+      "Apply the must-have condition before ranking.",
+      "P scores highest, but is it allowed?"
+    ],
+    "estimatedMinutes": 5
+  }
+]

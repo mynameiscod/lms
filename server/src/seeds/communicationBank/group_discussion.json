@@ -1,0 +1,152 @@
+[
+  {
+    "seedKey": "gd-001",
+    "challengeType": "group_discussion",
+    "title": "GD: Social media does more harm than good to students",
+    "description": "Give your opening statement in a group discussion on \"Social media does more harm than good to students.\"",
+    "instructions": "State your position in the first 15 seconds. Give two or three arguments, each with a simple example from student life. Acknowledge one point from the other side, then conclude by restating your view. Avoid shouting tones or personal attacks. Aim for about 2 minutes.",
+    "suggestedPoints": ["Clear position up front", "Two or three arguments", "An example for each", "Acknowledge the other side", "Short conclusion"],
+    "minSeconds": 90, "targetSeconds": 120, "maxSeconds": 150,
+    "evaluationCriteria": "A strong answer takes a clear stand, supports it with relatable examples and treats the other side fairly."
+  },
+  {
+    "seedKey": "gd-002",
+    "challengeType": "group_discussion",
+    "title": "GD: Work from home vs work from office",
+    "description": "Give your opening statement in a GD on \"Work from home is better than working from the office.\"",
+    "instructions": "Take a clear side or argue for a hybrid model with reasons. Support it with points about productivity, learning for freshers, cost and work-life balance. Mention one strong point of the opposite side. Conclude in one or two sentences. Aim for about 2 minutes.",
+    "suggestedPoints": ["Your position", "Productivity", "Learning and mentoring for freshers", "Cost and commute", "Counter-point and conclusion"],
+    "minSeconds": 90, "targetSeconds": 120, "maxSeconds": 150,
+    "evaluationCriteria": "A strong answer gives a balanced, reasoned position that considers freshers' needs."
+  },
+  {
+    "seedKey": "gd-003",
+    "challengeType": "group_discussion",
+    "title": "GD: Online education can replace classrooms",
+    "description": "Give your opening statement in a GD on \"Online education can replace classroom learning.\"",
+    "instructions": "State your stand, then argue using points like access in small towns, cost, discipline, practical labs and peer learning. Use one example from your own experience during or after the pandemic. Acknowledge the other view and conclude. Aim for about 2 minutes.",
+    "suggestedPoints": ["Your stand", "Access and cost", "Discipline and engagement", "Practical and lab learning", "Personal example and conclusion"],
+    "minSeconds": 90, "targetSeconds": 120, "maxSeconds": 150,
+    "evaluationCriteria": "A strong answer uses personal experience and fair arguments to support a clear position."
+  },
+  {
+    "seedKey": "gd-004",
+    "challengeType": "group_discussion",
+    "title": "GD: Startups or MNCs, which is better for freshers?",
+    "description": "Give your opening statement in a GD on \"A startup is a better first job than an MNC.\"",
+    "instructions": "Pick a side. Compare on learning speed, structured training, job security, responsibility and pay. Use an example of each kind of company. Acknowledge that the answer depends on the person, then give your conclusion. Aim for about 2 minutes.",
+    "suggestedPoints": ["Your side", "Learning and responsibility", "Training and structure", "Security and pay", "Fair conclusion"],
+    "minSeconds": 90, "targetSeconds": 120, "maxSeconds": 150,
+    "evaluationCriteria": "A strong answer compares both options on clear criteria and reaches a reasoned conclusion."
+  },
+  {
+    "seedKey": "gd-005",
+    "challengeType": "group_discussion",
+    "title": "GD: India is ready for a cashless economy",
+    "description": "Give your opening statement in a GD on \"India is ready to become a cashless economy.\"",
+    "instructions": "Take a position. Use facts you know about UPI growth and digital payments, and also issues such as internet access in villages, digital literacy and online fraud. Acknowledge the other side and conclude with what is needed. Aim for about 2 minutes.",
+    "suggestedPoints": ["Your position", "Growth of UPI and digital payments", "Rural access and literacy", "Fraud and security", "What is needed next"],
+    "minSeconds": 90, "targetSeconds": 120, "maxSeconds": 150,
+    "evaluationCriteria": "A strong answer uses relevant Indian examples and balances progress with real challenges."
+  },
+  {
+    "seedKey": "gd-006",
+    "challengeType": "group_discussion",
+    "title": "GD: Electric vehicles are the future of Indian roads",
+    "description": "Give your opening statement in a GD on \"Electric vehicles are the future of transport in India.\"",
+    "instructions": "State your view. Cover pollution, fuel imports, running cost, charging infrastructure, battery cost and electricity sources. Give one example such as electric autos or two-wheelers in your city. Acknowledge the challenges and conclude. Aim for about 2 minutes.",
+    "suggestedPoints": ["Your view", "Environment and fuel imports", "Cost of owning an EV", "Charging and battery challenges", "Conclusion"],
+    "minSeconds": 90, "targetSeconds": 120, "maxSeconds": 150,
+    "evaluationCriteria": "A strong answer combines benefits and practical barriers into a realistic, well-argued position."
+  },
+  {
+    "seedKey": "gd-007",
+    "challengeType": "group_discussion",
+    "title": "GD: Degrees matter less than skills today",
+    "description": "Give your opening statement in a GD on \"In today's job market, skills matter more than degrees.\"",
+    "instructions": "Take a clear stand. Use examples such as skill-based hiring, coding tests in placements, and roles that still need formal degrees. Acknowledge the value of the other side. Conclude with what a student should focus on. Aim for about 2 minutes.",
+    "suggestedPoints": ["Your stand", "Skill-based hiring examples", "Where degrees still matter", "Counter-point", "Advice for students"],
+    "minSeconds": 90, "targetSeconds": 120, "maxSeconds": 150,
+    "evaluationCriteria": "A strong answer supports its stand with real hiring examples and ends with a practical takeaway."
+  },
+  {
+    "seedKey": "gd-008",
+    "challengeType": "group_discussion",
+    "title": "GD: Should coding be compulsory in schools?",
+    "description": "Give your opening statement in a GD on \"Coding should be a compulsory subject from middle school.\"",
+    "instructions": "State your position. Discuss logical thinking, future jobs, teacher availability, pressure on students and the digital divide between city and village schools. Give one example. Acknowledge the other view and conclude. Aim for about 2 minutes.",
+    "suggestedPoints": ["Your position", "Benefits for thinking and careers", "Teacher and infrastructure gaps", "Student pressure", "Conclusion"],
+    "minSeconds": 90, "targetSeconds": 120, "maxSeconds": 150,
+    "evaluationCriteria": "A strong answer weighs benefits against practical limits in Indian schools and concludes clearly."
+  },
+  {
+    "seedKey": "gd-009",
+    "challengeType": "group_discussion",
+    "title": "GD: Gig work is a good career option",
+    "description": "Give your opening statement in a GD on \"Gig and freelance work is a good long-term career option for young Indians.\"",
+    "instructions": "Take a side. Use examples like delivery partners, freelance developers and designers. Discuss flexibility, income, lack of benefits, job security and skill growth. Acknowledge the other side and conclude. Aim for about 2 minutes.",
+    "suggestedPoints": ["Your side", "Flexibility and income", "Benefits and security", "Skill growth", "Conclusion"],
+    "minSeconds": 90, "targetSeconds": 120, "maxSeconds": 150,
+    "evaluationCriteria": "A strong answer separates different kinds of gig work and argues with realistic pros and cons."
+  },
+  {
+    "seedKey": "gd-010",
+    "challengeType": "group_discussion",
+    "title": "GD: Mobile phones should be banned in classrooms",
+    "description": "Give your opening statement in a GD on \"Mobile phones should be banned inside college classrooms.\"",
+    "instructions": "State your stand. Discuss distraction, learning apps, emergencies, self-discipline and how teachers can manage phone use. Use an example from your own college. Acknowledge the opposite view and conclude with a practical suggestion. Aim for about 2 minutes.",
+    "suggestedPoints": ["Your stand", "Distraction and attention", "Phones as learning tools", "Self-discipline", "Practical suggestion"],
+    "minSeconds": 90, "targetSeconds": 120, "maxSeconds": 150,
+    "evaluationCriteria": "A strong answer is grounded in real campus experience and offers a practical middle path or clear stand."
+  },
+  {
+    "seedKey": "gd-011",
+    "challengeType": "group_discussion",
+    "title": "GD: Is a four-day work week a good idea?",
+    "description": "Give your opening statement in a GD on \"Indian companies should move to a four-day work week.\"",
+    "instructions": "Take a position. Discuss productivity, burnout, customer service, client deadlines and which industries could manage it. Mention a country or company that has tried it if you know one. Acknowledge the other side and conclude. Aim for about 2 minutes.",
+    "suggestedPoints": ["Your position", "Productivity and wellbeing", "Impact on clients and services", "Which industries could do it", "Conclusion"],
+    "minSeconds": 90, "targetSeconds": 120, "maxSeconds": 150,
+    "evaluationCriteria": "A strong answer considers both employee and business effects in the Indian context."
+  },
+  {
+    "seedKey": "gd-012",
+    "challengeType": "group_discussion",
+    "title": "GD: Brain drain hurts India",
+    "description": "Give your opening statement in a GD on \"Indian talent moving abroad is a loss for the country.\"",
+    "instructions": "State your view. Consider loss of skilled people, money sent home, knowledge brought back, and how Indian startups are now keeping talent. Give one example. Acknowledge the opposite view and conclude with what India can do. Aim for about 2 minutes.",
+    "suggestedPoints": ["Your view", "Loss of skilled people", "Money and knowledge returning", "Growing opportunities in India", "What India can do"],
+    "minSeconds": 90, "targetSeconds": 120, "maxSeconds": 150,
+    "evaluationCriteria": "A strong answer looks at both costs and benefits and closes with a constructive idea."
+  },
+  {
+    "seedKey": "gd-013",
+    "challengeType": "group_discussion",
+    "title": "GD: Data privacy vs free apps",
+    "description": "Give your opening statement in a GD on \"Free apps are not really free; we pay with our data.\"",
+    "instructions": "Take a position. Explain how free apps earn through ads and data, give examples of permissions apps ask for, and discuss whether users understand the deal. Mention India's data protection law if you know it. Acknowledge the other side and conclude. Aim for about 2 minutes.",
+    "suggestedPoints": ["Your position", "How free apps make money", "Examples of data collected", "User awareness and consent", "Conclusion"],
+    "minSeconds": 90, "targetSeconds": 120, "maxSeconds": 150,
+    "evaluationCriteria": "A strong answer explains the data-for-service trade clearly with relatable examples and a fair conclusion."
+  },
+  {
+    "seedKey": "gd-014",
+    "challengeType": "group_discussion",
+    "title": "GD: Campus placements focus too much on packages",
+    "description": "Give your opening statement in a GD on \"Students and colleges focus too much on salary packages in placements.\"",
+    "instructions": "State your stand. Discuss the pressure of comparing packages, the value of learning and role fit, family expectations, and how colleges advertise highest packages. Use an example. Acknowledge the other side and conclude with advice. Aim for about 2 to 2.5 minutes.",
+    "suggestedPoints": ["Your stand", "Package comparison and pressure", "Learning and role fit", "Family and college expectations", "Advice and conclusion"],
+    "minSeconds": 90, "targetSeconds": 130, "maxSeconds": 150,
+    "evaluationCriteria": "A strong answer reflects maturely on career choices and balances money with growth."
+  },
+  {
+    "seedKey": "gd-015",
+    "challengeType": "group_discussion",
+    "title": "GD: Will AI take away software jobs?",
+    "description": "Give your opening statement in a GD on \"AI tools will reduce the number of software jobs for freshers.\"",
+    "instructions": "Take a clear stand. Use examples such as AI coding assistants, testing automation and new roles created by AI. Discuss which tasks are at risk and which skills will stay valuable. Acknowledge the other side and conclude with how freshers should prepare. Aim for about 2 to 2.5 minutes.",
+    "suggestedPoints": ["Your stand", "Tasks AI can already do", "New roles AI creates", "Skills that stay valuable", "How freshers should prepare"],
+    "minSeconds": 100, "targetSeconds": 135, "maxSeconds": 150,
+    "evaluationCriteria": "A strong answer shows informed, balanced thinking about AI and ends with practical preparation advice."
+  }
+]

@@ -155,6 +155,7 @@ export const PERMISSION_GROUPS: Record<string, { label: string; permissions: { k
     label: 'Logical Thinking Lab',
     permissions: [
       { key: 'manage_thinking_lab', label: 'Manage Thinking Lab Question Bank' },
+      { key: 'add_thinking_bank_questions', label: 'Thinking Lab Questions: add and edit questions as drafts (an approver publishes them)' },
       { key: 'use_thinking_lab', label: 'Attempt Thinking Lab Drills' },
     ]
   },
@@ -169,6 +170,7 @@ export const PERMISSION_GROUPS: Record<string, { label: string; permissions: { k
     label: 'AI Communication Lab',
     permissions: [
       { key: 'manage_communication_lab', label: 'Manage Communication Challenges & Monitor Students' },
+      { key: 'add_communication_questions', label: 'Communication Lab: add and edit challenges as drafts (a manager approves them)' },
       { key: 'view_communication_progress', label: 'View Communication Coach Progress (who practised, steadiness, readiness)' },
       { key: 'use_communication_lab', label: 'Practise Communication Challenges' },
     ]
@@ -274,7 +276,7 @@ export const PERMISSION_GROUPS: Record<string, { label: string; permissions: { k
     label: 'Shared Across Every Institute (only a super admin can give these)',
     permissions: [
       { key: 'manage_job_openings', label: 'Company Job Openings: post jobs that every CareerPilot member sees' },
-      { key: 'manage_thinking_bank', label: 'Thinking Lab Questions: write and approve the shared question bank' },
+      { key: 'manage_thinking_bank', label: 'Thinking Lab Questions: approve, publish and delete in the shared question bank' },
       { key: 'manage_demo_accounts', label: 'Demo Accounts: demo plans, and give, reset or end a demo on a member' },
       { key: 'manage_careerpilot_limits', label: 'CareerPilot Limits: mock interview and Thinking Lab limits for every institute' },
       { key: 'manage_skill_catalogue', label: 'Skill Catalogue: add, edit and delete shared skills, and the skills set for each stage' },
@@ -485,11 +487,11 @@ export const ROLE_PERMISSIONS: Record<string, string[]> = {
     // Coding Snippets
     'manage_snippets', 'grade_snippets', 'view_snippets',
     // Thinking Lab
-    'manage_thinking_lab', 'use_thinking_lab',
+    'manage_thinking_lab', 'use_thinking_lab', 'add_thinking_bank_questions',
     // Speaking Practice
     'manage_speaking', 'use_speaking',
     // AI Communication Lab
-    'manage_communication_lab', 'view_communication_progress', 'use_communication_lab',
+    'manage_communication_lab', 'view_communication_progress', 'use_communication_lab', 'add_communication_questions',
     // Resource Library
     'manage_resources', 'view_resources',
     // CareerPilot
@@ -538,11 +540,11 @@ export const ROLE_PERMISSIONS: Record<string, string[]> = {
     // Coding Snippets
     'manage_snippets', 'grade_snippets', 'view_snippets',
     // Thinking Lab
-    'manage_thinking_lab', 'use_thinking_lab',
+    'manage_thinking_lab', 'use_thinking_lab', 'add_thinking_bank_questions',
     // Speaking Practice
     'manage_speaking', 'use_speaking',
     // AI Communication Lab
-    'manage_communication_lab', 'view_communication_progress', 'use_communication_lab',
+    'manage_communication_lab', 'view_communication_progress', 'use_communication_lab', 'add_communication_questions',
     // Resource Library
     'manage_resources', 'view_resources',
     // Certificates

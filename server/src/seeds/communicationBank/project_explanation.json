@@ -1,0 +1,152 @@
+[
+  {
+    "seedKey": "project-001",
+    "challengeType": "project_explanation",
+    "title": "Your project in one simple story",
+    "description": "Explain your main project so that a non-technical HR person understands what it does and why it matters.",
+    "instructions": "Begin with the problem in one sentence, then who uses the project and what they can do with it. Use no technical terms, or explain any you must use. End with the result or what users gain. Aim for about 90 seconds to 2 minutes.",
+    "suggestedPoints": ["The problem", "Who the users are", "What the project lets them do", "The benefit or result", "No unexplained jargon"],
+    "minSeconds": 90, "targetSeconds": 110, "maxSeconds": 150,
+    "evaluationCriteria": "A strong answer makes the project's purpose and value clear to a non-technical listener."
+  },
+  {
+    "seedKey": "project-002",
+    "challengeType": "project_explanation",
+    "title": "The problem your project solves and its users",
+    "description": "Describe in detail the problem behind your project, who faces it, and how your project helps them.",
+    "instructions": "Describe the problem with a real situation or example user. Explain how people handled it before your project and why that was not good enough. Then explain how your project solves it and how you know it helps. Aim for about 2 minutes.",
+    "suggestedPoints": ["A real example of the problem", "Who the users are", "How it was done before", "How your project solves it", "Evidence it helps"],
+    "minSeconds": 90, "targetSeconds": 120, "maxSeconds": 180,
+    "evaluationCriteria": "A strong answer shows a clear understanding of the user and a convincing link between problem and solution."
+  },
+  {
+    "seedKey": "project-003",
+    "challengeType": "project_explanation",
+    "title": "Walk through a demo of your project in words",
+    "description": "Without a screen, take the interviewer through your project as if you were giving a live demo, screen by screen.",
+    "instructions": "Follow one user's journey from opening the app to finishing their main task. Describe each screen or step and what happens behind it in one line. Keep the order clear with words like first, next and finally. Aim for about 2 to 2.5 minutes.",
+    "suggestedPoints": ["Starting point for the user", "Main screens or steps in order", "What happens behind each step", "The final outcome", "Clear sequencing words"],
+    "minSeconds": 90, "targetSeconds": 140, "maxSeconds": 180,
+    "evaluationCriteria": "A strong answer paints a clear, ordered picture of the product that the listener can follow without seeing it."
+  },
+  {
+    "seedKey": "project-004",
+    "challengeType": "project_explanation",
+    "title": "Your tech stack and why you chose it",
+    "description": "Explain the technologies used in your project and the reason behind each choice.",
+    "instructions": "Go layer by layer: frontend, backend, database and any tools or libraries. For each, say what it does in your project and why you picked it over an alternative. Be honest if a choice was because you already knew it. Aim for about 2 minutes.",
+    "suggestedPoints": ["Frontend choice and reason", "Backend choice and reason", "Database choice and reason", "Key libraries or tools", "One alternative you considered"],
+    "minSeconds": 90, "targetSeconds": 120, "maxSeconds": 180,
+    "evaluationCriteria": "A strong answer justifies each technology choice instead of just listing names."
+  },
+  {
+    "seedKey": "project-005",
+    "challengeType": "project_explanation",
+    "title": "Your exact role in a team project",
+    "description": "If your project was built in a team, explain exactly what you built yourself and how you worked with the others. If it was solo, explain how you managed every part alone.",
+    "instructions": "Briefly describe the team and how work was divided. Spend most of the time on your own modules, decisions and code. Mention how you communicated and handled hand-offs. Avoid saying \"we did\" for everything; use \"I\" for your part. Aim for about 2 minutes.",
+    "suggestedPoints": ["Team size and division of work", "Modules you built", "Decisions you made", "How the team coordinated", "What you learned from teamwork"],
+    "minSeconds": 90, "targetSeconds": 120, "maxSeconds": 180,
+    "evaluationCriteria": "A strong answer makes the student's personal contribution specific and clearly separated from the team's."
+  },
+  {
+    "seedKey": "project-006",
+    "challengeType": "project_explanation",
+    "title": "The architecture of your project",
+    "description": "Describe how the parts of your project are connected: client, server, database and any external services.",
+    "instructions": "Describe the architecture as if drawing a diagram with words, starting from the user. Follow one request as it travels through the system and back. Name the main components and how they talk, for example REST APIs. Aim for about 2 to 2.5 minutes.",
+    "suggestedPoints": ["Main components", "How they communicate", "One request traced end to end", "Where data is stored", "External services or APIs used"],
+    "minSeconds": 90, "targetSeconds": 140, "maxSeconds": 180,
+    "evaluationCriteria": "A strong answer gives a clear mental picture of the system and traces a request accurately through it."
+  },
+  {
+    "seedKey": "project-007",
+    "challengeType": "project_explanation",
+    "title": "How you designed the database for your project",
+    "description": "Explain the main tables or collections in your project, what they store and how they relate to each other.",
+    "instructions": "Name the three to five most important tables or collections and their key fields. Explain the relationships, such as one user having many orders. Mention one design choice you made, like normalising data or embedding documents. Aim for about 2 minutes.",
+    "suggestedPoints": ["Main tables or collections", "Key fields", "Relationships between them", "One design decision", "How it supports the main feature"],
+    "minSeconds": 90, "targetSeconds": 120, "maxSeconds": 180,
+    "evaluationCriteria": "A strong answer explains the data model clearly and justifies at least one design decision."
+  },
+  {
+    "seedKey": "project-008",
+    "challengeType": "project_explanation",
+    "title": "The hardest bug you fixed in your project",
+    "description": "Tell the story of the most difficult bug or error you faced in your project and how you solved it.",
+    "instructions": "Use STAR. Describe the symptom first, then how you investigated: logs, print statements, debugging tools, searching. Explain the real cause and the fix. Close with what you now do differently to avoid such bugs. Aim for about 2 minutes.",
+    "suggestedPoints": ["What the bug looked like", "How you investigated", "The root cause", "The fix", "The lesson learned"],
+    "minSeconds": 90, "targetSeconds": 120, "maxSeconds": 180,
+    "evaluationCriteria": "A strong answer shows a systematic debugging process and a clear understanding of the root cause."
+  },
+  {
+    "seedKey": "project-009",
+    "challengeType": "project_explanation",
+    "title": "How you tested your project",
+    "description": "Explain how you checked that your project works correctly, and what kinds of testing you did.",
+    "instructions": "Describe manual testing, any unit or API tests, and testing with real users or friends. Give one example of a test case and one bug that testing caught. Be honest about gaps in your testing and how you would close them. Aim for about 2 minutes.",
+    "suggestedPoints": ["Types of testing done", "An example test case", "A bug caught by testing", "Gaps in testing", "How you would improve testing"],
+    "minSeconds": 90, "targetSeconds": 120, "maxSeconds": 180,
+    "evaluationCriteria": "A strong answer shows a practical approach to testing and honest awareness of what was not tested."
+  },
+  {
+    "seedKey": "project-010",
+    "challengeType": "project_explanation",
+    "title": "One design decision and its trade-off",
+    "description": "Pick one important decision you made while building your project and explain what you gained and what you gave up.",
+    "instructions": "Describe the decision and the two or more options you had. Explain why you chose one, what benefit it gave and what cost or limit came with it. Say whether you would make the same choice again. Aim for about 2 minutes.",
+    "suggestedPoints": ["The decision point", "Options considered", "Why you chose this one", "What you gained", "What you gave up"],
+    "minSeconds": 90, "targetSeconds": 120, "maxSeconds": 180,
+    "evaluationCriteria": "A strong answer shows mature engineering thinking by weighing real alternatives and costs."
+  },
+  {
+    "seedKey": "project-011",
+    "challengeType": "project_explanation",
+    "title": "How you kept your project secure",
+    "description": "Explain how your project protects user data and stops misuse, such as login security and input checks.",
+    "instructions": "Cover authentication (how users log in), how passwords are stored, and how you check user input. Mention any protection against common attacks like SQL injection. If your project has little security, explain what you would add. Aim for about 2 minutes.",
+    "suggestedPoints": ["How users log in", "How passwords are stored", "Input validation", "Protection against common attacks", "What you would add next"],
+    "minSeconds": 90, "targetSeconds": 120, "maxSeconds": 180,
+    "evaluationCriteria": "A strong answer shows awareness of basic security practice and honest gaps in the project."
+  },
+  {
+    "seedKey": "project-012",
+    "challengeType": "project_explanation",
+    "title": "What you would do differently if you rebuilt it",
+    "description": "Reflect on your project and explain what you would change if you started it again today.",
+    "instructions": "Name two or three changes, such as technology, structure, planning or testing. For each, explain the problem you faced the first time and how the change would help. Show what you have learned since. Aim for about 2 minutes.",
+    "suggestedPoints": ["Two or three changes", "The problem behind each change", "How each change helps", "What you have learned since"],
+    "minSeconds": 90, "targetSeconds": 120, "maxSeconds": 180,
+    "evaluationCriteria": "A strong answer shows honest reflection and growth with specific, well-reasoned improvements."
+  },
+  {
+    "seedKey": "project-013",
+    "challengeType": "project_explanation",
+    "title": "Making your project faster",
+    "description": "Explain one place where your project was slow or could be slow, and how you improved or would improve its performance.",
+    "instructions": "Identify a slow part, such as page load, a database query or an API call. Explain how you found or would measure it. Describe the fix, like caching, indexing, pagination or reducing image sizes, and the improvement. Aim for about 2 minutes.",
+    "suggestedPoints": ["The slow part", "How you measured it", "The fix applied or planned", "The improvement", "Any trade-off"],
+    "minSeconds": 90, "targetSeconds": 120, "maxSeconds": 180,
+    "evaluationCriteria": "A strong answer identifies a real bottleneck and proposes a fitting, measurable fix."
+  },
+  {
+    "seedKey": "project-014",
+    "challengeType": "project_explanation",
+    "title": "Scaling your project to 10x users",
+    "description": "Imagine your project suddenly gets ten times more users. Explain what would break first and how you would handle it.",
+    "instructions": "Think through each part: server, database, file storage and third-party services. Name what would fail first and why. Suggest specific steps like load balancing, caching, database indexing or moving to the cloud. Prioritise: what would you do first? Aim for about 2.5 minutes.",
+    "suggestedPoints": ["What breaks first", "Why it breaks", "Scaling the server", "Scaling the database", "Your priority order"],
+    "minSeconds": 100, "targetSeconds": 150, "maxSeconds": 180,
+    "evaluationCriteria": "A strong answer finds realistic bottlenecks and gives a prioritised, practical scaling plan."
+  },
+  {
+    "seedKey": "project-015",
+    "challengeType": "project_explanation",
+    "title": "Defending your project to a tough interviewer",
+    "description": "An interviewer says: \"Apps like this already exist. Why did you build it, and what makes yours different?\" Answer it about your own project.",
+    "instructions": "Stay calm and accept the point honestly. Explain what you learned by building it yourself, and name any feature, user group or approach that is different. Mention one real limit compared with existing apps and how you would close the gap. Aim for about 2 to 2.5 minutes.",
+    "suggestedPoints": ["Calm acceptance of the point", "Why you built it", "What is different about yours", "What you learned building it", "An honest limitation and next step"],
+    "minSeconds": 90, "targetSeconds": 140, "maxSeconds": 180,
+    "evaluationCriteria": "A strong answer handles challenge confidently, without getting defensive, and shows clear learning and value."
+  }
+]

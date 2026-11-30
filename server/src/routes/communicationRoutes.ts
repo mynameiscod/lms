@@ -21,6 +21,8 @@ const upload = multer({
 // Seeing progress is its own permission, so a placement officer can follow who is ready without managing challenges.
 const VIEW = roleGuard(['view_communication_progress', 'manage_communication_lab', 'view_reports', 'manage_tenant']);
 const ADMIN = roleGuard(['manage_communication_lab', 'create_courses', 'edit_courses', 'manage_own_courses', 'manage_tenant']);
+// Writing challenges: managers, and staff given add_communication_questions (their challenges stay drafts).
+const WRITE = roleGuard(['manage_communication_lab', 'create_courses', 'edit_courses', 'manage_own_courses', 'manage_tenant', 'add_communication_questions']);
 
 router.use(authMiddleware, tenantMiddleware);
 
@@ -34,10 +36,12 @@ router.get('/admin/students', ADMIN, ctrl.adminStudents);
 router.get('/admin/students/:studentId', ADMIN, ctrl.adminStudentDetail);
 router.get('/admin/attempts/:id/feedback', ADMIN, ctrl.getInstructorFeedback);
 router.post('/admin/attempts/:id/feedback', ADMIN, ctrl.instructorFeedback);
-router.get('/admin/challenges', ADMIN, ctrl.listChallenges);
-router.post('/admin/challenges', ADMIN, ctrl.createChallenge);
+router.get('/admin/challenges', WRITE, ctrl.listChallenges);
+router.get('/admin/challenges/duplicates', ADMIN, ctrl.commDuplicates);
+router.post('/admin/challenges/duplicates/remove', ADMIN, ctrl.removeCommDuplicatesHandler);
+router.post('/admin/challenges', WRITE, ctrl.createChallenge);
 router.post('/admin/challenges/reorder', ADMIN, ctrl.reorderChallenges);
-router.patch('/admin/challenges/:id', ADMIN, ctrl.updateChallenge);
+router.patch('/admin/challenges/:id', WRITE, ctrl.updateChallenge);
 router.delete('/admin/challenges/:id', ADMIN, ctrl.deleteChallenge);
 router.get('/admin/schedule', ADMIN, ctrl.listCommSchedule);
 router.post('/admin/schedule', ADMIN, ctrl.scheduleCommChallenge);

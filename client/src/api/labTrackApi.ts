@@ -56,7 +56,7 @@ export const deleteTrack = (id: string): Promise<void> =>
 export const getTrack = (id: string): Promise<{ track: Track; items: TrackItem[]; filledDays: number; maxPerDay?: number }> =>
   call(`/${id}`);
 
-export interface LibraryFilters { source?: 'bank' | 'lms'; type?: string; difficulty?: string; year?: string }
+export interface LibraryFilters { type?: string; difficulty?: string; year?: string }
 export const library = (lab: Lab, q = '', f: LibraryFilters = {}): Promise<any[]> => {
   const p = new URLSearchParams({ lab });
   if (q) p.set('q', q);

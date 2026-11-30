@@ -138,6 +138,10 @@ const NewTrack: React.FC<{ lab: Lab; onCreated: () => void }> = ({ lab, onCreate
 };
 
 const TYPE_LABEL: Record<string, string> = { math: 'Math', logical: 'Logical', critical: 'Critical thinking', coding: 'Coding' };
+const COMM_TYPE_LABEL: Record<string, string> = {
+  self_introduction: 'Self introduction', hr_questions: 'HR questions', technical_explanation: 'Technical explanation',
+  project_explanation: 'Project explanation', group_discussion: 'Group discussion', presentation: 'Presentation',
+};
 const YEARS: [string, string][] = [['foundation', 'Year 1'], ['build', 'Year 2'], ['specialize', 'Year 3'], ['placement', 'Year 4']];
 
 /*
@@ -216,7 +220,7 @@ const Builder: React.FC<{ trackId: string; onBack: () => void }> = ({ trackId, o
   const [bank, setBank] = useState<any[]>([]);
   const [q, setQ] = useState('');
   // Thinking tracks pick from the shared Thinking Lab bank (default) or the institute's own LMS problems.
-  const [filters, setFilters] = useState<api.LibraryFilters>({ source: 'bank' });
+  const [filters, setFilters] = useState<api.LibraryFilters>({});
   const [filling, setFilling] = useState(false);
   const [picking, setPicking] = useState<number | null>(null);
   const [err, setErr] = useState('');
@@ -226,7 +230,7 @@ const Builder: React.FC<{ trackId: string; onBack: () => void }> = ({ trackId, o
   useEffect(() => { load(); }, [trackId]);
   useEffect(() => {
     if (!data) return;
-    api.library(data.track.lab, q, data.track.lab === 'thinking' ? filters : {}).then(setBank).catch(() => setBank([]));
+    api.library(data.track.lab, q, data.track.lab === 'thinking' ? filters : { type: filters.type }).then(setBank).catch(() => setBank([]));
   }, [data?.track.lab, q, filters]);
 
   // A day may hold several questions, in order.
@@ -356,14 +360,18 @@ const Builder: React.FC<{ trackId: string; onBack: () => void }> = ({ trackId, o
             </div>
             {(byDay.get(picking) || []).length >= maxPerDay && <div className="lt-note">A day holds up to {maxPerDay} questions. Remove one to add another.</div>}
             <input className="lt-search" value={q} onChange={e => setQ(e.target.value)}
-                   placeholder={thinking && filters.source !== 'lms' ? 'Add a question: search the bank…' : 'Add a question: search the library…'} autoFocus />
+                   placeholder={thinking ? 'Add a question: search the bank…' : 'Add a challenge: search the library…'} autoFocus />
+            {!thinking && (
+              <div className="lt-filters">
+                <select value={filters.type || ''} onChange={e => setFilters(f => ({ ...f, type: e.target.value }))} aria-label="Challenge type">
+                  <option value="">All challenge types</option>
+                  {Object.entries(COMM_TYPE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                </select>
+              </div>
+            )}
             {thinking && (
               <div className="lt-filters">
-                <div className="lt-seg" role="tablist" aria-label="Where to pick from">
-                  <button role="tab" aria-selected={filters.source !== 'lms'} className={filters.source !== 'lms' ? 'on' : ''} onClick={() => setFilters({ source: 'bank' })}>Question bank</button>
-                  <button role="tab" aria-selected={filters.source === 'lms'} className={filters.source === 'lms' ? 'on' : ''} onClick={() => setFilters({ source: 'lms' })}>LMS problems</button>
-                </div>
-                {filters.source !== 'lms' && <>
+                {<>
                   <select value={filters.type || ''} onChange={e => setFilters(f => ({ ...f, type: e.target.value }))} aria-label="Type">
                     <option value="">All types</option>{Object.entries(TYPE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                   </select>
@@ -379,7 +387,7 @@ const Builder: React.FC<{ trackId: string; onBack: () => void }> = ({ trackId, o
             <div className="lt-bank">
               {bank.length === 0 ? (
                 <p className="lt-bank-empty">
-                  Nothing in the library yet. Add problems to {LABS.find(l => l.key === track.lab)?.label} first.
+                  {q || filters.type || filters.difficulty || filters.year ? 'Nothing matches. Try another search or filter.' : `Nothing in the library yet. Add questions to ${LABS.find(l => l.key === track.lab)?.label} first.`}
                 </p>
               ) : bank.map(b => {
                 const onDay = (byDay.get(picking) || []).some(i => String(i.contentId) === String(b._id));
@@ -388,7 +396,7 @@ const Builder: React.FC<{ trackId: string; onBack: () => void }> = ({ trackId, o
                   <button key={b._id} className={`lt-bank-row${usedIds.has(String(b._id)) ? ' used' : ''}`} disabled={busy || onDay || full}
                           onClick={() => addToDay(picking, b._id, thinking ? (b.kind === 'question' ? 'question' : 'problem') : undefined)}>
                     <span>{thinking && b.type && <em className={`lt-type t-${b.type}`}>{TYPE_LABEL[b.type] || b.type}</em>}{b.title}</span>
-                    <small>{b.category || b.challengeType || ''}{b.difficulty ? ` · ${b.difficulty}` : ''}{onDay ? ' · on this day' : usedIds.has(String(b._id)) ? ' · already in this track' : ''}</small>
+                    <small>{b.category || COMM_TYPE_LABEL[b.challengeType] || b.challengeType || ''}{b.difficulty ? ` · ${b.difficulty}` : ''}{onDay ? ' · on this day' : usedIds.has(String(b._id)) ? ' · already in this track' : ''}</small>
                   </button>
                 );
               })}

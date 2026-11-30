@@ -1,17 +1,19 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import passportApi, { ThinkingBankMeta, ThinkingQuestionDetail, ThinkingQuestionRow, ThinkingStatus, ThinkingType } from '../../api/passportApi';
 import { pbError } from '../../api/problemBankApi';
-import { BankTabs } from './Sets';
+import { BankTabs, canUseCodingBank } from './Sets';
+import { useAuth } from '../../contexts/AuthContext';
 import { DifficultyPill, Menu, Modal, relTime, useToast } from './shared';
 import './ProblemBank.css';
 import './thinkingBank.css';
+import DuplicatesDialog from '../../components/common/DuplicatesDialog';
 
 /**
  * Problem Bank → Thinking Lab.
  *
- * The questions CareerPilot's Thinking Lab serves: math puzzles, logical thinking, critical thinking
- * and coding. One bank for every institute, written here (by hand or drafted with AI) and published
- * by a super admin or a role they gave the permission. Kept apart from the coding problems on the
+ * The one Thinking Lab bank: math puzzles, logical thinking, critical thinking and coding, for LMS
+ * lab tracks and CareerPilot alike. Written here (by hand or drafted with AI). Approvers (a super admin,
+ * or a role given manage_thinking_bank) publish; staff given add_thinking_bank_questions write drafts. Kept apart from the coding problems on the
  * other tab, so a puzzle can never reach Practice or an exam.
  */
 
@@ -46,6 +48,10 @@ const ThinkingBank: React.FC = () => {
   const [err, setErr] = useState('');
   const [edit, setEdit] = useState<Draft | null>(null);
   const [ai, setAi] = useState(false);
+  const [dups, setDups] = useState(false);
+  const approver = !!meta?.canApprove;
+  const { user } = useAuth();
+  const coding = canUseCodingBank(user);
 
   const loadMeta = useCallback(() => passportApi.thinkingBankMeta().then(setMeta).catch((e) => setErr(pbError(e, 'Could not load the question bank.'))), []);
   const load = useCallback(() => {
@@ -87,10 +93,11 @@ const ThinkingBank: React.FC = () => {
       <div className="pb-page">
         <div className="pb-head">
           <div className="pb-grow">
-            <h1>Problem Bank</h1>
-            <p>Thinking Lab questions for CareerPilot members in every institute: math puzzles, logical and critical thinking, and coding from Year 2. Members only see published questions.</p>
+            <h1>{coding ? 'Problem Bank' : 'Thinking Lab Questions'}</h1>
+            <p>Thinking Lab questions for every institute — LMS lab tracks and CareerPilot: math puzzles, logical and critical thinking, and coding from Year 2. Students only see published questions.</p>
           </div>
           <div className="pb-row pb-wrap">
+            {approver && <button className="pb-btn" onClick={() => setDups(true)} disabled={!meta}><i className="fa-solid fa-clone" /> Remove duplicates</button>}
             <button className="pb-btn" onClick={() => setAi(true)} disabled={!meta}><i className="fa-solid fa-wand-magic-sparkles" /> Draft with AI</button>
             <Menu trigger={<button className="pb-btn pb-btn-primary" disabled={!meta}><i className="fa-solid fa-plus" /> New question <i className="fa-solid fa-chevron-down" style={{ fontSize: 11 }} /></button>}>
               {(close) => <>{(meta?.types || []).map((t) => (
@@ -101,6 +108,12 @@ const ThinkingBank: React.FC = () => {
         </div>
 
         <BankTabs active="thinking" />
+
+        {meta && !approver && (
+          <div className="pb-alert pb-alert-info tb-drafter">
+            <i className="fa-solid fa-circle-info" /> You can add and edit questions as <b>drafts</b>. An approver checks them and publishes them, then they can go on lab tracks.
+          </div>
+        )}
 
         {meta && (
           <div className="pb-stats tb-stats">
@@ -176,11 +189,13 @@ const ThinkingBank: React.FC = () => {
                         <td onClick={(e) => e.stopPropagation()}>
                           <Menu trigger={<button className="pb-btn pb-btn-ghost pb-btn-icon" aria-label={`Actions for ${r.code}`}><i className="fa-solid fa-ellipsis" /></button>}>
                             {(close) => <>
-                              <button onClick={() => { close(); open(r.id); }}><i className="fa-solid fa-pen" /> Edit</button>
+                              <button onClick={() => { close(); open(r.id); }}><i className={`fa-solid ${approver || r.status === 'DRAFT' ? 'fa-pen' : 'fa-eye'}`} /> {approver || r.status === 'DRAFT' ? 'Edit' : 'View'}</button>
+                              {approver && <>
                               {r.status !== 'PUBLISHED' && <button onClick={() => { close(); setQuestionStatus(r, 'PUBLISHED'); }}><i className="fa-solid fa-upload" /> Publish</button>}
                               {r.status === 'PUBLISHED' && <button onClick={() => { close(); setQuestionStatus(r, 'DRAFT'); }}><i className="fa-solid fa-eye-slash" /> Back to draft</button>}
                               {r.status !== 'RETIRED' && r.timesServed > 0 && <button onClick={() => { close(); setQuestionStatus(r, 'RETIRED'); }}><i className="fa-solid fa-box-archive" /> Retire</button>}
                               {r.timesServed === 0 && <><hr /><button className="pb-btn-danger" onClick={() => { close(); remove(r); }}><i className="fa-solid fa-trash" style={{ color: 'var(--pb-bad)' }} /> Delete</button></>}
+                              </>}
                             </>}
                           </Menu>
                         </td>
@@ -202,6 +217,11 @@ const ThinkingBank: React.FC = () => {
       </div>
 
       {edit && meta && <Editor draft={edit} meta={meta} onClose={() => setEdit(null)} onSaved={(m) => { setEdit(null); toast.show(m); refresh(); }} />}
+      {dups && (
+        <DuplicatesDialog noun="question" retiredWord="retired"
+          load={passportApi.thinkingBankDuplicates} remove={passportApi.thinkingBankRemoveDuplicates}
+          onClose={() => setDups(false)} onDone={() => refresh()} />
+      )}
       {ai && meta && <AiDrafts meta={meta} onClose={() => setAi(false)} onDone={(n, failed) => { setAi(false); setStatus('DRAFT'); toast.show(`${n} AI draft${n === 1 ? '' : 's'} added${failed ? ` (${failed} could not be used)` : ''}. Check each one, then publish.`); refresh(); }} />}
       {toast.node}
     </div>
@@ -233,8 +253,12 @@ const Editor: React.FC<{ draft: Draft; meta: ThinkingBankMeta; onClose: () => vo
   const coding = d.type === 'coding';
   const typeMeta = meta.types.find((t) => t.key === d.type);
 
+  const approver = !!meta.canApprove;
+  // A draft writer may change drafts only; a live question opens read-only for them.
+  const locked = !approver && !!d.id && d.status !== 'DRAFT';
   const save = async (status: ThinkingStatus) => {
     if (!d.title.trim()) { setErr('Give it a title.'); return; }
+    if (!approver) status = 'DRAFT';
     setBusy(true); setErr(''); setProblems([]);
     try {
       const body: any = { ...d, status, estimatedMinutes: d.estimatedMinutes === '' ? null : Number(d.estimatedMinutes), order: d.order === '' ? null : Number(d.order) };
@@ -254,9 +278,10 @@ const Editor: React.FC<{ draft: Draft; meta: ThinkingBankMeta; onClose: () => vo
         {d.id && <span className={`pb-pill ${STATUS_CLS[d.status]}`}><span className="pb-dot" /> {STATUS_LABEL[d.status]}</span>}
         <span className="pb-spacer" />
         <button className="pb-btn" disabled={busy} onClick={onClose}>Cancel</button>
-        <button className="pb-btn" disabled={busy} onClick={() => save(d.status === 'PUBLISHED' ? 'DRAFT' : d.status === 'RETIRED' ? 'RETIRED' : 'DRAFT')}>{d.status === 'PUBLISHED' ? 'Save as draft' : 'Save draft'}</button>
-        <button className="pb-btn pb-btn-primary" disabled={busy} onClick={() => save('PUBLISHED')}>{busy ? <span className="pb-spinner" /> : <i className="fa-solid fa-upload" />} {d.status === 'PUBLISHED' ? 'Save' : 'Publish'}</button>
+        {!locked && <button className={`pb-btn${approver ? '' : ' pb-btn-primary'}`} disabled={busy} onClick={() => save(d.status === 'PUBLISHED' ? 'DRAFT' : d.status === 'RETIRED' ? 'RETIRED' : 'DRAFT')}>{d.status === 'PUBLISHED' ? 'Save as draft' : approver ? 'Save draft' : 'Save draft for review'}</button>}
+        {approver && <button className="pb-btn pb-btn-primary" disabled={busy} onClick={() => save('PUBLISHED')}>{busy ? <span className="pb-spinner" /> : <i className="fa-solid fa-upload" />} {d.status === 'PUBLISHED' ? 'Save' : 'Publish'}</button>}
       </>}>
+      {locked && <div className="pb-alert pb-alert-info">This question is live. Only an approver can change it.</div>}
       {d.source === 'ai' && d.status !== 'PUBLISHED' && <div className="pb-alert pb-alert-warn">Drafted by AI. Work the answer out yourself and check every key step before publishing.</div>}
       {(problems.length > 0) && <div className="pb-alert pb-alert-bad"><b>Not ready to publish:</b><ul className="tb-problems">{problems.map((p) => <li key={p}>{p}</li>)}</ul></div>}
       {err && <div className="pb-alert pb-alert-bad">{err}</div>}

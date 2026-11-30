@@ -732,15 +732,19 @@ router.get('/job-openings-admin',             MANAGE_OPENINGS, jobOpenings.admin
 router.post('/job-openings-admin',            MANAGE_OPENINGS, jobOpenings.saveOpening);
 router.put('/job-openings-admin/:id',         MANAGE_OPENINGS, jobOpenings.saveOpening);
 router.delete('/job-openings-admin/:id',      MANAGE_OPENINGS, jobOpenings.deleteOpening);
-// The shared Thinking Lab question bank (controllers/thinkingBankController). Same rule as openings:
-// every institute's members are served from it, so only a super admin gives the permission.
+// The shared Thinking Lab question bank (controllers/thinkingBankController). Every institute's students are
+// served from it, so publishing needs manage_thinking_bank (only a super admin gives it).
 const MANAGE_THINKING_BANK = roleGuard(['manage_thinking_bank']);
-router.get('/thinking-bank/meta',             MANAGE_THINKING_BANK, thinkingBank.meta);
-router.post('/thinking-bank/generate',        MANAGE_THINKING_BANK, rateLimit('adminAi'), thinkingBank.generate);
-router.get('/thinking-bank',                  MANAGE_THINKING_BANK, thinkingBank.list);
-router.post('/thinking-bank',                 MANAGE_THINKING_BANK, thinkingBank.save);
-router.get('/thinking-bank/:id',              MANAGE_THINKING_BANK, thinkingBank.detail);
-router.put('/thinking-bank/:id',              MANAGE_THINKING_BANK, thinkingBank.save);
+// add_thinking_bank_questions: an institute's staff write DRAFTS; an approver (above) publishes them.
+const WRITE_THINKING_BANK = roleGuard(['manage_thinking_bank', 'add_thinking_bank_questions']);
+router.get('/thinking-bank/meta',             WRITE_THINKING_BANK, thinkingBank.meta);
+router.post('/thinking-bank/generate',        WRITE_THINKING_BANK, rateLimit('adminAi'), thinkingBank.generate);
+router.get('/thinking-bank/duplicates',       MANAGE_THINKING_BANK, thinkingBank.duplicates);
+router.post('/thinking-bank/duplicates/remove', MANAGE_THINKING_BANK, thinkingBank.removeDuplicates);
+router.get('/thinking-bank',                  WRITE_THINKING_BANK, thinkingBank.list);
+router.post('/thinking-bank',                 WRITE_THINKING_BANK, thinkingBank.save);
+router.get('/thinking-bank/:id',              WRITE_THINKING_BANK, thinkingBank.detail);
+router.put('/thinking-bank/:id',              WRITE_THINKING_BANK, thinkingBank.save);
 router.delete('/thinking-bank/:id',           MANAGE_THINKING_BANK, thinkingBank.remove);
 router.delete('/members/:userId/grant',  MANAGE_FOR.cpMembers, ctrl.revokeMembership);
 // Trials: limited access for a chosen student (data/trialPolicy.ts).

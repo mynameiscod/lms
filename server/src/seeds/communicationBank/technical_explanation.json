@@ -1,0 +1,152 @@
+[
+  {
+    "seedKey": "tech-001",
+    "challengeType": "technical_explanation",
+    "title": "What is an API? Explain with a restaurant example",
+    "description": "Explain what an API is to someone new to programming, using a simple everyday example.",
+    "instructions": "Start with a one-line definition, then use an analogy like a waiter taking orders between you and the kitchen. Give one real example, such as a weather app or a payment gateway like UPI. Avoid jargon without explaining it. Aim for about 2 minutes.",
+    "suggestedPoints": ["One-line definition", "Everyday analogy", "Request and response", "A real-world example", "Why APIs are useful"],
+    "minSeconds": 90, "targetSeconds": 120, "maxSeconds": 150,
+    "evaluationCriteria": "A strong answer makes the idea of request and response clear to a beginner with a fitting example."
+  },
+  {
+    "seedKey": "tech-002",
+    "challengeType": "technical_explanation",
+    "title": "What happens when you type a URL in the browser",
+    "description": "Explain step by step what happens from the moment you type a website address until the page appears.",
+    "instructions": "Walk through the steps in order: DNS lookup, connecting to the server, the HTTP request, the server's response, and the browser rendering the page. Keep each step to one or two sentences. Do not go too deep into any single step. Aim for about 2 to 2.5 minutes.",
+    "suggestedPoints": ["DNS turns the name into an IP address", "Connection to the server", "HTTP request sent", "Server sends HTML, CSS, JS", "Browser renders the page"],
+    "minSeconds": 90, "targetSeconds": 135, "maxSeconds": 150,
+    "evaluationCriteria": "A strong answer covers the main steps in the right order with clear, simple language."
+  },
+  {
+    "seedKey": "tech-003",
+    "challengeType": "technical_explanation",
+    "title": "The four pillars of OOP with one real example",
+    "description": "Explain encapsulation, inheritance, polymorphism and abstraction using a single real-world example, such as a bank account or a vehicle.",
+    "instructions": "Pick one example and use it for all four pillars so the answer feels connected. Give a one-line meaning of each pillar, then show it in your example. You may mention Java or Python briefly. Avoid textbook definitions with no example. Aim for about 2 to 2.5 minutes.",
+    "suggestedPoints": ["One example used throughout", "Encapsulation", "Inheritance", "Polymorphism", "Abstraction"],
+    "minSeconds": 90, "targetSeconds": 135, "maxSeconds": 150,
+    "evaluationCriteria": "A strong answer explains all four pillars correctly through one consistent, relatable example."
+  },
+  {
+    "seedKey": "tech-004",
+    "challengeType": "technical_explanation",
+    "title": "Recursion explained simply",
+    "description": "Explain what recursion is and how it works, using an example like factorial or a set of nested boxes.",
+    "instructions": "Define recursion in one line, then explain the two key parts: the base case and the recursive call. Walk through a small example step by step, such as factorial of 3. Mention what happens if the base case is missing. Aim for about 2 minutes.",
+    "suggestedPoints": ["Function calling itself", "Base case", "Recursive case", "A small walked-through example", "Stack overflow risk"],
+    "minSeconds": 90, "targetSeconds": 120, "maxSeconds": 150,
+    "evaluationCriteria": "A strong answer clearly explains the base case and recursive step with a correct traced example."
+  },
+  {
+    "seedKey": "tech-005",
+    "challengeType": "technical_explanation",
+    "title": "SQL vs NoSQL: when would you use each?",
+    "description": "Explain the difference between SQL and NoSQL databases and when you would choose each one.",
+    "instructions": "Explain how each stores data, tables with fixed columns versus flexible documents or key-value pairs. Name one example of each, like MySQL and MongoDB. Give one real use case for each, such as banking for SQL and a social media feed for NoSQL. Avoid saying one is always better. Aim for about 2 minutes.",
+    "suggestedPoints": ["How SQL stores data", "How NoSQL stores data", "Example databases", "A use case for each", "Trade-offs such as schema and scaling"],
+    "minSeconds": 90, "targetSeconds": 120, "maxSeconds": 150,
+    "evaluationCriteria": "A strong answer compares both clearly and justifies a choice with practical use cases."
+  },
+  {
+    "seedKey": "tech-006",
+    "challengeType": "technical_explanation",
+    "title": "Git branching and merging for a new teammate",
+    "description": "Explain to a junior teammate how Git branches work and why teams use them.",
+    "instructions": "Start with why: many people working on the same code safely. Explain creating a branch, committing changes, opening a pull request and merging. Briefly mention what a merge conflict is and how to fix it. Aim for about 2 minutes.",
+    "suggestedPoints": ["Why branches exist", "Creating a branch and committing", "Pull request and review", "Merging into main", "Merge conflicts"],
+    "minSeconds": 90, "targetSeconds": 120, "maxSeconds": 150,
+    "evaluationCriteria": "A strong answer explains the branch-to-merge workflow clearly enough for a beginner to follow."
+  },
+  {
+    "seedKey": "tech-007",
+    "challengeType": "technical_explanation",
+    "title": "What is cloud computing?",
+    "description": "Explain cloud computing in simple words and why companies are moving to the cloud.",
+    "instructions": "Use an analogy like renting electricity instead of building your own power plant. Explain IaaS, PaaS and SaaS with one example each. Name a provider such as AWS, Azure or Google Cloud. Close with two benefits and one concern. Aim for about 2 minutes.",
+    "suggestedPoints": ["Simple definition and analogy", "IaaS, PaaS, SaaS", "Example providers", "Benefits such as cost and scaling", "One concern"],
+    "minSeconds": 90, "targetSeconds": 120, "maxSeconds": 150,
+    "evaluationCriteria": "A strong answer makes the cloud idea concrete and correctly distinguishes the service models."
+  },
+  {
+    "seedKey": "tech-008",
+    "challengeType": "technical_explanation",
+    "title": "Time complexity and Big O notation",
+    "description": "Explain what time complexity means and what O(1), O(n) and O(n squared) tell us about an algorithm.",
+    "instructions": "Explain that Big O describes how running time grows as input grows. Give a simple example for each: reading an array element, a single loop, and a nested loop. Mention why this matters when data becomes large. Aim for about 2 minutes.",
+    "suggestedPoints": ["What time complexity measures", "O(1) example", "O(n) example", "O(n squared) example", "Why it matters for large inputs"],
+    "minSeconds": 90, "targetSeconds": 120, "maxSeconds": 150,
+    "evaluationCriteria": "A strong answer connects each notation to a correct code example and explains growth clearly."
+  },
+  {
+    "seedKey": "tech-009",
+    "challengeType": "technical_explanation",
+    "title": "How HTTPS keeps your data safe",
+    "description": "Explain how HTTPS protects data such as passwords and card numbers when you use a website.",
+    "instructions": "Start with the problem: data sent over plain HTTP can be read by others. Explain encryption in simple words, the role of SSL/TLS certificates, and how the browser checks the site is genuine. Mention the padlock icon. Avoid going deep into the maths. Aim for about 2 minutes.",
+    "suggestedPoints": ["Problem with plain HTTP", "Encryption", "SSL/TLS certificates", "Verifying the website", "The padlock icon"],
+    "minSeconds": 90, "targetSeconds": 120, "maxSeconds": 150,
+    "evaluationCriteria": "A strong answer explains encryption and certificate trust simply and accurately."
+  },
+  {
+    "seedKey": "tech-010",
+    "challengeType": "technical_explanation",
+    "title": "Stack vs queue with real-life examples",
+    "description": "Explain the difference between a stack and a queue data structure, with real-life and programming examples.",
+    "instructions": "Explain LIFO and FIFO with everyday examples such as a pile of plates and a ticket counter line. Name the main operations for each. Give one programming use for each, like the undo button and a printer queue. Aim for about 90 seconds to 2 minutes.",
+    "suggestedPoints": ["Stack is LIFO", "Queue is FIFO", "Real-life examples", "Main operations", "One programming use for each"],
+    "minSeconds": 90, "targetSeconds": 110, "maxSeconds": 150,
+    "evaluationCriteria": "A strong answer clearly contrasts the two structures with correct operations and uses."
+  },
+  {
+    "seedKey": "tech-011",
+    "challengeType": "technical_explanation",
+    "title": "Process vs thread",
+    "description": "Explain the difference between a process and a thread in an operating system, with an example.",
+    "instructions": "Define each one simply. Use an example like a browser: each tab can be a process, and inside a tab several threads load images and run scripts. Explain memory sharing and why threads are lighter. Mention one risk of threads, such as race conditions. Aim for about 2 minutes.",
+    "suggestedPoints": ["What a process is", "What a thread is", "Memory sharing difference", "A real example", "One risk of multithreading"],
+    "minSeconds": 90, "targetSeconds": 120, "maxSeconds": 150,
+    "evaluationCriteria": "A strong answer distinguishes process and thread correctly and grounds it in a practical example."
+  },
+  {
+    "seedKey": "tech-012",
+    "challengeType": "technical_explanation",
+    "title": "Database indexing: why queries get faster",
+    "description": "Explain what a database index is and how it makes searching faster.",
+    "instructions": "Use the analogy of the index at the back of a textbook. Explain that without an index the database checks every row. Mention that indexes speed up reads but slow down writes and use extra space. Give an example such as searching students by roll number. Aim for about 2 minutes.",
+    "suggestedPoints": ["Textbook index analogy", "Full scan without an index", "How the index speeds lookup", "Cost on writes and storage", "A practical example"],
+    "minSeconds": 90, "targetSeconds": 120, "maxSeconds": 150,
+    "evaluationCriteria": "A strong answer explains both the benefit and the cost of indexing with a clear example."
+  },
+  {
+    "seedKey": "tech-013",
+    "challengeType": "technical_explanation",
+    "title": "How machine learning differs from normal programming",
+    "description": "Explain the difference between traditional programming and machine learning, using one simple example.",
+    "instructions": "Explain that in normal programming we write the rules, while in machine learning the computer learns rules from data. Use an example like spam email detection. Briefly explain training data, the model and prediction. Mention one limitation, such as biased data. Aim for about 2 to 2.5 minutes.",
+    "suggestedPoints": ["Rules written by hand vs learned", "Training data", "The model and predictions", "A simple example", "One limitation"],
+    "minSeconds": 90, "targetSeconds": 135, "maxSeconds": 150,
+    "evaluationCriteria": "A strong answer clearly contrasts the two approaches and explains training and prediction simply."
+  },
+  {
+    "seedKey": "tech-014",
+    "challengeType": "technical_explanation",
+    "title": "Why Java is platform independent",
+    "description": "Explain how Java code can run on Windows, Linux and Mac without changes. If you know Python better, explain how Python runs your code instead.",
+    "instructions": "Explain the journey from source code to bytecode to the JVM (or source to bytecode to the Python interpreter). Explain the phrase \"write once, run anywhere\". Compare briefly with a language like C that compiles to machine code for one platform. Aim for about 2 minutes.",
+    "suggestedPoints": ["Source code compiled to bytecode", "Role of the JVM or interpreter", "Write once, run anywhere", "Comparison with C", "One trade-off such as speed"],
+    "minSeconds": 90, "targetSeconds": 120, "maxSeconds": 150,
+    "evaluationCriteria": "A strong answer correctly explains the bytecode and virtual machine path and why it gives portability."
+  },
+  {
+    "seedKey": "tech-015",
+    "challengeType": "technical_explanation",
+    "title": "Monolith vs microservices: trade-offs",
+    "description": "Explain what a monolithic application and a microservices architecture are, and when each makes sense.",
+    "instructions": "Use an example like a food delivery app: one big application versus separate services for orders, payments and delivery. Give two advantages and two drawbacks of each. Conclude with when a startup or a large company would choose each. Aim for about 2 to 2.5 minutes.",
+    "suggestedPoints": ["What a monolith is", "What microservices are", "Example application", "Pros and cons of each", "When to choose which"],
+    "minSeconds": 100, "targetSeconds": 135, "maxSeconds": 150,
+    "evaluationCriteria": "A strong answer weighs both architectures fairly and makes a reasoned recommendation by context."
+  }
+]

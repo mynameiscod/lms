@@ -36,14 +36,19 @@ import critical2c from '../seeds/thinkingBank/critical2c.json';
 import coding2a from '../seeds/thinkingBank/coding2a.json';
 import coding2b from '../seeds/thinkingBank/coding2b.json';
 import coding2c from '../seeds/thinkingBank/coding2c.json';
+// The 2026-11-30 batch (+120).
+import math3 from '../seeds/thinkingBank/math3.json';
+import logical3 from '../seeds/thinkingBank/logical3.json';
+import critical3 from '../seeds/thinkingBank/critical3.json';
+import coding3 from '../seeds/thinkingBank/coding3.json';
 
 dotenv.config();
 
 export const SEED_FILES: Record<string, any[]> = {
-  math: [...(math as any[]), ...(math2a as any[]), ...(math2b as any[]), ...(math2c as any[]), ...(math2d as any[])],
-  logical: [...(logical as any[]), ...(logical2a as any[]), ...(logical2b as any[]), ...(logical2c as any[]), ...(logical2d as any[])],
-  critical: [...(critical as any[]), ...(critical2a as any[]), ...(critical2b as any[]), ...(critical2c as any[])],
-  coding: [...(coding as any[]), ...(coding2a as any[]), ...(coding2b as any[]), ...(coding2c as any[])],
+  math: [...(math as any[]), ...(math2a as any[]), ...(math2b as any[]), ...(math2c as any[]), ...(math2d as any[]), ...(math3 as any[])],
+  logical: [...(logical as any[]), ...(logical2a as any[]), ...(logical2b as any[]), ...(logical2c as any[]), ...(logical2d as any[]), ...(logical3 as any[])],
+  critical: [...(critical as any[]), ...(critical2a as any[]), ...(critical2b as any[]), ...(critical2c as any[]), ...(critical3 as any[])],
+  coding: [...(coding as any[]), ...(coding2a as any[]), ...(coding2b as any[]), ...(coding2c as any[]), ...(coding3 as any[])],
 };
 const SEEDER = 'seed';
 

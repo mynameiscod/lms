@@ -5,6 +5,13 @@ import { batchApi } from '../../api';
 import CoachOverviewPanel from './CoachOverviewPanel';
 import { useAuth } from '../../hooks';
 import { userCan } from '../../utils/permissions';
+import DuplicatesDialog from '../../components/common/DuplicatesDialog';
+
+export const COMM_TYPES: [string, string][] = [
+  ['self_introduction', 'Self introduction'], ['hr_questions', 'HR questions'], ['technical_explanation', 'Technical explanation'],
+  ['project_explanation', 'Project explanation'], ['group_discussion', 'Group discussion'], ['presentation', 'Presentation'],
+];
+const typeLabel = (t?: string) => COMM_TYPES.find(([k]) => k === (t || 'self_introduction'))?.[1] || t || '';
 
 const todayStr = () => {
   const d = new Date();
@@ -36,7 +43,12 @@ const CommunicationLabAdmin: React.FC = () => {
   const { user } = useAuth();
   // Seeing progress is its own permission: someone ticked only for that sees the Coach tab and nothing that edits.
   const canManage = userCan(user as any, ['manage_communication_lab', 'create_courses', 'edit_courses', 'manage_own_courses', 'manage_tenant'], ['SUPER_ADMIN', 'TENANT_ADMIN', 'INSTRUCTOR']);
-  const [tab, setTab] = useState<'coach' | 'dashboard' | 'challenges' | 'students'>('coach');
+  // Staff given only add_communication_questions write challenges as drafts; a manager approves them.
+  const canWrite = canManage || userCan(user as any, ['add_communication_questions'], []);
+  const [tab, setTab] = useState<'coach' | 'dashboard' | 'challenges' | 'students'>(canManage || !canWrite ? 'coach' : 'challenges');
+  const [typeFilter, setTypeFilter] = useState('');
+  const [reviewOnly, setReviewOnly] = useState(false);
+  const [dups, setDups] = useState(false);
   const [batches, setBatches] = useState<{ _id: string; name: string }[]>([]);
 
   // dashboard
@@ -84,6 +96,9 @@ const CommunicationLabAdmin: React.FC = () => {
     await communicationApi.reorderChallenges(arr.map((c) => c._id));
   };
   const toggleActive = async (c: CommChallenge) => { await communicationApi.updateChallenge(c._id, { active: !c.active }); loadChallenges(); };
+  const approve = async (c: CommChallenge) => { await communicationApi.updateChallenge(c._id, { active: true }); loadChallenges(); };
+  const pendingCount = challenges.filter((c: any) => c.pendingReview).length;
+  const shown = challenges.filter((c: any) => (!typeFilter || (c.challengeType || 'self_introduction') === typeFilter) && (!reviewOnly || c.pendingReview));
   const remove = async (c: CommChallenge) => { if (window.confirm(`Delete "${c.title}"?`)) { await communicationApi.deleteChallenge(c._id); loadChallenges(); } };
 
   const tabBtn = (k: typeof tab, label: string) => (
@@ -96,7 +111,7 @@ const CommunicationLabAdmin: React.FC = () => {
       <p style={{ margin: '4px 0 16px', color: '#6b7280', fontSize: 14 }}>Control challenges, assign by batch, and monitor daily practice.</p>
 
       <div style={{ display: 'flex', gap: 4, borderBottom: '1px solid #e5e7eb', marginBottom: 20, flexWrap: 'wrap' }}>
-        {tabBtn('coach', 'Coach — who needs help')}{canManage && <>{tabBtn('dashboard', 'Dashboard')}{tabBtn('challenges', 'Challenges')}{tabBtn('students', 'Students')}</>}
+        {tabBtn('coach', 'Coach — who needs help')}{canManage && tabBtn('dashboard', 'Dashboard')}{canWrite && tabBtn('challenges', 'Challenges')}{canManage && tabBtn('students', 'Students')}
       </div>
 
       {tab === 'coach' && <CoachOverviewPanel batches={batches} />}
@@ -133,7 +148,7 @@ const CommunicationLabAdmin: React.FC = () => {
       {tab === 'challenges' && (
         <div>
           {/* Per-batch schedule with availability window */}
-          <div style={{ ...card, padding: 16, marginBottom: 14 }}>
+          {canManage && <div style={{ ...card, padding: 16, marginBottom: 14 }}>
             <div style={{ fontSize: 14, fontWeight: 800, color: '#0b2e63', marginBottom: 10 }}>📅 Schedule a challenge for a batch (with time window)</div>
             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'flex-end' }}>
               <label style={{ flex: 1, minWidth: 150, display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, fontWeight: 600, color: '#475569' }}>Batch
@@ -160,19 +175,42 @@ const CommunicationLabAdmin: React.FC = () => {
                 ))}
               </div>
             )}
-          </div>
-          <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 12 }}>
+          </div>}
+          {!canManage && (
+            <div style={{ ...card, padding: '10px 14px', marginBottom: 12, background: '#eef5ff', borderColor: '#c9dcf5', color: '#0a2a7a', fontSize: 13.5 }}>
+              You can add and edit challenges as <b>drafts</b>. A manager checks them and switches them on; then they can go on lab tracks.
+            </div>
+          )}
+          <div className="cla-toolbar" style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
+            <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} aria-label="Challenge type" style={{ ...schedInp, minWidth: 190 }}>
+              <option value="">All types ({challenges.length})</option>
+              {COMM_TYPES.map(([k, v]) => <option key={k} value={k}>{v} ({challenges.filter((c) => (c.challengeType || 'self_introduction') === k).length})</option>)}
+            </select>
+            {pendingCount > 0 && (
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 600, color: '#92400e', background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 999, padding: '5px 12px', cursor: 'pointer' }}>
+                <input type="checkbox" checked={reviewOnly} onChange={(e) => setReviewOnly(e.target.checked)} /> Waiting for review ({pendingCount})
+              </label>
+            )}
+            <span style={{ flex: 1 }} />
+            {canManage && <button onClick={() => setDups(true)} style={{ ...btn('#fff'), color: '#0b2e63', border: '1px solid #cbd5e1' }}><i className="fa-solid fa-clone" /> Remove duplicates</button>}
             <button onClick={() => setEditing('new')} style={btn('#1a5490')}>+ New Challenge</button>
           </div>
           <div style={{ ...card, overflow: 'hidden' }}>
             <div style={{ overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 720 }}>
-                <thead><tr><th style={th}>#</th><th style={th}>Title</th><th style={th}>Duration</th><th style={th}>Batches</th><th style={th}>Active</th><th style={th}>Order</th><th style={th}></th></tr></thead>
+                <thead><tr><th style={th}>#</th><th style={th}>Title</th><th style={th}>Type</th><th style={th}>Duration</th><th style={th}>Batches</th><th style={th}>Active</th>{canManage && !typeFilter && !reviewOnly && <th style={th}>Order</th>}<th style={th}></th></tr></thead>
                 <tbody>
-                  {challenges.map((c, i) => (
+                  {shown.length === 0 && (
+                    <tr><td style={{ ...td, textAlign: 'center', color: '#64748b', padding: 24 }} colSpan={8}>No challenges match.</td></tr>
+                  )}
+                  {shown.map((c, i) => (
                     <tr key={c._id}>
                       <td style={td}>{c.sequenceNumber}</td>
-                      <td style={{ ...td, fontWeight: 600, color: '#111827' }}>{c.title}</td>
+                      <td style={{ ...td, fontWeight: 600, color: '#111827' }}>
+                        {c.title}
+                        {(c as any).pendingReview && <span style={{ marginLeft: 8, fontSize: 10.5, fontWeight: 700, color: '#92400e', background: '#fef3c7', borderRadius: 99, padding: '2px 8px', whiteSpace: 'nowrap' }}>For review</span>}
+                      </td>
+                      <td style={{ ...td, whiteSpace: 'nowrap', fontSize: 12.5 }}>{typeLabel(c.challengeType)}</td>
                       <td style={td}>{Math.round(c.targetSeconds / 60)}m</td>
                       <td style={td}>
                         {(c as any).batchIds?.length ? `${(c as any).batchIds.length} batch(es)` : 'All'}
@@ -184,15 +222,19 @@ const CommunicationLabAdmin: React.FC = () => {
                         )}
                       </td>
                       <td style={td}>
-                        <button onClick={() => toggleActive(c)} style={sBtn(c.active ? '#16a34a' : '#94a3b8')}>{c.active ? 'ON' : 'OFF'}</button>
+                        {canManage
+                          ? ((c as any).pendingReview
+                            ? <button onClick={() => approve(c)} style={sBtn('#d97706')} title="Check it, then switch it on">Approve</button>
+                            : <button onClick={() => toggleActive(c)} style={sBtn(c.active ? '#16a34a' : '#94a3b8')}>{c.active ? 'ON' : 'OFF'}</button>)
+                          : <span style={{ fontSize: 12, color: c.active ? '#16a34a' : '#94a3b8', fontWeight: 700 }}>{c.active ? 'ON' : (c as any).pendingReview ? 'Draft' : 'OFF'}</span>}
                       </td>
-                      <td style={td}>
+                      {canManage && !typeFilter && !reviewOnly && <td style={td}>
                         <button onClick={() => move(i, -1)} style={{ ...sBtn('#e5e7eb'), color: '#374151' }}>↑</button>{' '}
                         <button onClick={() => move(i, 1)} style={{ ...sBtn('#e5e7eb'), color: '#374151' }}>↓</button>
-                      </td>
-                      <td style={td}>
-                        <button onClick={() => setEditing(c)} style={{ ...sBtn('#eff6ff'), color: '#1a5490' }}>Edit</button>{' '}
-                        <button onClick={() => remove(c)} style={{ ...sBtn('#fef2f2'), color: '#dc2626' }}>Del</button>
+                      </td>}
+                      <td style={{ ...td, whiteSpace: 'nowrap' }}>
+                        {(canManage || (c as any).pendingReview) && <button onClick={() => setEditing(c)} style={{ ...sBtn('#eff6ff'), color: '#1a5490' }}>Edit</button>}{' '}
+                        {canManage && <button onClick={() => remove(c)} style={{ ...sBtn('#fef2f2'), color: '#dc2626' }}>Del</button>}
                       </td>
                     </tr>
                   ))}
@@ -200,7 +242,12 @@ const CommunicationLabAdmin: React.FC = () => {
               </table>
             </div>
           </div>
-          {editing && <ChallengeModal challenge={editing} batches={batches} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); loadChallenges(); }} />}
+          {editing && <ChallengeModal challenge={editing} batches={batches} canManage={canManage} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); loadChallenges(); }} />}
+          {dups && (
+            <DuplicatesDialog noun="challenge" retiredWord="switched off"
+              load={communicationApi.challengeDuplicates} remove={communicationApi.removeChallengeDuplicates}
+              onClose={() => setDups(false)} onDone={() => loadChallenges()} />
+          )}
         </div>
       )}
 
@@ -246,7 +293,7 @@ const CommunicationLabAdmin: React.FC = () => {
 };
 
 // ── Challenge create/edit modal ───────────────────────────────────────────────
-const ChallengeModal: React.FC<{ challenge: CommChallenge | 'new'; batches: { _id: string; name: string }[]; onClose: () => void; onSaved: () => void }> = ({ challenge, batches, onClose, onSaved }) => {
+const ChallengeModal: React.FC<{ challenge: CommChallenge | 'new'; batches: { _id: string; name: string }[]; onClose: () => void; onSaved: () => void; canManage?: boolean }> = ({ challenge, batches, onClose, onSaved, canManage }) => {
   const isNew = challenge === 'new';
   const c = isNew ? null : (challenge as CommChallenge);
   const [f, setF] = useState<any>({
@@ -258,6 +305,7 @@ const ChallengeModal: React.FC<{ challenge: CommChallenge | 'new'; batches: { _i
     audiences: (c as any)?.audiences?.length ? (c as any).audiences : ['lms'],
     audience: { ...emptyMemberAudience(), ...((c as any)?.audience || {}) },
     active: c?.active !== false,
+    challengeType: c?.challengeType || 'self_introduction',
   });
   const [busy, setBusy] = useState(false);
   const set = (k: string, v: any) => setF((x: any) => ({ ...x, [k]: v }));
@@ -272,7 +320,7 @@ const ChallengeModal: React.FC<{ challenge: CommChallenge | 'new'; batches: { _i
     if (!f.title) return;
     setBusy(true);
     try {
-      const body = { ...f, suggestedPoints: f.suggestedPoints.split(',').map((s: string) => s.trim()).filter(Boolean) };
+      const body = { ...f, ...(canManage ? {} : { active: undefined }), suggestedPoints: f.suggestedPoints.split(',').map((s: string) => s.trim()).filter(Boolean) };
       if (isNew) await communicationApi.createChallenge(body); else await communicationApi.updateChallenge(c!._id, body);
       onSaved();
     } finally { setBusy(false); }
@@ -283,6 +331,12 @@ const ChallengeModal: React.FC<{ challenge: CommChallenge | 'new'; batches: { _i
       <div style={{ ...card, width: '100%', maxWidth: 560, padding: 22, display: 'grid', gap: 12 }}>
         <h3 style={{ margin: 0, fontSize: 17, fontWeight: 700 }}>{isNew ? 'New Challenge' : 'Edit Challenge'}</h3>
         <div><label style={lbl}>Title *</label><input style={input} value={f.title} onChange={(e) => set('title', e.target.value)} /></div>
+        <div><label style={lbl}>Type</label>
+          <select style={input} value={f.challengeType} onChange={(e) => set('challengeType', e.target.value)}>
+            {COMM_TYPES.map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </select>
+        </div>
+        <div><label style={lbl}>Instructions (how to structure the answer)</label><textarea style={{ ...input, minHeight: 64, resize: 'vertical' }} value={f.instructions} onChange={(e) => set('instructions', e.target.value)} /></div>
         <div><label style={lbl}>Description</label><input style={input} value={f.description} onChange={(e) => set('description', e.target.value)} /></div>
         <div><label style={lbl}>Suggested points (comma-separated)</label><input style={input} value={f.suggestedPoints} onChange={(e) => set('suggestedPoints', e.target.value)} /></div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: 10 }}>

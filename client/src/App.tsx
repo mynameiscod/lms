@@ -226,7 +226,6 @@ const ThinkingLab = lazy(() => import('./pages/ThinkingLab'));
 const CodeVisualizer = lazy(() => import('./pages/CodeVisualizer'));
 const CodeVisualizerWorkspace = lazy(() => import('./pages/CodeVisualizer/Workspace'));
 const CodeVisualizerAdmin = lazy(() => import('./pages/CodeVisualizerAdmin'));
-const ThinkingLabAdmin = lazy(() => import('./pages/ThinkingLabAdmin'));
 const ThinkingBank = lazy(() => import('./pages/ProblemBank/ThinkingBank'));
 const MemberThinkingLab = lazy(() => import('./pages/ThinkingLab/MemberThinkingLab'));
 const InterviewQuestionsPage = lazy(() => import('./pages/InterviewQuestions'));
@@ -1268,11 +1267,11 @@ const AppRoutes: React.FC = () => {
           </ProtectedRoute>
         }
       />
-      {/* The shared Thinking Lab question bank: a super admin, or a role they gave manage_thinking_bank. */}
+      {/* The shared Thinking Lab question bank: approvers (manage_thinking_bank) publish; add_thinking_bank_questions writes drafts. */}
       <Route
         path="/problem-bank/thinking"
         element={
-          <ProtectedRoute requiredRoles={['SUPER_ADMIN']} requiredPermissions={['manage_thinking_bank']}>
+          <ProtectedRoute requiredRoles={['SUPER_ADMIN']} requiredPermissions={['manage_thinking_bank', 'add_thinking_bank_questions']}>
             <Layout>
               <ThinkingBank />
             </Layout>
@@ -1477,7 +1476,7 @@ const AppRoutes: React.FC = () => {
       <Route
         path="/admin/communication-lab"
         element={
-          <ProtectedRoute requiredRoles={['SUPER_ADMIN', 'TENANT_ADMIN', 'INSTRUCTOR']} requiredPermissions={['manage_communication_lab', 'view_communication_progress']}>
+          <ProtectedRoute requiredRoles={['SUPER_ADMIN', 'TENANT_ADMIN', 'INSTRUCTOR']} requiredPermissions={['manage_communication_lab', 'view_communication_progress', 'add_communication_questions']}>
             <Layout>
               <CommunicationLabAdmin />
             </Layout>
@@ -1524,16 +1523,8 @@ const AppRoutes: React.FC = () => {
         }
       />
 
-      <Route
-        path="/admin/thinking-lab"
-        element={
-          <ProtectedRoute requiredRoles={['SUPER_ADMIN', 'TENANT_ADMIN', 'INSTRUCTOR']}>
-            <Layout>
-              <ThinkingLabAdmin />
-            </Layout>
-          </ProtectedRoute>
-        }
-      />
+      {/* The institutes' own Thinking Lab problem lists were retired into the shared bank (2026-11-30). */}
+      <Route path="/admin/thinking-lab" element={<Navigate to="/problem-bank/thinking" replace />} />
 
       <Route
         path="/admin/certificates"

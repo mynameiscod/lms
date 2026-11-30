@@ -162,14 +162,8 @@ export const libraryFor = async (req: AuthRequest, res: Response) => {
     const rx = search ? new RegExp(search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i') : null;
 
     if (lab === 'thinking') {
-      if (String(req.query.source || 'bank') === 'lms') {
-        // The institute's own LMS problems (the older library).
-        const q: any = { tenantId: tid(req), ...audienceFilter('lms') };
-        if (rx) q.title = rx;
-        const rows = await ThinkingProblem.find(q).select('title category difficulty').sort({ title: 1 }).limit(500).lean();
-        return res.json({ success: true, data: rows.map((r: any) => ({ ...r, kind: 'problem', type: 'coding' })) });
-      }
-      // The shared Thinking Lab bank (the same questions CareerPilot uses), published only.
+      // The shared Thinking Lab bank — the one Thinking Lab bank (the institutes' older problem lists
+      // were retired into it). Every published question can go on a track.
       const q: any = { status: 'PUBLISHED' };
       if (rx) q.$or = [{ title: rx }, { statement: rx }, { subCategory: rx }];
       for (const [k, field] of [['type', 'type'], ['difficulty', 'difficulty'], ['subCategory', 'subCategory']] as const) {
@@ -178,14 +172,17 @@ export const libraryFor = async (req: AuthRequest, res: Response) => {
       }
       const year = String(req.query.year || '').trim();
       if (year) q.$and = [{ $or: [{ years: { $size: 0 } }, { years: year }] }];
-      const rows = await ThinkingQuestion.find(q).select('title type subCategory difficulty years number').sort({ type: 1, difficulty: 1, number: 1 }).limit(300).lean();
+      const rows = await ThinkingQuestion.find(q).select('title type subCategory difficulty years number').sort({ type: 1, difficulty: 1, number: 1 }).limit(3000).lean();
       const total = await ThinkingQuestion.countDocuments(q);
       return res.json({ success: true, data: rows.map((r: any) => ({ ...r, kind: 'question', category: r.subCategory || r.type })), total });
     }
     if (lab === 'communication') {
-      const q: any = { tenantId: oid(tid(req)) };
-      if (rx) q.title = rx;
-      const rows = await CommunicationChallenge.find(q).select('title challengeType').sort({ title: 1 }).limit(500).lean();
+      // Live challenges only: a draft waiting for review, or one switched off, is not given to students.
+      const q: any = { tenantId: oid(tid(req)), active: true, isCoach: { $ne: true }, pendingReview: { $ne: true } };
+      if (rx) q.$or = [{ title: rx }, { description: rx }];
+      const type = String(req.query.type || '').trim();
+      if (type) q.challengeType = type;
+      const rows = await CommunicationChallenge.find(q).select('title challengeType').sort({ challengeType: 1, sequenceNumber: 1, title: 1 }).limit(3000).lean();
       return res.json({ success: true, data: rows });
     }
     return fail(res, 400, 'lab must be thinking or communication');

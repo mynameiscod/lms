@@ -52,6 +52,12 @@ export interface ICommunicationChallenge extends Document {
   audience: IMemberAudience;
   isCoach?: boolean;          // a Communication Coach holder: inactive, never in the daily rotation
   isSeed?: boolean;           // marks the built-in seeded set (so re-seeding is idempotent)
+  /** Written by staff who may only add drafts: switched off until a manager approves it. */
+  pendingReview?: boolean;
+  /** The written challenge it came from (seeds/communicationBank), so re-running the seed adds only what is new. */
+  seedKey?: string;
+  /** Switched off by "Remove duplicates": the challenge kept in its place. */
+  duplicateOf?: mongoose.Types.ObjectId;
   createdBy?: mongoose.Types.ObjectId;
   createdAt: Date;
   updatedAt: Date;
@@ -103,6 +109,9 @@ const CommunicationChallengeSchema = new Schema<ICommunicationChallenge>(
     audience: MemberAudienceSchema,
     isCoach: { type: Boolean, default: false },
     isSeed: { type: Boolean, default: false },
+    pendingReview: { type: Boolean, default: false },
+    seedKey: { type: String },
+    duplicateOf: { type: Schema.Types.ObjectId },
     createdBy: { type: Schema.Types.ObjectId, ref: 'User' },
   },
   { timestamps: true }

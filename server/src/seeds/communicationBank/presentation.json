@@ -1,0 +1,152 @@
+[
+  {
+    "seedKey": "pres-001",
+    "challengeType": "presentation",
+    "title": "Review a tool you use every day",
+    "description": "Give a 2-minute review of a tech tool you use often, such as VS Code, Google Sheets, ChatGPT, GitHub or a note-taking app.",
+    "instructions": "Open with a hook about why the tool matters to you. Cover three parts: what it does, what you like most, and its limitations. Close with who should use it and a one-line verdict. Speak without slides. Aim for about 2 minutes.",
+    "suggestedPoints": ["Hook", "What the tool does", "Best features", "Limitations", "Verdict and recommendation"],
+    "minSeconds": 120, "targetSeconds": 135, "maxSeconds": 180,
+    "evaluationCriteria": "A strong answer is well organised, balanced and ends with a clear recommendation."
+  },
+  {
+    "seedKey": "pres-002",
+    "challengeType": "presentation",
+    "title": "Teach a non-technical skill in two minutes",
+    "description": "Teach the listener a simple skill you are good at, such as making a good cup of chai, solving a Rubik's cube step, or planning a weekly timetable.",
+    "instructions": "Start with why the skill is useful. Break it into three clear steps, with a tip for each. Check understanding by summarising the steps. Close with an encouraging line. Aim for about 2 minutes.",
+    "suggestedPoints": ["Why the skill is useful", "Step one with a tip", "Step two with a tip", "Step three with a tip", "Summary and close"],
+    "minSeconds": 120, "targetSeconds": 135, "maxSeconds": 180,
+    "evaluationCriteria": "A strong answer teaches in clear, ordered steps that a listener could follow immediately."
+  },
+  {
+    "seedKey": "pres-003",
+    "challengeType": "presentation",
+    "title": "A book or course that changed how you think",
+    "description": "Present a book, online course or YouTube series that changed how you study, work or think.",
+    "instructions": "Open with the moment or problem that led you to it. Share three key ideas you took from it, each with how you applied it. Close with who else should read or watch it. Aim for about 2 to 2.5 minutes.",
+    "suggestedPoints": ["Opening hook", "Three key ideas", "How you applied each", "Change in you", "Who should try it"],
+    "minSeconds": 120, "targetSeconds": 140, "maxSeconds": 180,
+    "evaluationCriteria": "A strong answer connects ideas from the source to real personal change in a structured way."
+  },
+  {
+    "seedKey": "pres-004",
+    "challengeType": "presentation",
+    "title": "Daily stand-up update to your manager",
+    "description": "Imagine you are a fresher in a software team. Give your daily stand-up update: what you did yesterday, what you will do today, and any blockers.",
+    "instructions": "Keep a crisp three-part structure: yesterday, today, blockers. Use specific tasks, for example fixing a login bug or writing an API. Ask for help clearly on a blocker. Be short and professional; this should feel like a real team update. Aim for about 2 minutes, including a little context about your tasks.",
+    "suggestedPoints": ["Work completed yesterday", "Plan for today", "Blockers", "Help needed", "Professional tone"],
+    "minSeconds": 120, "targetSeconds": 130, "maxSeconds": 160,
+    "evaluationCriteria": "A strong answer is concise, specific and professional, with a clear request for help where needed."
+  },
+  {
+    "seedKey": "pres-005",
+    "challengeType": "presentation",
+    "title": "Your plan for the first 90 days in a job",
+    "description": "Present how you would spend your first 90 days after joining a company as a fresher.",
+    "instructions": "Open with your goal for the first three months. Split the talk into three parts: days 1 to 30 (learn), 31 to 60 (contribute), 61 to 90 (own a task). Give specific actions for each. Close with how you will measure success. Aim for about 2.5 minutes.",
+    "suggestedPoints": ["Overall goal", "Days 1 to 30", "Days 31 to 60", "Days 61 to 90", "How you will measure success"],
+    "minSeconds": 120, "targetSeconds": 150, "maxSeconds": 180,
+    "evaluationCriteria": "A strong answer presents a realistic, time-bound plan with concrete actions in each phase."
+  },
+  {
+    "seedKey": "pres-006",
+    "challengeType": "presentation",
+    "title": "Present a tech trend you are excited about",
+    "description": "Present one technology trend you find exciting, such as generative AI, 5G, cybersecurity, quantum computing or drones in agriculture.",
+    "instructions": "Open with a surprising fact or question. Explain three parts: what the trend is, where it is used today in India, and what it means for jobs. Close with one line on how a student can start learning it. Aim for about 2.5 minutes.",
+    "suggestedPoints": ["Hook", "What the trend is", "Where it is used today", "Impact on jobs", "How to start learning"],
+    "minSeconds": 120, "targetSeconds": 150, "maxSeconds": 180,
+    "evaluationCriteria": "A strong answer explains the trend accurately and links it to real use and career relevance."
+  },
+  {
+    "seedKey": "pres-007",
+    "challengeType": "presentation",
+    "title": "Pitch an app idea that solves a campus problem",
+    "description": "Pitch an app idea that solves a real problem in your college, such as canteen queues, lost and found, or finding study partners.",
+    "instructions": "Open with the problem as a short story. Then cover three parts: the solution and key features, who will use it, and how it could make money or stay running. Close with a clear ask, such as support or funding. Aim for about 2.5 minutes.",
+    "suggestedPoints": ["Problem story", "Solution and key features", "Target users", "How it sustains itself", "Closing ask"],
+    "minSeconds": 120, "targetSeconds": 150, "maxSeconds": 180,
+    "evaluationCriteria": "A strong answer is persuasive, solves a believable problem and ends with a clear ask."
+  },
+  {
+    "seedKey": "pres-008",
+    "challengeType": "presentation",
+    "title": "Lessons from an event you organised or attended",
+    "description": "Present a college fest, hackathon, workshop or tech talk you organised or attended, and what you learned from it.",
+    "instructions": "Open with a vivid moment from the event. Cover three parts: what the event was, what went well or what you saw, and the lessons you took away. Close with how those lessons help you now. Aim for about 2 to 2.5 minutes.",
+    "suggestedPoints": ["Vivid opening moment", "About the event", "What went well", "Lessons learned", "How you use them now"],
+    "minSeconds": 120, "targetSeconds": 140, "maxSeconds": 180,
+    "evaluationCriteria": "A strong answer tells an engaging story and draws clear, useful lessons from it."
+  },
+  {
+    "seedKey": "pres-009",
+    "challengeType": "presentation",
+    "title": "Compare two programming languages for a beginner",
+    "description": "Present a comparison of two languages, such as Python and Java, to help a first-year student choose one to learn first.",
+    "instructions": "Open with the common confusion first-years face. Compare the two on three points: ease of learning, where each is used, and job opportunities. Close with a clear recommendation and reason. Aim for about 2.5 minutes.",
+    "suggestedPoints": ["Hook about the confusion", "Ease of learning", "Where each is used", "Job opportunities", "Clear recommendation"],
+    "minSeconds": 120, "targetSeconds": 150, "maxSeconds": 180,
+    "evaluationCriteria": "A strong answer compares on fair criteria and gives a helpful, justified recommendation."
+  },
+  {
+    "seedKey": "pres-010",
+    "challengeType": "presentation",
+    "title": "Explain your college to a visiting company",
+    "description": "You are a student coordinator. Present your college and department to a company's recruitment team visiting for placements.",
+    "instructions": "Open with a warm welcome. Cover three parts: the college and department, student skills and achievements, and placement support and facilities. Close by inviting questions and thanking them. Keep it factual and positive. Aim for about 2.5 minutes.",
+    "suggestedPoints": ["Warm welcome", "College and department overview", "Student skills and achievements", "Placement facilities", "Thanks and invitation for questions"],
+    "minSeconds": 120, "targetSeconds": 150, "maxSeconds": 180,
+    "evaluationCriteria": "A strong answer is welcoming, organised and presents the college convincingly to recruiters."
+  },
+  {
+    "seedKey": "pres-011",
+    "challengeType": "presentation",
+    "title": "A safety tip everyone online should know",
+    "description": "Present a short awareness talk on staying safe online, for example spotting UPI scams, phishing messages or weak passwords.",
+    "instructions": "Open with a real-sounding scam example. Cover three parts: how the scam works, the warning signs, and what to do if it happens. Close with one memorable rule. Use simple language suitable for parents and non-technical friends. Aim for about 2.5 minutes.",
+    "suggestedPoints": ["Scam example as hook", "How it works", "Warning signs", "What to do if it happens", "Memorable rule"],
+    "minSeconds": 120, "targetSeconds": 150, "maxSeconds": 180,
+    "evaluationCriteria": "A strong answer educates a non-technical audience clearly and leaves a practical, memorable takeaway."
+  },
+  {
+    "seedKey": "pres-012",
+    "challengeType": "presentation",
+    "title": "Propose an improvement to your college",
+    "description": "Present a proposal to your principal for one change that would help students, such as a coding club, a better library system or a placement prep cell.",
+    "instructions": "Open with the problem students face today. Cover three parts: your proposal, how it would work and what it needs, and the benefits. Address one likely objection, such as cost. Close with a clear request for approval. Aim for about 2.5 minutes.",
+    "suggestedPoints": ["The current problem", "Your proposal", "How it works and what it needs", "Benefits", "Objection handled and request"],
+    "minSeconds": 120, "targetSeconds": 150, "maxSeconds": 180,
+    "evaluationCriteria": "A strong answer is persuasive and practical, handles an objection and ends with a specific request."
+  },
+  {
+    "seedKey": "pres-013",
+    "challengeType": "presentation",
+    "title": "Explain a sprint's progress to a client",
+    "description": "Imagine your team just finished a two-week sprint on a shopping app. Present the progress to the client: what is done, what slipped, and what comes next.",
+    "instructions": "Open with a one-line summary of the sprint. Cover three parts: completed features, items that slipped and why, and the plan for the next sprint. Stay honest and calm about delays, and do not blame teammates. Close by asking for feedback. Aim for about 2.5 minutes.",
+    "suggestedPoints": ["One-line sprint summary", "Completed features", "Delayed items and reasons", "Next sprint plan", "Request for feedback"],
+    "minSeconds": 120, "targetSeconds": 150, "maxSeconds": 180,
+    "evaluationCriteria": "A strong answer communicates progress and delays honestly and professionally to a client."
+  },
+  {
+    "seedKey": "pres-014",
+    "challengeType": "presentation",
+    "title": "Present your team's quarterly results in words",
+    "description": "Imagine you lead a small support or development team. Present last quarter's results to senior management using numbers you make up, such as tickets closed, features shipped or customer ratings.",
+    "instructions": "Open with the single most important result. Cover three parts: key numbers compared with targets, what drove the results, and challenges. Say numbers clearly and round them so they are easy to follow. Close with goals for the next quarter. Aim for about 2.5 to 3 minutes.",
+    "suggestedPoints": ["Headline result", "Numbers vs targets", "What drove the results", "Challenges faced", "Next quarter goals"],
+    "minSeconds": 120, "targetSeconds": 160, "maxSeconds": 180,
+    "evaluationCriteria": "A strong answer presents numbers clearly without slides and turns them into a coherent story."
+  },
+  {
+    "seedKey": "pres-015",
+    "challengeType": "presentation",
+    "title": "Convince your team to adopt a new practice",
+    "description": "Persuade your team to adopt one new working practice, such as code reviews, writing unit tests, daily stand-ups or documenting APIs.",
+    "instructions": "Open with a problem the team faces that this practice fixes. Cover three parts: what the practice is, the benefits with an example, and how to start small. Address the biggest objection, such as \"it takes extra time\". Close with a specific first step. Aim for about 2.5 to 3 minutes.",
+    "suggestedPoints": ["Problem the team faces", "What the practice is", "Benefits with an example", "Objection handled", "Specific first step"],
+    "minSeconds": 120, "targetSeconds": 160, "maxSeconds": 180,
+    "evaluationCriteria": "A strong answer persuades peers with evidence, handles resistance and ends with a concrete action."
+  }
+]

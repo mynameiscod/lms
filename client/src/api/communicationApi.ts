@@ -10,7 +10,7 @@ const authHeader = () => {
 export interface CommChallenge {
   _id: string; title: string; description?: string; instructions?: string; suggestedPoints?: string[];
   challengeType: string; minSeconds: number; targetSeconds: number; maxSeconds: number; maxAttempts: number; recordingModes: string[];
-  sequenceNumber?: number; active?: boolean;
+  sequenceNumber?: number; active?: boolean; pendingReview?: boolean;
 }
 export interface CommToday {
   date: string; status: string; challenge: CommChallenge | null;
@@ -98,6 +98,8 @@ export const communicationApi = {
   createChallenge: async (body: any): Promise<CommChallenge> => (await axios.post(`${BASE}/admin/challenges`, body, { headers: authHeader() })).data.challenge,
   updateChallenge: async (id: string, patch: any): Promise<CommChallenge> => (await axios.patch(`${BASE}/admin/challenges/${id}`, patch, { headers: authHeader() })).data.challenge,
   deleteChallenge: async (id: string) => { await axios.delete(`${BASE}/admin/challenges/${id}`, { headers: authHeader() }); },
+  challengeDuplicates: async (): Promise<any> => (await axios.get(`${BASE}/admin/challenges/duplicates`, { headers: authHeader() })).data,
+  removeChallengeDuplicates: async (): Promise<any> => (await axios.post(`${BASE}/admin/challenges/duplicates/remove`, {}, { headers: authHeader() })).data,
   reorderChallenges: async (order: string[]) => { await axios.post(`${BASE}/admin/challenges/reorder`, { order }, { headers: authHeader() }); },
   listSchedule: async (batchId?: string): Promise<{ schedule: any[] }> => (await axios.get(`${BASE}/admin/schedule${batchId ? `?batchId=${batchId}` : ''}`, { headers: authHeader() })).data,
   scheduleChallenge: async (data: { batchId: string; date: string; challengeId: string; startTime?: string; endTime?: string }): Promise<{ id: string }> => (await axios.post(`${BASE}/admin/schedule`, data, { headers: authHeader() })).data,

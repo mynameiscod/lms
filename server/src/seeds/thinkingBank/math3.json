@@ -1,0 +1,939 @@
+[
+  {
+    "seedKey": "math-261",
+    "type": "math",
+    "subCategory": "Clocks and calendars",
+    "difficulty": "easy",
+    "years": [
+      "foundation",
+      "build"
+    ],
+    "title": "Hour hand from 8:00 to 11:30",
+    "statement": "During a long lab session, Meghana notices the wall clock reads 8:00 am when she starts and 11:30 am when she finishes.\nThrough how many degrees has the HOUR hand turned in that time?",
+    "answerFormat": "number",
+    "choices": [],
+    "answer": "105",
+    "acceptedAnswers": [
+      "105 degrees"
+    ],
+    "keySteps": [
+      "The hour hand turns 360 degrees in 12 hours, so 30 degrees every hour.",
+      "From 8:00 to 11:30 is 3.5 hours.",
+      "Turn = 3.5 x 30 = 105 degrees."
+    ],
+    "explanation": "The hour hand moves 360/12 = 30 degrees per hour (0.5 degree per minute). In 3 hours 30 minutes it turns 3.5 x 30 = 105 degrees. Check by minutes: 210 minutes x 0.5 = 105.",
+    "hints": [
+      "How far does the hour hand move in one full hour?",
+      "It moves 30 degrees per hour, or half a degree per minute.",
+      "3.5 hours x 30 degrees."
+    ],
+    "estimatedMinutes": 2
+  },
+  {
+    "seedKey": "math-262",
+    "type": "math",
+    "subCategory": "Simple and compound interest",
+    "difficulty": "easy",
+    "years": [
+      "foundation",
+      "build"
+    ],
+    "title": "How long to earn Rs 1,800?",
+    "statement": "Harish puts Rs 6,000 in a scheme that pays 7.5% simple interest per year. For how many years must he leave it there to earn Rs 1,800 as interest?",
+    "answerFormat": "number",
+    "choices": [],
+    "answer": "4",
+    "acceptedAnswers": [
+      "4 years"
+    ],
+    "keySteps": [
+      "Interest for one year = 7.5% of 6000 = Rs 450.",
+      "Simple interest is the same every year.",
+      "Years = 1800 / 450 = 4."
+    ],
+    "explanation": "One year's simple interest is 6000 x 7.5 / 100 = Rs 450. To earn Rs 1,800 he needs 1800 / 450 = 4 years. Check: SI = 6000 x 7.5 x 4 / 100 = 1800.",
+    "hints": [
+      "Find the interest for just one year first.",
+      "One year gives Rs 450.",
+      "How many Rs 450s make Rs 1,800?"
+    ],
+    "estimatedMinutes": 2
+  },
+  {
+    "seedKey": "math-263",
+    "type": "math",
+    "subCategory": "Pipes and cisterns",
+    "difficulty": "easy",
+    "years": [
+      "foundation",
+      "build"
+    ],
+    "title": "Draining the full sump",
+    "statement": "A full sump holds 900 litres. The outlet pipe drains 30 litres per minute, but by mistake the inlet tap is also left on, adding 12 litres per minute.\nHow many minutes will it take for the sump to become empty?",
+    "answerFormat": "number",
+    "choices": [],
+    "answer": "50",
+    "acceptedAnswers": [
+      "50 minutes"
+    ],
+    "keySteps": [
+      "The net flow is out of the sump: 30 - 12 = 18 litres per minute.",
+      "The sump starts with 900 litres.",
+      "Time = 900 / 18 = 50 minutes."
+    ],
+    "explanation": "Each minute 30 litres leave and 12 enter, so the sump loses 18 litres per minute. 900 / 18 = 50 minutes. Check: in 50 minutes 1500 litres leave and 600 enter, a net loss of 900.",
+    "hints": [
+      "Both pipes are working at the same time.",
+      "Find the net litres lost per minute.",
+      "It loses 18 litres a minute."
+    ],
+    "estimatedMinutes": 2
+  },
+  {
+    "seedKey": "math-264",
+    "type": "math",
+    "subCategory": "Permutations and combinations",
+    "difficulty": "easy",
+    "years": [
+      "foundation",
+      "build"
+    ],
+    "title": "Captain and vice-captain",
+    "statement": "The college cricket squad has 11 players. The coach must choose one captain and a different player as vice-captain.\nIn how many ways can this be done?",
+    "answerFormat": "number",
+    "choices": [],
+    "answer": "110",
+    "acceptedAnswers": [],
+    "keySteps": [
+      "The two posts are different, so order matters.",
+      "The captain can be any of 11 players.",
+      "The vice-captain can then be any of the remaining 10.",
+      "Ways = 11 x 10 = 110."
+    ],
+    "explanation": "Pick the captain in 11 ways and then the vice-captain from the other 10 in 10 ways, giving 11 x 10 = 110. Check: choosing an unordered pair gives C(11,2) = 55, and each pair can be given the two posts in 2 ways, 55 x 2 = 110.",
+    "hints": [
+      "Does it matter who is captain and who is vice-captain?",
+      "Fill the captain's post first, then the vice-captain's.",
+      "11 choices, then 10 choices."
+    ],
+    "estimatedMinutes": 2
+  },
+  {
+    "seedKey": "math-265",
+    "type": "math",
+    "subCategory": "Geometry and mensuration",
+    "difficulty": "easy",
+    "years": [
+      "foundation",
+      "build"
+    ],
+    "title": "Painting the hostel room walls",
+    "statement": "A hostel room is 5 m long, 4 m wide and 3 m high. Its four walls (not the ceiling or floor) are to be painted. There is one door of 2 m x 1 m and one window of 1.5 m x 1 m, which are not painted.\nPainting costs Rs 20 per square metre. What is the total cost, in rupees?",
+    "answerFormat": "number",
+    "choices": [],
+    "answer": "1010",
+    "acceptedAnswers": [
+      "Rs 1010",
+      "Rs 1,010"
+    ],
+    "keySteps": [
+      "Area of the four walls = 2 x (length + width) x height = 2 x (5 + 4) x 3 = 54 sq m.",
+      "Door and window together = 2 + 1.5 = 3.5 sq m.",
+      "Area to paint = 54 - 3.5 = 50.5 sq m.",
+      "Cost = 50.5 x 20 = Rs 1,010."
+    ],
+    "explanation": "The four walls make a strip of perimeter 2 x (5 + 4) = 18 m and height 3 m, so 54 sq m. Removing the door (2 sq m) and window (1.5 sq m) leaves 50.5 sq m, and 50.5 x 20 = Rs 1,010.",
+    "hints": [
+      "Unfold the four walls into one long rectangle.",
+      "Its length is the room's perimeter, 18 m.",
+      "Subtract the door and window before multiplying by the rate."
+    ],
+    "estimatedMinutes": 3
+  },
+  {
+    "seedKey": "math-266",
+    "type": "math",
+    "subCategory": "Averages",
+    "difficulty": "easy",
+    "years": [
+      "foundation",
+      "build"
+    ],
+    "title": "Combined average of two sections",
+    "statement": "In an internal exam, section A has 30 students with an average of 60 marks, and section B has 20 students with an average of 70 marks.\nWhat is the average mark of all 50 students together?",
+    "answerFormat": "number",
+    "choices": [],
+    "answer": "64",
+    "acceptedAnswers": [],
+    "keySteps": [
+      "Total marks of section A = 30 x 60 = 1800.",
+      "Total marks of section B = 20 x 70 = 1400.",
+      "Combined average = (1800 + 1400) / 50 = 3200 / 50 = 64."
+    ],
+    "explanation": "Averages cannot simply be averaged when the groups differ in size; (60 + 70)/2 = 65 is wrong. Add the totals, 1800 + 1400 = 3200, and divide by 50 to get 64. Check: 64 is closer to 60 because section A is bigger.",
+    "hints": [
+      "Turn each average back into a total.",
+      "Add the two totals.",
+      "Divide 3200 by the total number of students."
+    ],
+    "estimatedMinutes": 2
+  },
+  {
+    "seedKey": "math-267",
+    "type": "math",
+    "subCategory": "Profit and loss",
+    "difficulty": "easy",
+    "years": [
+      "foundation",
+      "build"
+    ],
+    "title": "Selling price from the profit amount",
+    "statement": "Ramu sells a bicycle and makes a profit of Rs 50. This profit is 20% of what the bicycle cost him.\nAt what price, in rupees, did he sell the bicycle?",
+    "answerFormat": "number",
+    "choices": [],
+    "answer": "300",
+    "acceptedAnswers": [
+      "Rs 300"
+    ],
+    "keySteps": [
+      "Profit is 20% of cost price, so 20% of CP = 50.",
+      "Cost price = 50 / 0.20 = Rs 250.",
+      "Selling price = CP + profit = 250 + 50 = Rs 300."
+    ],
+    "explanation": "If 20% of the cost is Rs 50, the full cost is 50 x 5 = Rs 250. Adding the profit gives a selling price of Rs 300. Check: profit 50 / 250 = 20%.",
+    "hints": [
+      "Profit percent is always worked out on the cost price.",
+      "20% of the cost is Rs 50, so what is 100%?",
+      "Cost is Rs 250; now add the profit."
+    ],
+    "estimatedMinutes": 2
+  },
+  {
+    "seedKey": "math-268",
+    "type": "math",
+    "subCategory": "Guesstimates",
+    "difficulty": "easy",
+    "years": [
+      "foundation",
+      "build"
+    ],
+    "title": "Heartbeats in one day",
+    "statement": "Guesstimate: A healthy young adult's heart beats about 70 to 80 times a minute at rest, a little faster when active and slower when asleep.\nAbout how many times does the heart beat in one day?",
+    "answerFormat": "choice",
+    "choices": [
+      "About 10,000",
+      "About 1,00,000",
+      "About 10,00,000",
+      "About 1 crore"
+    ],
+    "answer": "About 1,00,000",
+    "acceptedAnswers": [],
+    "keySteps": [
+      "Take a round rate of about 70 beats per minute averaged over the day.",
+      "One day has 24 x 60 = 1440 minutes.",
+      "70 x 1440 is about 1,00,000 beats.",
+      "Faster and slower periods balance out, so the order of magnitude stays near 1 lakh, not 10,000 or 10 lakh."
+    ],
+    "explanation": "At roughly 70 beats per minute over 1440 minutes, the heart beats about 1,00,000 times a day. Even at 60 or 80 per minute the answer is between 86,000 and 1,15,000, so 'about 1 lakh' is the right order.",
+    "hints": [
+      "How many minutes are there in a day?",
+      "1440 minutes. Multiply by about 70.",
+      "70 x 1440 is close to 1,00,000."
+    ],
+    "estimatedMinutes": 2
+  },
+  {
+    "seedKey": "math-269",
+    "type": "math",
+    "subCategory": "Clocks and calendars",
+    "difficulty": "medium",
+    "years": [
+      "foundation",
+      "build",
+      "specialize",
+      "placement"
+    ],
+    "title": "Temple bell strikes twelve",
+    "statement": "A temple clock takes 5 seconds to strike 6 o'clock (6 strikes). The gap between any two strikes is always the same, and each strike itself takes no time.\nHow many seconds will it take to strike 12 o'clock?",
+    "answerFormat": "number",
+    "choices": [],
+    "answer": "11",
+    "acceptedAnswers": [
+      "11 seconds"
+    ],
+    "keySteps": [
+      "6 strikes have only 5 gaps between them.",
+      "5 gaps take 5 seconds, so each gap is 1 second.",
+      "12 strikes have 11 gaps.",
+      "Time = 11 x 1 = 11 seconds."
+    ],
+    "explanation": "Time is spent only in the gaps between strikes. 6 strikes have 5 gaps in 5 seconds, so 1 second per gap. 12 strikes have 11 gaps, so 11 seconds. The tempting answer 10 (doubling) forgets that the number of gaps is one less than the number of strikes.",
+    "hints": [
+      "Count the gaps, not the strikes.",
+      "How many gaps are between 6 strikes?",
+      "12 strikes have 11 gaps."
+    ],
+    "estimatedMinutes": 3
+  },
+  {
+    "seedKey": "math-270",
+    "type": "math",
+    "subCategory": "Clocks and calendars",
+    "difficulty": "medium",
+    "years": [
+      "build",
+      "specialize",
+      "placement"
+    ],
+    "title": "Palindrome times on a digital clock",
+    "statement": "A 12-hour digital clock shows times from 1:00 to 12:59 (no leading zero for hours 1 to 9, and the hour 0 is never shown). A time is a palindrome if its digits read the same backwards, ignoring the colon, for example 4:54 or 11:11.\nHow many different palindrome times does the clock show in one 12-hour cycle?",
+    "answerFormat": "number",
+    "choices": [],
+    "answer": "57",
+    "acceptedAnswers": [],
+    "keySteps": [
+      "For one-digit hours h (1 to 9), the time h:ab is a palindrome when b = h; a can be any tens digit 0 to 5.",
+      "That gives 6 palindromes for each of the 9 hours: 9 x 6 = 54.",
+      "For hours 10, 11, 12 the minutes must be the reverse of the hour: 10:01, 11:11 and 12:21, all valid - 3 more.",
+      "Total = 54 + 3 = 57."
+    ],
+    "explanation": "With a one-digit hour h, the three digits h, a, b form a palindrome when b = h, and the minute tens digit a can be 0 to 5, so 6 per hour and 54 in all. With two-digit hours the minutes must mirror the hour: 10:01, 11:11 and 12:21 are all real times. 54 + 3 = 57.",
+    "hints": [
+      "Treat one-digit hours and two-digit hours separately.",
+      "For 3:ab, which digit must equal 3? How many choices for the middle digit?",
+      "Then check 10, 11 and 12 one by one."
+    ],
+    "estimatedMinutes": 4
+  },
+  {
+    "seedKey": "math-271",
+    "type": "math",
+    "subCategory": "Simple and compound interest",
+    "difficulty": "medium",
+    "years": [
+      "build",
+      "specialize",
+      "placement"
+    ],
+    "title": "Doubling and then eight times",
+    "statement": "A sum of money invested at compound interest (compounded annually) doubles itself in 5 years. At the same rate, in how many years will it become 8 times itself?",
+    "answerFormat": "number",
+    "choices": [],
+    "answer": "15",
+    "acceptedAnswers": [
+      "15 years"
+    ],
+    "keySteps": [
+      "Doubling in 5 years means the money is multiplied by 2 every 5 years.",
+      "8 = 2 x 2 x 2, so the money must double three times.",
+      "Time = 3 x 5 = 15 years."
+    ],
+    "explanation": "Under compound interest the growth factor over each 5-year block is 2, so after 10 years it is 4 times and after 15 years it is 8 times. The tempting answer 35 years (using 8 - 1 = 7 blocks as with simple interest) is wrong because compound growth multiplies rather than adds.",
+    "hints": [
+      "Compound interest multiplies by the same factor in equal time periods.",
+      "Write 8 as a power of 2.",
+      "Three doublings."
+    ],
+    "estimatedMinutes": 3
+  },
+  {
+    "seedKey": "math-272",
+    "type": "math",
+    "subCategory": "Simple and compound interest",
+    "difficulty": "medium",
+    "years": [
+      "build",
+      "specialize",
+      "placement"
+    ],
+    "title": "Splitting Rs 10,000 between two rates",
+    "statement": "Lalitha lends a total of Rs 10,000: part at 8% simple interest per year and the rest at 12% simple interest per year. After one year she receives Rs 1,040 in total interest.\nHow much money, in rupees, did she lend at 12%?",
+    "answerFormat": "number",
+    "choices": [],
+    "answer": "6000",
+    "acceptedAnswers": [
+      "Rs 6000",
+      "Rs 6,000"
+    ],
+    "keySteps": [
+      "Let x be the amount at 12%; then 10000 - x is at 8%.",
+      "Interest: 0.08(10000 - x) + 0.12x = 1040.",
+      "800 + 0.04x = 1040, so 0.04x = 240.",
+      "x = Rs 6,000."
+    ],
+    "explanation": "If all Rs 10,000 were at 8% she would get Rs 800. The extra Rs 240 comes from the 4% higher rate on the 12% part, so that part is 240 / 0.04 = Rs 6,000. Check: 4000 x 8% + 6000 x 12% = 320 + 720 = 1040.",
+    "hints": [
+      "Imagine all the money earned only 8%.",
+      "The extra interest comes from the 4% difference.",
+      "240 / 0.04."
+    ],
+    "estimatedMinutes": 3
+  },
+  {
+    "seedKey": "math-273",
+    "type": "math",
+    "subCategory": "Pipes and cisterns",
+    "difficulty": "medium",
+    "years": [
+      "build",
+      "specialize",
+      "placement"
+    ],
+    "title": "Taps opened turn by turn",
+    "statement": "Tap A can fill a tank in 20 minutes and tap B can fill it in 30 minutes. Starting with an empty tank, A is opened alone for the 1st minute, B alone for the 2nd minute, A alone for the 3rd minute, and so on, one minute each in turn.\nAfter how many minutes will the tank be full?",
+    "answerFormat": "number",
+    "choices": [],
+    "answer": "24",
+    "acceptedAnswers": [
+      "24 minutes"
+    ],
+    "keySteps": [
+      "In 1 minute A fills 1/20 and B fills 1/30 of the tank.",
+      "One A-B pair of minutes fills 1/20 + 1/30 = 1/12 of the tank.",
+      "After 11 pairs (22 minutes) the tank is 11/12 full; 1/12 = 5/60 is still empty.",
+      "Minute 23 (A) adds 3/60, leaving 2/60; minute 24 (B) adds exactly 2/60.",
+      "The tank is full after 24 minutes."
+    ],
+    "explanation": "Each 2-minute cycle fills 1/12. Do not jump straight to 12 cycles: after 11 cycles (22 min) 5/60 is left, A adds 3/60 in minute 23 and B adds the final 2/60 in minute 24. Here it happens to equal 12 full cycles = 24 minutes, but the last steps must be checked.",
+    "hints": [
+      "Work out what one A-then-B cycle fills.",
+      "One cycle of 2 minutes fills 1/12.",
+      "Check the last few minutes in sixtieths of the tank."
+    ],
+    "estimatedMinutes": 4
+  },
+  {
+    "seedKey": "math-274",
+    "type": "math",
+    "subCategory": "Permutations and combinations",
+    "difficulty": "medium",
+    "years": [
+      "foundation",
+      "build",
+      "specialize",
+      "placement"
+    ],
+    "title": "Shortest routes through the colony",
+    "statement": "The streets of a housing colony form a neat grid. To walk from her house at the south-west corner to the bakery at the north-east corner, Ananya must go 4 blocks east and 3 blocks north. She only ever walks east or north.\nHow many different shortest routes can she take?",
+    "answerFormat": "number",
+    "choices": [],
+    "answer": "35",
+    "acceptedAnswers": [],
+    "keySteps": [
+      "Every shortest route is a sequence of 7 moves: 4 E and 3 N.",
+      "A route is fixed once we choose which 3 of the 7 moves are N.",
+      "Number of routes = C(7, 3) = 35."
+    ],
+    "explanation": "Each shortest route is a string like EENENEN with four Es and three Ns. Choosing positions for the 3 Ns among 7 moves gives C(7,3) = 7 x 6 x 5 / 6 = 35. Check: arranging EEEENNN gives 7! / (4! 3!) = 35.",
+    "hints": [
+      "Write a route as a string of E and N moves.",
+      "Every route has exactly 4 Es and 3 Ns.",
+      "Choose 3 of the 7 places for the Ns."
+    ],
+    "estimatedMinutes": 3
+  },
+  {
+    "seedKey": "math-275",
+    "type": "math",
+    "subCategory": "Geometry and mensuration",
+    "difficulty": "medium",
+    "years": [
+      "build",
+      "specialize",
+      "placement"
+    ],
+    "title": "Biggest round plate from a sheet",
+    "statement": "A tinsmith has a rectangular steel sheet 28 cm by 14 cm. He cuts out the largest possible circular plate from it.\nHow many square cm of the sheet are left over? (Use pi = 22/7.)",
+    "answerFormat": "number",
+    "choices": [],
+    "answer": "238",
+    "acceptedAnswers": [],
+    "keySteps": [
+      "The largest circle is limited by the shorter side, so its diameter is 14 cm and radius 7 cm.",
+      "Area of the circle = 22/7 x 7 x 7 = 154 sq cm.",
+      "Area of the sheet = 28 x 14 = 392 sq cm.",
+      "Leftover = 392 - 154 = 238 sq cm."
+    ],
+    "explanation": "The circle must fit within the 14 cm width, so r = 7 cm and its area is 154 sq cm. The sheet is 392 sq cm, leaving 392 - 154 = 238 sq cm. Using r = 14 is the common slip - that circle would not fit.",
+    "hints": [
+      "Which side of the sheet limits the circle?",
+      "The diameter equals the shorter side.",
+      "Subtract 154 from the sheet's area."
+    ],
+    "estimatedMinutes": 3
+  },
+  {
+    "seedKey": "math-276",
+    "type": "math",
+    "subCategory": "Mixtures and alligation",
+    "difficulty": "medium",
+    "years": [
+      "build",
+      "specialize",
+      "placement"
+    ],
+    "title": "How many girls in the class?",
+    "statement": "A class of 40 students has an average of 66 marks in a test. The boys averaged 70 and the girls averaged 60.\nHow many girls are in the class?",
+    "answerFormat": "number",
+    "choices": [],
+    "answer": "16",
+    "acceptedAnswers": [
+      "16 girls"
+    ],
+    "keySteps": [
+      "Use alligation on the averages: boys 70, girls 60, overall 66.",
+      "Boys : girls = (66 - 60) : (70 - 66) = 6 : 4 = 3 : 2.",
+      "Girls = 2/5 of 40 = 16.",
+      "Check: 24 x 70 + 16 x 60 = 1680 + 960 = 2640 = 40 x 66."
+    ],
+    "explanation": "The overall average sits 4 below the boys' and 6 above the girls', so the groups are in the inverse ratio boys : girls = 6 : 4 = 3 : 2. Girls are 2/5 of 40 = 16. Check with totals: 1680 + 960 = 2640 = 40 x 66.",
+    "hints": [
+      "The overall average lies between the two group averages.",
+      "Distances: 70 - 66 = 4 and 66 - 60 = 6; the ratio is the inverse.",
+      "Boys : girls = 3 : 2."
+    ],
+    "estimatedMinutes": 3
+  },
+  {
+    "seedKey": "math-277",
+    "type": "math",
+    "subCategory": "Profit and loss",
+    "difficulty": "medium",
+    "years": [
+      "build",
+      "specialize",
+      "placement"
+    ],
+    "title": "A power bank sold down the chain",
+    "statement": "A wholesaler sells a power bank to a retailer at a 20% profit. The retailer sells it to a customer at a 10% profit. The customer pays Rs 1,320.\nWhat did the power bank cost the wholesaler, in rupees?",
+    "answerFormat": "number",
+    "choices": [],
+    "answer": "1000",
+    "acceptedAnswers": [
+      "Rs 1000",
+      "Rs 1,000"
+    ],
+    "keySteps": [
+      "Retailer's cost = 1320 / 1.10 = Rs 1,200.",
+      "That is the wholesaler's selling price, which is 1.20 x his cost.",
+      "Wholesaler's cost = 1200 / 1.20 = Rs 1,000."
+    ],
+    "explanation": "Work backwards: the customer's Rs 1,320 is 110% of the retailer's cost, so the retailer paid Rs 1,200; that is 120% of the wholesaler's cost, so the wholesaler paid Rs 1,000. Check: 1000 x 1.2 x 1.1 = 1320. Adding the percentages (30%) and dividing would give the wrong answer.",
+    "hints": [
+      "Work backwards from the customer's price.",
+      "Undo the 10% first, then the 20%.",
+      "1320 / 1.1 = 1200."
+    ],
+    "estimatedMinutes": 3
+  },
+  {
+    "seedKey": "math-278",
+    "type": "math",
+    "subCategory": "Averages",
+    "difficulty": "medium",
+    "years": [
+      "build",
+      "specialize",
+      "placement"
+    ],
+    "title": "The middle result",
+    "statement": "The average of 11 lab-test readings is 50. The average of the first 6 readings is 49 and the average of the last 6 readings is 52.\nWhat is the 6th reading?",
+    "answerFormat": "number",
+    "choices": [],
+    "answer": "56",
+    "acceptedAnswers": [],
+    "keySteps": [
+      "Total of all 11 readings = 11 x 50 = 550.",
+      "Total of the first 6 = 294 and of the last 6 = 312.",
+      "The 6th reading is counted in both groups, so 294 + 312 = 550 + 6th reading.",
+      "6th reading = 606 - 550 = 56."
+    ],
+    "explanation": "The first six and the last six together cover all 11 readings but count the 6th one twice. So 294 + 312 = 606 is 56 more than 550, and the 6th reading is 56.",
+    "hints": [
+      "Turn every average into a total.",
+      "Which reading belongs to both groups of six?",
+      "Compare 294 + 312 with 550."
+    ],
+    "estimatedMinutes": 3
+  },
+  {
+    "seedKey": "math-279",
+    "type": "math",
+    "subCategory": "Partnership",
+    "difficulty": "medium",
+    "years": [
+      "build",
+      "specialize",
+      "placement"
+    ],
+    "title": "How long was Balu's money in?",
+    "statement": "Anil and Balu start a tiffin business with capitals in the ratio 3 : 4. Anil's money stays in for the full 12 months; Balu puts his money in some months later and leaves it till the year ends. At the end of the year the profit is shared in the ratio 9 : 8.\nFor how many months was Balu's money in the business?",
+    "answerFormat": "number",
+    "choices": [],
+    "answer": "8",
+    "acceptedAnswers": [
+      "8 months"
+    ],
+    "keySteps": [
+      "Profit is shared in the ratio of capital x time.",
+      "Anil : Balu = 3 x 12 : 4 x t = 36 : 4t.",
+      "36 / 4t = 9 / 8, so 288 = 36t.",
+      "t = 8 months."
+    ],
+    "explanation": "Shares follow capital multiplied by months. Anil's share is 3 x 12 = 36 units and Balu's is 4t, and 36 : 4t = 9 : 8 gives t = 8. Check: 36 : 32 = 9 : 8.",
+    "hints": [
+      "Profit share depends on both money and time.",
+      "Write Anil's and Balu's capital-months.",
+      "Solve 36 : 4t = 9 : 8."
+    ],
+    "estimatedMinutes": 3
+  },
+  {
+    "seedKey": "math-280",
+    "type": "math",
+    "subCategory": "Guesstimates",
+    "difficulty": "medium",
+    "years": [
+      "build",
+      "specialize",
+      "placement"
+    ],
+    "title": "Petrol sold at a city bunk",
+    "statement": "Guesstimate: A busy petrol bunk on a main road in Vijayawada is open from 6 am to 11 pm and has 4 dispensing machines. Most customers are two-wheelers, with some cars and autos.\nAbout how many litres of fuel does it sell in one day?",
+    "answerFormat": "choice",
+    "choices": [
+      "About 500 litres",
+      "About 5,000 litres",
+      "About 50,000 litres",
+      "About 5,00,000 litres"
+    ],
+    "answer": "About 5,000 litres",
+    "acceptedAnswers": [],
+    "keySteps": [
+      "Estimate vehicles: about 1 vehicle per machine every 3-4 minutes over 17 hours, roughly 1,000 to 1,500 vehicles a day.",
+      "Two-wheelers (most of them) take about 2-3 litres; cars and autos take 15-30 litres.",
+      "A blended average of about 4-5 litres per vehicle.",
+      "1,000-1,500 vehicles x 4-5 litres is about 5,000 litres - not 500 or 50,000."
+    ],
+    "explanation": "Roughly 1,000 to 1,500 vehicles fill up across 17 hours at 4 machines. With mostly two-wheelers at 2-3 litres and a minority of cars at 20 litres or more, the average is about 4-5 litres, giving about 5,000 litres a day. 50,000 litres would need over 10,000 vehicles - one every 6 seconds at each machine.",
+    "hints": [
+      "Start with how many vehicles a machine can serve per hour.",
+      "Most vehicles are two-wheelers taking only 2-3 litres.",
+      "About 1,200 vehicles x 4 litres."
+    ],
+    "estimatedMinutes": 4
+  },
+  {
+    "seedKey": "math-281",
+    "type": "math",
+    "subCategory": "Clocks and calendars",
+    "difficulty": "hard",
+    "years": [
+      "specialize",
+      "placement"
+    ],
+    "title": "When was the gaining watch right?",
+    "statement": "A watch gains time at a steady rate. It is 5 minutes slow at 8:00 am on Monday, and it is 5 minutes 48 seconds fast at 8:00 pm on the following Monday (one week later).\nAt what true time did the watch show the correct time?",
+    "answerFormat": "choice",
+    "choices": [
+      "Wednesday 7:20 pm",
+      "Thursday 8:00 am",
+      "Thursday 7:20 pm",
+      "Friday 8:00 pm"
+    ],
+    "answer": "Thursday 7:20 pm",
+    "acceptedAnswers": [],
+    "keySteps": [
+      "Real time elapsed: Monday 8 am to the next Monday 8 pm = 7 days 12 hours = 180 hours.",
+      "Total gain = 5 min + 5 min 48 s = 10 min 48 s = 648 seconds in 180 hours.",
+      "It is correct when it has gained 5 minutes = 300 seconds: 180 x 300 / 648 = 83 1/3 hours = 3 days 11 hours 20 minutes.",
+      "Monday 8:00 am + 3 days 11 h 20 min = Thursday 7:20 pm."
+    ],
+    "explanation": "In 180 real hours the watch goes from 300 s slow to 348 s fast, a gain of 648 s. It shows the right time once it has recovered the first 300 s, which takes 180 x 300/648 = 83 h 20 min. Monday 8 am plus 83 h 20 min is Thursday 7:20 pm.",
+    "hints": [
+      "Count the real hours between the two readings carefully - it is more than a week.",
+      "The watch gains 648 seconds in 180 hours.",
+      "It must gain 300 seconds to be correct; scale the 180 hours."
+    ],
+    "estimatedMinutes": 6
+  },
+  {
+    "seedKey": "math-282",
+    "type": "math",
+    "subCategory": "Simple and compound interest",
+    "difficulty": "hard",
+    "years": [
+      "specialize",
+      "placement"
+    ],
+    "title": "Clearing a loan in the third year",
+    "statement": "Sanjay borrows Rs 20,000 at 10% per year compound interest (compounded annually). He pays Rs 8,000 at the end of the first year and Rs 8,000 at the end of the second year.\nHow much, in rupees, must he pay at the end of the third year to clear the loan completely?",
+    "answerFormat": "number",
+    "choices": [],
+    "answer": "8140",
+    "acceptedAnswers": [
+      "Rs 8140",
+      "Rs 8,140"
+    ],
+    "keySteps": [
+      "End of year 1: 20000 x 1.1 = 22000; after paying 8000, he owes 14000.",
+      "End of year 2: 14000 x 1.1 = 15400; after paying 8000, he owes 7400.",
+      "End of year 3: 7400 x 1.1 = 8140.",
+      "So he must pay Rs 8,140 to clear the loan."
+    ],
+    "explanation": "Interest is charged each year only on what is still owed. The balance goes 20000 -> 22000 -> 14000 -> 15400 -> 7400 -> 8140. Check by present values: 8000/1.1 + 8000/1.21 + 8140/1.331 = 7272.73 + 6611.57 + 6115.70 = 20000.",
+    "hints": [
+      "Track the balance year by year.",
+      "Add 10% interest, then subtract the payment.",
+      "After two years he still owes Rs 7,400."
+    ],
+    "estimatedMinutes": 5
+  },
+  {
+    "seedKey": "math-283",
+    "type": "math",
+    "subCategory": "Pipes and cisterns",
+    "difficulty": "hard",
+    "years": [
+      "specialize",
+      "placement"
+    ],
+    "title": "Three taps opened an hour apart",
+    "statement": "A tank has two filling pipes and one drain. Pipe A alone fills it in 10 hours, pipe B alone in 15 hours, and drain C alone empties a full tank in 12 hours.\nStarting with the tank empty, pipe A is opened at 6 am, pipe B at 7 am and drain C at 8 am, and then all three stay open. At what time will the tank be full?",
+    "answerFormat": "choice",
+    "choices": [
+      "2:48 pm",
+      "4:00 pm",
+      "4:48 pm",
+      "5:12 pm"
+    ],
+    "answer": "4:48 pm",
+    "acceptedAnswers": [],
+    "keySteps": [
+      "By 8 am: A has run 2 hours (2/10) and B 1 hour (1/15), so 1/5 + 1/15 = 4/15 is full.",
+      "From 8 am the net rate is 1/10 + 1/15 - 1/12 = (6 + 4 - 5)/60 = 1/12 per hour.",
+      "Remaining 11/15 takes (11/15) / (1/12) = 8.8 hours = 8 hours 48 minutes.",
+      "8 am + 8 h 48 min = 4:48 pm."
+    ],
+    "explanation": "Before 8 am only the inlets work and fill 4/15 of the tank. After that the net rate is 1/12 tank per hour, so the remaining 11/15 needs 132/15 = 8.8 h. 8 am + 8 h 48 min = 4:48 pm.",
+    "hints": [
+      "Split the time into before 8 am and after 8 am.",
+      "How much is full at 8 am?",
+      "From 8 am the net rate is 1/12 per hour."
+    ],
+    "estimatedMinutes": 6
+  },
+  {
+    "seedKey": "math-284",
+    "type": "math",
+    "subCategory": "Permutations and combinations",
+    "difficulty": "hard",
+    "years": [
+      "specialize",
+      "placement"
+    ],
+    "title": "Triangles from twelve points",
+    "statement": "Twelve points are marked on a sheet of paper. Exactly 5 of them lie on one straight line; apart from those, no three of the points are on a straight line.\nHow many triangles can be drawn with their corners at these points?",
+    "answerFormat": "number",
+    "choices": [],
+    "answer": "210",
+    "acceptedAnswers": [],
+    "keySteps": [
+      "Any 3 points that are not collinear form a triangle.",
+      "Total ways to choose 3 points = C(12, 3) = 220.",
+      "Choices of 3 points all from the 5 collinear points give no triangle: C(5, 3) = 10.",
+      "Triangles = 220 - 10 = 210."
+    ],
+    "explanation": "Count all groups of three points, C(12,3) = 220, and remove the groups that lie on the single line, C(5,3) = 10. That leaves 210 triangles. Groups with only 2 points from the line are still fine, since the third point is off the line.",
+    "hints": [
+      "Start by counting every way to choose 3 points.",
+      "Which groups of 3 fail to make a triangle?",
+      "Subtract C(5,3) from C(12,3)."
+    ],
+    "estimatedMinutes": 4
+  },
+  {
+    "seedKey": "math-285",
+    "type": "math",
+    "subCategory": "Permutations and combinations",
+    "difficulty": "hard",
+    "years": [
+      "specialize",
+      "placement"
+    ],
+    "title": "Dictionary rank of MONEY",
+    "statement": "All the arrangements of the letters of the word MONEY (each letter used once) are written in dictionary (alphabetical) order and numbered 1, 2, 3, ...\nWhat is the position of the word MONEY itself?",
+    "answerFormat": "number",
+    "choices": [],
+    "answer": "39",
+    "acceptedAnswers": [],
+    "keySteps": [
+      "In alphabetical order the letters are E, M, N, O, Y.",
+      "Words starting with E: 4! = 24.",
+      "Words starting with M then E or N (before O): 2 x 3! = 12.",
+      "Words starting with MO then E (before N): 2! = 2.",
+      "Next comes MONEY itself (MONEY before MONYE): rank = 24 + 12 + 2 + 1 = 39."
+    ],
+    "explanation": "Count the words that come before MONEY. 24 begin with E; among words beginning with M, those with E or N second come before MO, which is 2 x 6 = 12; among MO-words, those with E third come first, 2 more. MONEY is then the first of the MON- words, so its rank is 24 + 12 + 2 + 1 = 39.",
+    "hints": [
+      "Sort the letters alphabetically first.",
+      "Count all words that start with a letter earlier than M.",
+      "Then fix M and count words whose second letter is earlier than O, and so on."
+    ],
+    "estimatedMinutes": 5
+  },
+  {
+    "seedKey": "math-286",
+    "type": "math",
+    "subCategory": "Geometry and mensuration",
+    "difficulty": "hard",
+    "years": [
+      "specialize",
+      "placement"
+    ],
+    "title": "Ball inside a cubical box",
+    "statement": "A solid ball fits exactly inside a closed cubical box of inner edge 21 cm, touching all six faces.\nWhat volume of the box, in cubic cm, is NOT occupied by the ball? (Use pi = 22/7.)",
+    "answerFormat": "number",
+    "choices": [],
+    "answer": "4410",
+    "acceptedAnswers": [],
+    "keySteps": [
+      "Volume of the cube = 21 x 21 x 21 = 9261 cubic cm.",
+      "The ball touches all faces, so its diameter = 21 cm and radius = 10.5 cm.",
+      "Volume of the ball = 4/3 x 22/7 x 10.5^3 = 4851 cubic cm.",
+      "Empty space = 9261 - 4851 = 4410 cubic cm."
+    ],
+    "explanation": "The ball's diameter equals the cube's edge, so r = 10.5 cm and its volume is (4/3)(22/7)(1157.625) = 4851 cubic cm. The cube holds 9261 cubic cm, leaving 4410 cubic cm empty. Check: the ball fills pi/6, about 52.4%, of any cube it fits, and 4851/9261 = 0.5238.",
+    "hints": [
+      "How is the ball's diameter related to the cube's edge?",
+      "Radius = 10.5 cm.",
+      "Subtract the ball's volume from 9261."
+    ],
+    "estimatedMinutes": 5
+  },
+  {
+    "seedKey": "math-287",
+    "type": "math",
+    "subCategory": "Mixtures and alligation",
+    "difficulty": "hard",
+    "years": [
+      "specialize",
+      "placement"
+    ],
+    "title": "Milk and water poured back and forth",
+    "statement": "Vessel P has 20 litres of pure milk and vessel Q has 20 litres of pure water. Kavitha pours 5 litres from P into Q and stirs Q well. Then she pours 5 litres of the mixture from Q back into P.\nHow many litres of milk are now in vessel Q?",
+    "answerFormat": "number",
+    "choices": [],
+    "answer": "4",
+    "acceptedAnswers": [
+      "4 litres"
+    ],
+    "keySteps": [
+      "After the first pour, Q has 5 L milk + 20 L water = 25 L, milk fraction 1/5.",
+      "The 5 L poured back contains 5 x 1/5 = 1 L milk and 4 L water.",
+      "Milk left in Q = 5 - 1 = 4 L.",
+      "Check by symmetry: each vessel ends with 20 L, so the water in P (4 L) must equal the milk in Q (4 L)."
+    ],
+    "explanation": "Q briefly holds 5 L milk in 25 L, so every litre of it is 1/5 milk. Returning 5 L takes back 1 L of milk, leaving 4 L of milk in Q. Since both vessels end with 20 L, whatever water went into P (4 L) is exactly replaced by milk in Q - a neat check.",
+    "hints": [
+      "Find the make-up of Q after the first pour.",
+      "What fraction of the 5 L poured back is milk?",
+      "1 L of milk goes back to P."
+    ],
+    "estimatedMinutes": 4
+  },
+  {
+    "seedKey": "math-288",
+    "type": "math",
+    "subCategory": "Profit and loss",
+    "difficulty": "hard",
+    "years": [
+      "specialize",
+      "placement"
+    ],
+    "title": "The missing second discount",
+    "statement": "A shopkeeper marks a smartwatch 50% above its cost price. At the sale he gives a 10% discount on the marked price and then a further discount of x% on the reduced price. He still makes a profit of 8%.\nWhat is x?",
+    "answerFormat": "number",
+    "choices": [],
+    "answer": "20",
+    "acceptedAnswers": [
+      "20%"
+    ],
+    "keySteps": [
+      "Let the cost be 100. Marked price = 150.",
+      "After 10% off: 150 x 0.9 = 135.",
+      "Final price must be 108 (8% profit), so 135 x (1 - x/100) = 108.",
+      "1 - x/100 = 0.8, so x = 20."
+    ],
+    "explanation": "With cost 100, the tag reads 150 and the first discount brings it to 135. The selling price must be 108 for an 8% profit, and 108/135 = 0.8, so the second discount is 20%. Check: 100 x 1.5 x 0.9 x 0.8 = 108.",
+    "hints": [
+      "Take the cost price as 100.",
+      "Work out the price after the first discount.",
+      "What fraction of 135 is 108?"
+    ],
+    "estimatedMinutes": 4
+  },
+  {
+    "seedKey": "math-289",
+    "type": "math",
+    "subCategory": "Averages",
+    "difficulty": "hard",
+    "years": [
+      "specialize",
+      "placement"
+    ],
+    "title": "Captain and wicket-keeper left out",
+    "statement": "The captain of a cricket team of 11 players is 26 years old and the wicket-keeper is 3 years older. If these two are left out, the average age of the remaining 9 players is one year less than the average age of the whole team.\nWhat is the average age of the whole team, in years?",
+    "answerFormat": "number",
+    "choices": [],
+    "answer": "23",
+    "acceptedAnswers": [
+      "23 years"
+    ],
+    "keySteps": [
+      "Let the team average be A, so the team's total age is 11A.",
+      "Captain + keeper = 26 + 29 = 55.",
+      "Remaining 9 players: 11A - 55 = 9(A - 1).",
+      "2A = 46, so A = 23."
+    ],
+    "explanation": "The total age 11A minus the two known ages 55 must equal 9 players at A - 1. Solving 11A - 55 = 9A - 9 gives A = 23. Check: team total 253; the other 9 total 198, average 22 = 23 - 1.",
+    "hints": [
+      "Write the team total as 11 times the average.",
+      "The keeper is 29.",
+      "Set 11A - 55 equal to 9(A - 1)."
+    ],
+    "estimatedMinutes": 4
+  },
+  {
+    "seedKey": "math-290",
+    "type": "math",
+    "subCategory": "Races and games",
+    "difficulty": "hard",
+    "years": [
+      "specialize",
+      "placement"
+    ],
+    "title": "Chaining two race results",
+    "statement": "In a 500 m race, Arjun beats Bharat by 50 m. In a 400 m race, Bharat beats Charan by 40 m. All three always run at their own constant speeds.\nIn a 1 km race between Arjun and Charan, by how many metres will Arjun win?",
+    "answerFormat": "number",
+    "choices": [],
+    "answer": "190",
+    "acceptedAnswers": [
+      "190 m",
+      "190 metres"
+    ],
+    "keySteps": [
+      "When Arjun runs 500 m Bharat runs 450 m, so Bharat's speed = 0.9 x Arjun's.",
+      "When Bharat runs 400 m Charan runs 360 m, so Charan's speed = 0.9 x Bharat's.",
+      "Charan's speed = 0.9 x 0.9 = 0.81 x Arjun's.",
+      "In 1000 m, when Arjun finishes Charan has run 810 m, so Arjun wins by 190 m."
+    ],
+    "explanation": "Turn each result into a speed ratio: B = 0.9 A and C = 0.9 B, so C = 0.81 A. In the time Arjun runs 1000 m, Charan runs 810 m, a margin of 190 m. Simply adding the margins (50 + 40, or 100 + 100 after scaling) gives 200 m, which is wrong because the ratios multiply.",
+    "hints": [
+      "Convert each race into a ratio of speeds.",
+      "Both ratios are 9 : 10.",
+      "Multiply the ratios: Charan runs 0.81 of Arjun's distance."
+    ],
+    "estimatedMinutes": 5
+  }
+]

@@ -1,0 +1,152 @@
+[
+  {
+    "seedKey": "hr-001",
+    "challengeType": "hr_questions",
+    "title": "Why should we hire you?",
+    "description": "Answer the HR question \"Why should we hire you?\" as a fresher applying for an entry-level software role.",
+    "instructions": "Give two or three clear reasons, each backed by a short proof from your projects, training or college life. Link each reason to what the company needs from a fresher. Avoid empty words like \"hardworking\" with no example, and do not compare yourself to other candidates. Aim for about 90 seconds.",
+    "suggestedPoints": ["Two or three specific reasons", "A proof for each reason", "Link to the role's needs", "Willingness to learn", "Confident one-line close"],
+    "minSeconds": 60, "targetSeconds": 90, "maxSeconds": 120,
+    "evaluationCriteria": "A strong answer gives specific, proven reasons that match the role instead of generic praise."
+  },
+  {
+    "seedKey": "hr-002",
+    "challengeType": "hr_questions",
+    "title": "What are your strengths?",
+    "description": "Name your two biggest strengths and show the interviewer where you have used them.",
+    "instructions": "Pick two strengths that matter at work, such as quick learning or clear communication. For each one, tell a short real example: what happened, what you did and what changed. Do not list more than two, and do not choose strengths you cannot prove. Aim for about 90 seconds.",
+    "suggestedPoints": ["Two work-relevant strengths", "A real example for each", "What changed because of it", "How it helps in this job"],
+    "minSeconds": 60, "targetSeconds": 90, "maxSeconds": 120,
+    "evaluationCriteria": "A strong answer names believable strengths and proves each with a concrete example."
+  },
+  {
+    "seedKey": "hr-003",
+    "challengeType": "hr_questions",
+    "title": "What is your biggest weakness?",
+    "description": "Answer \"What is your biggest weakness?\" honestly and show what you are doing to improve it.",
+    "instructions": "Choose a real weakness that is not a core requirement of the job, such as public speaking or saying yes to too many tasks. Explain how it showed up once, then the steps you are taking to fix it and the progress so far. Avoid fake weaknesses like \"I work too hard\". Aim for about 75 to 90 seconds.",
+    "suggestedPoints": ["A genuine weakness", "One moment where it showed", "Steps you are taking", "Progress made so far"],
+    "minSeconds": 60, "targetSeconds": 80, "maxSeconds": 120,
+    "evaluationCriteria": "A strong answer is honest, self-aware and shows a clear improvement plan with real progress."
+  },
+  {
+    "seedKey": "hr-004",
+    "challengeType": "hr_questions",
+    "title": "Why do you want to join our company?",
+    "description": "Explain why you want to join a company you are applying to. Name the company (real or one you are targeting) and speak about it.",
+    "instructions": "Mention two or three things you know about the company, like its products, clients, training programme or values. Connect each one to your own goals or interests. Do not say only \"it is a big brand\" or talk about salary. Aim for about 90 seconds.",
+    "suggestedPoints": ["The company's work or products", "What attracts you specifically", "Link to your skills and goals", "What you hope to contribute"],
+    "minSeconds": 60, "targetSeconds": 90, "maxSeconds": 120,
+    "evaluationCriteria": "A strong answer shows real research about the company and a personal reason that fits."
+  },
+  {
+    "seedKey": "hr-005",
+    "challengeType": "hr_questions",
+    "title": "Where do you see yourself in five years?",
+    "description": "Describe where you want to be in your career five years from now and how you plan to get there.",
+    "instructions": "Talk about skills and responsibility, not only job titles. Describe a realistic path: what you will learn in the first one or two years, then how you want to grow. Show that your plan fits inside the company. Avoid saying you plan to leave for higher studies or start a business soon. Aim for about 90 seconds.",
+    "suggestedPoints": ["Skills you want to master", "Responsibility you want to hold", "Steps for years one to two", "How the company fits your plan"],
+    "minSeconds": 60, "targetSeconds": 90, "maxSeconds": 120,
+    "evaluationCriteria": "A strong answer is ambitious but realistic and shows long-term commitment to growing in the role."
+  },
+  {
+    "seedKey": "hr-006",
+    "challengeType": "hr_questions",
+    "title": "Are you willing to relocate?",
+    "description": "Answer the question \"Are you willing to relocate to any city in India?\" honestly and positively.",
+    "instructions": "Give a clear answer first, then explain why. If you have a real constraint, state it politely and show flexibility. Mention how you adapt to new places, for example hostel life or an internship in another city. Avoid a vague \"maybe\". Aim for about 60 to 75 seconds.",
+    "suggestedPoints": ["A clear answer up front", "Reason for your answer", "Past experience adapting to a new place", "Any constraint stated politely"],
+    "minSeconds": 60, "targetSeconds": 75, "maxSeconds": 100,
+    "evaluationCriteria": "A strong answer is direct, honest and shows adaptability without sounding unsure."
+  },
+  {
+    "seedKey": "hr-007",
+    "challengeType": "hr_questions",
+    "title": "How do you handle pressure and tight deadlines?",
+    "description": "Tell the interviewer how you work under pressure, using one real situation where you faced a tight deadline.",
+    "instructions": "Use the STAR outline: Situation, Task, Action, Result. Spend most of your time on the Action: how you planned, prioritised and stayed calm. Close with what you learned about yourself. Avoid saying \"I never feel pressure\". Aim for about 90 seconds.",
+    "suggestedPoints": ["The deadline situation", "What was at stake", "How you planned and prioritised", "How you stayed calm", "The result and the lesson"],
+    "minSeconds": 60, "targetSeconds": 90, "maxSeconds": 120,
+    "evaluationCriteria": "A strong answer uses a real STAR story and shows a practical method for handling pressure."
+  },
+  {
+    "seedKey": "hr-008",
+    "challengeType": "hr_questions",
+    "title": "Tell me about a time you failed",
+    "description": "Describe a real failure from your college life, a project or an exam, and what you learned from it.",
+    "instructions": "Use STAR and own the failure without blaming others. Be specific about what went wrong and why. Spend the second half on what you changed afterwards and how it helped later. Avoid choosing a failure that is really a success in disguise. Aim for about 90 to 100 seconds.",
+    "suggestedPoints": ["The situation and goal", "What went wrong", "Taking ownership", "What you learned", "How you applied the lesson later"],
+    "minSeconds": 60, "targetSeconds": 95, "maxSeconds": 120,
+    "evaluationCriteria": "A strong answer takes honest ownership of a real failure and shows clear learning applied afterwards."
+  },
+  {
+    "seedKey": "hr-009",
+    "challengeType": "hr_questions",
+    "title": "Describe a conflict with a teammate",
+    "description": "Talk about a time you disagreed with a teammate or classmate, and how you resolved it.",
+    "instructions": "Use STAR. Describe the disagreement fairly, without making the other person look bad. Explain how you listened, what you said and how you reached a solution together. End with the result and what it taught you about teamwork. Aim for about 90 seconds.",
+    "suggestedPoints": ["What the disagreement was about", "Both points of view", "How you listened and talked it out", "The solution reached", "What you learned about teamwork"],
+    "minSeconds": 60, "targetSeconds": 90, "maxSeconds": 120,
+    "evaluationCriteria": "A strong answer shows respect, listening and a fair resolution rather than winning an argument."
+  },
+  {
+    "seedKey": "hr-010",
+    "challengeType": "hr_questions",
+    "title": "Give an example of your leadership",
+    "description": "Share one situation where you led a group, event or project, even without a formal title.",
+    "instructions": "Use STAR. Explain what needed leading, how you divided work, motivated others and handled a problem along the way. Give a measurable or visible result. Avoid making it all about yourself; show how you helped the team succeed. Aim for about 90 to 100 seconds.",
+    "suggestedPoints": ["The group and the goal", "How you organised the work", "A problem you handled", "How you supported others", "The result"],
+    "minSeconds": 60, "targetSeconds": 95, "maxSeconds": 120,
+    "evaluationCriteria": "A strong answer shows leadership through actions that helped a team deliver a clear result."
+  },
+  {
+    "seedKey": "hr-011",
+    "challengeType": "hr_questions",
+    "title": "Explain the gap or backlog in your record",
+    "description": "Explain a gap year, a backlog or a low score in your academic record honestly and positively.",
+    "instructions": "If you have no gap, choose your weakest semester or subject. State the reason briefly and honestly, without long excuses. Then focus on what you did to recover and what you are doing now. Keep the tone calm and confident. Aim for about 75 to 90 seconds.",
+    "suggestedPoints": ["Brief, honest reason", "No excuses or blame", "What you did to recover", "Current skills and progress", "Why it will not affect your work"],
+    "minSeconds": 60, "targetSeconds": 85, "maxSeconds": 120,
+    "evaluationCriteria": "A strong answer is honest and brief about the past and shifts confidently to recovery and readiness."
+  },
+  {
+    "seedKey": "hr-012",
+    "challengeType": "hr_questions",
+    "title": "What are your salary expectations?",
+    "description": "Answer \"What are your salary expectations?\" as a fresher in a campus placement interview.",
+    "instructions": "Show that learning and growth matter most to you at this stage, while still being clear. If the company has a fixed fresher package, say you are comfortable with it. If pushed for a number, give a researched range for the role and city. Avoid demanding a figure or saying \"anything is fine\". Aim for about 60 to 75 seconds.",
+    "suggestedPoints": ["Priority on learning and growth", "Awareness of the fresher package", "A researched range if asked", "Polite, confident tone"],
+    "minSeconds": 60, "targetSeconds": 70, "maxSeconds": 100,
+    "evaluationCriteria": "A strong answer is mature and informed, neither demanding nor careless about pay."
+  },
+  {
+    "seedKey": "hr-013",
+    "challengeType": "hr_questions",
+    "title": "Are you open to night shifts or a service bond?",
+    "description": "Answer whether you are comfortable with rotational shifts and signing a one or two year service agreement.",
+    "instructions": "Give a clear answer, then explain your reasoning. Show you understand why companies have shifts and bonds, such as client time zones and training costs. If you have a concern, raise it politely as a question rather than a refusal. Aim for about 75 seconds.",
+    "suggestedPoints": ["Clear answer first", "Understanding of why shifts or bonds exist", "Your reasoning", "Any concern raised politely"],
+    "minSeconds": 60, "targetSeconds": 75, "maxSeconds": 110,
+    "evaluationCriteria": "A strong answer is clear and shows understanding of the business reasons behind the condition."
+  },
+  {
+    "seedKey": "hr-014",
+    "challengeType": "hr_questions",
+    "title": "Why IT when you studied a non-CS branch?",
+    "description": "Explain why you want a software job if your branch is mechanical, civil, ECE, EEE or another non-CS branch. If you are from CS, explain why you chose software over higher studies.",
+    "instructions": "Tell the story of how your interest started, with one specific moment. Show the effort you have put in: courses, projects, coding practice. Explain how your core branch still helps you, for example in problem-solving. Avoid sounding like you chose IT only for salary. Aim for about 90 seconds.",
+    "suggestedPoints": ["When the interest started", "Effort you have made to learn", "A project or skill as proof", "How your branch adds value", "Commitment to the IT career"],
+    "minSeconds": 60, "targetSeconds": 90, "maxSeconds": 120,
+    "evaluationCriteria": "A strong answer shows genuine interest backed by real effort and turns the branch into an advantage."
+  },
+  {
+    "seedKey": "hr-015",
+    "challengeType": "hr_questions",
+    "title": "You have two offers; how will you choose?",
+    "description": "Imagine you hold offers from a well-known service company and a small product startup. Explain how you would decide between them.",
+    "instructions": "Name the factors you would weigh, such as learning, role, stability, location and growth. Compare the two offers fairly on those factors and give your decision with reasons. Show maturity: no option is simply right or wrong. Aim for about 100 to 120 seconds.",
+    "suggestedPoints": ["The factors that matter to you", "Strengths of each offer", "Risks of each offer", "Your decision and reason", "How you would stay committed after choosing"],
+    "minSeconds": 75, "targetSeconds": 105, "maxSeconds": 120,
+    "evaluationCriteria": "A strong answer shows clear, balanced decision-making based on personal priorities, not just salary."
+  }
+]

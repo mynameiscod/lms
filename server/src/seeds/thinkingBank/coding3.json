@@ -1,0 +1,2144 @@
+[
+  {
+    "seedKey": "coding-121",
+    "type": "coding",
+    "subCategory": "Two pointers",
+    "difficulty": "easy",
+    "years": [
+      "build",
+      "specialize",
+      "placement"
+    ],
+    "title": "Squares of Sorted Temperatures",
+    "statement": "A weather station logs n temperature changes in non-decreasing order (some may be negative). Print the squares of these values, also in non-decreasing order.\n\nInput: line 1 has n (1 <= n <= 10000). Line 2 has n integers in non-decreasing order (-10000 <= value <= 10000).\nOutput: the n squares in non-decreasing order, separated by single spaces.\n\nExample: for -4 -1 0 3 10 the squares are 16 1 0 9 100, which sorted give 0 1 9 16 100.",
+    "language": "python",
+    "starterCode": "n = int(input())\na = list(map(int, input().split()))\n# your code here\n",
+    "examples": [
+      {
+        "input": "5\n-4 -1 0 3 10",
+        "expectedOutput": "0 1 9 16 100",
+        "explanation": "Squares are 16 1 0 9 100; in order: 0 1 9 16 100."
+      }
+    ],
+    "testCases": [
+      {
+        "input": "5\n-4 -1 0 3 10",
+        "expectedOutput": "0 1 9 16 100",
+        "hidden": false
+      },
+      {
+        "input": "4\n-7 -3 2 3",
+        "expectedOutput": "4 9 9 49",
+        "hidden": false
+      },
+      {
+        "input": "1\n-5",
+        "expectedOutput": "25",
+        "hidden": true
+      },
+      {
+        "input": "3\n1 2 3",
+        "expectedOutput": "1 4 9",
+        "hidden": true
+      },
+      {
+        "input": "4\n-9 -5 -2 -1",
+        "expectedOutput": "1 4 25 81",
+        "hidden": true
+      },
+      {
+        "input": "6\n-3 -3 0 0 3 3",
+        "expectedOutput": "0 0 9 9 9 9",
+        "hidden": true
+      },
+      {
+        "input": "2\n-10000 10000",
+        "expectedOutput": "100000000 100000000",
+        "hidden": true
+      }
+    ],
+    "referenceSolution": "n = int(input())\na = list(map(int, input().split()))\nres = [0] * n\nleft, right = 0, n - 1\npos = n - 1\nwhile left <= right:\n    if abs(a[left]) > abs(a[right]):\n        res[pos] = a[left] * a[left]\n        left += 1\n    else:\n        res[pos] = a[right] * a[right]\n        right -= 1\n    pos -= 1\nprint(' '.join(map(str, res)))\n",
+    "topics": [
+      "lists",
+      "loops",
+      "sorting"
+    ],
+    "hints": [
+      "The largest square is always at one of the two ENDS of the list.",
+      "Keep a pointer at each end, compare absolute values, and fill the answer from the back."
+    ],
+    "explanation": "Because the input is sorted, the biggest square comes from either the leftmost (most negative) or the rightmost value. Put two pointers at the ends, place the larger square at the last free position of the result, and move that pointer inward. This fills the result from largest to smallest in O(n). Sorting the squares directly also works in O(n log n).",
+    "estimatedMinutes": 6,
+    "order": 121
+  },
+  {
+    "seedKey": "coding-122",
+    "type": "coding",
+    "subCategory": "Simulation",
+    "difficulty": "easy",
+    "years": [
+      "build",
+      "specialize",
+      "placement"
+    ],
+    "title": "Bus with Limited Seats",
+    "statement": "A college bus can hold at most C passengers and starts empty. At each of s stops, first some passengers get off, then waiting students try to board. Only as many board as there is room for; the rest are left behind at that stop.\n\nInput: line 1 has C and s (1 <= C <= 100, 1 <= s <= 100). Each of the next s lines has two integers off and on (0 <= off, on <= 200). off is never more than the number on board.\nOutput: two integers separated by a space: the most passengers on board at any moment, and the total number of students left behind.\n\nExample: C = 5 with stops (0 3), (1 4), (2 1): after stop 1 there are 3 on board; at stop 2 one leaves (2) and 3 of 4 board (5, one left behind); at stop 3 two leave (3) and one boards (4). Print 5 1.",
+    "language": "python",
+    "starterCode": "c, s = map(int, input().split())\n# read s lines of: off on\n# your code here\n",
+    "examples": [
+      {
+        "input": "5 3\n0 3\n1 4\n2 1",
+        "expectedOutput": "5 1",
+        "explanation": "Peak is 5 after stop 2; one student is left behind at stop 2."
+      }
+    ],
+    "testCases": [
+      {
+        "input": "5 3\n0 3\n1 4\n2 1",
+        "expectedOutput": "5 1",
+        "hidden": false
+      },
+      {
+        "input": "10 2\n0 4\n4 0",
+        "expectedOutput": "4 0",
+        "hidden": false
+      },
+      {
+        "input": "1 1\n0 0",
+        "expectedOutput": "0 0",
+        "hidden": true
+      },
+      {
+        "input": "3 2\n0 10\n3 10",
+        "expectedOutput": "3 14",
+        "hidden": true
+      },
+      {
+        "input": "100 3\n0 50\n0 50\n100 0",
+        "expectedOutput": "100 0",
+        "hidden": true
+      },
+      {
+        "input": "4 4\n0 2\n0 1\n1 5\n4 2",
+        "expectedOutput": "4 3",
+        "hidden": true
+      }
+    ],
+    "referenceSolution": "c, s = map(int, input().split())\non_board = 0\nbest = 0\nleft_behind = 0\nfor _ in range(s):\n    off, on = map(int, input().split())\n    on_board -= off\n    room = c - on_board\n    boarding = min(room, on)\n    left_behind += on - boarding\n    on_board += boarding\n    best = max(best, on_board)\nprint(best, left_behind)\n",
+    "topics": [
+      "loops",
+      "conditions"
+    ],
+    "hints": [
+      "Handle each stop in order: passengers off first, then boarding.",
+      "Room left is C minus the number on board; only min(room, on) can board."
+    ],
+    "explanation": "Track the number on board. At each stop subtract those getting off, compute the free room C - on_board, let min(room, on) board and add the rest to the left-behind total. Update the maximum after boarding, since that is the only time the count rises.",
+    "estimatedMinutes": 5,
+    "order": 122
+  },
+  {
+    "seedKey": "coding-123",
+    "type": "coding",
+    "subCategory": "Prefix sums",
+    "difficulty": "easy",
+    "years": [
+      "build",
+      "specialize",
+      "placement"
+    ],
+    "title": "Overdrawn Wallet Days",
+    "statement": "Ravi starts the month with B rupees in his wallet app. Each day there is one transaction: a positive number is money in, a negative number is money spent. The app allows the balance to go below zero.\n\nInput: line 1 has B and n (0 <= B <= 100000, 1 <= n <= 1000). Line 2 has n integers (-10000 <= t <= 10000).\nOutput: line 1 is the number of days that END with a negative balance. Line 2 is the final balance.\n\nExample: B = 100 and transactions -50 -80 40 -20 give balances 50, -30, 10, -10. Two days end negative, so print 2, then -10.",
+    "language": "python",
+    "starterCode": "b, n = map(int, input().split())\nt = list(map(int, input().split()))\n# your code here\n",
+    "examples": [
+      {
+        "input": "100 4\n-50 -80 40 -20",
+        "expectedOutput": "2\n-10",
+        "explanation": "Balances are 50, -30, 10, -10: two negative days, final -10."
+      }
+    ],
+    "testCases": [
+      {
+        "input": "100 4\n-50 -80 40 -20",
+        "expectedOutput": "2\n-10",
+        "hidden": false
+      },
+      {
+        "input": "0 3\n10 20 30",
+        "expectedOutput": "0\n60",
+        "hidden": false
+      },
+      {
+        "input": "0 1\n-1",
+        "expectedOutput": "1\n-1",
+        "hidden": true
+      },
+      {
+        "input": "50 2\n-50 0",
+        "expectedOutput": "0\n0",
+        "hidden": true
+      },
+      {
+        "input": "10 5\n-20 5 5 5 5",
+        "expectedOutput": "2\n10",
+        "hidden": true
+      },
+      {
+        "input": "1000 3\n-1000 -1 1",
+        "expectedOutput": "1\n0",
+        "hidden": true
+      }
+    ],
+    "referenceSolution": "b, n = map(int, input().split())\nt = list(map(int, input().split()))\nbalance = b\nneg_days = 0\nfor x in t:\n    balance += x\n    if balance < 0:\n        neg_days += 1\nprint(neg_days)\nprint(balance)\n",
+    "topics": [
+      "loops",
+      "conditions"
+    ],
+    "hints": [
+      "Keep a running balance and update it after each day.",
+      "Count a day only when the balance after that day is strictly below 0 (exactly 0 is not negative)."
+    ],
+    "explanation": "Start from B and add each transaction in order; this running total is a prefix sum. After each addition check whether the balance is below zero and count it. Finally print the count and the last balance.",
+    "estimatedMinutes": 4,
+    "order": 123
+  },
+  {
+    "seedKey": "coding-124",
+    "type": "coding",
+    "subCategory": "Matrices",
+    "difficulty": "easy",
+    "years": [
+      "build",
+      "specialize",
+      "placement"
+    ],
+    "title": "Busiest Exam Hall Column",
+    "statement": "A seating chart has r rows and c columns; each cell holds the number of students at that bench. Find the column with the largest total. If several columns tie, choose the one with the smallest number. Columns are numbered from 1.\n\nInput: line 1 has r and c (1 <= r, c <= 50). Each of the next r lines has c integers (0 <= value <= 100).\nOutput: the column number and its total, separated by a space.\n\nExample: rows 1 2 3 / 4 5 0 give column totals 5, 7, 3, so print 2 7.",
+    "language": "python",
+    "starterCode": "r, c = map(int, input().split())\ngrid = [list(map(int, input().split())) for _ in range(r)]\n# your code here\n",
+    "examples": [
+      {
+        "input": "2 3\n1 2 3\n4 5 0",
+        "expectedOutput": "2 7",
+        "explanation": "Column totals are 5, 7, 3; column 2 is the largest."
+      }
+    ],
+    "testCases": [
+      {
+        "input": "2 3\n1 2 3\n4 5 0",
+        "expectedOutput": "2 7",
+        "hidden": false
+      },
+      {
+        "input": "3 2\n1 1\n2 2\n3 3",
+        "expectedOutput": "1 6",
+        "hidden": false
+      },
+      {
+        "input": "1 1\n0",
+        "expectedOutput": "1 0",
+        "hidden": true
+      },
+      {
+        "input": "2 4\n0 0 0 0\n0 0 0 0",
+        "expectedOutput": "1 0",
+        "hidden": true
+      },
+      {
+        "input": "3 3\n9 0 0\n0 9 0\n0 0 10",
+        "expectedOutput": "3 10",
+        "hidden": true
+      },
+      {
+        "input": "1 5\n4 8 1 8 2",
+        "expectedOutput": "2 8",
+        "hidden": true
+      }
+    ],
+    "referenceSolution": "r, c = map(int, input().split())\ngrid = [list(map(int, input().split())) for _ in range(r)]\nbest_col = 0\nbest_total = -1\nfor j in range(c):\n    total = 0\n    for i in range(r):\n        total += grid[i][j]\n    if total > best_total:\n        best_total = total\n        best_col = j\nprint(best_col + 1, best_total)\n",
+    "topics": [
+      "lists",
+      "loops"
+    ],
+    "hints": [
+      "Loop over columns on the outside and rows on the inside.",
+      "Use a strict > when comparing totals so the first (smallest-numbered) column wins a tie."
+    ],
+    "explanation": "For each column j add grid[i][j] over every row i. Keep the best total seen so far and update it only when a new total is strictly larger, which keeps the earliest column on ties. Print the 1-based column number and its total.",
+    "estimatedMinutes": 5,
+    "order": 124
+  },
+  {
+    "seedKey": "coding-125",
+    "type": "coding",
+    "subCategory": "Greedy",
+    "difficulty": "easy",
+    "years": [
+      "build",
+      "specialize",
+      "placement"
+    ],
+    "title": "Fewest Notes and Coins",
+    "statement": "An ATM-style kiosk pays out an amount using Indian denominations 500, 200, 100, 50, 20, 10, 5, 2 and 1, always using the fewest pieces (taking as many of the largest denomination as possible first gives the fewest for these denominations).\n\nInput: one integer amount (0 <= amount <= 1000000).\nOutput: for each denomination actually used, from largest to smallest, a line 'D x K' (D the denomination, K the count). The last line is 'Total: T' where T is the number of pieces.\n\nExample: for 788 print 500 x 1, 200 x 1, 50 x 1, 20 x 1, 10 x 1, 5 x 1, 2 x 1, 1 x 1 on separate lines and then Total: 8.",
+    "language": "python",
+    "starterCode": "amount = int(input())\n# your code here\n",
+    "examples": [
+      {
+        "input": "788",
+        "expectedOutput": "500 x 1\n200 x 1\n50 x 1\n20 x 1\n10 x 1\n5 x 1\n2 x 1\n1 x 1\nTotal: 8",
+        "explanation": "500+200+50+20+10+5+2+1 = 788, eight pieces."
+      }
+    ],
+    "testCases": [
+      {
+        "input": "788",
+        "expectedOutput": "500 x 1\n200 x 1\n50 x 1\n20 x 1\n10 x 1\n5 x 1\n2 x 1\n1 x 1\nTotal: 8",
+        "hidden": false
+      },
+      {
+        "input": "1000",
+        "expectedOutput": "500 x 2\nTotal: 2",
+        "hidden": false
+      },
+      {
+        "input": "0",
+        "expectedOutput": "Total: 0",
+        "hidden": true
+      },
+      {
+        "input": "1",
+        "expectedOutput": "1 x 1\nTotal: 1",
+        "hidden": true
+      },
+      {
+        "input": "399",
+        "expectedOutput": "200 x 1\n100 x 1\n50 x 1\n20 x 2\n5 x 1\n2 x 2\nTotal: 8",
+        "hidden": true
+      },
+      {
+        "input": "1000000",
+        "expectedOutput": "500 x 2000\nTotal: 2000",
+        "hidden": true
+      },
+      {
+        "input": "64",
+        "expectedOutput": "50 x 1\n10 x 1\n2 x 2\nTotal: 4",
+        "hidden": true
+      }
+    ],
+    "referenceSolution": "amount = int(input())\ntotal = 0\nfor d in [500, 200, 100, 50, 20, 10, 5, 2, 1]:\n    k = amount // d\n    if k > 0:\n        print(d, 'x', k)\n        total += k\n        amount -= k * d\nprint('Total:', total)\n",
+    "topics": [
+      "loops",
+      "lists",
+      "conditions"
+    ],
+    "hints": [
+      "Go through the denominations from largest to smallest.",
+      "For each, amount // d pieces are used and amount % d is what remains."
+    ],
+    "explanation": "Walk the denominations from 500 down to 1. For each, take amount // d pieces, print them if the count is non-zero, and reduce the amount. Sum the pieces for the last line. For an amount of 0 only 'Total: 0' is printed.",
+    "estimatedMinutes": 5,
+    "order": 125
+  },
+  {
+    "seedKey": "coding-126",
+    "type": "coding",
+    "subCategory": "Stacks and queues",
+    "difficulty": "easy",
+    "years": [
+      "build",
+      "specialize",
+      "placement"
+    ],
+    "title": "Cancel Adjacent Twins",
+    "statement": "In a word game, whenever two equal letters stand next to each other they cancel and disappear. This repeats until no two adjacent letters are equal. Print what is left.\n\nInput: one line, a string of lowercase letters (1 <= length <= 100000).\nOutput: the remaining string, or EMPTY if nothing is left.\n\nExample: abbaca -> bb cancels giving aaca -> aa cancels giving ca. Print ca.",
+    "language": "python",
+    "starterCode": "s = input()\n# your code here\n",
+    "examples": [
+      {
+        "input": "abbaca",
+        "expectedOutput": "ca",
+        "explanation": "bb cancels, then aa cancels, leaving ca."
+      }
+    ],
+    "testCases": [
+      {
+        "input": "abbaca",
+        "expectedOutput": "ca",
+        "hidden": false
+      },
+      {
+        "input": "abccba",
+        "expectedOutput": "EMPTY",
+        "hidden": false
+      },
+      {
+        "input": "a",
+        "expectedOutput": "a",
+        "hidden": true
+      },
+      {
+        "input": "abc",
+        "expectedOutput": "abc",
+        "hidden": true
+      },
+      {
+        "input": "aaa",
+        "expectedOutput": "a",
+        "hidden": true
+      },
+      {
+        "input": "aabbccd",
+        "expectedOutput": "d",
+        "hidden": true
+      },
+      {
+        "input": "mississippi",
+        "expectedOutput": "m",
+        "hidden": true
+      }
+    ],
+    "referenceSolution": "s = input()\nstack = []\nfor ch in s:\n    if stack and stack[-1] == ch:\n        stack.pop()\n    else:\n        stack.append(ch)\nprint(''.join(stack) if stack else 'EMPTY')\n",
+    "topics": [
+      "strings",
+      "lists",
+      "conditions"
+    ],
+    "hints": [
+      "Repeatedly scanning the string is slow. Can you decide each letter's fate as you read it?",
+      "Use a list as a stack: if the new letter equals the top, pop; otherwise push."
+    ],
+    "explanation": "Keep a stack of surviving letters. For each new letter, if it equals the top of the stack the pair cancels, so pop; otherwise push it. Cancellations that become possible after a pop are handled automatically because the next letter is compared with the new top. Join the stack, printing EMPTY if it is empty.",
+    "estimatedMinutes": 5,
+    "order": 126
+  },
+  {
+    "seedKey": "coding-127",
+    "type": "coding",
+    "subCategory": "Two pointers",
+    "difficulty": "medium",
+    "years": [
+      "build",
+      "specialize",
+      "placement"
+    ],
+    "title": "Biggest Water Tank Between Walls",
+    "statement": "n vertical walls stand in a row at positions 0 to n-1 with heights h[0..n-1]. Choosing two walls i < j forms a tank that holds min(h[i], h[j]) * (j - i) litres. Find the largest amount any pair can hold.\n\nInput: line 1 has n (2 <= n <= 100000). Line 2 has n integers (0 <= h <= 10000).\nOutput: one integer, the maximum water.\n\nExample: for 1 8 6 2 5 4 8 3 7 the walls at positions 1 and 8 give min(8, 7) * 7 = 49, so print 49.",
+    "language": "python",
+    "starterCode": "n = int(input())\nh = list(map(int, input().split()))\n# your code here\n",
+    "examples": [
+      {
+        "input": "9\n1 8 6 2 5 4 8 3 7",
+        "expectedOutput": "49",
+        "explanation": "Walls 8 (position 1) and 7 (position 8): 7 * 7 = 49."
+      }
+    ],
+    "testCases": [
+      {
+        "input": "9\n1 8 6 2 5 4 8 3 7",
+        "expectedOutput": "49",
+        "hidden": false
+      },
+      {
+        "input": "2\n1 1",
+        "expectedOutput": "1",
+        "hidden": false
+      },
+      {
+        "input": "2\n0 5",
+        "expectedOutput": "0",
+        "hidden": true
+      },
+      {
+        "input": "5\n1 2 3 4 5",
+        "expectedOutput": "6",
+        "hidden": true
+      },
+      {
+        "input": "5\n5 4 3 2 1",
+        "expectedOutput": "6",
+        "hidden": true
+      },
+      {
+        "input": "6\n3 1 2 4 1 3",
+        "expectedOutput": "15",
+        "hidden": true
+      },
+      {
+        "input": "4\n10 1 1 10",
+        "expectedOutput": "30",
+        "hidden": true
+      }
+    ],
+    "referenceSolution": "n = int(input())\nh = list(map(int, input().split()))\nleft, right = 0, n - 1\nbest = 0\nwhile left < right:\n    best = max(best, min(h[left], h[right]) * (right - left))\n    if h[left] < h[right]:\n        left += 1\n    else:\n        right -= 1\nprint(best)\n",
+    "topics": [
+      "lists",
+      "loops",
+      "conditions"
+    ],
+    "hints": [
+      "Start with the widest pair: the first and last walls.",
+      "Moving the TALLER wall inward can never help (width shrinks, height cannot rise above the shorter wall), so move the shorter one."
+    ],
+    "explanation": "Place pointers at both ends and record the water. The water is limited by the shorter wall, so any pair using that shorter wall and a closer partner is no better; discard it by moving that pointer inward. Repeat until the pointers meet, keeping the maximum. This checks every pair that could be optimal in O(n).",
+    "estimatedMinutes": 10,
+    "order": 127
+  },
+  {
+    "seedKey": "coding-128",
+    "type": "coding",
+    "subCategory": "Sliding window",
+    "difficulty": "medium",
+    "years": [
+      "build",
+      "specialize",
+      "placement"
+    ],
+    "title": "Longest Stretch with K Snack Types",
+    "statement": "A vending log lists the snack type (a number) bought each minute. Find the length of the longest run of consecutive minutes that uses at most k different snack types.\n\nInput: line 1 has n and k (1 <= n <= 100000, 1 <= k <= n). Line 2 has n integers, the snack types (1 <= type <= 10^9).\nOutput: one integer, the maximum length.\n\nExample: n = 7, k = 2, log 1 2 1 3 3 3 2: the run 1 3 3 3 (positions 3 to 6) has two types and length 4, and no longer run has at most two types. Print 4.",
+    "language": "python",
+    "starterCode": "n, k = map(int, input().split())\na = list(map(int, input().split()))\n# your code here\n",
+    "examples": [
+      {
+        "input": "7 2\n1 2 1 3 3 3 2",
+        "expectedOutput": "4",
+        "explanation": "1 3 3 3 has only types 1 and 3."
+      }
+    ],
+    "testCases": [
+      {
+        "input": "7 2\n1 2 1 3 3 3 2",
+        "expectedOutput": "4",
+        "hidden": false
+      },
+      {
+        "input": "5 1\n4 4 4 4 4",
+        "expectedOutput": "5",
+        "hidden": false
+      },
+      {
+        "input": "1 1\n9",
+        "expectedOutput": "1",
+        "hidden": true
+      },
+      {
+        "input": "6 3\n1 2 3 4 5 6",
+        "expectedOutput": "3",
+        "hidden": true
+      },
+      {
+        "input": "8 2\n1 2 1 2 3 3 3 3",
+        "expectedOutput": "5",
+        "hidden": true
+      },
+      {
+        "input": "6 1\n1 2 1 2 1 2",
+        "expectedOutput": "1",
+        "hidden": true
+      },
+      {
+        "input": "5 5\n5 4 3 2 1",
+        "expectedOutput": "5",
+        "hidden": true
+      }
+    ],
+    "referenceSolution": "n, k = map(int, input().split())\na = list(map(int, input().split()))\ncount = {}\nleft = 0\nbest = 0\nfor right in range(n):\n    count[a[right]] = count.get(a[right], 0) + 1\n    while len(count) > k:\n        count[a[left]] -= 1\n        if count[a[left]] == 0:\n            del count[a[left]]\n        left += 1\n    best = max(best, right - left + 1)\nprint(best)\n",
+    "topics": [
+      "lists",
+      "dictionaries",
+      "loops"
+    ],
+    "hints": [
+      "Grow a window to the right and keep a count of each type inside it.",
+      "When the dictionary has more than k keys, shrink from the left, deleting a key when its count reaches 0."
+    ],
+    "explanation": "Use a sliding window with a dictionary of counts. Extend the right end one step at a time; while the window contains more than k distinct types, remove the leftmost element. After each step the window is the longest valid one ending at right, so track its maximum length. Each element enters and leaves once, so this is O(n).",
+    "estimatedMinutes": 12,
+    "order": 128
+  },
+  {
+    "seedKey": "coding-129",
+    "type": "coding",
+    "subCategory": "Prefix sums",
+    "difficulty": "medium",
+    "years": [
+      "build",
+      "specialize",
+      "placement"
+    ],
+    "title": "Seminar Hall Bookings",
+    "statement": "A seminar hall is used over n days numbered 1 to n. Each of q bookings reserves s seats on every day from day l to day r (inclusive). Print the total seats reserved on each day.\n\nInput: line 1 has n and q (1 <= n <= 100000, 1 <= q <= 100000). Each of the next q lines has l, r and s (1 <= l <= r <= n, 1 <= s <= 1000).\nOutput: n integers separated by spaces, the total for day 1 to day n.\n\nExample: n = 5 with bookings (1 2 10), (2 3 20), (2 5 25): day totals are 10 55 45 25 25.",
+    "language": "python",
+    "starterCode": "n, q = map(int, input().split())\n# read q lines of: l r s\n# your code here\n",
+    "examples": [
+      {
+        "input": "5 3\n1 2 10\n2 3 20\n2 5 25",
+        "expectedOutput": "10 55 45 25 25",
+        "explanation": "Day 2 gets 10 + 20 + 25 = 55."
+      }
+    ],
+    "testCases": [
+      {
+        "input": "5 3\n1 2 10\n2 3 20\n2 5 25",
+        "expectedOutput": "10 55 45 25 25",
+        "hidden": false
+      },
+      {
+        "input": "3 1\n1 3 7",
+        "expectedOutput": "7 7 7",
+        "hidden": false
+      },
+      {
+        "input": "1 2\n1 1 5\n1 1 6",
+        "expectedOutput": "11",
+        "hidden": true
+      },
+      {
+        "input": "4 2\n4 4 100\n1 1 1",
+        "expectedOutput": "1 0 0 100",
+        "hidden": true
+      },
+      {
+        "input": "6 3\n1 6 1\n2 5 1\n3 4 1",
+        "expectedOutput": "1 2 3 3 2 1",
+        "hidden": true
+      },
+      {
+        "input": "5 2\n1 2 3\n4 5 9",
+        "expectedOutput": "3 3 0 9 9",
+        "hidden": true
+      }
+    ],
+    "referenceSolution": "n, q = map(int, input().split())\ndiff = [0] * (n + 2)\nfor _ in range(q):\n    l, r, s = map(int, input().split())\n    diff[l] += s\n    diff[r + 1] -= s\nres = []\nrun = 0\nfor day in range(1, n + 1):\n    run += diff[day]\n    res.append(run)\nprint(' '.join(map(str, res)))\n",
+    "topics": [
+      "lists",
+      "loops"
+    ],
+    "hints": [
+      "Adding s to every day of every booking can be too slow for big inputs.",
+      "Add s at index l and subtract s at index r + 1; a running sum then gives each day's total."
+    ],
+    "explanation": "Use a difference array: for each booking add s at day l and subtract s at day r + 1. The running (prefix) sum of this array at day d equals the sum of all bookings covering d, because each booking's +s starts counting at l and is cancelled after r. This is O(n + q) instead of O(n * q).",
+    "estimatedMinutes": 10,
+    "order": 129
+  },
+  {
+    "seedKey": "coding-130",
+    "type": "coding",
+    "subCategory": "Matrices",
+    "difficulty": "medium",
+    "years": [
+      "build",
+      "specialize",
+      "placement"
+    ],
+    "title": "Count the Islands",
+    "statement": "A map is a grid of r rows and c columns where # is land and . is water. Land cells that touch up, down, left or right belong to the same island (diagonal does not count). Count the islands.\n\nInput: line 1 has r and c (1 <= r, c <= 100). Each of the next r lines is a string of c characters, each # or .\nOutput: one integer, the number of islands.\n\nExample: the grid\n##..\n#..#\n...#\nhas two islands (top-left and right side), so print 2.",
+    "language": "python",
+    "starterCode": "r, c = map(int, input().split())\ngrid = [input() for _ in range(r)]\n# your code here\n",
+    "examples": [
+      {
+        "input": "3 4\n##..\n#..#\n...#",
+        "expectedOutput": "2",
+        "explanation": "{(0,0),(0,1),(1,0)} and {(1,3),(2,3)} are the two islands."
+      }
+    ],
+    "testCases": [
+      {
+        "input": "3 4\n##..\n#..#\n...#",
+        "expectedOutput": "2",
+        "hidden": false
+      },
+      {
+        "input": "2 2\n#.\n.#",
+        "expectedOutput": "2",
+        "hidden": false
+      },
+      {
+        "input": "1 1\n.",
+        "expectedOutput": "0",
+        "hidden": true
+      },
+      {
+        "input": "1 1\n#",
+        "expectedOutput": "1",
+        "hidden": true
+      },
+      {
+        "input": "3 3\n###\n#.#\n###",
+        "expectedOutput": "1",
+        "hidden": true
+      },
+      {
+        "input": "4 5\n#.#.#\n.....\n#.#.#\n##.##",
+        "expectedOutput": "6",
+        "hidden": true
+      },
+      {
+        "input": "2 6\n######\n######",
+        "expectedOutput": "1",
+        "hidden": true
+      }
+    ],
+    "referenceSolution": "r, c = map(int, input().split())\ngrid = [list(input()) for _ in range(r)]\nislands = 0\nfor i in range(r):\n    for j in range(c):\n        if grid[i][j] == '#':\n            islands += 1\n            grid[i][j] = '.'\n            stack = [(i, j)]\n            while stack:\n                x, y = stack.pop()\n                for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):\n                    nx, ny = x + dx, y + dy\n                    if 0 <= nx < r and 0 <= ny < c and grid[nx][ny] == '#':\n                        grid[nx][ny] = '.'\n                        stack.append((nx, ny))\nprint(islands)\n",
+    "topics": [
+      "lists",
+      "loops",
+      "functions"
+    ],
+    "hints": [
+      "Each time you find an unvisited # you have found a new island.",
+      "From that cell, visit and mark every land cell you can reach (flood fill with a stack or recursion) so it is not counted again."
+    ],
+    "explanation": "Scan the grid. When an unmarked land cell is found, increase the count and flood-fill from it, turning every reachable land cell into water so it is never counted again. Using an explicit stack avoids Python's recursion limit on big islands. The count after the scan is the number of islands.",
+    "estimatedMinutes": 12,
+    "order": 130
+  },
+  {
+    "seedKey": "coding-131",
+    "type": "coding",
+    "subCategory": "Stacks and queues",
+    "difficulty": "medium",
+    "years": [
+      "build",
+      "specialize",
+      "placement"
+    ],
+    "title": "Tidy a Folder Path",
+    "statement": "Simplify an absolute folder path. Rules: '/' separates folders; repeated slashes count as one; '.' means the current folder (ignore it); '..' means go up one folder (at the root it does nothing). The simplified path starts with a single '/', has single slashes between names, and no trailing slash. Other names (like '...' or 'a.b') are ordinary folder names.\n\nInput: one line, a path that starts with '/' (1 <= length <= 3000).\nOutput: the simplified path.\n\nExample: /home//student/./notes/../code/ simplifies to /home/student/code.",
+    "language": "python",
+    "starterCode": "path = input()\n# your code here\n",
+    "examples": [
+      {
+        "input": "/home//student/./notes/../code/",
+        "expectedOutput": "/home/student/code",
+        "explanation": "notes is undone by '..', leaving home, student, code."
+      }
+    ],
+    "testCases": [
+      {
+        "input": "/home//student/./notes/../code/",
+        "expectedOutput": "/home/student/code",
+        "hidden": false
+      },
+      {
+        "input": "/../",
+        "expectedOutput": "/",
+        "hidden": false
+      },
+      {
+        "input": "/",
+        "expectedOutput": "/",
+        "hidden": true
+      },
+      {
+        "input": "/a/b/c/../../..",
+        "expectedOutput": "/",
+        "hidden": true
+      },
+      {
+        "input": "/.../a/./b.c//",
+        "expectedOutput": "/.../a/b.c",
+        "hidden": true
+      },
+      {
+        "input": "/x/../../y/z/..",
+        "expectedOutput": "/y",
+        "hidden": true
+      },
+      {
+        "input": "/college/2026/../2027/./lab",
+        "expectedOutput": "/college/2027/lab",
+        "hidden": true
+      }
+    ],
+    "referenceSolution": "path = input()\nstack = []\nfor part in path.split('/'):\n    if part == '' or part == '.':\n        continue\n    if part == '..':\n        if stack:\n            stack.pop()\n    else:\n        stack.append(part)\nprint('/' + '/'.join(stack))\n",
+    "topics": [
+      "strings",
+      "lists",
+      "conditions"
+    ],
+    "hints": [
+      "Split the path on '/'. Empty pieces and '.' can simply be skipped.",
+      "Keep the folders in a stack: push a name, pop on '..' (only if the stack is not empty)."
+    ],
+    "explanation": "Split on '/' and process each piece. Skip empty pieces (from repeated or trailing slashes) and '.'. For '..' pop the last folder if there is one. Any other piece is a folder name, so push it. Finally join the stack with '/' and put a '/' in front; an empty stack gives just '/'.",
+    "estimatedMinutes": 10,
+    "order": 131
+  },
+  {
+    "seedKey": "coding-132",
+    "type": "coding",
+    "subCategory": "Greedy",
+    "difficulty": "medium",
+    "years": [
+      "build",
+      "specialize",
+      "placement"
+    ],
+    "title": "Rafts Across the River",
+    "statement": "Students must cross a river on rafts. Each raft carries at most two students and at most L kilograms in total. Every student weighs at most L. Find the minimum number of rafts needed.\n\nInput: line 1 has n and L (1 <= n <= 100000, 1 <= L <= 30000). Line 2 has n integers, the weights (1 <= w <= L).\nOutput: one integer, the minimum number of rafts.\n\nExample: L = 100 with weights 70 50 80 50: pair 50+50, then 70 and 80 each go alone. Print 3.",
+    "language": "python",
+    "starterCode": "n, limit = map(int, input().split())\nw = list(map(int, input().split()))\n# your code here\n",
+    "examples": [
+      {
+        "input": "4 100\n70 50 80 50",
+        "expectedOutput": "3",
+        "explanation": "50+50 share; 70 and 80 cannot pair with anyone remaining."
+      }
+    ],
+    "testCases": [
+      {
+        "input": "4 100\n70 50 80 50",
+        "expectedOutput": "3",
+        "hidden": false
+      },
+      {
+        "input": "3 10\n3 5 2",
+        "expectedOutput": "2",
+        "hidden": false
+      },
+      {
+        "input": "1 5\n5",
+        "expectedOutput": "1",
+        "hidden": true
+      },
+      {
+        "input": "2 10\n5 5",
+        "expectedOutput": "1",
+        "hidden": true
+      },
+      {
+        "input": "5 10\n9 9 9 9 9",
+        "expectedOutput": "5",
+        "hidden": true
+      },
+      {
+        "input": "6 12\n1 11 2 10 6 6",
+        "expectedOutput": "3",
+        "hidden": true
+      },
+      {
+        "input": "4 7\n1 2 3 4",
+        "expectedOutput": "2",
+        "hidden": true
+      }
+    ],
+    "referenceSolution": "n, limit = map(int, input().split())\nw = sorted(map(int, input().split()))\nleft, right = 0, n - 1\nrafts = 0\nwhile left <= right:\n    if left < right and w[left] + w[right] <= limit:\n        left += 1\n    right -= 1\n    rafts += 1\nprint(rafts)\n",
+    "topics": [
+      "lists",
+      "sorting",
+      "loops"
+    ],
+    "hints": [
+      "Sort the weights. The heaviest student must go on some raft — who is the best partner?",
+      "Pair the heaviest with the lightest if they fit; otherwise the heaviest goes alone."
+    ],
+    "explanation": "Sort the weights and use two pointers. The heaviest remaining student always needs a raft; if the lightest remaining student fits with them, send both, since no one lighter exists to make a better pair. Otherwise the heaviest goes alone. Each step uses one raft, giving the minimum.",
+    "estimatedMinutes": 10,
+    "order": 132
+  },
+  {
+    "seedKey": "coding-133",
+    "type": "coding",
+    "subCategory": "Simulation",
+    "difficulty": "medium",
+    "years": [
+      "build",
+      "specialize",
+      "placement"
+    ],
+    "title": "Rover on the Campus Grid",
+    "statement": "A delivery rover moves on a grid of W columns (x = 0..W-1) and H rows (y = 0..H-1). It starts at (0, 0) facing N. N means y increases, E means x increases, S means y decreases, W means x decreases. Commands: L turns left 90 degrees, R turns right 90 degrees, F moves one cell forward. An F that would leave the grid is ignored.\n\nInput: line 1 has W and H (1 <= W, H <= 1000). Line 2 is the command string of L, R and F (1 <= length <= 10000).\nOutput: the final x, y and direction separated by spaces.\n\nExample: W = 5, H = 5, commands FFRFF: up to (0, 2), turn to E, move to (2, 2). Print 2 2 E.",
+    "language": "python",
+    "starterCode": "w, h = map(int, input().split())\ncmds = input()\n# your code here\n",
+    "examples": [
+      {
+        "input": "5 5\nFFRFF",
+        "expectedOutput": "2 2 E",
+        "explanation": "FF reaches (0, 2), R faces E, FF reaches (2, 2)."
+      }
+    ],
+    "testCases": [
+      {
+        "input": "5 5\nFFRFF",
+        "expectedOutput": "2 2 E",
+        "hidden": false
+      },
+      {
+        "input": "3 3\nLFFF",
+        "expectedOutput": "0 0 W",
+        "hidden": false
+      },
+      {
+        "input": "1 1\nFRFRFRF",
+        "expectedOutput": "0 0 W",
+        "hidden": true
+      },
+      {
+        "input": "4 2\nFFFFRFFFFF",
+        "expectedOutput": "3 1 E",
+        "hidden": true
+      },
+      {
+        "input": "5 5\nRFFLFFLFRRR",
+        "expectedOutput": "1 2 S",
+        "hidden": true
+      },
+      {
+        "input": "2 3\nLLLL",
+        "expectedOutput": "0 0 N",
+        "hidden": true
+      },
+      {
+        "input": "10 10\nRRFFF",
+        "expectedOutput": "0 0 S",
+        "hidden": true
+      }
+    ],
+    "referenceSolution": "w, h = map(int, input().split())\ncmds = input()\ndirs = ['N', 'E', 'S', 'W']\nstep = {'N': (0, 1), 'E': (1, 0), 'S': (0, -1), 'W': (-1, 0)}\nx, y, d = 0, 0, 0\nfor ch in cmds:\n    if ch == 'L':\n        d = (d + 3) % 4\n    elif ch == 'R':\n        d = (d + 1) % 4\n    else:\n        dx, dy = step[dirs[d]]\n        nx, ny = x + dx, y + dy\n        if 0 <= nx < w and 0 <= ny < h:\n            x, y = nx, ny\nprint(x, y, dirs[d])\n",
+    "topics": [
+      "strings",
+      "lists",
+      "conditions",
+      "loops"
+    ],
+    "hints": [
+      "Store the directions in clockwise order N, E, S, W; a right turn is index + 1, a left turn is index + 3, both mod 4.",
+      "For F, compute the new cell first and move only if it is still inside the grid."
+    ],
+    "explanation": "Keep x, y and a direction index into [N, E, S, W]. R adds 1 and L adds 3 (mod 4). For F, compute the next cell using the direction's (dx, dy) and accept it only if 0 <= x < W and 0 <= y < H. Print the final state after all commands.",
+    "estimatedMinutes": 10,
+    "order": 133
+  },
+  {
+    "seedKey": "coding-134",
+    "type": "coding",
+    "subCategory": "Recursion",
+    "difficulty": "medium",
+    "years": [
+      "build",
+      "specialize",
+      "placement"
+    ],
+    "title": "Ways to Fill the Budget",
+    "statement": "A club has n possible purchases with given prices. Count how many different selections (each item used at most once; items at different positions are different even if prices are equal) cost exactly T rupees.\n\nInput: line 1 has n and T (1 <= n <= 18, 1 <= T <= 10000). Line 2 has n integers, the prices (1 <= price <= 1000).\nOutput: one integer, the number of selections.\n\nExample: prices 2 3 5 6 8 10 with T = 10: {2, 8}, {10} and {2, 3, 5} work, so print 3.",
+    "language": "python",
+    "starterCode": "n, t = map(int, input().split())\nprices = list(map(int, input().split()))\n# your code here\n",
+    "examples": [
+      {
+        "input": "6 10\n2 3 5 6 8 10",
+        "expectedOutput": "3",
+        "explanation": "Only {2, 8}, {10} and {2, 3, 5} sum to 10."
+      }
+    ],
+    "testCases": [
+      {
+        "input": "6 10\n2 3 5 6 8 10",
+        "expectedOutput": "3",
+        "hidden": false
+      },
+      {
+        "input": "3 7\n1 2 3",
+        "expectedOutput": "0",
+        "hidden": false
+      },
+      {
+        "input": "1 5\n5",
+        "expectedOutput": "1",
+        "hidden": true
+      },
+      {
+        "input": "4 4\n1 1 1 1",
+        "expectedOutput": "1",
+        "hidden": true
+      },
+      {
+        "input": "3 100\n10 20 30",
+        "expectedOutput": "0",
+        "hidden": true
+      },
+      {
+        "input": "5 6\n1 2 3 3 6",
+        "expectedOutput": "4",
+        "hidden": true
+      },
+      {
+        "input": "4 5\n5 5 5 5",
+        "expectedOutput": "4",
+        "hidden": true
+      }
+    ],
+    "referenceSolution": "n, t = map(int, input().split())\nprices = list(map(int, input().split()))\n\ndef count(i, remaining):\n    if remaining == 0:\n        return 1\n    if i == n or remaining < 0:\n        return 0\n    return count(i + 1, remaining - prices[i]) + count(i + 1, remaining)\n\nprint(count(0, t))\n",
+    "topics": [
+      "functions",
+      "lists",
+      "conditions"
+    ],
+    "hints": [
+      "For each item there are two choices: take it or skip it.",
+      "Write count(i, remaining): if remaining is 0 you found one selection; if you ran out of items or went negative, it is 0; otherwise add the take and skip cases."
+    ],
+    "explanation": "Recurse over the items with the remaining budget. Taking item i reduces the budget by its price; skipping keeps it. Reaching exactly 0 counts one selection (the remaining items are all skipped), and going negative or running out of items counts zero. With n <= 18 there are at most 2^18 paths, which is fast.",
+    "estimatedMinutes": 10,
+    "order": 134
+  },
+  {
+    "seedKey": "coding-135",
+    "type": "coding",
+    "subCategory": "Strings",
+    "difficulty": "medium",
+    "years": [
+      "build",
+      "specialize",
+      "placement"
+    ],
+    "title": "Look and Say",
+    "statement": "In the look-and-say sequence each term describes the previous one by reading groups of equal digits aloud: 1 is 'one 1' -> 11, which is 'two 1s' -> 21, which is 'one 2, one 1' -> 1211, and so on.\n\nInput: line 1 is the starting string of digits s (1 <= length <= 10). Line 2 is n (0 <= n <= 12), the number of steps to apply.\nOutput: the string after n steps.\n\nExample: s = 1, n = 4 gives 1 -> 11 -> 21 -> 1211 -> 111221. Print 111221.",
+    "language": "python",
+    "starterCode": "s = input()\nn = int(input())\n# your code here\n",
+    "examples": [
+      {
+        "input": "1\n4",
+        "expectedOutput": "111221",
+        "explanation": "Each term reads the previous one aloud."
+      }
+    ],
+    "testCases": [
+      {
+        "input": "1\n4",
+        "expectedOutput": "111221",
+        "hidden": false
+      },
+      {
+        "input": "3\n1",
+        "expectedOutput": "13",
+        "hidden": false
+      },
+      {
+        "input": "1\n0",
+        "expectedOutput": "1",
+        "hidden": true
+      },
+      {
+        "input": "22\n5",
+        "expectedOutput": "22",
+        "hidden": true
+      },
+      {
+        "input": "1211\n2",
+        "expectedOutput": "312211",
+        "hidden": true
+      },
+      {
+        "input": "9990\n3",
+        "expectedOutput": "111311193110",
+        "hidden": true
+      },
+      {
+        "input": "1\n10",
+        "expectedOutput": "11131221133112132113212221",
+        "hidden": true
+      }
+    ],
+    "referenceSolution": "s = input()\nn = int(input())\nfor _ in range(n):\n    out = []\n    i = 0\n    while i < len(s):\n        j = i\n        while j < len(s) and s[j] == s[i]:\n            j += 1\n        out.append(str(j - i) + s[i])\n        i = j\n    s = ''.join(out)\nprint(s)\n",
+    "topics": [
+      "strings",
+      "loops"
+    ],
+    "hints": [
+      "One step means: split the string into runs of the same digit.",
+      "For each run, write its length followed by the digit. Repeat n times."
+    ],
+    "explanation": "Apply the step n times. In each step walk the string, find each maximal run of equal digits with an inner pointer, and append the run length followed by the digit. The joined result becomes the new string. With n = 0 the input is printed unchanged; note that 22 maps to itself.",
+    "estimatedMinutes": 10,
+    "order": 135
+  },
+  {
+    "seedKey": "coding-136",
+    "type": "coding",
+    "subCategory": "Hashing",
+    "difficulty": "medium",
+    "years": [
+      "build",
+      "specialize",
+      "placement"
+    ],
+    "title": "Longest Chain of Consecutive Roll Numbers",
+    "statement": "Given n roll numbers (in any order, possibly repeated, possibly negative test values), find the length of the longest set of values that form consecutive integers, such as 4, 5, 6, 7.\n\nInput: line 1 has n (1 <= n <= 100000). Line 2 has n integers (-10^9 <= value <= 10^9).\nOutput: one integer, the length of the longest consecutive run of values.\n\nExample: 100 4 200 1 3 2 contains 1, 2, 3, 4, so print 4.",
+    "language": "python",
+    "starterCode": "n = int(input())\na = list(map(int, input().split()))\n# your code here\n",
+    "examples": [
+      {
+        "input": "6\n100 4 200 1 3 2",
+        "expectedOutput": "4",
+        "explanation": "1, 2, 3, 4 are all present."
+      }
+    ],
+    "testCases": [
+      {
+        "input": "6\n100 4 200 1 3 2",
+        "expectedOutput": "4",
+        "hidden": false
+      },
+      {
+        "input": "3\n5 5 5",
+        "expectedOutput": "1",
+        "hidden": false
+      },
+      {
+        "input": "1\n-7",
+        "expectedOutput": "1",
+        "hidden": true
+      },
+      {
+        "input": "10\n0 3 7 2 5 8 4 6 0 1",
+        "expectedOutput": "9",
+        "hidden": true
+      },
+      {
+        "input": "5\n10 30 20 40 50",
+        "expectedOutput": "1",
+        "hidden": true
+      },
+      {
+        "input": "6\n-2 -1 0 1 9 10",
+        "expectedOutput": "4",
+        "hidden": true
+      },
+      {
+        "input": "4\n1000000000 -1000000000 999999999 1",
+        "expectedOutput": "2",
+        "hidden": true
+      }
+    ],
+    "referenceSolution": "n = int(input())\nvalues = set(map(int, input().split()))\nbest = 0\nfor v in values:\n    if v - 1 not in values:\n        length = 1\n        while v + length in values:\n            length += 1\n        best = max(best, length)\nprint(best)\n",
+    "topics": [
+      "dictionaries",
+      "loops",
+      "conditions"
+    ],
+    "hints": [
+      "Put all values in a set so you can test membership in O(1).",
+      "Only start counting from a value v when v - 1 is NOT in the set — that is the start of a run."
+    ],
+    "explanation": "Store the values in a set (duplicates collapse). A value v starts a run only if v - 1 is absent; from such a start count v, v+1, v+2, ... while they are present. Every value is visited by at most one counting loop, so the work is O(n). Sorting and scanning would also work in O(n log n).",
+    "estimatedMinutes": 10,
+    "order": 136
+  },
+  {
+    "seedKey": "coding-137",
+    "type": "coding",
+    "subCategory": "Two pointers",
+    "difficulty": "hard",
+    "years": [
+      "specialize",
+      "placement"
+    ],
+    "title": "Three Friends, One Target",
+    "statement": "Count the number of DIFFERENT triplets of values (a, b, c) with a <= b <= c, taken from three different positions of the list, such that a + b + c = T. Triplets with the same three values count once.\n\nInput: line 1 has n and T (3 <= n <= 3000, -10^6 <= T <= 10^6). Line 2 has n integers (-10^5 <= value <= 10^5).\nOutput: one integer, the number of distinct triplets.\n\nExample: for -1 0 1 2 -1 -4 and T = 0 the distinct triplets are (-1, -1, 2) and (-1, 0, 1), so print 2.",
+    "language": "python",
+    "starterCode": "n, t = map(int, input().split())\na = list(map(int, input().split()))\n# your code here\n",
+    "examples": [
+      {
+        "input": "6 0\n-1 0 1 2 -1 -4",
+        "expectedOutput": "2",
+        "explanation": "(-1, -1, 2) and (-1, 0, 1); the two -1s give no extra triplets."
+      }
+    ],
+    "testCases": [
+      {
+        "input": "6 0\n-1 0 1 2 -1 -4",
+        "expectedOutput": "2",
+        "hidden": false
+      },
+      {
+        "input": "3 6\n1 2 3",
+        "expectedOutput": "1",
+        "hidden": false
+      },
+      {
+        "input": "3 1\n0 0 0",
+        "expectedOutput": "0",
+        "hidden": true
+      },
+      {
+        "input": "5 0\n0 0 0 0 0",
+        "expectedOutput": "1",
+        "hidden": true
+      },
+      {
+        "input": "7 6\n1 1 2 2 3 3 4",
+        "expectedOutput": "2",
+        "hidden": true
+      },
+      {
+        "input": "6 10\n2 2 2 3 4 6",
+        "expectedOutput": "1",
+        "hidden": true
+      },
+      {
+        "input": "8 0\n-3 -2 -1 0 1 2 3 0",
+        "expectedOutput": "5",
+        "hidden": true
+      }
+    ],
+    "referenceSolution": "n, t = map(int, input().split())\na = sorted(map(int, input().split()))\ncount = 0\nfor i in range(n - 2):\n    if i > 0 and a[i] == a[i - 1]:\n        continue\n    left, right = i + 1, n - 1\n    while left < right:\n        s = a[i] + a[left] + a[right]\n        if s < t:\n            left += 1\n        elif s > t:\n            right -= 1\n        else:\n            count += 1\n            lv, rv = a[left], a[right]\n            while left < right and a[left] == lv:\n                left += 1\n            while left < right and a[right] == rv:\n                right -= 1\nprint(count)\n",
+    "topics": [
+      "lists",
+      "sorting",
+      "loops"
+    ],
+    "hints": [
+      "Sort first. Fix the smallest value a[i]; the other two must sum to T - a[i].",
+      "Find those two with left/right pointers, and skip equal neighbours (for i, and after each match) so no triplet is counted twice."
+    ],
+    "explanation": "Sort the list. For each first index i (skipping values equal to the previous first value) search the rest with two pointers: move left up if the sum is too small, right down if too large. On a match count it and move both pointers past all copies of the matched values. Sorting plus skipping duplicates ensures each value-triplet is counted exactly once, in O(n^2).",
+    "estimatedMinutes": 16,
+    "order": 137
+  },
+  {
+    "seedKey": "coding-138",
+    "type": "coding",
+    "subCategory": "Sliding window",
+    "difficulty": "hard",
+    "years": [
+      "specialize",
+      "placement"
+    ],
+    "title": "Stretches with Exactly K Brands",
+    "statement": "A shop sold one item per minute; the brand of each item is a number. Count how many contiguous stretches (subarrays) contain EXACTLY k different brands.\n\nInput: line 1 has n and k (1 <= n <= 100000, 1 <= k <= n). Line 2 has n integers (1 <= brand <= 10^9).\nOutput: one integer, the number of such subarrays.\n\nExample: for 1 2 1 2 3 and k = 2 the subarrays are [1,2], [2,1], [1,2], [2,3], [1,2,1], [2,1,2] and [1,2,1,2], so print 7.",
+    "language": "python",
+    "starterCode": "n, k = map(int, input().split())\na = list(map(int, input().split()))\n# your code here\n",
+    "examples": [
+      {
+        "input": "5 2\n1 2 1 2 3",
+        "expectedOutput": "7",
+        "explanation": "Seven subarrays have exactly two different brands."
+      }
+    ],
+    "testCases": [
+      {
+        "input": "5 2\n1 2 1 2 3",
+        "expectedOutput": "7",
+        "hidden": false
+      },
+      {
+        "input": "5 3\n1 2 1 3 4",
+        "expectedOutput": "3",
+        "hidden": false
+      },
+      {
+        "input": "1 1\n7",
+        "expectedOutput": "1",
+        "hidden": true
+      },
+      {
+        "input": "4 1\n5 5 5 5",
+        "expectedOutput": "10",
+        "hidden": true
+      },
+      {
+        "input": "4 4\n1 1 1 1",
+        "expectedOutput": "0",
+        "hidden": true
+      },
+      {
+        "input": "6 2\n1 2 3 1 2 3",
+        "expectedOutput": "5",
+        "hidden": true
+      },
+      {
+        "input": "6 1\n1 2 1 2 1 2",
+        "expectedOutput": "6",
+        "hidden": true
+      }
+    ],
+    "referenceSolution": "n, k = map(int, input().split())\na = list(map(int, input().split()))\n\ndef at_most(m):\n    if m == 0:\n        return 0\n    count = {}\n    left = 0\n    total = 0\n    for right in range(n):\n        count[a[right]] = count.get(a[right], 0) + 1\n        while len(count) > m:\n            count[a[left]] -= 1\n            if count[a[left]] == 0:\n                del count[a[left]]\n            left += 1\n        total += right - left + 1\n    return total\n\nprint(at_most(k) - at_most(k - 1))\n",
+    "topics": [
+      "lists",
+      "dictionaries",
+      "functions",
+      "loops"
+    ],
+    "hints": [
+      "Counting 'at most k distinct' subarrays is easy with a sliding window: each right end adds (right - left + 1).",
+      "Exactly k = atMost(k) - atMost(k - 1)."
+    ],
+    "explanation": "A window can count subarrays with AT MOST m distinct values: for each right end, shrink from the left until the window is valid; then every subarray ending at right and starting in [left, right] is valid, adding right - left + 1. Subarrays with exactly k distinct values are those with at most k minus those with at most k - 1. Each call is O(n).",
+    "estimatedMinutes": 18,
+    "order": 138
+  },
+  {
+    "seedKey": "coding-139",
+    "type": "coding",
+    "subCategory": "Prefix sums",
+    "difficulty": "hard",
+    "years": [
+      "specialize",
+      "placement"
+    ],
+    "title": "Totals Divisible by K",
+    "statement": "Given n integers (possibly negative) and k, count the contiguous subarrays whose sum is divisible by k (0 counts as divisible).\n\nInput: line 1 has n and k (1 <= n <= 100000, 1 <= k <= 10000). Line 2 has n integers (-10^4 <= value <= 10^4).\nOutput: one integer, the number of such subarrays.\n\nExample: for 4 5 0 -2 -3 1 with k = 5 there are 7 such subarrays (for example [5], [5, 0], [0], [-2, -3] and the whole array), so print 7.",
+    "language": "python",
+    "starterCode": "n, k = map(int, input().split())\na = list(map(int, input().split()))\n# your code here\n",
+    "examples": [
+      {
+        "input": "6 5\n4 5 0 -2 -3 1",
+        "expectedOutput": "7",
+        "explanation": "Remainders of the prefixes pair up into 7 divisible subarrays."
+      }
+    ],
+    "testCases": [
+      {
+        "input": "6 5\n4 5 0 -2 -3 1",
+        "expectedOutput": "7",
+        "hidden": false
+      },
+      {
+        "input": "1 9\n5",
+        "expectedOutput": "0",
+        "hidden": false
+      },
+      {
+        "input": "1 1\n-3",
+        "expectedOutput": "1",
+        "hidden": true
+      },
+      {
+        "input": "4 3\n3 3 3 3",
+        "expectedOutput": "10",
+        "hidden": true
+      },
+      {
+        "input": "5 2\n1 -1 1 -1 1",
+        "expectedOutput": "6",
+        "hidden": true
+      },
+      {
+        "input": "5 7\n-7 14 0 1 6",
+        "expectedOutput": "10",
+        "hidden": true
+      },
+      {
+        "input": "3 4\n-1 -2 -3",
+        "expectedOutput": "0",
+        "hidden": true
+      }
+    ],
+    "referenceSolution": "n, k = map(int, input().split())\na = list(map(int, input().split()))\nseen = {0: 1}\ns = 0\ncount = 0\nfor x in a:\n    s = (s + x) % k\n    count += seen.get(s, 0)\n    seen[s] = seen.get(s, 0) + 1\nprint(count)\n",
+    "topics": [
+      "dictionaries",
+      "lists",
+      "loops"
+    ],
+    "hints": [
+      "A subarray a[j+1..i] has sum prefix[i] - prefix[j]; it is divisible by k when both prefixes have the same remainder.",
+      "Count remainders of prefix sums in a dictionary (start with remainder 0 seen once). Be careful: make negative remainders non-negative (Python's % already does this)."
+    ],
+    "explanation": "Keep the prefix sum modulo k. Two prefixes with the same remainder bound a subarray whose sum is divisible by k, so at each position add how many earlier prefixes share the current remainder, then record it. Starting with {0: 1} counts subarrays that begin at index 0. Python's % returns a non-negative remainder for negative sums, which is exactly what is needed (in C or Java you would add k).",
+    "estimatedMinutes": 15,
+    "order": 139
+  },
+  {
+    "seedKey": "coding-140",
+    "type": "coding",
+    "subCategory": "Matrices",
+    "difficulty": "hard",
+    "years": [
+      "specialize",
+      "placement"
+    ],
+    "title": "Shortest Walk Across Campus",
+    "statement": "A campus map is a grid of r rows and c columns: '.' is open ground, '#' is a wall, 'S' is the start and 'E' is the exit (both open). Each move goes one cell up, down, left or right. Find the minimum number of moves from S to E.\n\nInput: line 1 has r and c (1 <= r, c <= 200). Each of the next r lines has c characters. There is exactly one S and one E.\nOutput: the minimum number of moves, or -1 if E cannot be reached.\n\nExample:\nS.#\n..#\n#.E\nThe shortest path is S -> down -> right -> down -> right, so print 4.",
+    "language": "python",
+    "starterCode": "r, c = map(int, input().split())\ngrid = [input() for _ in range(r)]\n# your code here\n",
+    "examples": [
+      {
+        "input": "3 3\nS.#\n..#\n#.E",
+        "expectedOutput": "4",
+        "explanation": "Four moves: down, right, down, right."
+      }
+    ],
+    "testCases": [
+      {
+        "input": "3 3\nS.#\n..#\n#.E",
+        "expectedOutput": "4",
+        "hidden": false
+      },
+      {
+        "input": "2 3\nS#E\n.#.",
+        "expectedOutput": "-1",
+        "hidden": false
+      },
+      {
+        "input": "1 2\nSE",
+        "expectedOutput": "1",
+        "hidden": true
+      },
+      {
+        "input": "1 5\nS...E",
+        "expectedOutput": "4",
+        "hidden": true
+      },
+      {
+        "input": "4 5\nS.#..\n.##.#\n...#.\n##..E",
+        "expectedOutput": "7",
+        "hidden": true
+      },
+      {
+        "input": "3 4\nS...\n###.\nE...",
+        "expectedOutput": "8",
+        "hidden": true
+      },
+      {
+        "input": "3 3\nS.#\n.#.\n#.E",
+        "expectedOutput": "-1",
+        "hidden": true
+      }
+    ],
+    "referenceSolution": "r, c = map(int, input().split())\ngrid = [input() for _ in range(r)]\nfor i in range(r):\n    for j in range(c):\n        if grid[i][j] == 'S':\n            start = (i, j)\ndist = [[-1] * c for _ in range(r)]\ndist[start[0]][start[1]] = 0\nqueue = [start]\nhead = 0\nanswer = -1\nwhile head < len(queue):\n    x, y = queue[head]\n    head += 1\n    if grid[x][y] == 'E':\n        answer = dist[x][y]\n        break\n    for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):\n        nx, ny = x + dx, y + dy\n        if 0 <= nx < r and 0 <= ny < c and grid[nx][ny] != '#' and dist[nx][ny] == -1:\n            dist[nx][ny] = dist[x][y] + 1\n            queue.append((nx, ny))\nprint(answer)\n",
+    "topics": [
+      "lists",
+      "loops",
+      "conditions"
+    ],
+    "hints": [
+      "Depth-first search finds A path, not the shortest one. Explore level by level instead.",
+      "Use breadth-first search with a queue and a distance grid; the first time you pop E, its distance is the answer."
+    ],
+    "explanation": "Run breadth-first search from S. A queue processes cells in order of distance, and each open, unvisited neighbour gets distance + 1. Because all moves cost 1, the first time E is taken from the queue its distance is minimal. If the queue empties without reaching E, print -1. Each cell is visited once, so this is O(r * c).",
+    "estimatedMinutes": 15,
+    "order": 140
+  },
+  {
+    "seedKey": "coding-141",
+    "type": "coding",
+    "subCategory": "Stacks and queues",
+    "difficulty": "hard",
+    "years": [
+      "specialize",
+      "placement"
+    ],
+    "title": "Expand the Repeat Code",
+    "statement": "A compressed message uses the rule k[text], meaning text repeated k times; rules can be nested. Expand it.\n\nInput: one line, a valid code made of lowercase letters, digits and square brackets. Every number is a positive integer (it may have several digits) immediately followed by '['. The expanded length is at most 100000.\nOutput: the expanded string.\n\nExample: 3[a2[c]] -> 2[c] is cc, so a2[c] is acc, repeated 3 times: accaccacc.",
+    "language": "python",
+    "starterCode": "code = input()\n# your code here\n",
+    "examples": [
+      {
+        "input": "3[a2[c]]",
+        "expectedOutput": "accaccacc",
+        "explanation": "Inner 2[c] expands first, then the outer repeat."
+      }
+    ],
+    "testCases": [
+      {
+        "input": "3[a2[c]]",
+        "expectedOutput": "accaccacc",
+        "hidden": false
+      },
+      {
+        "input": "2[ab]3[c]d",
+        "expectedOutput": "ababcccd",
+        "hidden": false
+      },
+      {
+        "input": "x",
+        "expectedOutput": "x",
+        "hidden": true
+      },
+      {
+        "input": "10[z]",
+        "expectedOutput": "zzzzzzzzzz",
+        "hidden": true
+      },
+      {
+        "input": "2[a2[b2[c]]]",
+        "expectedOutput": "abccbccabccbcc",
+        "hidden": true
+      },
+      {
+        "input": "ab1[cd]ef",
+        "expectedOutput": "abcdef",
+        "hidden": true
+      },
+      {
+        "input": "2[3[a]b]",
+        "expectedOutput": "aaabaaab",
+        "hidden": true
+      }
+    ],
+    "referenceSolution": "code = input()\nstack = []\ncurrent = ''\nnum = 0\nfor ch in code:\n    if ch.isdigit():\n        num = num * 10 + int(ch)\n    elif ch == '[':\n        stack.append((current, num))\n        current = ''\n        num = 0\n    elif ch == ']':\n        prev, k = stack.pop()\n        current = prev + current * k\n    else:\n        current += ch\nprint(current)\n",
+    "topics": [
+      "strings",
+      "lists",
+      "conditions",
+      "loops"
+    ],
+    "hints": [
+      "Numbers can have more than one digit: build them with num = num * 10 + digit.",
+      "On '[' push (text built so far, number) and start fresh; on ']' pop and set text = saved_text + text * number."
+    ],
+    "explanation": "Scan left to right keeping the text built at the current nesting level and the number being read. An opening bracket saves (text, number) on a stack and starts a new level. A closing bracket pops the saved pair and replaces the current text with saved_text + current * k. Letters are appended directly. At the end the current text is the full expansion.",
+    "estimatedMinutes": 15,
+    "order": 141
+  },
+  {
+    "seedKey": "coding-142",
+    "type": "coding",
+    "subCategory": "Stacks and queues",
+    "difficulty": "hard",
+    "years": [
+      "specialize",
+      "placement"
+    ],
+    "title": "Smallest Number After Removing K Digits",
+    "statement": "From a number written as a string, remove exactly k digits (keeping the order of the others) so that the remaining number is as small as possible. Remove leading zeros from the result; if nothing is left, the answer is 0.\n\nInput: line 1 is the number num (1 <= length <= 100000, no leading zeros unless the number is 0). Line 2 is k (0 <= k <= length of num).\nOutput: the smallest possible number.\n\nExample: num = 1432219, k = 3: remove 4, 3 and 2 to get 1219.",
+    "language": "python",
+    "starterCode": "num = input()\nk = int(input())\n# your code here\n",
+    "examples": [
+      {
+        "input": "1432219\n3",
+        "expectedOutput": "1219",
+        "explanation": "Removing 4, 3, 2 leaves 1219, the smallest possible."
+      }
+    ],
+    "testCases": [
+      {
+        "input": "1432219\n3",
+        "expectedOutput": "1219",
+        "hidden": false
+      },
+      {
+        "input": "10200\n1",
+        "expectedOutput": "200",
+        "hidden": false
+      },
+      {
+        "input": "10\n2",
+        "expectedOutput": "0",
+        "hidden": true
+      },
+      {
+        "input": "12345\n2",
+        "expectedOutput": "123",
+        "hidden": true
+      },
+      {
+        "input": "54321\n2",
+        "expectedOutput": "321",
+        "hidden": true
+      },
+      {
+        "input": "9\n0",
+        "expectedOutput": "9",
+        "hidden": true
+      },
+      {
+        "input": "100200300\n3",
+        "expectedOutput": "0",
+        "hidden": true
+      },
+      {
+        "input": "112\n1",
+        "expectedOutput": "11",
+        "hidden": true
+      }
+    ],
+    "referenceSolution": "num = input()\nk = int(input())\nstack = []\nfor d in num:\n    while k > 0 and stack and stack[-1] > d:\n        stack.pop()\n        k -= 1\n    stack.append(d)\nif k > 0:\n    stack = stack[:-k]\nresult = ''.join(stack).lstrip('0')\nprint(result if result else '0')\n",
+    "topics": [
+      "strings",
+      "lists",
+      "loops"
+    ],
+    "hints": [
+      "A digit should be removed if the digit right after it is smaller — that makes an earlier position smaller.",
+      "Use a stack: while k > 0 and the top is bigger than the new digit, pop it. If k is still positive at the end, drop digits from the end."
+    ],
+    "explanation": "Build the answer with a stack of digits. Before pushing a digit, pop larger digits from the top while removals remain, because making an earlier position smaller always makes the number smaller. If removals are left over, the stack is non-decreasing, so remove from the end. Finally strip leading zeros and print 0 if nothing remains. Each digit is pushed and popped at most once, so it is O(n).",
+    "estimatedMinutes": 16,
+    "order": 142
+  },
+  {
+    "seedKey": "coding-143",
+    "type": "coding",
+    "subCategory": "Greedy",
+    "difficulty": "hard",
+    "years": [
+      "specialize",
+      "placement"
+    ],
+    "title": "Fair Sweets for the Class",
+    "statement": "n students stand in a line with their marks. A teacher gives sweets so that every student gets at least one, and any student with strictly higher marks than an immediate neighbour gets strictly more sweets than that neighbour. Find the minimum total sweets.\n\nInput: line 1 has n (1 <= n <= 100000). Line 2 has n integers, the marks (0 <= mark <= 100).\nOutput: one integer, the minimum number of sweets.\n\nExample: marks 1 0 2 need 2 1 2 sweets, so print 5.",
+    "language": "python",
+    "starterCode": "n = int(input())\nmarks = list(map(int, input().split()))\n# your code here\n",
+    "examples": [
+      {
+        "input": "3\n1 0 2",
+        "expectedOutput": "5",
+        "explanation": "The middle student (0) gets 1; both neighbours need 2."
+      }
+    ],
+    "testCases": [
+      {
+        "input": "3\n1 0 2",
+        "expectedOutput": "5",
+        "hidden": false
+      },
+      {
+        "input": "3\n1 2 2",
+        "expectedOutput": "4",
+        "hidden": false
+      },
+      {
+        "input": "1\n50",
+        "expectedOutput": "1",
+        "hidden": true
+      },
+      {
+        "input": "5\n1 2 3 4 5",
+        "expectedOutput": "15",
+        "hidden": true
+      },
+      {
+        "input": "5\n5 4 3 2 1",
+        "expectedOutput": "15",
+        "hidden": true
+      },
+      {
+        "input": "7\n1 3 4 5 2 2 1",
+        "expectedOutput": "14",
+        "hidden": true
+      },
+      {
+        "input": "6\n4 4 4 4 4 4",
+        "expectedOutput": "6",
+        "hidden": true
+      },
+      {
+        "input": "5\n1 3 2 3 1",
+        "expectedOutput": "7",
+        "hidden": true
+      }
+    ],
+    "referenceSolution": "n = int(input())\nmarks = list(map(int, input().split()))\nsweets = [1] * n\nfor i in range(1, n):\n    if marks[i] > marks[i - 1]:\n        sweets[i] = sweets[i - 1] + 1\nfor i in range(n - 2, -1, -1):\n    if marks[i] > marks[i + 1]:\n        sweets[i] = max(sweets[i], sweets[i + 1] + 1)\nprint(sum(sweets))\n",
+    "topics": [
+      "lists",
+      "loops",
+      "conditions"
+    ],
+    "hints": [
+      "Handle the two neighbour rules separately: the left neighbour and the right neighbour.",
+      "Pass left to right fixing 'higher than left', then right to left fixing 'higher than right', taking the max so the first rule stays satisfied."
+    ],
+    "explanation": "Start everyone at 1. A left-to-right pass gives sweets[i] = sweets[i-1] + 1 whenever marks rise, satisfying every left-neighbour rule with the fewest sweets. A right-to-left pass then raises sweets[i] to sweets[i+1] + 1 where marks fall, using max so the left rule is not broken. Each value is the smallest that satisfies both rules, so the sum is minimal. Equal marks impose no rule.",
+    "estimatedMinutes": 15,
+    "order": 143
+  },
+  {
+    "seedKey": "coding-144",
+    "type": "coding",
+    "subCategory": "Simulation",
+    "difficulty": "hard",
+    "years": [
+      "specialize",
+      "placement"
+    ],
+    "title": "Life in the Petri Dish",
+    "statement": "Simulate Conway's Game of Life on an r x c grid where '#' is a live cell and '.' a dead cell. Cells outside the grid are always dead. Each generation all cells update at the same time, counting their 8 neighbours:\n- a live cell with 2 or 3 live neighbours stays alive, otherwise it dies;\n- a dead cell with exactly 3 live neighbours becomes alive.\n\nInput: line 1 has r, c and g (1 <= r, c <= 30, 0 <= g <= 50). Each of the next r lines has c characters.\nOutput: the grid after g generations, r lines of c characters.\n\nExample: the vertical bar\n.#.\n.#.\n.#.\nafter 1 generation becomes the horizontal bar\n...\n###\n...",
+    "language": "python",
+    "starterCode": "r, c, g = map(int, input().split())\ngrid = [input() for _ in range(r)]\n# your code here\n",
+    "examples": [
+      {
+        "input": "3 3 1\n.#.\n.#.\n.#.",
+        "expectedOutput": "...\n###\n...",
+        "explanation": "The ends of the bar die and the side cells are born."
+      }
+    ],
+    "testCases": [
+      {
+        "input": "3 3 1\n.#.\n.#.\n.#.",
+        "expectedOutput": "...\n###\n...",
+        "hidden": false
+      },
+      {
+        "input": "4 4 1\n....\n.##.\n.##.\n....",
+        "expectedOutput": "....\n.##.\n.##.\n....",
+        "hidden": false
+      },
+      {
+        "input": "1 1 5\n#",
+        "expectedOutput": ".",
+        "hidden": true
+      },
+      {
+        "input": "3 3 0\n#.#\n...\n#.#",
+        "expectedOutput": "#.#\n...\n#.#",
+        "hidden": true
+      },
+      {
+        "input": "3 3 2\n.#.\n.#.\n.#.",
+        "expectedOutput": ".#.\n.#.\n.#.",
+        "hidden": true
+      },
+      {
+        "input": "5 5 4\n.#...\n..#..\n###..\n.....\n.....",
+        "expectedOutput": ".....\n..#..\n...#.\n.###.\n.....",
+        "hidden": true
+      },
+      {
+        "input": "2 3 1\n###\n###",
+        "expectedOutput": "#.#\n#.#",
+        "hidden": true
+      }
+    ],
+    "referenceSolution": "r, c, g = map(int, input().split())\ngrid = [list(input()) for _ in range(r)]\nfor _ in range(g):\n    new = [['.'] * c for _ in range(r)]\n    for i in range(r):\n        for j in range(c):\n            live = 0\n            for dx in (-1, 0, 1):\n                for dy in (-1, 0, 1):\n                    if dx == 0 and dy == 0:\n                        continue\n                    x, y = i + dx, j + dy\n                    if 0 <= x < r and 0 <= y < c and grid[x][y] == '#':\n                        live += 1\n            if grid[i][j] == '#' and live in (2, 3):\n                new[i][j] = '#'\n            elif grid[i][j] == '.' and live == 3:\n                new[i][j] = '#'\n    grid = new\nfor row in grid:\n    print(''.join(row))\n",
+    "topics": [
+      "lists",
+      "loops",
+      "conditions"
+    ],
+    "hints": [
+      "Never update the grid in place — build a new grid from the old one each generation.",
+      "For each cell count live cells among the 8 neighbours that are inside the grid, then apply the two rules."
+    ],
+    "explanation": "For each generation build a fresh grid. For every cell count the live cells among its up to 8 in-bounds neighbours using the OLD grid, then apply the rules: survive with 2 or 3, birth with exactly 3, otherwise dead. Replace the grid only after every cell is computed, because all cells change at the same moment. With g = 0 the input is printed unchanged.",
+    "estimatedMinutes": 18,
+    "order": 144
+  },
+  {
+    "seedKey": "coding-145",
+    "type": "coding",
+    "subCategory": "Recursion",
+    "difficulty": "hard",
+    "years": [
+      "specialize",
+      "placement"
+    ],
+    "title": "Decode the Digit Message",
+    "statement": "A message of letters was encoded as digits with A = 1, B = 2, ..., Z = 26 and the separators removed. Count how many different letter messages could produce the given digit string. A part cannot start with 0 (so '06' is not valid), and parts must be between 1 and 26.\n\nInput: one line, a digit string (1 <= length <= 100).\nOutput: one integer, the number of decodings (it can be 0 and it can be very large).\n\nExample: 226 can be 2 2 6 (BBF), 22 6 (VF) or 2 26 (BZ), so print 3.",
+    "language": "python",
+    "starterCode": "s = input()\n# your code here\n",
+    "examples": [
+      {
+        "input": "226",
+        "expectedOutput": "3",
+        "explanation": "BBF, VF and BZ."
+      }
+    ],
+    "testCases": [
+      {
+        "input": "226",
+        "expectedOutput": "3",
+        "hidden": false
+      },
+      {
+        "input": "06",
+        "expectedOutput": "0",
+        "hidden": false
+      },
+      {
+        "input": "1",
+        "expectedOutput": "1",
+        "hidden": true
+      },
+      {
+        "input": "10",
+        "expectedOutput": "1",
+        "hidden": true
+      },
+      {
+        "input": "100",
+        "expectedOutput": "0",
+        "hidden": true
+      },
+      {
+        "input": "11106",
+        "expectedOutput": "2",
+        "hidden": true
+      },
+      {
+        "input": "2101",
+        "expectedOutput": "1",
+        "hidden": true
+      },
+      {
+        "input": "1111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111",
+        "expectedOutput": "573147844013817084101",
+        "hidden": true
+      }
+    ],
+    "referenceSolution": "s = input()\nn = len(s)\nmemo = {}\n\ndef ways(i):\n    if i == n:\n        return 1\n    if s[i] == '0':\n        return 0\n    if i in memo:\n        return memo[i]\n    total = ways(i + 1)\n    if i + 1 < n and int(s[i:i + 2]) <= 26:\n        total += ways(i + 2)\n    memo[i] = total\n    return total\n\nprint(ways(0))\n",
+    "topics": [
+      "functions",
+      "strings",
+      "dictionaries",
+      "conditions"
+    ],
+    "hints": [
+      "From position i you can take one digit (if it is not 0) or two digits (if they form 10 to 26).",
+      "ways(i) = ways(i + 1) + ways(i + 2) when both are allowed. Without memoisation a string of 100 ones would take forever — store each ways(i) in a dictionary."
+    ],
+    "explanation": "Define ways(i) as the number of decodings of s[i:]. Reaching the end counts 1; a part starting with 0 counts 0. Otherwise take one digit (ways(i+1)) and, if the two-digit number s[i:i+2] is at most 26, also take two digits (ways(i+2)). Memoising ways(i) makes it O(n); a string of 100 ones gives a Fibonacci number, which Python's integers handle exactly.",
+    "estimatedMinutes": 16,
+    "order": 145
+  },
+  {
+    "seedKey": "coding-146",
+    "type": "coding",
+    "subCategory": "Recursion",
+    "difficulty": "hard",
+    "years": [
+      "specialize",
+      "placement"
+    ],
+    "title": "All Balanced Bracket Strings",
+    "statement": "Print every string of n pairs of round brackets that is balanced (every '(' is closed by a later ')' and no prefix has more ')' than '('), in lexicographic order where '(' comes before ')'. Then print the count on the last line.\n\nInput: one integer n (1 <= n <= 6).\nOutput: each balanced string on its own line, in order, followed by a line with the number of strings.\n\nExample: for n = 2 print (()) then ()() then 2.",
+    "language": "python",
+    "starterCode": "n = int(input())\n# your code here\n",
+    "examples": [
+      {
+        "input": "2",
+        "expectedOutput": "(())\n()()\n2",
+        "explanation": "Only (()) and ()() are balanced with two pairs."
+      }
+    ],
+    "testCases": [
+      {
+        "input": "2",
+        "expectedOutput": "(())\n()()\n2",
+        "hidden": false
+      },
+      {
+        "input": "1",
+        "expectedOutput": "()\n1",
+        "hidden": false
+      },
+      {
+        "input": "3",
+        "expectedOutput": "((()))\n(()())\n(())()\n()(())\n()()()\n5",
+        "hidden": true
+      },
+      {
+        "input": "4",
+        "expectedOutput": "(((())))\n((()()))\n((())())\n((()))()\n(()(()))\n(()()())\n(()())()\n(())(())\n(())()()\n()((()))\n()(()())\n()(())()\n()()(())\n()()()()\n14",
+        "hidden": true
+      },
+      {
+        "input": "5",
+        "expectedOutput": "((((()))))\n(((()())))\n(((())()))\n(((()))())\n(((())))()\n((()(())))\n((()()()))\n((()())())\n((()()))()\n((())(()))\n((())()())\n((())())()\n((()))(())\n((()))()()\n(()((())))\n(()(()()))\n(()(())())\n(()(()))()\n(()()(()))\n(()()()())\n(()()())()\n(()())(())\n(()())()()\n(())((()))\n(())(()())\n(())(())()\n(())()(())\n(())()()()\n()(((())))\n()((()()))\n()((())())\n()((()))()\n()(()(()))\n()(()()())\n()(()())()\n()(())(())\n()(())()()\n()()((()))\n()()(()())\n()()(())()\n()()()(())\n()()()()()\n42",
+        "hidden": true
+      },
+      {
+        "input": "6",
+        "expectedOutput": "(((((())))))\n((((()()))))\n((((())())))\n((((()))()))\n((((())))())\n((((()))))()\n(((()(()))))\n(((()()())))\n(((()())()))\n(((()()))())\n(((()())))()\n(((())(())))\n(((())()()))\n(((())())())\n(((())()))()\n(((()))(()))\n(((()))()())\n(((()))())()\n(((())))(())\n(((())))()()\n((()((()))))\n((()(()())))\n((()(())()))\n((()(()))())\n((()(())))()\n((()()(())))\n((()()()()))\n((()()())())\n((()()()))()\n((()())(()))\n((()())()())\n((()())())()\n((()()))(())\n((()()))()()\n((())((())))\n((())(()()))\n((())(())())\n((())(()))()\n((())()(()))\n((())()()())\n((())()())()\n((())())(())\n((())())()()\n((()))((()))\n((()))(()())\n((()))(())()\n((()))()(())\n((()))()()()\n(()(((()))))\n(()((()())))\n(()((())()))\n(()((()))())\n(()((())))()\n(()(()(())))\n(()(()()()))\n(()(()())())\n(()(()()))()\n(()(())(()))\n(()(())()())\n(()(())())()\n(()(()))(())\n(()(()))()()\n(()()((())))\n(()()(()()))\n(()()(())())\n(()()(()))()\n(()()()(()))\n(()()()()())\n(()()()())()\n(()()())(())\n(()()())()()\n(()())((()))\n(()())(()())\n(()())(())()\n(()())()(())\n(()())()()()\n(())(((())))\n(())((()()))\n(())((())())\n(())((()))()\n(())(()(()))\n(())(()()())\n(())(()())()\n(())(())(())\n(())(())()()\n(())()((()))\n(())()(()())\n(())()(())()\n(())()()(())\n(())()()()()\n()((((()))))\n()(((()())))\n()(((())()))\n()(((()))())\n()(((())))()\n()((()(())))\n()((()()()))\n()((()())())\n()((()()))()\n()((())(()))\n()((())()())\n()((())())()\n()((()))(())\n()((()))()()\n()(()((())))\n()(()(()()))\n()(()(())())\n()(()(()))()\n()(()()(()))\n()(()()()())\n()(()()())()\n()(()())(())\n()(()())()()\n()(())((()))\n()(())(()())\n()(())(())()\n()(())()(())\n()(())()()()\n()()(((())))\n()()((()()))\n()()((())())\n()()((()))()\n()()(()(()))\n()()(()()())\n()()(()())()\n()()(())(())\n()()(())()()\n()()()((()))\n()()()(()())\n()()()(())()\n()()()()(())\n()()()()()()\n132",
+        "hidden": true
+      }
+    ],
+    "referenceSolution": "n = int(input())\nresult = []\n\ndef build(s, opened, closed):\n    if len(s) == 2 * n:\n        result.append(s)\n        return\n    if opened < n:\n        build(s + '(', opened + 1, closed)\n    if closed < opened:\n        build(s + ')', opened, closed + 1)\n\nbuild('', 0, 0)\nfor s in result:\n    print(s)\nprint(len(result))\n",
+    "topics": [
+      "functions",
+      "strings",
+      "conditions"
+    ],
+    "hints": [
+      "Build the string one character at a time; you may add '(' while fewer than n are open in total.",
+      "You may add ')' only while closed < opened. Trying '(' before ')' produces the strings already in lexicographic order."
+    ],
+    "explanation": "Use backtracking with counts of opened and closed brackets. Add '(' if fewer than n have been used, and add ')' if it would not close more than were opened; when the length reaches 2n the string is balanced, so record it. Exploring '(' first yields lexicographic order because '(' sorts before ')'. The counts are the Catalan numbers 1, 2, 5, 14, 42, 132.",
+    "estimatedMinutes": 15,
+    "order": 146
+  },
+  {
+    "seedKey": "coding-147",
+    "type": "coding",
+    "subCategory": "Strings",
+    "difficulty": "hard",
+    "years": [
+      "specialize",
+      "placement"
+    ],
+    "title": "Longest Common Subsequence",
+    "statement": "Two students wrote down the order in which they solved problems, each problem as one letter. Find the length of the longest sequence of letters that appears in both strings in the same order (not necessarily next to each other) — the longest common subsequence.\n\nInput: two lines, strings a and b of lowercase letters (1 <= length <= 1000 each).\nOutput: one integer, the length of the longest common subsequence.\n\nExample: abcde and ace share ace, so print 3.",
+    "language": "python",
+    "starterCode": "a = input()\nb = input()\n# your code here\n",
+    "examples": [
+      {
+        "input": "abcde\nace",
+        "expectedOutput": "3",
+        "explanation": "a, c, e appear in order in both strings."
+      }
+    ],
+    "testCases": [
+      {
+        "input": "abcde\nace",
+        "expectedOutput": "3",
+        "hidden": false
+      },
+      {
+        "input": "abc\ndef",
+        "expectedOutput": "0",
+        "hidden": false
+      },
+      {
+        "input": "a\na",
+        "expectedOutput": "1",
+        "hidden": true
+      },
+      {
+        "input": "aaaa\naa",
+        "expectedOutput": "2",
+        "hidden": true
+      },
+      {
+        "input": "abcbdab\nbdcaba",
+        "expectedOutput": "4",
+        "hidden": true
+      },
+      {
+        "input": "programming\ngaming",
+        "expectedOutput": "6",
+        "hidden": true
+      },
+      {
+        "input": "xyz\nzyx",
+        "expectedOutput": "1",
+        "hidden": true
+      }
+    ],
+    "referenceSolution": "a = input()\nb = input()\nm = len(b)\nprev = [0] * (m + 1)\nfor ch in a:\n    cur = [0] * (m + 1)\n    for j in range(1, m + 1):\n        if ch == b[j - 1]:\n            cur[j] = prev[j - 1] + 1\n        else:\n            cur[j] = max(prev[j], cur[j - 1])\n    prev = cur\nprint(prev[m])\n",
+    "topics": [
+      "strings",
+      "lists",
+      "loops"
+    ],
+    "hints": [
+      "Let L[i][j] be the answer for the first i letters of a and the first j letters of b.",
+      "If a[i-1] == b[j-1] then L[i][j] = L[i-1][j-1] + 1, otherwise L[i][j] = max(L[i-1][j], L[i][j-1])."
+    ],
+    "explanation": "Fill a table where L[i][j] is the LCS length of a[:i] and b[:j]. Equal last letters extend the LCS of both shorter prefixes by one; otherwise drop the last letter of one string and take the better result. Only the previous row is needed, so two lists of length len(b) + 1 suffice. The answer is in the last cell, computed in O(len(a) * len(b)).",
+    "estimatedMinutes": 18,
+    "order": 147
+  },
+  {
+    "seedKey": "coding-148",
+    "type": "coding",
+    "subCategory": "Sorting and searching",
+    "difficulty": "hard",
+    "years": [
+      "specialize",
+      "placement"
+    ],
+    "title": "Fewest Swaps to Line Up",
+    "statement": "Students with distinct heights stand in a line. In one swap any two students exchange places. Find the minimum number of swaps needed to arrange them in increasing order of height.\n\nInput: line 1 has n (1 <= n <= 100000). Line 2 has n distinct integers (1 <= height <= 10^9).\nOutput: one integer, the minimum number of swaps.\n\nExample: 4 3 2 1 needs 2 swaps (swap 4 with 1 and 3 with 2), so print 2.",
+    "language": "python",
+    "starterCode": "n = int(input())\nh = list(map(int, input().split()))\n# your code here\n",
+    "examples": [
+      {
+        "input": "4\n4 3 2 1",
+        "expectedOutput": "2",
+        "explanation": "Two 2-cycles: (4,1) and (3,2), one swap each."
+      }
+    ],
+    "testCases": [
+      {
+        "input": "4\n4 3 2 1",
+        "expectedOutput": "2",
+        "hidden": false
+      },
+      {
+        "input": "5\n1 5 4 3 2",
+        "expectedOutput": "2",
+        "hidden": false
+      },
+      {
+        "input": "1\n7",
+        "expectedOutput": "0",
+        "hidden": true
+      },
+      {
+        "input": "3\n10 20 30",
+        "expectedOutput": "0",
+        "hidden": true
+      },
+      {
+        "input": "5\n2 3 4 5 1",
+        "expectedOutput": "4",
+        "hidden": true
+      },
+      {
+        "input": "6\n101 758 315 730 472 619",
+        "expectedOutput": "4",
+        "hidden": true
+      },
+      {
+        "input": "4\n2 1 4 3",
+        "expectedOutput": "2",
+        "hidden": true
+      }
+    ],
+    "referenceSolution": "n = int(input())\nh = list(map(int, input().split()))\ntarget = {v: i for i, v in enumerate(sorted(h))}\nvisited = [False] * n\nswaps = 0\nfor i in range(n):\n    if visited[i] or target[h[i]] == i:\n        visited[i] = True\n        continue\n    length = 0\n    j = i\n    while not visited[j]:\n        visited[j] = True\n        j = target[h[j]]\n        length += 1\n    swaps += length - 1\nprint(swaps)\n",
+    "topics": [
+      "lists",
+      "sorting",
+      "dictionaries",
+      "loops"
+    ],
+    "hints": [
+      "Sort a copy to know where each height must end up; a dictionary maps height -> correct index.",
+      "Follow i -> correct position of h[i] -> ... ; this forms cycles. A cycle of length L needs exactly L - 1 swaps."
+    ],
+    "explanation": "Map each height to its index in the sorted order. Following 'where should the element at j go' from any position traces a cycle; elements already in place are cycles of length 1. Fixing a cycle of length L takes L - 1 swaps (each swap puts one element in place, and the last swap places two), and no fewer is possible because one swap can increase the number of cycles by at most one. Sum L - 1 over all cycles.",
+    "estimatedMinutes": 16,
+    "order": 148
+  },
+  {
+    "seedKey": "coding-149",
+    "type": "coding",
+    "subCategory": "Hashing",
+    "difficulty": "hard",
+    "years": [
+      "specialize",
+      "placement"
+    ],
+    "title": "Trim the Bill to a Multiple of P",
+    "statement": "A shop wants the total of a list of positive amounts to be divisible by p. Remove the SHORTEST contiguous block of amounts (possibly none) so that the sum of the remaining amounts is divisible by p. You may not remove all of the amounts.\n\nInput: line 1 has n and p (1 <= n <= 100000, 1 <= p <= 10^9). Line 2 has n integers (1 <= amount <= 10^9).\nOutput: the length of the shortest block to remove, or -1 if it is impossible.\n\nExample: amounts 3 1 4 2 with p = 6 total 10; removing the block [4] leaves 6, so print 1.",
+    "language": "python",
+    "starterCode": "n, p = map(int, input().split())\na = list(map(int, input().split()))\n# your code here\n",
+    "examples": [
+      {
+        "input": "4 6\n3 1 4 2",
+        "expectedOutput": "1",
+        "explanation": "Total 10 needs remainder 4 removed; the block [4] does it."
+      }
+    ],
+    "testCases": [
+      {
+        "input": "4 6\n3 1 4 2",
+        "expectedOutput": "1",
+        "hidden": false
+      },
+      {
+        "input": "3 3\n1 2 3",
+        "expectedOutput": "0",
+        "hidden": false
+      },
+      {
+        "input": "3 7\n1 2 3",
+        "expectedOutput": "-1",
+        "hidden": true
+      },
+      {
+        "input": "1 2\n1",
+        "expectedOutput": "-1",
+        "hidden": true
+      },
+      {
+        "input": "5 9\n4 4 2 8 1",
+        "expectedOutput": "1",
+        "hidden": true
+      },
+      {
+        "input": "4 10\n6 3 5 2",
+        "expectedOutput": "1",
+        "hidden": true
+      },
+      {
+        "input": "6 5\n1 1 1 1 1 3",
+        "expectedOutput": "1",
+        "hidden": true
+      }
+    ],
+    "referenceSolution": "n, p = map(int, input().split())\na = list(map(int, input().split()))\nneed = sum(a) % p\nif need == 0:\n    print(0)\nelse:\n    last = {0: -1}\n    s = 0\n    best = n\n    for i, x in enumerate(a):\n        s = (s + x) % p\n        want = (s - need) % p\n        if want in last:\n            best = min(best, i - last[want])\n        last[s] = i\n    print(best if best < n else -1)\n",
+    "topics": [
+      "dictionaries",
+      "lists",
+      "loops",
+      "conditions"
+    ],
+    "hints": [
+      "Let need = total % p. You must remove a block whose sum % p equals need.",
+      "For each prefix remainder s, you want an earlier prefix with remainder (s - need) % p; store the LATEST index of each remainder to keep the block short. A block of length n is not allowed."
+    ],
+    "explanation": "If the total is already divisible, remove nothing. Otherwise the removed block's sum must leave remainder need = total % p. Block a[j+1..i] has remainder (prefix[i] - prefix[j]) mod p, so at each i look up the most recent j whose prefix remainder is (prefix[i] - need) mod p, which gives the shortest block ending at i. The answer cannot be the whole array, so a best of n means -1.",
+    "estimatedMinutes": 18,
+    "order": 149
+  },
+  {
+    "seedKey": "coding-150",
+    "type": "coding",
+    "subCategory": "Strings",
+    "difficulty": "hard",
+    "years": [
+      "specialize",
+      "placement"
+    ],
+    "title": "Longest Palindromic Substring",
+    "statement": "Find the longest contiguous substring that reads the same forwards and backwards. If several have the same maximum length, print the one that starts first (leftmost).\n\nInput: one line, a string of lowercase letters (1 <= length <= 2000).\nOutput: the longest palindromic substring.\n\nExample: in forgeeksskeegfor the longest palindrome is geeksskeeg, so print it.",
+    "language": "python",
+    "starterCode": "s = input()\n# your code here\n",
+    "examples": [
+      {
+        "input": "forgeeksskeegfor",
+        "expectedOutput": "geeksskeeg",
+        "explanation": "geeksskeeg has length 10, longer than any other palindrome."
+      }
+    ],
+    "testCases": [
+      {
+        "input": "forgeeksskeegfor",
+        "expectedOutput": "geeksskeeg",
+        "hidden": false
+      },
+      {
+        "input": "babad",
+        "expectedOutput": "bab",
+        "hidden": false
+      },
+      {
+        "input": "a",
+        "expectedOutput": "a",
+        "hidden": true
+      },
+      {
+        "input": "abcd",
+        "expectedOutput": "a",
+        "hidden": true
+      },
+      {
+        "input": "cbbd",
+        "expectedOutput": "bb",
+        "hidden": true
+      },
+      {
+        "input": "aaaa",
+        "expectedOutput": "aaaa",
+        "hidden": true
+      },
+      {
+        "input": "abacdfgdcaba",
+        "expectedOutput": "aba",
+        "hidden": true
+      },
+      {
+        "input": "racecarxmadam",
+        "expectedOutput": "racecar",
+        "hidden": true
+      }
+    ],
+    "referenceSolution": "s = input()\nn = len(s)\nbest_start, best_len = 0, 1\nfor center in range(n):\n    for left, right in ((center, center), (center, center + 1)):\n        while left >= 0 and right < n and s[left] == s[right]:\n            left -= 1\n            right += 1\n        length = right - left - 1\n        start = left + 1\n        if length > best_len or (length == best_len and start < best_start):\n            best_start, best_len = start, length\nprint(s[best_start:best_start + best_len])\n",
+    "topics": [
+      "strings",
+      "loops",
+      "conditions"
+    ],
+    "hints": [
+      "Every palindrome has a centre: one letter (odd length) or the gap between two letters (even length).",
+      "Expand outward from each of the 2n - 1 centres while the ends match, and keep the longest; on a tie keep the smaller start."
+    ],
+    "explanation": "Try every centre — each letter and each gap between neighbours — and expand left and right while the characters match. The expansion gives the longest palindrome at that centre. Keep the longest overall, preferring the smaller start index on ties, so for babad the answer is bab rather than aba. This is O(n^2) time with O(1) extra space.",
+    "estimatedMinutes": 16,
+    "order": 150
+  }
+]

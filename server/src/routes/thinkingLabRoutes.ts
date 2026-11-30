@@ -55,18 +55,8 @@ router.post('/:id/journal', memberGate, ctrl.saveJournal);
 router.post('/:id/explain', memberGate, ctrl.explain);
 
 // Admin / instructor — question bank
-const adminGuard = roleGuard(['manage_thinking_lab', 'create_courses', 'edit_courses', 'manage_own_courses', 'manage_tenant']);
-router.get('/admin/meta', adminGuard, ctrl.meta);
-router.get('/admin/problems', adminGuard, ctrl.listProblems);
-router.post('/admin/generate', adminGuard, ctrl.generateProblems);
-router.post('/admin/generate-bulk', adminGuard, ctrl.generateBulk);
-router.post('/admin/problems', adminGuard, ctrl.createProblem);
-router.get('/admin/problems/:id', adminGuard, ctrl.getProblemDetail);
-router.put('/admin/problems/:id', adminGuard, ctrl.updateProblem);
-router.patch('/admin/problems/:id', adminGuard, ctrl.toggleProblem);
-router.delete('/admin/problems/:id', adminGuard, ctrl.deleteProblem);
-router.get('/admin/schedule', adminGuard, ctrl.listSchedule);
-router.post('/admin/schedule', adminGuard, ctrl.scheduleChallenge);
-router.delete('/admin/schedule/:id', adminGuard, ctrl.deleteSchedule);
+// The institute's own problem list and its per-day schedule (/admin/problems, /admin/schedule) were
+// retired on 2026-11-30: questions live in the shared bank (Problem Bank → Thinking Lab) and days are
+// planned with Daily Lab Tracks. Old problems stay in the database, read-only, for students' history.
 
 export default router;

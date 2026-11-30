@@ -1,0 +1,990 @@
+[
+  {
+    "seedKey": "logical-261",
+    "type": "logical",
+    "subCategory": "Data sufficiency",
+    "difficulty": "easy",
+    "years": [
+      "foundation",
+      "build"
+    ],
+    "title": "Which way is Meena facing?",
+    "statement": "Decide whether the data in the statements is enough to answer the question. You do not have to find the answer itself.\nQuestion: Meena is standing in an open ground early in the morning. In which direction is she facing?\nI. The rising sun is directly behind her.\nII. If she turns 90 degrees to her right, she will face north.",
+    "answerFormat": "choice",
+    "choices": [
+      "Statement I alone is sufficient, but statement II alone is not",
+      "Statement II alone is sufficient, but statement I alone is not",
+      "Each statement alone is sufficient",
+      "Both statements together are needed; neither alone is sufficient"
+    ],
+    "answer": "Each statement alone is sufficient",
+    "acceptedAnswers": [],
+    "keySteps": [
+      "Statement I: the sun rises in the east; if it is behind her, she faces west - a definite answer, so I alone is enough.",
+      "Statement II: the only direction from which a right turn gives north is west, so II alone is also enough.",
+      "Each statement separately gives one definite direction, so each alone is sufficient."
+    ],
+    "explanation": "From statement I, the rising sun is in the east and it is behind Meena, so she faces west. From statement II, the only direction from which a right turn leads to north is west. Each statement on its own fixes the direction (both say west, which is a good consistency check), so each statement alone is sufficient.",
+    "hints": [
+      "Use each statement on its own first, without the other.",
+      "Where does the sun rise? What is behind you if you face west?",
+      "Turning right from west gives north."
+    ],
+    "estimatedMinutes": 2
+  },
+  {
+    "seedKey": "logical-262",
+    "type": "logical",
+    "subCategory": "Logic grids",
+    "difficulty": "easy",
+    "years": [
+      "foundation",
+      "build"
+    ],
+    "title": "Three floors, three pets",
+    "statement": "Gowri, Hari and Indu live on floors 1, 2 and 3 of a small building (floor 1 is the lowest), one per floor. Each keeps a different pet - a parrot, a cat or a dog.\n1. The dog owner lives on the top floor.\n2. Hari lives on the floor directly above Indu.\n3. Gowri keeps the parrot.\n4. Indu does not live on floor 1.\nWho keeps the cat, and on which floor?",
+    "answerFormat": "choice",
+    "choices": [
+      "Indu, on floor 2",
+      "Hari, on floor 3",
+      "Gowri, on floor 1",
+      "Indu, on floor 3"
+    ],
+    "answer": "Indu, on floor 2",
+    "acceptedAnswers": [],
+    "keySteps": [
+      "Indu is not on floor 1 and Hari is directly above her, so Indu is on floor 2 and Hari on floor 3.",
+      "Gowri is left with floor 1.",
+      "The dog owner is on the top floor, so Hari keeps the dog; Gowri keeps the parrot, so Indu keeps the cat."
+    ],
+    "explanation": "Clue 4 rules out floor 1 for Indu, and clue 2 needs a floor above her, so Indu is on floor 2 and Hari on floor 3, leaving floor 1 for Gowri. The top-floor resident (Hari) owns the dog and Gowri owns the parrot, so Indu owns the cat. Check: every clue holds - dog on floor 3, Hari above Indu, Gowri with the parrot, Indu not on floor 1.",
+    "hints": [
+      "Start with Indu - which floors can she be on if someone lives directly above her?",
+      "Clue 4 removes floor 1 for Indu.",
+      "Indu is on floor 2; now use clue 1 for the dog."
+    ],
+    "estimatedMinutes": 2
+  },
+  {
+    "seedKey": "logical-263",
+    "type": "logical",
+    "subCategory": "Analogies",
+    "difficulty": "easy",
+    "years": [
+      "foundation",
+      "build"
+    ],
+    "title": "Weaver is to cloth",
+    "statement": "Weaver : Cloth :: Potter : ?",
+    "answerFormat": "choice",
+    "choices": [
+      "Clay",
+      "Wheel",
+      "Pots",
+      "Kiln"
+    ],
+    "answer": "Pots",
+    "acceptedAnswers": [],
+    "keySteps": [
+      "Find the relation in the first pair: a weaver is a worker and cloth is what he makes.",
+      "Apply the same relation: what does a potter make?",
+      "A potter makes pots; clay is only his raw material and the wheel is his tool."
+    ],
+    "explanation": "A weaver makes cloth, so the relation is worker : product. A potter's product is pots. Clay would match 'weaver : thread' (raw material), and the wheel or kiln would match 'weaver : loom' (tool), so they do not follow the same relation.",
+    "hints": [
+      "Say the first pair as a sentence: 'A weaver ... cloth.'",
+      "Is cloth the weaver's tool, raw material or finished product?",
+      "Pick the potter's finished product."
+    ],
+    "estimatedMinutes": 1
+  },
+  {
+    "seedKey": "logical-264",
+    "type": "logical",
+    "subCategory": "Venn diagrams",
+    "difficulty": "easy",
+    "years": [
+      "foundation",
+      "build"
+    ],
+    "title": "Mothers, women and doctors",
+    "statement": "Which diagram best shows the relationship between these three groups?\nMothers, Women, Doctors",
+    "answerFormat": "choice",
+    "choices": [
+      "Three separate circles",
+      "Two separate circles, both inside a third circle",
+      "One circle fully inside a second, with a third circle overlapping both",
+      "Three circles, each one inside the next"
+    ],
+    "answer": "One circle fully inside a second, with a third circle overlapping both",
+    "acceptedAnswers": [],
+    "keySteps": [
+      "Every mother is a woman, so the Mothers circle lies completely inside the Women circle.",
+      "Some doctors are women and some are not, so the Doctors circle partly overlaps Women.",
+      "Some doctors are mothers and some mothers are not doctors, so Doctors also partly overlaps Mothers."
+    ],
+    "explanation": "All mothers are women, so the Mothers circle sits inside the Women circle. Doctors can be men or women, and some women doctors are mothers, so the Doctors circle cuts across both the Women circle and the Mothers circle. That is one circle inside another with a third overlapping both. Three separate circles would wrongly say no doctor is a woman.",
+    "hints": [
+      "Take the groups two at a time.",
+      "Is every mother a woman? Is every doctor a woman?",
+      "Mothers sit inside Women; Doctors overlaps both."
+    ],
+    "estimatedMinutes": 2
+  },
+  {
+    "seedKey": "logical-265",
+    "type": "logical",
+    "subCategory": "Odd one out",
+    "difficulty": "easy",
+    "years": [
+      "foundation",
+      "build"
+    ],
+    "title": "The city that is not on the coast",
+    "statement": "Find the odd one out:\nKochi, Chennai, Visakhapatnam, Hyderabad",
+    "answerFormat": "choice",
+    "choices": [
+      "Kochi",
+      "Chennai",
+      "Visakhapatnam",
+      "Hyderabad"
+    ],
+    "answer": "Hyderabad",
+    "acceptedAnswers": [],
+    "keySteps": [
+      "Look for what three of them share: Kochi, Chennai and Visakhapatnam are all on the sea coast with major seaports.",
+      "Hyderabad is inland on the Deccan plateau and has no sea coast.",
+      "So Hyderabad is the odd one out."
+    ],
+    "explanation": "Kochi (Arabian Sea), Chennai (Bay of Bengal) and Visakhapatnam (Bay of Bengal) are coastal port cities. Hyderabad is an inland city on the Deccan plateau. The only rule that groups three and leaves one out is 'on the sea coast', so Hyderabad is the odd one out.",
+    "hints": [
+      "Think about where each city lies on the map of India.",
+      "Which three have a sea port?",
+      "One of them is far from the sea."
+    ],
+    "estimatedMinutes": 1
+  },
+  {
+    "seedKey": "logical-266",
+    "type": "logical",
+    "subCategory": "Cubes and dice",
+    "difficulty": "easy",
+    "years": [
+      "foundation",
+      "build"
+    ],
+    "title": "Five visible faces of a die",
+    "statement": "On a standard die, the numbers on opposite faces add up to 7 (1-6, 2-5, 3-4). A die rests on a table with 5 on the top face. You walk around the table and look at every face you can see - that is, every face except the one touching the table. What is the sum of the numbers on the faces you can see?",
+    "answerFormat": "number",
+    "choices": [],
+    "answer": "19",
+    "acceptedAnswers": [],
+    "keySteps": [
+      "The face touching the table is opposite the top face, so it shows 7 - 5 = 2.",
+      "All six faces of a die add up to 1 + 2 + 3 + 4 + 5 + 6 = 21.",
+      "Visible sum = 21 - 2 = 19."
+    ],
+    "explanation": "The hidden bottom face is opposite the 5, so it is 2. The six faces total 21, so the five visible faces add up to 21 - 2 = 19. Check: the top 5 plus the four side faces (1, 3, 4 and 6, which add to 14) gives 19.",
+    "hints": [
+      "Only one face is hidden. Which one?",
+      "The bottom face is opposite the top face.",
+      "The total of all faces is 21; subtract the bottom."
+    ],
+    "estimatedMinutes": 2
+  },
+  {
+    "seedKey": "logical-267",
+    "type": "logical",
+    "subCategory": "Order and ranking",
+    "difficulty": "easy",
+    "years": [
+      "foundation",
+      "build"
+    ],
+    "title": "Five friends by age",
+    "statement": "Five friends - Ravi, Sam, Tina, Uma and Vikram - are all of different ages.\n- Ravi is older than Sam but younger than Tina.\n- Uma is older than Tina.\n- Vikram is younger than Sam.\nWho is the second youngest?",
+    "answerFormat": "choice",
+    "choices": [
+      "Ravi",
+      "Sam",
+      "Vikram",
+      "Tina"
+    ],
+    "answer": "Sam",
+    "acceptedAnswers": [],
+    "keySteps": [
+      "From the first clue: Tina > Ravi > Sam (in age).",
+      "Uma is older than Tina, so Uma > Tina > Ravi > Sam.",
+      "Vikram is younger than Sam, so the full order is Uma > Tina > Ravi > Sam > Vikram; the second youngest is Sam."
+    ],
+    "explanation": "Joining the clues gives Uma > Tina > Ravi > Sam > Vikram from oldest to youngest. Vikram is the youngest and Sam is the second youngest. Check: every clue holds in this order.",
+    "hints": [
+      "Write the people on a line from oldest to youngest.",
+      "Place Tina, Ravi and Sam first.",
+      "Where do Uma and Vikram go?"
+    ],
+    "estimatedMinutes": 2
+  },
+  {
+    "seedKey": "logical-268",
+    "type": "logical",
+    "subCategory": "Input-output",
+    "difficulty": "easy",
+    "years": [
+      "foundation",
+      "build"
+    ],
+    "title": "Front word goes to the back",
+    "statement": "A word machine works one step at a time. In each step, the word at the front (extreme left) moves to the end (extreme right); the other words keep their order.\nExample:\nInput: one two three\nStep 1: two three one\nStep 2: three one two\nFor the input: blue red green pink white\nIn which step does the arrangement first read: pink white blue red green?",
+    "answerFormat": "number",
+    "choices": [],
+    "answer": "3",
+    "acceptedAnswers": [
+      "Step 3"
+    ],
+    "keySteps": [
+      "Step 1: red green pink white blue.",
+      "Step 2: green pink white blue red.",
+      "Step 3: pink white blue red green - the required arrangement, so the answer is Step 3."
+    ],
+    "explanation": "Each step moves the front word to the back. Starting from 'blue red green pink white', Step 1 gives 'red green pink white blue', Step 2 gives 'green pink white blue red' and Step 3 gives 'pink white blue red green'. Check: 'pink' was 4th in the input, so the 3 words in front of it must each move to the back - 3 steps.",
+    "hints": [
+      "Write out each step one at a time.",
+      "Which word must be at the front at the end?",
+      "How many words stand before 'pink' in the input?"
+    ],
+    "estimatedMinutes": 2
+  },
+  {
+    "seedKey": "logical-269",
+    "type": "logical",
+    "subCategory": "Data sufficiency",
+    "difficulty": "medium",
+    "years": [
+      "build",
+      "specialize",
+      "placement"
+    ],
+    "title": "How is Kavya related to Sunil?",
+    "statement": "Decide whether the data in the statements is enough to answer the question. You do not have to find the answer itself.\nQuestion: Kavya is a girl. How is Kavya related to Sunil?\nI. Kavya's mother is Sunil's only sister.\nII. Kavya is a granddaughter of Sunil's father.",
+    "answerFormat": "choice",
+    "choices": [
+      "Statement I alone is sufficient, but statement II alone is not",
+      "Statement II alone is sufficient, but statement I alone is not",
+      "Each statement alone is sufficient",
+      "Both statements together are needed; neither alone is sufficient"
+    ],
+    "answer": "Statement I alone is sufficient, but statement II alone is not",
+    "acceptedAnswers": [],
+    "keySteps": [
+      "Statement I: Kavya is the daughter of Sunil's sister, so Kavya is Sunil's niece - a definite answer.",
+      "Statement II: a granddaughter of Sunil's father could be Sunil's own daughter or the daughter of Sunil's sibling, so the relation is not fixed.",
+      "So I alone is sufficient and II alone is not."
+    ],
+    "explanation": "Statement I says Kavya's mother is Sunil's sister, so Kavya is Sunil's sister's daughter - his niece. Statement II only says Kavya is a grandchild of Sunil's father; she could be Sunil's daughter or his niece, so it does not settle the relation. Hence statement I alone is sufficient, but statement II alone is not.",
+    "hints": [
+      "Test each statement on its own.",
+      "Who can be a granddaughter of Sunil's father? List every possibility.",
+      "Statement II allows at least two relations."
+    ],
+    "estimatedMinutes": 3
+  },
+  {
+    "seedKey": "logical-270",
+    "type": "logical",
+    "subCategory": "Data sufficiency",
+    "difficulty": "medium",
+    "years": [
+      "build",
+      "specialize",
+      "placement"
+    ],
+    "title": "The code for 'tea'",
+    "statement": "Decide whether the data in the statements is enough to answer the question. You do not have to find the answer itself.\nQuestion: In a code language, 'ka pa ta' means 'bring hot tea'. Each word always has the same code, and the order of the codes need not match the order of the words. What is the code for 'tea'?\nI. 'pa ta ni' means 'hot tea please'.\nII. 'ka ta' means 'bring hot'.",
+    "answerFormat": "choice",
+    "choices": [
+      "Statement I alone is sufficient, but statement II alone is not",
+      "Statement II alone is sufficient, but statement I alone is not",
+      "Both statements together are needed; neither alone is sufficient",
+      "Even both statements together are not sufficient"
+    ],
+    "answer": "Statement II alone is sufficient, but statement I alone is not",
+    "acceptedAnswers": [],
+    "keySteps": [
+      "With statement I: the common codes 'pa' and 'ta' match the common words 'hot' and 'tea', but we cannot tell which is which - not sufficient.",
+      "With statement II: 'ka' and 'ta' stand for 'bring' and 'hot', so the remaining code 'pa' in 'ka pa ta' must mean 'tea' - sufficient.",
+      "So II alone is sufficient and I alone is not."
+    ],
+    "explanation": "Comparing the given sentence with statement I, two codes (pa, ta) are shared and two words (hot, tea) are shared, so 'tea' is pa or ta - not fixed. Comparing with statement II, 'ka' and 'ta' together are 'bring' and 'hot', so the only code left in 'ka pa ta' is 'pa', which must be 'tea'. Statement II alone is sufficient; statement I alone is not.",
+    "hints": [
+      "Compare the given sentence with each statement separately.",
+      "How many codes are common with statement I? How many words?",
+      "Statement II covers two of the three words."
+    ],
+    "estimatedMinutes": 3
+  },
+  {
+    "seedKey": "logical-271",
+    "type": "logical",
+    "subCategory": "Data sufficiency",
+    "difficulty": "medium",
+    "years": [
+      "build",
+      "specialize",
+      "placement"
+    ],
+    "title": "Second oldest of four",
+    "statement": "Decide whether the data in the statements is enough to answer the question. You do not have to find the answer itself.\nQuestion: P, Q, R and S are all of different ages. Who is the second oldest?\nI. P is older than both Q and R.\nII. S is younger than P but older than R.",
+    "answerFormat": "choice",
+    "choices": [
+      "Statement I alone is sufficient, but statement II alone is not",
+      "Statement II alone is sufficient, but statement I alone is not",
+      "Both statements together are needed; neither alone is sufficient",
+      "Even both statements together are not sufficient"
+    ],
+    "answer": "Even both statements together are not sufficient",
+    "acceptedAnswers": [],
+    "keySteps": [
+      "Statement I alone says nothing about S, so it is not enough.",
+      "Statement II alone says nothing about Q, so it is not enough.",
+      "Together: P is the oldest (older than Q, R and S) and S is older than R, but Q and S are never compared.",
+      "So the second oldest could be Q (P > Q > S > R) or S (P > S > Q > R) - even both together are not sufficient."
+    ],
+    "explanation": "Combining the statements, P is older than Q, R and S, so P is the oldest. But nothing compares Q with S, so the order could be P > Q > S > R or P > S > Q > R (among others). The second oldest is either Q or S, so even both statements together do not answer the question.",
+    "hints": [
+      "First check each statement alone.",
+      "Combine them: who is the oldest for sure?",
+      "Is Q ever compared with S?"
+    ],
+    "estimatedMinutes": 3
+  },
+  {
+    "seedKey": "logical-272",
+    "type": "logical",
+    "subCategory": "Logic grids",
+    "difficulty": "medium",
+    "years": [
+      "build",
+      "specialize",
+      "placement"
+    ],
+    "title": "Hostel roommates, states and sports",
+    "statement": "Aman, Bharath, Chirag and Dheeraj share a hostel room. They come from four different states - Kerala, Punjab, Assam and Gujarat - and each plays a different sport - chess, badminton, football and kabaddi.\n1. The student from Kerala plays chess.\n2. Bharath plays badminton.\n3. Chirag is from Punjab and does not play football.\n4. Dheeraj is not from Assam, and he does not play chess.\nWhich sport does the student from Gujarat play?",
+    "answerFormat": "choice",
+    "choices": [
+      "Chess",
+      "Badminton",
+      "Football",
+      "Kabaddi"
+    ],
+    "answer": "Football",
+    "acceptedAnswers": [],
+    "keySteps": [
+      "The Kerala student plays chess: not Bharath (badminton), not Chirag (Punjab), not Dheeraj (no chess) - so Aman is from Kerala and plays chess.",
+      "Assam is left for Bharath or Dheeraj; Dheeraj is not from Assam, so Bharath is from Assam and Dheeraj from Gujarat.",
+      "Chirag plays neither chess, badminton nor football, so he plays kabaddi; Dheeraj (Gujarat) plays football."
+    ],
+    "explanation": "Only Aman can be the chess-playing Kerala student, because each of the others is ruled out by a clue. Dheeraj is not from Assam, so Bharath is from Assam and Dheeraj is from Gujarat. Chirag cannot play football, and chess and badminton are taken, so he plays kabaddi, leaving football for Dheeraj. Check: all four clues hold.",
+    "hints": [
+      "Who can be the chess player from Kerala?",
+      "Eliminate using clues 2, 3 and 4.",
+      "After Aman, place the states, then Chirag's sport."
+    ],
+    "estimatedMinutes": 4
+  },
+  {
+    "seedKey": "logical-273",
+    "type": "logical",
+    "subCategory": "Logic grids",
+    "difficulty": "medium",
+    "years": [
+      "build",
+      "specialize",
+      "placement"
+    ],
+    "title": "Four juices, four prices",
+    "statement": "Esha, Farhan, Gita and Hemant each bought a different juice - mango, orange, watermelon and sugarcane - and paid different amounts: Rs 30, Rs 40, Rs 50 and Rs 60.\n1. The sugarcane juice was the cheapest.\n2. Gita paid Rs 20 more than Farhan.\n3. The orange juice cost Rs 50.\n4. Hemant bought the mango juice, and he did not pay Rs 60.\nWhich juice did Esha buy, and how much did she pay?",
+    "answerFormat": "choice",
+    "choices": [
+      "Watermelon, Rs 60",
+      "Orange, Rs 50",
+      "Watermelon, Rs 40",
+      "Sugarcane, Rs 30"
+    ],
+    "answer": "Watermelon, Rs 60",
+    "acceptedAnswers": [],
+    "keySteps": [
+      "Sugarcane costs Rs 30 and orange Rs 50, so Hemant's mango costs Rs 40 or Rs 60; it is not Rs 60, so Hemant paid Rs 40.",
+      "Gita = Farhan + 20 needs (30, 50) or (40, 60); Rs 40 is Hemant's, so Farhan paid Rs 30 and Gita Rs 50.",
+      "So Farhan has sugarcane and Gita has orange; Esha is left with Rs 60 and the watermelon juice."
+    ],
+    "explanation": "The cheapest (Rs 30) is sugarcane and Rs 50 is orange, so mango costs Rs 40 or Rs 60, and since Hemant did not pay Rs 60, he paid Rs 40. The pair Gita = Farhan + 20 must then be Rs 30 and Rs 50, giving Farhan sugarcane and Gita orange. Esha is left with watermelon at Rs 60. Check: every clue is satisfied.",
+    "hints": [
+      "Which prices are already tied to a juice?",
+      "What can Hemant's mango cost?",
+      "Gita and Farhan's prices differ by Rs 20 - which pair is still free?"
+    ],
+    "estimatedMinutes": 4
+  },
+  {
+    "seedKey": "logical-274",
+    "type": "logical",
+    "subCategory": "Analogies",
+    "difficulty": "medium",
+    "years": [
+      "foundation",
+      "build",
+      "specialize",
+      "placement"
+    ],
+    "title": "Study of birds, study of insects",
+    "statement": "Ornithology : Birds :: Entomology : ?",
+    "answerFormat": "choice",
+    "choices": [
+      "Words",
+      "Insects",
+      "Fossils",
+      "Fungi"
+    ],
+    "answer": "Insects",
+    "acceptedAnswers": [],
+    "keySteps": [
+      "Ornithology is the scientific study of birds, so the relation is 'branch of science : what it studies'.",
+      "Entomology is the scientific study of insects.",
+      "Do not confuse it with etymology (the study of word origins)."
+    ],
+    "explanation": "Ornithology studies birds, so we need what entomology studies, which is insects. 'Words' is a trap from etymology, a similar-looking word. Fossils belong to palaeontology and fungi to mycology.",
+    "hints": [
+      "What does an ornithologist study?",
+      "'Entomo-' comes from the Greek word for insect.",
+      "Watch out for a look-alike word: etymology."
+    ],
+    "estimatedMinutes": 2
+  },
+  {
+    "seedKey": "logical-275",
+    "type": "logical",
+    "subCategory": "Venn diagrams",
+    "difficulty": "medium",
+    "years": [
+      "foundation",
+      "build",
+      "specialize",
+      "placement"
+    ],
+    "title": "Only tea is double only coffee",
+    "statement": "In a class of 60 students, 10 drink both tea and coffee, and 5 drink neither. The number who drink only tea is twice the number who drink only coffee. How many students drink tea (in total)?",
+    "answerFormat": "number",
+    "choices": [],
+    "answer": "40",
+    "acceptedAnswers": [
+      "40 students"
+    ],
+    "keySteps": [
+      "Students who drink at least one = 60 - 5 = 55.",
+      "Only tea + only coffee = 55 - 10 = 45.",
+      "If only coffee = x, only tea = 2x, so 3x = 45 and x = 15; only tea = 30.",
+      "Tea drinkers in total = only tea + both = 30 + 10 = 40."
+    ],
+    "explanation": "Remove the 5 who drink neither: 55 drink at least one. Taking out the 10 who drink both leaves 45 who drink exactly one. Splitting 45 in the ratio 2 : 1 gives 30 only tea and 15 only coffee. Total tea drinkers = 30 + 10 = 40. Check: 30 + 15 + 10 + 5 = 60.",
+    "hints": [
+      "Draw two overlapping circles and fill in the 'both' and 'neither' parts first.",
+      "How many drink exactly one of the two?",
+      "Split that number in the ratio 2 : 1, then add the 'both' group back."
+    ],
+    "estimatedMinutes": 3
+  },
+  {
+    "seedKey": "logical-276",
+    "type": "logical",
+    "subCategory": "Odd one out",
+    "difficulty": "medium",
+    "years": [
+      "build",
+      "specialize",
+      "placement"
+    ],
+    "title": "Letters and squares",
+    "statement": "Find the odd one out:\nB4, D16, F36, H62",
+    "answerFormat": "choice",
+    "choices": [
+      "B4",
+      "D16",
+      "F36",
+      "H62"
+    ],
+    "answer": "H62",
+    "acceptedAnswers": [],
+    "keySteps": [
+      "Convert each letter to its alphabet position: B = 2, D = 4, F = 6, H = 8.",
+      "The number in each term is the square of the position: 2 x 2 = 4, 4 x 4 = 16, 6 x 6 = 36.",
+      "For H the square of 8 is 64, not 62, so H62 breaks the pattern."
+    ],
+    "explanation": "Each term is a letter followed by the square of its position in the alphabet: B4 (2 squared), D16 (4 squared), F36 (6 squared). H is the 8th letter, so the term should be H64; H62 is the odd one out.",
+    "hints": [
+      "Write the position of each letter in the alphabet.",
+      "How is 16 related to 4, and 36 to 6?",
+      "Square the position of H."
+    ],
+    "estimatedMinutes": 2
+  },
+  {
+    "seedKey": "logical-277",
+    "type": "logical",
+    "subCategory": "Cubes and dice",
+    "difficulty": "medium",
+    "years": [
+      "build",
+      "specialize",
+      "placement"
+    ],
+    "title": "Hidden faces in a tower of dice",
+    "statement": "Three standard dice (opposite faces add up to 7) are stacked one on top of another to make a tower standing on a table. Neha walks all the way around the table and also looks down from above, so she sees every face except those touching the table or touching another die. The top face of the tower shows 6. What is the sum of the numbers on all the faces Neha cannot see?",
+    "answerFormat": "number",
+    "choices": [],
+    "answer": "15",
+    "acceptedAnswers": [],
+    "keySteps": [
+      "Hidden faces: the bottom face of the top die, the top and bottom faces of the middle die, and the top and bottom faces of the lowest die - five faces.",
+      "The bottom of the top die is opposite its 6, so it shows 1.",
+      "The middle die's top and bottom are opposite faces, so they add up to 7; the same holds for the lowest die.",
+      "Total hidden = 1 + 7 + 7 = 15."
+    ],
+    "explanation": "Five faces are hidden: one on the top die and two opposite faces on each of the other two dice. Opposite faces add to 7, so the middle and lowest dice each contribute 7 whatever way they are turned, and the top die's hidden face is 7 - 6 = 1. The hidden total is 1 + 7 + 7 = 15.",
+    "hints": [
+      "List exactly which faces are hidden.",
+      "Which hidden faces form opposite pairs on the same die?",
+      "Each opposite pair adds to 7."
+    ],
+    "estimatedMinutes": 3
+  },
+  {
+    "seedKey": "logical-278",
+    "type": "logical",
+    "subCategory": "Truth-tellers and liars",
+    "difficulty": "medium",
+    "years": [
+      "build",
+      "specialize",
+      "placement"
+    ],
+    "title": "Ajay, Bala and Chetan accuse",
+    "statement": "On an island, every person either always tells the truth or always lies.\nAjay says: \"Bala is a liar.\"\nBala says: \"Chetan is a liar.\"\nChetan says: \"Ajay and Bala are both liars.\"\nWho is telling the truth?",
+    "answerFormat": "choice",
+    "choices": [
+      "Only Ajay",
+      "Only Bala",
+      "Ajay and Chetan",
+      "None of them"
+    ],
+    "answer": "Only Bala",
+    "acceptedAnswers": [],
+    "keySteps": [
+      "Suppose Ajay tells the truth: then Bala lies, so Chetan tells the truth - but Chetan's claim 'Ajay and Bala are both liars' would then be false. Contradiction, so Ajay is a liar.",
+      "Ajay lies, so Bala is a truth-teller.",
+      "Bala tells the truth, so Chetan is a liar; check: Chetan's claim is false because Bala is not a liar - consistent."
+    ],
+    "explanation": "If Ajay were truthful, Bala would be a liar and Chetan truthful, but then Chetan's statement (that Ajay is a liar) would be false - impossible. So Ajay lies, which makes Bala truthful, which makes Chetan a liar. Chetan's statement is indeed false (Bala is truthful), so everything fits: only Bala tells the truth.",
+    "hints": [
+      "Assume Ajay tells the truth and follow the chain.",
+      "Does that chain end in a contradiction?",
+      "Now assume Ajay lies and check every statement."
+    ],
+    "estimatedMinutes": 4
+  },
+  {
+    "seedKey": "logical-279",
+    "type": "logical",
+    "subCategory": "Order and ranking",
+    "difficulty": "medium",
+    "years": [
+      "build",
+      "specialize",
+      "placement"
+    ],
+    "title": "Who won the race?",
+    "statement": "Six runners - P, Q, R, S, T and U - finished a race in positions 1 to 6, with no ties.\n- R finished ahead of P, and P finished ahead of Q.\n- S finished immediately after Q.\n- T finished in an even-numbered position, ahead of R.\nWho finished first?",
+    "answerFormat": "choice",
+    "choices": [
+      "T",
+      "U",
+      "R",
+      "P"
+    ],
+    "answer": "U",
+    "acceptedAnswers": [],
+    "keySteps": [
+      "R must have P, Q and S behind him, so R is 3rd or better; T is ahead of R, so T is 1st or 2nd.",
+      "T is in an even position, so T is 2nd, and then R must be 3rd.",
+      "P, Q, S follow R in order with S right after Q: P 4th, Q 5th, S 6th.",
+      "The only position left is 1st, so U won."
+    ],
+    "explanation": "R needs three runners (P, Q, S) behind him, so R is at most 3rd, and T is ahead of R in an even position, so T is 2nd and R is 3rd. Then P is 4th, Q 5th and S 6th. U takes the only free place: 1st. Check: U, T, R, P, Q, S satisfies every clue.",
+    "hints": [
+      "How many runners must finish behind R?",
+      "Which even positions can T take if he is ahead of R?",
+      "Fix T, then fill R, P, Q, S."
+    ],
+    "estimatedMinutes": 4
+  },
+  {
+    "seedKey": "logical-280",
+    "type": "logical",
+    "subCategory": "Input-output",
+    "difficulty": "medium",
+    "years": [
+      "build",
+      "specialize",
+      "placement"
+    ],
+    "title": "One pass of neighbour swaps",
+    "statement": "A number machine works one step at a time. In each step it goes once through the list from left to right, comparing each pair of neighbours; whenever the left number is bigger than the right one, the two swap places.\nExample:\nInput: 40 10 30 20\nStep 1: 10 30 20 40\nStep 2: 10 20 30 40\nFor the input: 52 17 89 34 66 21\nIn which step does the list first become fully arranged in increasing order?",
+    "answerFormat": "number",
+    "choices": [],
+    "answer": "4",
+    "acceptedAnswers": [
+      "Step 4"
+    ],
+    "keySteps": [
+      "Step 1: 17 52 34 66 21 89 (89 travels to the right end).",
+      "Step 2: 17 34 52 21 66 89.",
+      "Step 3: 17 34 21 52 66 89.",
+      "Step 4: 17 21 34 52 66 89 - fully increasing for the first time."
+    ],
+    "explanation": "Each step is one left-to-right pass of neighbour swaps, which carries the biggest unsorted number to its place on the right. The steps give 17 52 34 66 21 89, then 17 34 52 21 66 89, then 17 34 21 52 66 89, and then 17 21 34 52 66 89. The small number 21 moves only one place left per step, which is why it takes 4 steps.",
+    "hints": [
+      "Do the first pass slowly, one pair at a time.",
+      "After each step, the largest unsorted number is at its final place on the right.",
+      "Watch how far 21 moves to the left in each step."
+    ],
+    "estimatedMinutes": 5
+  },
+  {
+    "seedKey": "logical-281",
+    "type": "logical",
+    "subCategory": "Data sufficiency",
+    "difficulty": "hard",
+    "years": [
+      "specialize",
+      "placement"
+    ],
+    "title": "Who sits in the middle?",
+    "statement": "Decide whether the data in the statements is enough to answer the question. You do not have to find the answer itself.\nQuestion: A, B, C, D and E sit in a row of five seats, all facing north. Who sits in the middle seat?\nI. A sits second to the left of C, and B sits at the extreme right end.\nII. D sits immediately to the right of A, and E does not sit at either end.",
+    "answerFormat": "choice",
+    "choices": [
+      "Statement I alone is sufficient, but statement II alone is not",
+      "Statement II alone is sufficient, but statement I alone is not",
+      "Both statements together are needed; neither alone is sufficient",
+      "Even both statements together are not sufficient"
+    ],
+    "answer": "Both statements together are needed; neither alone is sufficient",
+    "acceptedAnswers": [],
+    "keySteps": [
+      "Statement I alone: with B in seat 5, A and C are in seats 1 and 3 or seats 2 and 4, and the others can vary, so the middle can be C, D or E - not sufficient.",
+      "Statement II alone only makes A-D a neighbouring pair and keeps E off the ends; many arrangements remain - not sufficient.",
+      "Together: if A is in seat 2, then D is 3, C is 4 and E must take seat 1 (an end) - not allowed. So A is 1, D is 2, C is 3, E is 4, B is 5.",
+      "The middle seat is C, so both statements together are needed."
+    ],
+    "explanation": "Statement I allows A-C in seats 1-3 or 2-4 with B in seat 5, so the middle person could be C, D or E. Statement II alone barely limits anything. Combined, A in seat 2 would force D into 3, C into 4 and E into seat 1, which breaks 'E not at an end'. So the only arrangement is A D C E B, with C in the middle. Both statements together are needed.",
+    "hints": [
+      "List every arrangement statement I allows.",
+      "Now add 'D immediately right of A' to each case.",
+      "Where would E have to sit if A were in seat 2?"
+    ],
+    "estimatedMinutes": 6
+  },
+  {
+    "seedKey": "logical-282",
+    "type": "logical",
+    "subCategory": "Logic grids",
+    "difficulty": "hard",
+    "years": [
+      "specialize",
+      "placement"
+    ],
+    "title": "Project week: day, project and hometown",
+    "statement": "Arya, Bilal, Charvi, Daksh and Eesha each presented a final-year project on a different day from Monday to Friday. The projects were a chatbot, a drone, a smart meter, an app and a robot, and the students come from Vizag, Nellore, Guntur, Warangal and Tirupati (one each).\n1. The drone was presented on Wednesday.\n2. Bilal presented on the day just before the student from Guntur.\n3. Charvi presented on Friday, and she is not from Warangal.\n4. The chatbot was presented exactly two days before the robot.\n5. Arya is from Nellore and did not present the app.\n6. The student from Tirupati presented the smart meter, on Monday.\n7. Daksh presented on an earlier day than Eesha.\n8. The robot was presented by the student from Vizag.\n9. The chatbot was not presented by the student from Nellore.\nWho presented the chatbot, and where is that student from?",
+    "answerFormat": "choice",
+    "choices": [
+      "Eesha, from Warangal",
+      "Arya, from Nellore",
+      "Daksh, from Tirupati",
+      "Eesha, from Guntur"
+    ],
+    "answer": "Eesha, from Warangal",
+    "acceptedAnswers": [],
+    "keySteps": [
+      "Monday is the smart meter and Wednesday the drone, so the chatbot-robot pair (two days apart) must be Tuesday-Thursday; Friday is the app, and Thursday's robot presenter is from Vizag.",
+      "Charvi (Friday) is not from Warangal, Nellore (Arya's), Tirupati (Monday) or Vizag (Thursday), so she is from Guntur; then Bilal presented on Thursday (robot, Vizag).",
+      "Arya (Nellore) cannot be Monday (Tirupati) or Tuesday (the chatbot is not from Nellore), so Arya presented the drone on Wednesday.",
+      "Daksh is before Eesha on the remaining Monday and Tuesday, so Daksh is Monday (Tirupati) and Eesha is Tuesday - the chatbot, from Warangal."
+    ],
+    "explanation": "Fixing Monday (smart meter) and Wednesday (drone) forces the chatbot to Tuesday and the robot to Thursday, leaving the app for Friday. Charvi on Friday must be from Guntur, so Bilal is Thursday's robot presenter from Vizag. Arya from Nellore cannot be on Monday (Tirupati) or present the chatbot, so she takes Wednesday's drone. Daksh comes before Eesha, so Daksh is Monday from Tirupati and Eesha is Tuesday with the chatbot, from Warangal. Check: all nine clues hold.",
+    "hints": [
+      "Place the two projects whose days are given, then use clue 4.",
+      "Which hometowns are possible for Charvi on Friday?",
+      "After Bilal is placed, decide Arya's day using clue 9."
+    ],
+    "estimatedMinutes": 10
+  },
+  {
+    "seedKey": "logical-283",
+    "type": "logical",
+    "subCategory": "Analogies",
+    "difficulty": "hard",
+    "years": [
+      "specialize",
+      "placement"
+    ],
+    "title": "Positions in the list of primes",
+    "statement": "2 : 3 :: 5 : 11 :: 7 : 17 :: 10 : ?",
+    "answerFormat": "choice",
+    "choices": [
+      "26",
+      "27",
+      "29",
+      "31"
+    ],
+    "answer": "29",
+    "acceptedAnswers": [],
+    "keySteps": [
+      "Test a simple formula first: 3n - 4 gives 11 and 17 for 5 and 7, but gives 2 (not 3) for 2, so it fails.",
+      "List the primes: 2, 3, 5, 7, 11, 13, 17, 19, 23, 29, ...",
+      "The 2nd prime is 3, the 5th is 11 and the 7th is 17, so the second number is the n-th prime.",
+      "The 10th prime is 29."
+    ],
+    "explanation": "The right-hand numbers 3, 11 and 17 are all prime. Counting in the list of primes 2, 3, 5, 7, 11, 13, 17, 19, 23, 29, the 2nd prime is 3, the 5th is 11 and the 7th is 17. So 10 goes with the 10th prime, 29. The tempting answer 26 comes from 3n - 4, which does not fit the first pair.",
+    "hints": [
+      "Test any formula you find on ALL three pairs.",
+      "What kind of numbers are 3, 11 and 17?",
+      "Count along the list of prime numbers."
+    ],
+    "estimatedMinutes": 5
+  },
+  {
+    "seedKey": "logical-284",
+    "type": "logical",
+    "subCategory": "Venn diagrams",
+    "difficulty": "hard",
+    "years": [
+      "specialize",
+      "placement"
+    ],
+    "title": "Exactly one is twice exactly two",
+    "statement": "In a class of 70 students, every student likes at least one of three subjects. 40 like Maths, 35 like Science and 30 like English. The number of students who like exactly one subject is twice the number who like exactly two subjects. How many students like all three subjects?",
+    "answerFormat": "number",
+    "choices": [],
+    "answer": "7",
+    "acceptedAnswers": [
+      "7 students"
+    ],
+    "keySteps": [
+      "Let a, b, c be the numbers who like exactly one, exactly two and all three: a + b + c = 70.",
+      "Counting likes: a + 2b + 3c = 40 + 35 + 30 = 105.",
+      "With a = 2b: 3b + c = 70 and 4b + 3c = 105.",
+      "Solving: c = 70 - 3b, so 4b + 210 - 9b = 105, giving b = 21, c = 7 (and a = 42)."
+    ],
+    "explanation": "Each student who likes one subject is counted once in 40 + 35 + 30 = 105, those with two subjects twice, and those with three subjects three times. So a + 2b + 3c = 105 while a + b + c = 70. Using a = 2b gives b = 21, c = 7 and a = 42. Check: 42 + 21 + 7 = 70 and 42 + 42 + 21 = 105.",
+    "hints": [
+      "Use three unknowns: exactly one, exactly two, all three.",
+      "How many times is an 'all three' student counted in 40 + 35 + 30?",
+      "Write two equations and use a = 2b."
+    ],
+    "estimatedMinutes": 6
+  },
+  {
+    "seedKey": "logical-285",
+    "type": "logical",
+    "subCategory": "Odd one out",
+    "difficulty": "hard",
+    "years": [
+      "specialize",
+      "placement"
+    ],
+    "title": "Four-digit numbers with a hidden rule",
+    "statement": "Find the odd one out:\n3412, 4728, 5832, 8972",
+    "answerFormat": "choice",
+    "choices": [
+      "3412",
+      "4728",
+      "5832",
+      "8972"
+    ],
+    "answer": "5832",
+    "acceptedAnswers": [],
+    "keySteps": [
+      "Split each number into its first two digits and its last two digits.",
+      "3 x 4 = 12, 4 x 7 = 28 and 8 x 9 = 72: in each, the product of the first two digits equals the number formed by the last two.",
+      "For 5832, 5 x 8 = 40, not 32, so 5832 breaks the rule."
+    ],
+    "explanation": "In 3412, 4728 and 8972 the first two digits multiply to give the last two digits as a number (3 x 4 = 12, 4 x 7 = 28, 8 x 9 = 72). In 5832, 5 x 8 = 40, which is not 32. So 5832 is the odd one out. (It is also the only one divisible by 9, which points to the same answer.)",
+    "hints": [
+      "Try splitting each number into two halves.",
+      "Do something with the two digits of the first half.",
+      "Multiply the first two digits and compare with the last two."
+    ],
+    "estimatedMinutes": 5
+  },
+  {
+    "seedKey": "logical-286",
+    "type": "logical",
+    "subCategory": "Cubes and dice",
+    "difficulty": "hard",
+    "years": [
+      "specialize",
+      "placement"
+    ],
+    "title": "Red, blue and green cube",
+    "statement": "A wooden cube is painted on all six faces: the front and left faces red, the back and right faces blue, and the top and bottom faces green. It is then cut into 64 identical small cubes (4 along each edge). How many small cubes have at least one red face and at least one green face, but no blue face?",
+    "answerFormat": "number",
+    "choices": [],
+    "answer": "10",
+    "acceptedAnswers": [],
+    "keySteps": [
+      "A small cube shows red and green only if it lies on an edge where a red face (front or left) meets a green face (top or bottom): 4 such edges, each with 4 small cubes.",
+      "On each of these edges, the end cube touching the back or right face also has a blue face, so only 3 cubes per edge qualify: 4 x 3 = 12.",
+      "The two corners where front, left and top/bottom meet lie on two of these edges each, so they were counted twice: 12 - 2 = 10.",
+      "Check by layer: the top layer gives 3 cubes along the front edge plus 2 more along the left edge = 5, and the bottom layer gives another 5."
+    ],
+    "explanation": "A small cube can show red and green only if it lies on an edge where a red face meets a green face. There are 4 such edges (front-top, front-bottom, left-top, left-bottom). Each has 4 cubes, but the one at the back or right end also touches a blue face, leaving 3 per edge. The front-left-top and front-left-bottom corners sit on two edges each, so 4 x 3 - 2 = 10. Check by layer: 5 qualifying cubes in the top layer and 5 in the bottom layer.",
+    "hints": [
+      "A cube needs to sit on a red face AND a green face - where do these faces meet?",
+      "Which cubes on those edges also touch blue?",
+      "Watch for corner cubes counted on two edges."
+    ],
+    "estimatedMinutes": 8
+  },
+  {
+    "seedKey": "logical-287",
+    "type": "logical",
+    "subCategory": "Truth-tellers and liars",
+    "difficulty": "hard",
+    "years": [
+      "specialize",
+      "placement"
+    ],
+    "title": "Three brothers and the treasure box",
+    "statement": "Three brothers guard a treasure that is in exactly one of three boxes - Gold, Silver or Bronze. Each brother is either a knight (always tells the truth) or a knave (always lies).\nRavi: \"Either Tarun is a knave, or the treasure is in the Bronze box.\"\nSunil: \"Exactly one of us three is a knight.\"\nTarun: \"Ravi is a knight, or the treasure is in the Silver box.\"\nWhere is the treasure?",
+    "answerFormat": "choice",
+    "choices": [
+      "In the Gold box",
+      "In the Silver box",
+      "In the Bronze box",
+      "It cannot be determined"
+    ],
+    "answer": "In the Bronze box",
+    "acceptedAnswers": [],
+    "keySteps": [
+      "Suppose Ravi is a knave: his statement is false, so Tarun is a knight and the treasure is not in Bronze.",
+      "Then Sunil cannot be placed: as a knight there would be 2 knights (Sunil, Tarun), making his claim false; as a knave there would be exactly 1 knight (Tarun), making his claim true. Contradiction, so Ravi is a knight.",
+      "Ravi is a knight, so Tarun's statement 'Ravi is a knight, or ...' is true, so Tarun is a knight.",
+      "Ravi's statement is true and Tarun is not a knave, so the treasure must be in the Bronze box; with two knights Sunil's claim is false, so Sunil is a knave - consistent."
+    ],
+    "explanation": "Assuming Ravi is a knave makes Sunil's statement impossible to classify, so Ravi is a knight. That makes Tarun's statement true, so Tarun is also a knight. Ravi's statement is then true only if the treasure is in the Bronze box. With two knights, Sunil's 'exactly one knight' is false, so Sunil is a knave, which fits. The treasure is in the Bronze box.",
+    "hints": [
+      "Begin by assuming Ravi is a knave.",
+      "In that case, can Sunil be either a knight or a knave?",
+      "Once Ravi is a knight, what does that make Tarun?"
+    ],
+    "estimatedMinutes": 8
+  },
+  {
+    "seedKey": "logical-288",
+    "type": "logical",
+    "subCategory": "Truth-tellers and liars",
+    "difficulty": "hard",
+    "years": [
+      "specialize",
+      "placement"
+    ],
+    "title": "Truth-teller, liar and alternator",
+    "statement": "Kiran, Latha and Mohan are a Truth-teller (every statement true), a Liar (every statement false) and an Alternator (of his or her two statements, exactly one is true and one is false) - one of each, in some order. Each makes two statements.\nKiran: (1) \"Latha is the Alternator.\" (2) \"Mohan is the Liar.\"\nLatha: (1) \"I am not the Truth-teller.\" (2) \"Kiran is the Alternator.\"\nMohan: (1) \"Kiran is the Liar.\" (2) \"Latha is the Liar.\"\nWho is the Liar?",
+    "answerFormat": "choice",
+    "choices": [
+      "Kiran",
+      "Latha",
+      "Mohan",
+      "It cannot be determined"
+    ],
+    "answer": "Mohan",
+    "acceptedAnswers": [],
+    "keySteps": [
+      "Latha's first statement 'I am not the Truth-teller' cannot come from the Truth-teller (it would be false) or from the Liar (it would be true), so Latha is the Alternator.",
+      "Her first statement is true, so her second must be false: Kiran is not the Alternator (consistent).",
+      "Kiran's first statement 'Latha is the Alternator' is true, so Kiran is the Truth-teller, which leaves Mohan as the Liar.",
+      "Check: Kiran's 'Mohan is the Liar' is true; Mohan's two statements are both false."
+    ],
+    "explanation": "The statement 'I am not the Truth-teller' is impossible for both the Truth-teller and the Liar, so Latha must be the Alternator. Then Kiran's first statement is true, so Kiran is the Truth-teller (the Liar could not say it), and Mohan is the Liar. Checking: Kiran's second statement is true, Latha has one true and one false statement, and both of Mohan's statements are false.",
+    "hints": [
+      "Look for a statement that only one type of person could make.",
+      "Could the Truth-teller say 'I am not the Truth-teller'? Could the Liar?",
+      "Once Latha is placed, test Kiran's first statement."
+    ],
+    "estimatedMinutes": 7
+  },
+  {
+    "seedKey": "logical-289",
+    "type": "logical",
+    "subCategory": "Order and ranking",
+    "difficulty": "hard",
+    "years": [
+      "specialize",
+      "placement"
+    ],
+    "title": "Seven parcels on the scale",
+    "statement": "Seven parcels A, B, C, D, E, F and G at a courier office all have different weights.\n- C is heavier than exactly four of the parcels.\n- B is heavier than F, and F is heavier than C.\n- G is heavier than A, and A is heavier than D.\n- Exactly two parcels are between C and E in weight.\nWhich parcel is the fourth heaviest?",
+    "answerFormat": "choice",
+    "choices": [
+      "A",
+      "E",
+      "G",
+      "F"
+    ],
+    "answer": "G",
+    "acceptedAnswers": [],
+    "keySteps": [
+      "C is heavier than four parcels, so C is 3rd heaviest; B and F are heavier than C, with B > F, so B is 1st and F is 2nd.",
+      "Exactly two parcels lie between C (3rd) and E, so E is 6th (there is no place three above 3rd).",
+      "G, A and D fill the remaining places 4th, 5th and 7th in the order G > A > D.",
+      "So G is the fourth heaviest (order: B, F, C, G, A, E, D)."
+    ],
+    "explanation": "C being heavier than exactly four parcels puts it 3rd, so the two heavier ones are B (1st) and F (2nd). E is three places from C, so it is 6th. The remaining places 4, 5 and 7 go to G, A and D in that order. The full order from heaviest is B, F, C, G, A, E, D, so the fourth heaviest is G. Check: every clue holds.",
+    "hints": [
+      "Turn 'heavier than exactly four' into a position.",
+      "Two parcels between C and E - which positions does that allow?",
+      "Fill the leftover positions with G > A > D."
+    ],
+    "estimatedMinutes": 6
+  },
+  {
+    "seedKey": "logical-290",
+    "type": "logical",
+    "subCategory": "Input-output",
+    "difficulty": "hard",
+    "years": [
+      "specialize",
+      "placement"
+    ],
+    "title": "Swap the largest to the front",
+    "statement": "A number machine works one step at a time. In Step k it looks at the numbers from position k to the end, finds the largest of them, and swaps it with the number in position k (if the largest is already in position k, nothing changes in that step). After Step k, positions 1 to k are fixed.\nExample:\nInput: 20 50 10 40\nStep 1: 50 20 10 40\nStep 2: 50 40 10 20\nStep 3: 50 40 20 10\nFor the input: 38 72 15 91 46 27 63\nThe machine runs Steps 1 to 6. In how many of these six steps does the list NOT change?",
+    "answerFormat": "number",
+    "choices": [],
+    "answer": "3",
+    "acceptedAnswers": [
+      "3 steps"
+    ],
+    "keySteps": [
+      "Step 1: largest is 91, swap with 38 -> 91 72 15 38 46 27 63 (changes).",
+      "Step 2: largest from position 2 is 72, already in place -> no change. Step 3: largest is 63, swap with 15 -> 91 72 63 38 46 27 15 (changes).",
+      "Step 4: largest from position 4 is 46, swap with 38 -> 91 72 63 46 38 27 15 (changes).",
+      "Step 5: largest of 38, 27, 15 is 38, already in place; Step 6: largest of 27, 15 is 27, already in place - so Steps 2, 5 and 6 make no change: 3 steps."
+    ],
+    "explanation": "Tracing the machine: Step 1 swaps 91 and 38, Step 2 finds 72 already in place, Step 3 swaps 63 and 15, and Step 4 swaps 46 and 38, giving 91 72 63 46 38 27 15. By then 38, 27 and 15 are already in decreasing order, so Steps 5 and 6 change nothing. The list stays the same in Steps 2, 5 and 6, which is 3 steps.",
+    "hints": [
+      "Write the list after every step, even when nothing moves.",
+      "In each step, look only from position k to the end.",
+      "Count the steps where the largest number was already at position k."
+    ],
+    "estimatedMinutes": 7
+  }
+]

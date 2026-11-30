@@ -270,6 +270,8 @@ export const passportApi = {
   thinkingBankSave: async (id: string | null, body: Partial<ThinkingQuestionDetail>): Promise<{ question: ThinkingQuestionDetail }> =>
     (id ? await axios.put(`${BASE}/thinking-bank/${id}`, body, { headers: auth() }) : await axios.post(`${BASE}/thinking-bank`, body, { headers: auth() })).data,
   thinkingBankDelete: async (id: string): Promise<void> => { await axios.delete(`${BASE}/thinking-bank/${id}`, { headers: auth() }); },
+  thinkingBankDuplicates: async (): Promise<any> => (await axios.get(`${BASE}/thinking-bank/duplicates`, { headers: auth() })).data,
+  thinkingBankRemoveDuplicates: async (): Promise<any> => (await axios.post(`${BASE}/thinking-bank/duplicates/remove`, {}, { headers: auth(), timeout: 300000 })).data,
   thinkingBankGenerate: async (body: { type: string; difficulty: string; subCategory?: string; year?: string; count: number; brief?: string }): Promise<{ questions: ThinkingQuestionRow[]; failed: number }> =>
     (await axios.post(`${BASE}/thinking-bank/generate`, body, { headers: auth(), timeout: 180000 })).data,
   /** Job openings for every member (Job Board). */
@@ -2186,6 +2188,8 @@ export interface LabsToday { date: string; thinking: LabTodayRow; communication:
 export type ThinkingType = 'math' | 'logical' | 'critical' | 'coding';
 export type ThinkingStatus = 'DRAFT' | 'PUBLISHED' | 'RETIRED';
 export interface ThinkingBankMeta {
+  /** May publish, retire and delete (else: drafts only). */
+  canApprove?: boolean;
   types: { key: ThinkingType; label: string; suggestions: string[] }[];
   difficulties: string[]; years: { key: string; label: string }[]; answerFormats: string[]; statuses: ThinkingStatus[];
   limits: { keyStepsMin: number; keyStepsMax: number; hintsMax: number; aiBatchMax: number };

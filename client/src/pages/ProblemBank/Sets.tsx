@@ -7,16 +7,23 @@ import { useAuth } from '../../contexts/AuthContext';
 import './ProblemBank.css';
 
 /** Tabs shared by the Problem Bank's two admin pages. */
+/** The coding Problem Bank: the same permissions its API checks (routes/problemBankRoutes.ts). */
+export const canUseCodingBank = (user: any) => user?.role === 'SUPER_ADMIN'
+  || (user?.permissions || []).some((x: string) => ['manage_problem_bank', 'create_courses', 'edit_courses', 'manage_own_courses', 'manage_tenant'].includes(x));
+
 export const BankTabs: React.FC<{ active: 'problems' | 'sets' | 'api' | 'thinking' }> = ({ active }) => {
   const nav = useNavigate();
   const { user } = useAuth();
   // The Thinking Lab bank is shared by every institute: a super admin, or a role they gave the permission.
-  const thinking = user?.role === 'SUPER_ADMIN' || (user?.permissions || []).includes('manage_thinking_bank');
+  const thinking = user?.role === 'SUPER_ADMIN' || (user?.permissions || []).some((x: string) => x === 'manage_thinking_bank' || x === 'add_thinking_bank_questions');
+  const coding = canUseCodingBank(user);
   return (
     <div className="pb-tabs" style={{ padding: 0, background: 'transparent', marginBottom: 16 }}>
+      {coding && <>
       <button className={active === 'problems' ? 'on' : ''} onClick={() => nav('/problem-bank')}><i className="fa-solid fa-code" /> Problems</button>
       <button className={active === 'sets' ? 'on' : ''} onClick={() => nav('/problem-bank/sets')}><i className="fa-solid fa-layer-group" /> Problem sets</button>
       <button className={active === 'api' ? 'on' : ''} onClick={() => nav('/problem-bank/api')}><i className="fa-solid fa-plug" /> API access</button>
+      </>}
       {thinking && <button className={active === 'thinking' ? 'on' : ''} onClick={() => nav('/problem-bank/thinking')}><i className="fa-solid fa-lightbulb" /> Thinking Lab</button>}
     </div>
   );

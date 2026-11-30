@@ -1,5 +1,7 @@
 import { Request, Response } from 'express';
 import mongoose from 'mongoose';
+import { permissionsOf } from '../middleware/roleGuard';
+import { findBankDuplicates, removeBankDuplicates } from '../services/labDuplicates';
 import ThinkingQuestion from '../models/ThinkingQuestion';
 import {
   QUESTION_TYPES, QUESTION_TYPE_LABEL, SUBCATEGORY_SUGGESTIONS, QUESTION_DIFFICULTIES, QUESTION_YEARS,
@@ -15,10 +17,23 @@ import { cleanQuestion, createQuestion, adminRow, adminDetail, bankQuery, bankSt
 const tenantOf = (req: Request) => String((req as any).user?.tenantId || (req as any).tenantId || '');
 const userOf = (req: Request) => String((req as any).user?.id || '');
 
+/**
+ * An approver publishes, retires and deletes (a super admin, or a role given manage_thinking_bank).
+ * Anyone else allowed in (add_thinking_bank_questions) writes DRAFTS only, and cannot change a
+ * question that is already live — every institute's students are served from this bank.
+ */
+async function canApprove(req: Request): Promise<boolean> {
+  const u: any = (req as any).user;
+  if (!u) return false;
+  if (u.role === 'SUPER_ADMIN') return true;
+  return (await permissionsOf(u)).includes('manage_thinking_bank');
+}
+
 /** GET /careerpilot/thinking-bank/meta — the choices the editor offers, and the counts. */
-export const meta = async (_req: Request, res: Response) => {
+export const meta = async (req: Request, res: Response) => {
   try {
     res.json({
+      canApprove: await canApprove(req),
       types: QUESTION_TYPES.map((t) => ({ key: t, label: QUESTION_TYPE_LABEL[t], suggestions: SUBCATEGORY_SUGGESTIONS[t] })),
       difficulties: QUESTION_DIFFICULTIES, years: QUESTION_YEARS, answerFormats: ANSWER_FORMATS, statuses: QUESTION_STATUSES,
       limits: { keyStepsMin: KEY_STEPS_MIN, keyStepsMax: KEY_STEPS_MAX, hintsMax: HINTS_MAX, aiBatchMax: AI_BATCH_MAX },
@@ -66,7 +81,9 @@ export const save = async (req: Request, res: Response) => {
     const data = cleanQuestion(req.body || {});
     if (!data.type) return res.status(400).json({ message: 'Choose the type of question.' });
     if (!data.title) return res.status(400).json({ message: 'Give it a title.' });
-    const status = QUESTION_STATUSES.includes(req.body?.status) ? req.body.status : 'DRAFT';
+    const approver = await canApprove(req);
+    let status = QUESTION_STATUSES.includes(req.body?.status) ? req.body.status : 'DRAFT';
+    if (!approver) status = 'DRAFT';
     if (status === 'PUBLISHED') {
       const problems = publishProblems(data);
       if (problems.length) return res.status(400).json({ message: 'Finish the question before publishing it.', problems });
@@ -78,6 +95,9 @@ export const save = async (req: Request, res: Response) => {
       if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ message: 'Question not found.' });
       doc = await ThinkingQuestion.findById(req.params.id);
       if (!doc) return res.status(404).json({ message: 'Question not found.' });
+      if (!approver && doc.status !== 'DRAFT') {
+        return res.status(403).json({ message: 'This question is already live. Only an approver can change it.' });
+      }
       const wasPublished = doc.status === 'PUBLISHED';
       doc.set({ ...data, status, updatedBy: user, ...(status === 'PUBLISHED' && !wasPublished ? approval : {}) });
       for (const k of ['answer', 'explanation', 'imageUrl', 'estimatedMinutes', 'order', 'referenceSolution', 'answerFormat'] as const) {
@@ -126,5 +146,33 @@ export const generate = async (req: Request, res: Response) => {
   } catch (e: any) {
     console.error('[thinking-bank] generate:', e?.message || e);
     res.status(502).json({ message: e?.message || 'Could not generate questions.' });
+  }
+};
+
+/** GET /careerpilot/thinking-bank/duplicates — what "Remove duplicates" would do. Changes nothing. */
+export const duplicates = async (_req: Request, res: Response) => {
+  try {
+    const groups = await findBankDuplicates();
+    res.json({
+      groups,
+      summary: {
+        groups: groups.length,
+        remove: groups.reduce((n, g) => n + g.extras.length, 0),
+        retire: groups.reduce((n, g) => n + g.extras.filter((x) => x.action === 'retire').length, 0),
+      },
+    });
+  } catch (e: any) {
+    console.error('[thinking-bank] duplicates:', e?.message || e);
+    res.status(500).json({ message: 'Could not look for duplicates.' });
+  }
+};
+
+/** POST /careerpilot/thinking-bank/duplicates/remove — keep one of each, as the preview showed. */
+export const removeDuplicates = async (_req: Request, res: Response) => {
+  try {
+    res.json(await removeBankDuplicates());
+  } catch (e: any) {
+    console.error('[thinking-bank] remove duplicates:', e?.message || e);
+    res.status(500).json({ message: 'Could not remove the duplicates.' });
   }
 };

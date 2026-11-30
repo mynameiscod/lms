@@ -358,6 +358,8 @@ export const PERMISSION_GROUPS: Record<string, { label: string; permissions: { k
       { key: 'manage_employees', label: 'Add and edit employees, record hikes, create logins, set up employee lists' },
       { key: 'view_employee_sensitive', label: 'See salary, PAN, Aadhaar and bank details' },
       { key: 'review_employee_activity', label: 'See all employees daily activity and sign it off' },
+      { key: 'manage_hr_letters', label: 'Prepare and send offer letters (and set up letter templates)' },
+      { key: 'approve_hr_letters', label: 'Approve offer letters before they are sent' },
     ]
   },
   expenses: {
@@ -423,7 +425,7 @@ export const FEATURE_PERMISSIONS = [
   'manage_live_classes', 'manage_skill_assessment', 'manage_leave_requests', 'manage_concerns', 'view_activity_logs',
   'chat_whatsapp', 'manage_event_apis', 'view_admin_dashboard', 'manage_placement_desk', 'view_placement_desk',
   'manage_talent_pool', 'view_talent_pool',
-  'view_employees', 'manage_employees', 'view_employee_sensitive', 'review_employee_activity',
+  'view_employees', 'manage_employees', 'view_employee_sensitive', 'review_employee_activity', 'manage_hr_letters', 'approve_hr_letters',
   'view_expenses', 'approve_expenses', 'manage_expenses', 'use_employee_portal',
 ];
 

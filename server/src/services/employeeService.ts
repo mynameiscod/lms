@@ -622,7 +622,7 @@ export async function summary(tenantId: string) {
 export const MAX_FILE_BYTES = 5 * 1024 * 1024;
 const FILE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'application/pdf'];
 
-export async function saveFile(tenantId: string, employeeId: string | null, uploaderId: string, kind: 'receipt' | 'document' | 'photo' | 'invoice', file: { originalname: string; mimetype: string; buffer: Buffer; size: number }) {
+export async function saveFile(tenantId: string, employeeId: string | null, uploaderId: string, kind: 'receipt' | 'document' | 'photo' | 'invoice' | 'letter', file: { originalname: string; mimetype: string; buffer: Buffer; size: number }) {
   if (!file?.buffer?.length) throw new EmployeeError('Choose a file to upload.');
   if (file.size > MAX_FILE_BYTES) throw new EmployeeError('That file is larger than 5 MB.');
   if (!FILE_TYPES.includes(file.mimetype)) throw new EmployeeError('Upload a photo (JPG, PNG, WebP) or a PDF.');

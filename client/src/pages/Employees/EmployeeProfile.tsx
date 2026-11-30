@@ -5,12 +5,13 @@ import { userCan } from '../../utils/permissions';
 import {
   employeesApi, empErr, fileObjectUrl, Address, ChangeInput, Employee, EmployeeConfig, EmployeeStatus, SensitiveFields, WorkMode,
 } from '../../api/employeesApi';
+import EmployeeLetters from './Letters/EmployeeLetters';
 import './employees.css';
 import './employeesAdmin.css';
 
 type Draft = Partial<Employee>;
 type Pick = { _id: string; name: string; code: string; designation: string };
-type Tab = 'profile' | 'job' | 'pay' | 'docs' | 'login' | 'notes';
+type Tab = 'profile' | 'job' | 'pay' | 'docs' | 'letters' | 'login' | 'notes';
 
 const STATUSES: { k: EmployeeStatus; label: string }[] = [
   { k: 'active', label: 'Active' }, { k: 'probation', label: 'On probation' }, { k: 'on_notice', label: 'On notice' },
@@ -780,11 +781,14 @@ const EmployeeProfile: React.FC = () => {
     try { await employeesApi.uploadFile(emp._id, f, 'photo'); await reload(); say('ok', 'Photo updated.'); } catch (e) { say('err', empErr(e)); } finally { setPhotoBusy(false); }
   };
 
+  const canSeeLetters = userCan(user, ['manage_hr_letters', 'approve_hr_letters'], ['TENANT_ADMIN']);
+  const canManageLetters = userCan(user, ['manage_hr_letters'], ['TENANT_ADMIN']);
   const tabs: { k: Tab; label: string; show: boolean }[] = [
     { k: 'profile', label: 'Profile', show: true },
     { k: 'job', label: 'Job & history', show: true },
     { k: 'pay', label: 'Pay & hikes', show: emp.compensationHistory !== undefined },
     { k: 'docs', label: 'Documents', show: true },
+    { k: 'letters', label: 'Letters', show: canSeeLetters },
     { k: 'login', label: 'Login & access', show: true },
     { k: 'notes', label: 'Notes', show: true },
   ];
@@ -818,6 +822,7 @@ const EmployeeProfile: React.FC = () => {
       {tab === 'job' && <JobTab {...props} />}
       {tab === 'pay' && emp.compensationHistory !== undefined && <PayTab {...props} />}
       {tab === 'docs' && <DocsTab {...props} />}
+      {tab === 'letters' && canSeeLetters && <EmployeeLetters employeeId={emp._id} canManage={canManageLetters} />}
       {tab === 'login' && <LoginTab {...props} />}
       {tab === 'notes' && <NotesTab {...props} />}
     </div>

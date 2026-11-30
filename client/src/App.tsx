@@ -108,6 +108,9 @@ const AttendanceCheckIn = lazy(() => import('./pages/AttendanceCheckIn'));
 const EmployeeDirectory = lazy(() => import('./pages/Employees/EmployeeDirectory'));
 const EmployeeProfile = lazy(() => import('./pages/Employees/EmployeeProfile'));
 const EmployeeSettings = lazy(() => import('./pages/Employees/EmployeeSettings'));
+const LettersHome = lazy(() => import('./pages/Employees/Letters'));
+const LetterDetail = lazy(() => import('./pages/Employees/Letters/LetterDetail'));
+const LetterPublic = lazy(() => import('./pages/Employees/Letters/LetterPublic'));
 const ActivityReview = lazy(() => import('./pages/Employees/ActivityReview'));
 const CompanyExpenses = lazy(() => import('./pages/Expenses/CompanyExpenses'));
 const EmployeePortal = lazy(() => import('./pages/Employees/portal/EmployeePortal'));
@@ -650,6 +653,7 @@ const AppRoutes: React.FC = () => {
       <Route path="/placements/:token" element={<PlacementDeskPublic />} />
       <Route path="/battles" element={<BattleList />} />
       <Route path="/battles/exam/:token" element={<BattleExam />} />
+      <Route path="/letters/:token" element={<LetterPublic />} />
       <Route path="/battles/:slug/leaderboard" element={<BattleLeaderboard />} />
       <Route path="/battles/:slug" element={<BattleLanding />} />
       {/* Institutes are created from Tenant Management (platform administrator). The old public page
@@ -1089,6 +1093,8 @@ const AppRoutes: React.FC = () => {
       <Route path="/employees" element={<ProtectedRoute requiredRoles={['SUPER_ADMIN', 'TENANT_ADMIN']} requiredPermissions={['view_employees', 'manage_employees']}><Layout><EmployeeDirectory /></Layout></ProtectedRoute>} />
       <Route path="/employees/new" element={<ProtectedRoute requiredRoles={['SUPER_ADMIN', 'TENANT_ADMIN']} requiredPermissions={['manage_employees']}><Layout><EmployeeProfile /></Layout></ProtectedRoute>} />
       <Route path="/employees/:id" element={<ProtectedRoute requiredRoles={['SUPER_ADMIN', 'TENANT_ADMIN']} requiredPermissions={['view_employees', 'manage_employees']}><Layout><EmployeeProfile /></Layout></ProtectedRoute>} />
+      <Route path="/employees/letters" element={<ProtectedRoute requiredRoles={['SUPER_ADMIN', 'TENANT_ADMIN']} requiredPermissions={['manage_hr_letters', 'approve_hr_letters']}><Layout><LettersHome /></Layout></ProtectedRoute>} />
+      <Route path="/employees/letters/:id" element={<ProtectedRoute requiredRoles={['SUPER_ADMIN', 'TENANT_ADMIN']} requiredPermissions={['manage_hr_letters', 'approve_hr_letters']}><Layout><LetterDetail /></Layout></ProtectedRoute>} />
       <Route path="/employee-settings" element={<ProtectedRoute requiredRoles={['SUPER_ADMIN', 'TENANT_ADMIN']} requiredPermissions={['manage_employees']}><Layout><EmployeeSettings /></Layout></ProtectedRoute>} />
       {/* Review and expenses also open for managers (the server limits them to their own team), so no role gate here. */}
       <Route path="/employee-activity" element={<ProtectedRoute><Layout><ActivityReview /></Layout></ProtectedRoute>} />

@@ -1,3 +1,4 @@
+import { rememberCopied } from '../workspaceSecurity';
 /**
  * Web (frontend) assignments on the client: the stacks, their starter files, and the page the preview
  * runs. The server marks against the same file names (server/src/services/webAssignment/webChecks.ts).
@@ -137,6 +138,46 @@ const BRIDGE = `<script data-cb-bridge>(function(){
     [].slice.call(doc.querySelectorAll('[data-cb-bridge],[data-cb-lib]')).forEach(function(n){ n.parentNode.removeChild(n); });
     send({ type: 'snapshot', id: e.data.id, html: '<!DOCTYPE html>' + doc.outerHTML });
   });
+  /* A picture of the page (the author's "design picture"): drawn here, inside the sandbox, by a small
+     library the parent names, and sent back as a JPEG data URL. */
+  window.addEventListener('message', function(e){
+    if (!e.data || e.data.__cbPreview !== 'capture') return;
+    var id = e.data.id, maxH = e.data.maxHeight || 2000;
+    function fail(msg){ send({ type: 'capture', id: id, error: String(msg || 'capture failed') }); }
+    function shoot(){
+      try {
+        var root = document.documentElement;
+        // The page's own height (not the frame's), so a short page has no empty band below it.
+        var b = document.body;
+        var own = b ? Math.ceil(b.getBoundingClientRect().height + parseFloat(getComputedStyle(b).marginTop || '0') + parseFloat(getComputedStyle(b).marginBottom || '0')) : root.scrollHeight;
+        var h = Math.min(Math.max(own, 400), maxH);
+        var w = root.clientWidth || window.innerWidth;
+        var ready = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
+        ready.then(function(){
+          return window.htmlToImage.toJpeg(root, { width: w, height: h, quality: 0.86, pixelRatio: 1, backgroundColor: '#ffffff', cacheBust: true,
+            style: { height: h + 'px', overflow: 'hidden' },
+            filter: function(n){ return !(n.hasAttribute && (n.hasAttribute('data-cb-bridge') || n.hasAttribute('data-cb-cap'))); } });
+        }).then(function(url){ send({ type: 'capture', id: id, dataUrl: url }); }, fail);
+      } catch (err) { fail(err && err.message); }
+    }
+    /* Stylesheets from other sites (Google Fonts, CDNs) cannot be read by the picture tool, so their
+       text is fetched and put inline first; the fonts they name are then embedded in the picture. */
+    function inlineSheets(){
+      var links = [].slice.call(document.querySelectorAll('link[rel~="stylesheet"][href^="http"]'));
+      return Promise.all(links.map(function(l){
+        return fetch(l.href).then(function(r){ return r.ok ? r.text() : ''; }).then(function(css){
+          if (!css) return;
+          var st = document.createElement('style'); st.textContent = css; l.parentNode.insertBefore(st, l); l.parentNode.removeChild(l);
+        }).catch(function(){});
+      }));
+    }
+    function go(){ inlineSheets().then(function(){ return document.fonts && document.fonts.ready; }).then(function(){ setTimeout(shoot, 300); }, shoot); }
+    if (window.htmlToImage) return go();
+    var sc = document.createElement('script');
+    sc.src = e.data.lib; sc.setAttribute('data-cb-cap', '');
+    sc.onload = go; sc.onerror = function(){ fail('The picture tool could not load.'); };
+    document.head.appendChild(sc);
+  });
 })();<\/script>`;
 
 function insertBefore(html: string, closing: RegExp, chunk: string, fallback: 'start' | 'end'): string {
@@ -198,6 +239,8 @@ export function defaultWebRubric(manualPoints: number) {
 }
 
 export async function copyText(text: string): Promise<boolean> {
+  // Copied inside the workspace, so it may be pasted back even when the assignment blocks paste.
+  rememberCopied(text);
   try { await navigator.clipboard.writeText(text); return true; } catch { return false; }
 }
 

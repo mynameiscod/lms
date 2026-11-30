@@ -1,4 +1,5 @@
 import { STACK_FILES, WebFile, WebStack, isWebStack, cleanFiles, combinedCode, evaluateWebChecks, webAutoScore } from './webAssignment/webChecks';
+import { securityOf } from './assignmentSecurity';
 import Submission, { 
   ISubmission, 
   SubmissionStatus,
@@ -563,6 +564,32 @@ class SubmissionService {
    * mark it, so the attempt stays SUBMITTED until then. An assignment with no checklist is marked by
    * the rubric alone. AI comments, when switched on, are written afterwards and never change the mark.
    */
+  /**
+   * The student left the workspace tab. Counted only while the attempt is open and the assignment asks
+   * for it. `autoSubmit` tells the workspace to hand the work in: the student was warned maxWarnings
+   * times and left again.
+   */
+  async recordTabSwitch(
+    submissionId: string | Types.ObjectId,
+    studentId: Types.ObjectId,
+    tenant: Types.ObjectId,
+  ): Promise<{ tabSwitches: number; maxWarnings: number; autoSubmit: boolean; counted: boolean }> {
+    const submission = await Submission.findOne({ _id: submissionId, student: studentId, tenant }).populate('assignment', 'type settings');
+    if (!submission) throw new Error('Submission not found');
+    const rules = securityOf(submission.assignment as any).tabSwitch;
+    const current = submission.tabSwitches || 0;
+    if (!rules.enabled || submission.status !== SubmissionStatus.IN_PROGRESS) {
+      return { tabSwitches: current, maxWarnings: rules.maxWarnings, autoSubmit: false, counted: false };
+    }
+    const updated = await Submission.findOneAndUpdate(
+      { _id: submission._id, status: SubmissionStatus.IN_PROGRESS },
+      { $inc: { tabSwitches: 1 } },
+      { new: true, projection: { tabSwitches: 1 } },
+    );
+    const tabSwitches = updated?.tabSwitches ?? current + 1;
+    return { tabSwitches, maxWarnings: rules.maxWarnings, autoSubmit: rules.autoSubmit && tabSwitches > rules.maxWarnings, counted: true };
+  }
+
   async submitWeb(
     submissionId: string | Types.ObjectId,
     studentId: Types.ObjectId,

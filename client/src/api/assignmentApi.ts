@@ -199,6 +199,7 @@ export interface Assignment {
     maxAttempts?: number;
     allowLateSubmission?: boolean;
     latePenaltyPercent?: number;
+    security?: AssignmentSecurity;
   };
   stats: {
     totalSubmissions: number;
@@ -272,6 +273,7 @@ export interface Submission {
   webChecks?: WebCheckResult[];
   renderedHtml?: string;
   aiReview?: string;
+  tabSwitches?: number;
   /** Files handed in for a FILE_UPLOAD assignment. */
   uploadedFiles?: { filename: string; originalName: string; mimeType: string; size: number; uploadedAt: string }[];
   createdAt: string;
@@ -362,6 +364,14 @@ interface PaginatedResponse<T> {
 }
 
 // Assignment API
+/** Test security for the coding and web workspaces. */
+export interface AssignmentSecurity {
+  tabSwitch: { enabled: boolean; maxWarnings: number; autoSubmit: boolean };
+  blockCopyPaste: boolean;
+  blockCopyTask: boolean;
+  requireFullScreen: boolean;
+}
+
 export const assignmentApi = {
   // AI Generate Coding Assignment
   generateWithAI: (data: { title: string; concept: string; language: string; difficulty: string; testCaseCount: number }) =>
@@ -372,6 +382,7 @@ export const assignmentApi = {
     api.post<ApiResponse<{
       description: string; instructions: string; brief: string; colors: WebColor[]; fonts: WebFont[];
       requirements: WebRequirement[]; files: WebFile[]; topics: string[];
+      solutionFiles?: WebFile[]; assets?: { name: string; note?: string; url: string; replaced?: boolean }[];
       verification: { requested: number; kept: number; dropped: string[] };
     }>>('/assignments/generate-ai', data),
 
@@ -552,6 +563,10 @@ export const submissionApi = {
   // Hand in a web assignment (renderedHtml: the preview's page, for the JavaScript and React stacks)
   submitWeb: (submissionId: string, data: { files: WebFile[]; renderedHtml?: string }) =>
     api.post<ApiResponse<Submission>>(`/assignments/submissions/${submissionId}/submit-web`, data),
+
+  // The student left the workspace tab
+  tabSwitch: (submissionId: string) =>
+    api.post<ApiResponse<{ tabSwitches: number; maxWarnings: number; autoSubmit: boolean; counted: boolean }>>(`/assignments/submissions/${submissionId}/tab-switch`),
 
   // Run code
   runCode: (submissionId: string, data: { code: string; language: ProgrammingLanguage }) =>

@@ -25,7 +25,9 @@ const WebPreview = forwardRef<WebPreviewHandle, {
   overlayUrl?: string | null;
   overlayOpacity?: number;
   title?: string;
-}>(({ stack, files, runKey = 0, device = 'desktop', onConsole, overlayUrl, overlayOpacity = 0.5, title = 'Page preview' }, ref) => {
+  /** Shown instead of the page (e.g. "Click Run to see your page"); the page is not built meanwhile. */
+  placeholder?: React.ReactNode;
+}>(({ stack, files, runKey = 0, device = 'desktop', onConsole, overlayUrl, overlayOpacity = 0.5, title = 'Page preview', placeholder }, ref) => {
   const frame = useRef<HTMLIFrameElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
@@ -34,7 +36,8 @@ const WebPreview = forwardRef<WebPreviewHandle, {
   const consoleRef = useRef(onConsole);
   consoleRef.current = onConsole;
 
-  useEffect(() => { setDoc(buildPreviewDoc(stack, files)); }, [stack, files, runKey]);
+  const blank = !!placeholder;
+  useEffect(() => { setDoc(blank ? '' : buildPreviewDoc(stack, files)); }, [stack, files, runKey, blank]);
 
   useLayoutEffect(() => {
     const el = box.current;
@@ -78,6 +81,7 @@ const WebPreview = forwardRef<WebPreviewHandle, {
 
   return (
     <div className="wp-box" ref={box}>
+      {placeholder && <div className="wp-empty">{placeholder}</div>}
       <div className="wp-stage" style={{ width: width * scale, height: frameH * scale }}>
         <iframe
           ref={frame}

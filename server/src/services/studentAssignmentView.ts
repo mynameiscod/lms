@@ -22,6 +22,8 @@
  * The grader is unaffected: it reads the assignment from the database, never from this view.
  */
 
+import { securityOf } from './assignmentSecurity';
+
 const pick = (src: any, keys: string[]): Record<string, any> => {
   const out: Record<string, any> = {};
   for (const k of keys) if (src[k] !== undefined) out[k] = src[k];
@@ -52,7 +54,8 @@ export function toStudentAssignment(doc: any, options: StudentAssignmentOptions 
   const tests: any[] = a.testCases || [];
   return {
     ...pick(a, TASK_FIELDS),
-    ...(a.settings ? { settings: pick(a.settings, ['timeLimitMinutes', 'maxAttempts', 'allowLateSubmission', 'latePenaltyPercent']) } : {}),
+    // The workspace enforces the test-security rules, so the student's copy carries the effective ones.
+    settings: { ...(a.settings ? pick(a.settings, ['timeLimitMinutes', 'maxAttempts', 'allowLateSubmission', 'latePenaltyPercent']) : {}), security: securityOf(a) },
     course: nameOnly(a.course),
     subject: nameOnly(a.subject),
     chapter: nameOnly(a.chapter),

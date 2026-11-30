@@ -21,7 +21,9 @@ const WebBriefEditor: React.FC<{
   totalPoints: number;
   rubric: RubricItem[];
   onRubric: (r: RubricItem[]) => void;
-}> = ({ value: web, onChange, title, totalPoints, rubric, onRubric }) => {
+  /** The design picture made from the AI's reference page (only after AI generation in this session). */
+  aiDesign?: { available: boolean; busy: boolean; error: string; onMake: () => void };
+}> = ({ value: web, onChange, title, totalPoints, rubric, onRubric, aiDesign }) => {
   const set = (patch: Partial<WebAssignmentConfig>) => onChange({ ...web, ...patch });
   const [busy, setBusy] = useState<'' | 'ref' | 'asset'>('');
   const [err, setErr] = useState('');
@@ -97,7 +99,7 @@ const WebBriefEditor: React.FC<{
   const fontLink = googleFontsLink(web.fonts);
 
   const assetList = (into: 'referenceImages' | 'assets') => (
-    <div className="wbe-assets">
+    <div className={`wbe-assets${into === 'referenceImages' ? ' refs' : ''}`}>
       {web[into].map((a, i) => (
         <div key={`${a.url}-${i}`} className="wbe-asset">
           <img src={a.url} alt="" />
@@ -137,12 +139,23 @@ const WebBriefEditor: React.FC<{
 
       <div className="wbe-card">
         <h4><i className="bi bi-image" aria-hidden /> Reference designs</h4>
-        <p className="wbe-sub">Mockups or screenshots the page should look like (desktop and phone). Students see them beside their editor and can lay one over their page to compare.</p>
+        <p className="wbe-sub">Mockups or screenshots the page should look like (desktop and phone). Students see them large in the Design tab, beside their code, and can lay one over their page to compare.</p>
+        {aiDesign?.busy && (
+          <div className="wbe-ai-design busy" role="status"><span className="wbe-spin" aria-hidden /> Making the design picture from the AI's page…</div>
+        )}
+        {aiDesign?.error && !aiDesign.busy && (
+          <div className="wbe-warn">{aiDesign.error}</div>
+        )}
         {assetList('referenceImages')}
         <div className="wbe-row" style={{ marginTop: 8 }}>
           <input ref={refInput} type="file" accept="image/*" multiple hidden onChange={e => { upload(e.target.files, 'referenceImages'); e.target.value = ''; }} />
           <button type="button" className="wbe-btn" onClick={() => refInput.current?.click()} disabled={!!busy}><i className="bi bi-upload" /> {busy === 'ref' ? 'Uploading…' : 'Upload images'}</button>
           <button type="button" className="wbe-btn" onClick={() => addLink('referenceImages')}><i className="bi bi-link-45deg" /> Add a link</button>
+          {aiDesign?.available && (
+            <button type="button" className="wbe-btn primary" onClick={aiDesign.onMake} disabled={aiDesign.busy} title="Make the picture again from the page the AI wrote">
+              <i className="bi bi-magic" /> {aiDesign.busy ? 'Making…' : 'Make the design picture again'}
+            </button>
+          )}
         </div>
       </div>
 

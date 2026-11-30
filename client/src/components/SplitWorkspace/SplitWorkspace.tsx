@@ -19,7 +19,8 @@ import './splitWorkspace.css';
  * small switcher lets the student hide either half instead.
  */
 
-type Mode = 'split' | 'left' | 'right';            // left = question only, right = code only
+export type SplitMode = 'split' | 'left' | 'right';
+type Mode = SplitMode;            // left = question only, right = code only
 interface Saved { pct: number; mode: Mode }
 
 const DEFAULT_PCT = 46;
@@ -48,11 +49,20 @@ export interface SplitWorkspaceProps {
   rightLabel?: string;
   /** Starting share of the left pane, in percent. */
   defaultPct?: number;
+  /** Controlled layout: the page owns which panes show (e.g. its own "Preview" toggle). */
+  mode?: SplitMode;
+  onModeChange?: (mode: SplitMode) => void;
+  /** Icons for the stacked switcher's two side buttons. */
+  leftIcon?: string;
+  rightIcon?: string;
 }
 
 const SplitWorkspace: React.FC<SplitWorkspaceProps> = ({
   storageKey, className = '', stackBelow, left, right, leftLabel = 'Question', rightLabel = 'Code', defaultPct = DEFAULT_PCT,
+  mode: controlledMode, onModeChange, leftIcon = 'fa-regular fa-file-lines', rightIcon = 'fa-solid fa-code',
 }) => {
+  const onModeRef = useRef(onModeChange);
+  onModeRef.current = onModeChange;
   const box = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<Saved>(() => read(storageKey, defaultPct));
   const [stacked, setStacked] = useState(() => typeof window !== 'undefined' && window.matchMedia(`(max-width: ${stackBelow}px)`).matches);
@@ -66,11 +76,14 @@ const SplitWorkspace: React.FC<SplitWorkspaceProps> = ({
     return () => { mq.removeEventListener ? mq.removeEventListener('change', on) : mq.removeListener(on); };
   }, [stackBelow]);
 
-  const update = useCallback((next: Partial<Saved>) => setState(prev => {
-    const v = { ...prev, ...next };
-    write(storageKey, v);
-    return v;
-  }), [storageKey]);
+  const update = useCallback((next: Partial<Saved>) => {
+    if (next.mode) onModeRef.current?.(next.mode);
+    setState(prev => {
+      const v = { ...prev, ...next };
+      write(storageKey, v);
+      return v;
+    });
+  }, [storageKey]);
 
   const pctAt = (clientX: number): number => {
     const r = box.current?.getBoundingClientRect();
@@ -83,7 +96,7 @@ const SplitWorkspace: React.FC<SplitWorkspaceProps> = ({
     e.preventDefault();
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     setDragging(true);
-    if (state.mode !== 'split') update({ mode: 'split' });
+    if ((controlledMode ?? state.mode) !== 'split') update({ mode: 'split' });
   };
   const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!dragging) return;
@@ -106,7 +119,8 @@ const SplitWorkspace: React.FC<SplitWorkspaceProps> = ({
     else if (e.key === 'Enter') { e.preventDefault(); update({ mode: 'split', pct: defaultPct }); }
   };
 
-  const { mode, pct } = state;
+  const pct = state.pct;
+  const mode: Mode = controlledMode ?? state.mode;
   const cols = mode === 'right' ? `${RAIL}px 12px minmax(0, 1fr)`
     : mode === 'left' ? `minmax(0, 1fr) 12px ${RAIL}px`
       : `minmax(0, ${pct}fr) 12px minmax(0, ${100 - pct}fr)`;
@@ -114,13 +128,13 @@ const SplitWorkspace: React.FC<SplitWorkspaceProps> = ({
   const switcher = (
     <div className="sw-switch" role="group" aria-label="Layout">
       <button type="button" className={mode === 'left' ? 'on' : ''} onClick={() => update({ mode: 'left' })} title={`${leftLabel} only`} aria-pressed={mode === 'left'}>
-        <i className="fa-regular fa-file-lines" /> <span>{leftLabel}</span>
+        <i className={leftIcon} /> <span>{leftLabel}</span>
       </button>
       <button type="button" className={mode === 'split' ? 'on' : ''} onClick={() => update({ mode: 'split' })} title="Both side by side" aria-pressed={mode === 'split'}>
         <i className="fa-solid fa-table-columns" /> <span>Both</span>
       </button>
       <button type="button" className={mode === 'right' ? 'on' : ''} onClick={() => update({ mode: 'right' })} title={`${rightLabel} only`} aria-pressed={mode === 'right'}>
-        <i className="fa-solid fa-code" /> <span>{rightLabel}</span>
+        <i className={rightIcon} /> <span>{rightLabel}</span>
       </button>
     </div>
   );

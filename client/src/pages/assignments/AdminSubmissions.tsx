@@ -10,6 +10,7 @@ import {
 } from '../../api/assignmentApi';
 import WebResultSections from './web/WebResultSections';
 import './web/web.css';
+import './workspaceSecurity.css';
 import './assignments.css';
 
 const AdminSubmissions: React.FC = () => {
@@ -280,7 +281,14 @@ const AdminSubmissions: React.FC = () => {
                       {typeof submission.student === 'object' ? submission.student.email : ''}
                     </div>
                   </td>
-                  <td>{getStatusBadge(submission.status)}</td>
+                  <td>
+                    {getStatusBadge(submission.status)}
+                    {!!submission.tabSwitches && (
+                      <span className="asub-tabs" title="Times the student left the tab while working">
+                        <i className="bi bi-box-arrow-up-right" aria-hidden /> Left the tab {submission.tabSwitches}×
+                      </span>
+                    )}
+                  </td>
                   <td>{formatDate(submission.startedAt)}</td>
                   <td>{formatDate(submission.submittedAt)}</td>
                   <td>
@@ -367,6 +375,11 @@ const AdminSubmissions: React.FC = () => {
                   {typeof selectedSubmission.student === 'object' 
                     ? selectedSubmission.student.name || selectedSubmission.student.email
                     : 'Student'}
+                  {!!selectedSubmission.tabSwitches && (
+                    <span className="asub-tabs" title="Times the student left the tab while working">
+                      <i className="bi bi-box-arrow-up-right" aria-hidden /> Left the tab {selectedSubmission.tabSwitches} time{selectedSubmission.tabSwitches === 1 ? '' : 's'}
+                    </span>
+                  )}
                 </p>
               </div>
               <button

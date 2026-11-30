@@ -1,4 +1,5 @@
 import { getOpenAI } from './aiClients';
+import { checkSuggestedImages, applySwaps, probeImage, placeholderImage } from './webAssignment/imageLinks';
 import codeRunner from './codeRunnerService';
 import { ProgrammingLanguage } from '../models/Assignment';
 import { STACK_FILES, WebFile, WebRequirement, WebStack, evaluateWebChecks, requirementProblem } from './webAssignment/webChecks';
@@ -568,6 +569,10 @@ export interface GeneratedWebAssignment {
   fonts: { family: string; weights: string }[];
   requirements: WebRequirement[];
   files: WebFile[];
+  /** The model's complete reference page. The author's screen turns it into the design picture; never shown to students. */
+  solutionFiles: WebFile[];
+  /** Photos to use, each link checked (a dead one is replaced by a placeholder that always loads). */
+  assets: { name: string; note?: string; url: string; replaced?: boolean }[];
   topics: string[];
   /** Checks the model wrote that were malformed or that its own reference page failed, so they were dropped. */
   verification: { requested: number; kept: number; dropped: string[] };
@@ -594,13 +599,14 @@ Return a JSON object with exactly these keys:
 - "instructions": HTML steps (<ol><li>) for building it, in order. Mention the colours and fonts by name.
 - "brief": a plain-text design brief a designer would hand a developer: layout from top to bottom, each section's content, spacing and behaviour on mobile. 8-20 lines.
 - "colors": 3-6 objects {"name": "Primary", "hex": "#1e40af"} forming a coherent palette.
-- "fonts": 1-2 Google Fonts objects {"family": "Poppins", "weights": "400;600;700"}.
+- "fonts": 1-2 Google Fonts objects {"family": "Poppins", "weights": "400;600;700"}. The brief says which font and weight each part uses (e.g. headings Poppins 700, body text 400).
+- "images": 2-4 photos the page uses, each {"name": "Hero photo", "note": "where it goes on the page", "keywords": "2-3 search words", "url": a real Unsplash photo URL like "https://images.unsplash.com/photo-1498050108023-c5249f4df085?w=1200&q=80"}. Use well-known photos; the links are checked and dead ones replaced.
 - "requirements": 6-12 checks of what the finished page must have. Each is an object:
   {"text": "plain sentence the student reads", "kind": one of "element" | "text" | "color" | "font" | "responsive" | "source", "selector": CSS selector (for element, optional for text), "value": the text / hex / font family / code snippet, "min": number (optional, element only), "points": 1-3}
   Selectors may only use tag, #id, .class, [attr], [attr=value], descendant and > combinators. No pseudo-classes.
   Use "element" for structure (e.g. "form input[type=email]"), "text" for visible words, "color" for each main palette colour, "font" for the main font, one "responsive" check, and "source" only for JavaScript/React behaviour (e.g. "addEventListener", "useState").
 - "starterFiles": an object with keys ${files.map(f => `"${f}"`).join(', ')}: the starting point the student gets. The boilerplate and file links in place, the Google Fonts <link> for the chosen fonts in index.html, empty sections marked with comments. Not the solution.
-- "solutionFiles": an object with the same keys: a complete reference page that meets EVERY requirement. It is used only to verify the checks and is never shown to students.
+- "solutionFiles": an object with the same keys: a complete reference page that meets EVERY requirement. It uses the colours, fonts and EXACTLY the image URLs from "images", and looks finished and polished: it is turned into the design picture students match, and used to verify the checks. Its code is never shown to students.
 - "topics": 2-5 short topic tags.
 
 Respond with the JSON object only.`;
@@ -622,7 +628,15 @@ export async function generateWebAssignmentWithAI(p: GenerateWebAssignmentParams
   try { parsed = JSON.parse(response.choices[0]?.message?.content || '{}'); } catch {
     throw new Error('AI service returned malformed JSON. Please try again.');
   }
-  return shapeGeneratedWeb(parsed, p.stack);
+  const shaped = shapeGeneratedWeb(parsed, p.stack);
+  // Check every photo link: the ones the model listed, and any other it put in its reference page.
+  const { images, swaps } = await checkSuggestedImages(parsed?.images);
+  const listed = new Set(images.map(i => i.url).concat(Array.from(swaps.keys())));
+  const extra = Array.from(new Set(shaped.solutionFiles.flatMap(f => f.code.match(/https:\/\/[^\s"'()<>]+/g) || [])))
+    .filter(u => !listed.has(u) && /images\.unsplash\.com|\.(jpe?g|png|webp|gif)(\?|$)/i.test(u))
+    .slice(0, 8);
+  await Promise.all(extra.map(async (u, i) => { if (!(await probeImage(u))) swaps.set(u, placeholderImage(`extra-${i + 1}-${p.title}`)); }));
+  return { ...shaped, assets: images, solutionFiles: applySwaps(shaped.solutionFiles, swaps) };
 }
 
 /**
@@ -683,6 +697,8 @@ export function shapeGeneratedWeb(parsed: any, stack: WebStack): GeneratedWebAss
     fonts,
     requirements: kept,
     files,
+    solutionFiles: solution.some(f => f.code.trim()) ? solution : [],
+    assets: [],
     topics: Array.isArray(parsed?.topics) ? parsed.topics.map(String).slice(0, 6) : [],
     verification: { requested: raw.length, kept: kept.length, dropped },
   };

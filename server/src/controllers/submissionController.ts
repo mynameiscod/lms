@@ -341,6 +341,19 @@ class SubmissionController {
     }
   }
 
+  // The student left the workspace tab (counted when the assignment's test security asks for it)
+  async tabSwitch(req: AuthRequest, res: Response) {
+    try {
+      const tenantId = callerTenant(req);
+      const userId = req.user?.id;
+      if (!tenantId || !userId) return res.status(401).json({ message: 'Unauthorized' });
+      const data = await submissionService.recordTabSwitch(req.params.submissionId, userId as any, tenantId as any);
+      res.json({ success: true, data });
+    } catch (error) {
+      res.status(400).json({ success: false, message: error instanceof Error ? error.message : 'Failed to record' });
+    }
+  }
+
   // Submit a web (frontend) assignment: all files, plus the preview's page on the JS/React stacks
   async submitWeb(req: AuthRequest, res: Response) {
     try {

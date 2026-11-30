@@ -1,19 +1,29 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { WebAssignmentConfig, WebCheckResult, googleFontsLink, copyText, absoluteAssetUrl } from './webStack';
 
 /**
- * The design brief as a student (or a trainer marking) sees it: the mockups to match, the images to use
- * with a copy button for each link, the palette as swatches, the fonts with their <link> line, and the
- * checklist — ticked or crossed when there are results.
+ * The design brief as a student (or a trainer marking) sees it: the design to match shown large (click
+ * for full size), the brief, the images to use with a copy button for each link, the palette as
+ * swatches, the fonts with their <link> line, and the checklist — ticked or crossed when there are
+ * results. Each section opens by default and folds away with a click on its heading.
  */
 const WebDesignPanel: React.FC<{
   web: WebAssignmentConfig;
   results?: WebCheckResult[];
   /** Hide the checklist (it is shown elsewhere on that screen). */
   hideChecklist?: boolean;
-}> = ({ web, results, hideChecklist }) => {
+  /** The workspace can show a design in its preview, beside the code. */
+  onShowBeside?: (index: number) => void;
+}> = ({ web, results, hideChecklist, onShowBeside }) => {
   const [copied, setCopied] = useState('');
   const [zoom, setZoom] = useState<string | null>(null);
+  const [actual, setActual] = useState(false);
+  useEffect(() => {
+    if (!zoom) { setActual(false); return; }
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setZoom(null); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [zoom]);
   const copy = async (key: string, text: string) => {
     if (await copyText(text)) { setCopied(key); window.setTimeout(() => setCopied(c => (c === key ? '' : c)), 1400); }
   };
@@ -25,34 +35,44 @@ const WebDesignPanel: React.FC<{
     </button>
   );
 
+  const sec = (key: string, icon: string, title: string, children: React.ReactNode, extra?: React.ReactNode) => (
+    <details className="wd-sec" open key={key}>
+      <summary>
+        <h4><i className={`bi ${icon}`} aria-hidden /> {title}</h4>
+        {extra}
+        <i className="bi bi-chevron-down wd-chev" aria-hidden />
+      </summary>
+      <div className="wd-sec-body">{children}</div>
+    </details>
+  );
+
   return (
     <div className="wd">
-      {web.brief?.trim() && (
-        <section className="wd-sec">
-          <h4><i className="bi bi-card-text" aria-hidden /> Design brief</h4>
-          <div className="wd-brief">{web.brief}</div>
-        </section>
-      )}
+      {(web.referenceImages || []).length > 0 && sec('refs', 'bi-image', web.referenceImages.length > 1 ? 'Match these designs' : 'Match this design', (
+        <div className="wd-refs">
+          {web.referenceImages.map((r, i) => (
+            <figure key={i} className="wd-ref">
+              <button type="button" onClick={() => setZoom(absoluteAssetUrl(r.url))} title="Open full size">
+                <img src={absoluteAssetUrl(r.url)} alt={r.name || `Design ${i + 1}`} loading="lazy" />
+                <span className="wd-ref-zoom"><i className="bi bi-arrows-fullscreen" aria-hidden /> Full size</span>
+              </button>
+              <figcaption>
+                <span>{r.name || `Design ${i + 1}`}{r.note ? ` — ${r.note}` : ''}</span>
+                {onShowBeside && (
+                  <button type="button" className="wd-copy" onClick={() => onShowBeside(i)} title="Show this design in the preview, beside your code">
+                    <i className="bi bi-layout-split" aria-hidden /> Show beside my code
+                  </button>
+                )}
+              </figcaption>
+            </figure>
+          ))}
+        </div>
+      ))}
 
-      {(web.referenceImages || []).length > 0 && (
-        <section className="wd-sec">
-          <h4><i className="bi bi-image" aria-hidden /> Match this design</h4>
-          <div className="wd-refs">
-            {web.referenceImages.map((r, i) => (
-              <figure key={i} className="wd-ref">
-                <button type="button" onClick={() => setZoom(absoluteAssetUrl(r.url))} title="Open full size">
-                  <img src={absoluteAssetUrl(r.url)} alt={r.name || `Reference ${i + 1}`} loading="lazy" />
-                </button>
-                <figcaption>{r.name || `Reference ${i + 1}`}{r.note ? ` — ${r.note}` : ''}</figcaption>
-              </figure>
-            ))}
-          </div>
-        </section>
-      )}
+      {web.brief?.trim() && sec('brief', 'bi-card-text', 'Design brief', <div className="wd-brief">{web.brief}</div>)}
 
-      {(web.assets || []).length > 0 && (
-        <section className="wd-sec">
-          <h4><i className="bi bi-images" aria-hidden /> Images to use</h4>
+      {(web.assets || []).length > 0 && sec('assets', 'bi-images', 'Images to use', (
+        <>
           <p className="wd-hint">Copy a link into <code>&lt;img src="…"&gt;</code> or a CSS <code>url(…)</code>.</p>
           <ul className="wd-assets">
             {web.assets.map((a, i) => {
@@ -70,12 +90,10 @@ const WebDesignPanel: React.FC<{
               );
             })}
           </ul>
-        </section>
-      )}
+        </>
+      ))}
 
-      {(web.colors || []).length > 0 && (
-        <section className="wd-sec">
-          <h4><i className="bi bi-palette" aria-hidden /> Colours</h4>
+      {(web.colors || []).length > 0 && sec('colors', 'bi-palette', 'Colours', (
           <div className="wd-colors">
             {web.colors.map((c, i) => (
               <button key={i} type="button" className="wd-color" onClick={() => copy(`c${i}`, c.hex)} title="Copy the colour code">
@@ -84,12 +102,10 @@ const WebDesignPanel: React.FC<{
               </button>
             ))}
           </div>
-        </section>
-      )}
+      ))}
 
-      {(web.fonts || []).length > 0 && (
-        <section className="wd-sec">
-          <h4><i className="bi bi-fonts" aria-hidden /> Fonts</h4>
+      {(web.fonts || []).length > 0 && sec('fonts', 'bi-fonts', 'Fonts', (
+        <>
           <div className="wd-fonts">
             {web.fonts.map((f, i) => (
               <div key={i} className="wd-font">
@@ -105,12 +121,10 @@ const WebDesignPanel: React.FC<{
               {copyBtn('fl', fontLink, 'Copy <link>')}
             </div>
           )}
-        </section>
-      )}
+        </>
+      ))}
 
-      {!hideChecklist && (web.requirements || []).length > 0 && (
-        <section className="wd-sec">
-          <h4><i className="bi bi-list-check" aria-hidden /> Your page must have</h4>
+      {!hideChecklist && (web.requirements || []).length > 0 && sec('checks', 'bi-list-check', 'Your page must have', (
           <ul className="wd-checks">
             {web.requirements.map(r => {
               const res = resultOf(r.id);
@@ -123,13 +137,13 @@ const WebDesignPanel: React.FC<{
               );
             })}
           </ul>
-        </section>
-      )}
+      ))}
 
       {zoom && (
-        <div className="wd-zoom" role="dialog" aria-label="Reference image" onClick={() => setZoom(null)}>
-          <img src={zoom} alt="Reference, full size" />
-          <button type="button" aria-label="Close"><i className="bi bi-x-lg" /></button>
+        <div className={`wd-zoom${actual ? ' actual' : ''}`} role="dialog" aria-label="The design, full size" onClick={() => setZoom(null)}>
+          <img src={zoom} alt="The design, full size" title={actual ? 'Fit to screen' : 'Actual size'} onClick={e => { e.stopPropagation(); setActual(a => !a); }} />
+          <span className="wd-zoom-tip">{actual ? 'Click the picture to fit it to the screen' : 'Click the picture for actual size'} · Esc closes</span>
+          <button type="button" aria-label="Close" onClick={() => setZoom(null)}><i className="bi bi-x-lg" /></button>
         </div>
       )}
     </div>

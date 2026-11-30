@@ -1,5 +1,6 @@
 import { isWebStack, cleanFiles, requirementProblem } from './webAssignment/webChecks';
 import { normalizeHex } from './webAssignment/markup';
+import { cleanSecurity } from './assignmentSecurity';
 import Assignment, { 
   IAssignment, 
   AssignmentType, 
@@ -197,6 +198,7 @@ function settingsFields(input: { settings?: any }) {
     showCorrectAnswers: !!s.showCorrectAnswers,
     allowLateSubmission: !!s.allowLateSubmission,
     latePenaltyPercent: nonNegative(s.latePenaltyPercent, 100),
+    ...(cleanSecurity(s.security) ? { security: cleanSecurity(s.security) } : {}),
   };
   return {
     settings,

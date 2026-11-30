@@ -11,7 +11,8 @@ import {
   StarterCode,
   RubricItem,
   MCQQuestion,
-  PoolExamSettings
+  PoolExamSettings,
+  AssignmentSecurity
 } from '../../api/assignmentApi';
 import PoolExamEditor, { DEFAULT_POOL_EXAM, poolExamTotal } from './PoolExamEditor';
 import { courseApi, subjectApi, chapterApi, quizApi, batchApi, userApi } from '../../api';
@@ -19,7 +20,9 @@ import { TECH_CATEGORIES } from '../../config/techCategories';
 import { AUDIENCE_OPTIONS, audienceDef, ContentAudience } from '../../config/contentAudience';
 import CourseSelect from '../../components/common/CourseSelect';
 import WebBriefEditor from './web/WebBriefEditor';
-import { WebAssignmentConfig, STACKS, emptyWebConfig, filesForStack, defaultWebRubric } from './web/webStack';
+import SecuritySettings, { securityDefaultsFor, securityFromSaved } from './SecuritySettings';
+import { WebAssignmentConfig, WebFile, WebStack, STACKS, emptyWebConfig, filesForStack, defaultWebRubric, absoluteAssetUrl } from './web/webStack';
+import { captureDesign } from './web/designCapture';
 import './web/web.css';
 import './assignments.css';
 
@@ -109,6 +112,10 @@ const AdminAssignmentForm: React.FC = () => {
 
   // Web (frontend) assignment: stack, design brief, images, colours, fonts, checklist, starter files
   const [web, setWeb] = useState<WebAssignmentConfig>(() => emptyWebConfig());
+  /** The AI's reference page from this session's generation: the design picture is made from it. Never saved. */
+  const [aiSolution, setAiSolution] = useState<{ stack: WebStack; files: WebFile[] } | null>(null);
+  const [designBusy, setDesignBusy] = useState(false);
+  const [designError, setDesignError] = useState('');
   const isWeb = type === AssignmentType.WEB;
 
   // Settings
@@ -118,6 +125,7 @@ const AdminAssignmentForm: React.FC = () => {
   const [maxAttempts, setMaxAttempts] = useState(0);
   const [allowLateSubmission, setAllowLateSubmission] = useState(false);
   const [latePenaltyPercent, setLatePenaltyPercent] = useState(10);
+  const [security, setSecurity] = useState<AssignmentSecurity>(securityDefaultsFor);
   const [publishImmediately, setPublishImmediately] = useState(true);
   
   // Access Control — new content defaults to "library" (batch_wise + no batches =
@@ -361,6 +369,7 @@ const AdminAssignmentForm: React.FC = () => {
       if (a.poolExam) setPoolExam({ ...DEFAULT_POOL_EXAM, ...a.poolExam, tabSwitch: { ...DEFAULT_POOL_EXAM.tabSwitch, ...a.poolExam.tabSwitch } });
       setAllowLateSubmission(a.settings?.allowLateSubmission ?? false);
       setLatePenaltyPercent(a.settings?.latePenaltyPercent || 10);
+      setSecurity(securityFromSaved(a.settings?.security, a.type === AssignmentType.WEB));
       
       // Access control
       // An old row open to "everyone" is saved back as batch-wise: it reaches students only once assigned.
@@ -436,7 +445,8 @@ const AdminAssignmentForm: React.FC = () => {
           timeLimitMinutes,
           maxAttempts,
           allowLateSubmission,
-          latePenaltyPercent
+          latePenaltyPercent,
+          ...((type === AssignmentType.CODING || type === AssignmentType.SQL || isWeb) ? { security } : {}),
         },
         showSyntaxErrors,
         showTestCaseResults,
@@ -628,6 +638,24 @@ const AdminAssignmentForm: React.FC = () => {
   };
 
   // AI helper for Web assignments: a brief, palette, fonts, starter files and a checklist.
+  /** A picture of the AI's reference page, uploaded and put first among the designs to match (replacing an earlier one). */
+  const AI_DESIGN_NOTE = 'Made from the AI reference page';
+  const makeDesignPicture = async (sol: { stack: WebStack; files: WebFile[] } | null = aiSolution) => {
+    if (!sol || !sol.files.some(f => f.code.trim())) return;
+    setDesignBusy(true); setDesignError('');
+    try {
+      const blob = await captureDesign(sol.stack, sol.files);
+      const file = new File([blob], 'design.jpg', { type: blob.type || 'image/jpeg' });
+      const res = await assignmentApi.uploadAsset(file);
+      const pic = { url: absoluteAssetUrl(res.data.data.path), name: 'Design to match', note: AI_DESIGN_NOTE };
+      setWeb(w => ({ ...w, referenceImages: [pic, ...w.referenceImages.filter(r => r.note !== AI_DESIGN_NOTE)] }));
+    } catch (e: any) {
+      setDesignError(e.response?.data?.message || e.message || 'The design picture could not be made.');
+    } finally {
+      setDesignBusy(false);
+    }
+  };
+
   const generateAIWebAssignment = async () => {
     if (!title.trim() || !aiCoding.concept.trim()) return;
     try {
@@ -637,7 +665,16 @@ const AdminAssignmentForm: React.FC = () => {
       const d = res.data.data;
       if (d.description) setDescription(d.description);
       if (d.instructions) setInstructions(d.instructions);
-      setWeb(w => ({ ...w, brief: d.brief || w.brief, colors: d.colors?.length ? d.colors : w.colors, fonts: d.fonts?.length ? d.fonts : w.fonts, requirements: d.requirements || [], files: filesForStack(w.stack, d.files, d.fonts, title) }));
+      setWeb(w => ({
+        ...w, brief: d.brief || w.brief, colors: d.colors?.length ? d.colors : w.colors, fonts: d.fonts?.length ? d.fonts : w.fonts,
+        requirements: d.requirements || [], files: filesForStack(w.stack, d.files, d.fonts, title),
+        // The AI's photos (each link checked on the server) replace earlier ones; uploaded images stay.
+        assets: d.assets?.length ? [...w.assets.filter(a => !/^https:\/\/(images\.unsplash\.com|picsum\.photos)\//i.test(a.url)), ...d.assets.map(a => ({ url: a.url, name: a.name, note: a.note }))] : w.assets,
+      }));
+      const sol = d.solutionFiles?.length ? { stack: web.stack, files: d.solutionFiles } : null;
+      setAiSolution(sol);
+      // The design picture is made in the background; the form is usable meanwhile.
+      if (sol) makeDesignPicture(sol);
       if (d.topics?.length) setTopics(prev => [...new Set([...prev, ...d.topics])]);
       if (!rubric.length) setRubric(defaultWebRubric(totalPoints - Math.round(totalPoints * web.autoWeight / 100)));
       const v = d.verification;
@@ -1242,7 +1279,8 @@ const AdminAssignmentForm: React.FC = () => {
           <div className="form-section">
             <h3 className="section-title">Web Page</h3>
             <p className="section-description">The design the student builds, the images and palette they use, and how it is marked.</p>
-            <WebBriefEditor value={web} onChange={setWeb} title={title} totalPoints={totalPoints} rubric={rubric} onRubric={setRubric} />
+            <WebBriefEditor value={web} onChange={setWeb} title={title} totalPoints={totalPoints} rubric={rubric} onRubric={setRubric}
+              aiDesign={{ available: !!aiSolution, busy: designBusy, error: designError, onMake: () => makeDesignPicture() }} />
           </div>
         )}
 
@@ -1695,6 +1733,10 @@ const AdminAssignmentForm: React.FC = () => {
                 />
                 <small className="form-hint">Points deducted for late submission</small>
               </div>
+            )}
+
+            {(type === AssignmentType.CODING || type === AssignmentType.SQL || isWeb) && (
+              <SecuritySettings value={security} onChange={setSecurity} isWeb={isWeb} />
             )}
 
             {(type === AssignmentType.CODING || type === AssignmentType.SQL) && (

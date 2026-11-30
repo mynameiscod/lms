@@ -91,6 +91,8 @@ export interface ISubmission extends Document {
   /** The page as it stood in the preview when Submit was pressed (JavaScript and React stacks). */
   renderedHtml?: string;
   aiReview?: string;
+  /** Times the student left the workspace tab while the assignment counted it. */
+  tabSwitches?: number;
 
   // AI Hints (per-attempt usage, capped by Assignment.maxAiHints)
   aiHintsUsed: number;
@@ -223,6 +225,7 @@ const SubmissionSchema = new Schema<ISubmission>({
   },
   renderedHtml: { type: String },
   aiReview: { type: String },
+  tabSwitches: { type: Number, default: 0 },
 
   // AI Hints
   aiHintsUsed: { type: Number, default: 0 },

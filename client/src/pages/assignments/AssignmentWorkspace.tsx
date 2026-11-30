@@ -18,6 +18,7 @@ import { briefHtml } from './briefHtml';
 import { careerpilotReturn, withReturn, returnLabel } from '../../utils/careerpilotReturn';
 import WebWorkspace from './web/WebWorkspace';
 import WebDesignPanel from './web/WebDesignPanel';
+import { useWorkspaceSecurity, DEFAULT_SECURITY } from './workspaceSecurity';
 import './assignments.css';
 
 /** The server sends a student only the count of hidden tests, never the tests; an author's full document still carries them. */
@@ -419,9 +420,10 @@ const AssignmentWorkspace: React.FC = () => {
     }
   };
 
-  const handleSubmit = async () => {
+  /** `auto`: the tab-switch rule hands the work in, so there is no question to answer. */
+  const handleSubmit = async (auto = false) => {
     if (!submission || !assignment) return;
-    if (previewMode) { setError(PREVIEW_ONLY); return; }
+    if (previewMode) { setError(auto ? 'Preview: the work would now be submitted automatically (too many tab switches).' : PREVIEW_ONLY); return; }
 
     const kind = submissionKindFor(assignment.type);
     if (assignment.type === AssignmentType.PROJECT) {
@@ -433,7 +435,7 @@ const AssignmentWorkspace: React.FC = () => {
       return;
     }
     
-    if (!window.confirm('Are you sure you want to submit? You may not be able to modify your answer after submission.')) {
+    if (!auto && !window.confirm('Are you sure you want to submit? You may not be able to modify your answer after submission.')) {
       return;
     }
     
@@ -538,6 +540,21 @@ const AssignmentWorkspace: React.FC = () => {
     };
     return map[lang] || 'plaintext';
   };
+
+  /* Test security: the coding workspace (a web assignment's own workspace applies it there). Paste is
+     blocked by the editor below, as it always was, so this hook leaves paste alone. */
+  const codeWorkspace = !!assignment && (assignment.type === AssignmentType.CODING || assignment.type === AssignmentType.SQL);
+  const codingSecurity = assignment?.settings?.security ?? DEFAULT_SECURITY;
+  const submitRef = useRef(handleSubmit);
+  submitRef.current = handleSubmit;
+  const { layer: securityLayer } = useWorkspaceSecurity({
+    security: codingSecurity,
+    submissionId: submission?._id,
+    previewMode,
+    handlePaste: false,
+    active: codeWorkspace && !showInstructionsPage && submission?.status === SubmissionStatus.IN_PROGRESS,
+    onAutoSubmit: () => { submitRef.current(true); },
+  });
 
   if (loading) {
     return (
@@ -818,6 +835,7 @@ const AssignmentWorkspace: React.FC = () => {
 
   return (
     <div className="workspace-container">
+      {securityLayer}
       {previewMode && <div className="asgn-preview-strip">👁 Student preview — nothing here is saved or submitted.</div>}
       {/* Header */}
       <div className="workspace-header">
@@ -890,7 +908,7 @@ const AssignmentWorkspace: React.FC = () => {
           
           <button 
             className="btn"
-            onClick={handleSubmit}
+            onClick={() => handleSubmit()}
             disabled={submitting}
             style={{ 
               background: 'linear-gradient(135deg, #005897 0%, #0077cc 100%)', 
@@ -920,7 +938,7 @@ const AssignmentWorkspace: React.FC = () => {
       {/* Workspace */}
       <SplitWorkspace storageKey="assignment-workspace" className="workspace-layout" stackBelow={900} defaultPct={38} left={<>
         {/* Left Panel - Problem/Instructions */}
-        <div className="workspace-problem">
+        <div className="workspace-problem" data-noselect={codingSecurity.blockCopyTask ? '' : undefined}>
           <div className="tabs" style={{ borderBottom: '1px solid #e5e7eb', padding: '0 16px' }}>
             <button 
               className={`tab ${activeTab === 'instructions' ? 'active' : ''}`}
@@ -1511,8 +1529,9 @@ const AssignmentWorkspace: React.FC = () => {
                   onMount={(editor, monaco) => {
                     editorRef.current = editor;
 
-                    // Anti-cheat: block pasting external code into the editor.
-                    // Students must type their solution rather than paste it.
+                    // Anti-cheat: block pasting external code into the editor, unless the trainer
+                    // turned that off in the assignment's test security.
+                    if (codingSecurity.blockCopyPaste) {
                     const notifyPasteBlocked = () => {
                       setError('📋 Pasting is disabled — please type your code.');
                       window.setTimeout(() => setError(null), 2500);
@@ -1533,6 +1552,7 @@ const AssignmentWorkspace: React.FC = () => {
                         e.stopImmediatePropagation();
                         notifyPasteBlocked();
                       }, true);
+                    }
                     }
 
                     // Disable built-in JS/TS diagnostics for non-JS/TS languages to avoid false errors

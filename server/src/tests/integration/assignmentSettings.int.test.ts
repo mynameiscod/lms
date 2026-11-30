@@ -68,6 +68,10 @@ describe('assignment settings', () => {
   it('shows the student the time limit and attempts', async () => {
     const a = await create({ settings: { timeLimitMinutes: 30, maxAttempts: 2, showCorrectAnswers: true } });
     const view = toStudentAssignment(await read(a._id));
-    expect(view.settings).toEqual({ timeLimitMinutes: 30, maxAttempts: 2, allowLateSubmission: false, latePenaltyPercent: 0 });
+    expect(view.settings).toEqual({
+      timeLimitMinutes: 30, maxAttempts: 2, allowLateSubmission: false, latePenaltyPercent: 0,
+      // The workspace enforces test security, so the effective rules travel with the task.
+      security: { tabSwitch: { enabled: false, maxWarnings: 3, autoSubmit: false }, blockCopyPaste: true, blockCopyTask: false, requireFullScreen: false },
+    });
   });
 });

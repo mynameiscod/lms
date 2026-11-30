@@ -175,6 +175,19 @@ export interface IAssignmentSettings {
   showCorrectAnswers: boolean;
   allowLateSubmission: boolean;
   latePenaltyPercent: number;
+  /** Test security for the coding and web workspaces. Missing on older assignments: see securityOf. */
+  security?: IAssignmentSecurity;
+}
+
+export interface IAssignmentSecurity {
+  /** Leaving the tab is counted; after maxWarnings the next leave can hand the work in. */
+  tabSwitch: { enabled: boolean; maxWarnings: number; autoSubmit: boolean };
+  /** Nothing can be pasted into the editor except what the student copied inside the workspace. */
+  blockCopyPaste: boolean;
+  /** The task text cannot be selected or copied out. */
+  blockCopyTask: boolean;
+  /** The workspace asks for full screen. */
+  requireFullScreen: boolean;
 }
 
 export interface IAssignment extends Document {
@@ -463,6 +476,19 @@ const AssignmentSchema = new Schema<IAssignment>({
       showCorrectAnswers: { type: Boolean, default: false },
       allowLateSubmission: { type: Boolean, default: false },
       latePenaltyPercent: { type: Number, default: 0, min: 0, max: 100 },
+      security: {
+        type: new Schema({
+          tabSwitch: {
+            enabled: { type: Boolean, default: false },
+            maxWarnings: { type: Number, default: 3, min: 1, max: 50 },
+            autoSubmit: { type: Boolean, default: false },
+          },
+          blockCopyPaste: { type: Boolean, default: true },
+          blockCopyTask: { type: Boolean, default: false },
+          requireFullScreen: { type: Boolean, default: false },
+        }, { _id: false }),
+        default: undefined,
+      },
     }, { _id: false }),
     default: undefined,
   },

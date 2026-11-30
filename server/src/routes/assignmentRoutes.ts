@@ -76,6 +76,7 @@ router.post('/submissions/:submissionId/hint', submissionController.getHint);
 router.post('/submissions/:submissionId/concept-hint', submissionController.getConceptHint);
 router.post('/submissions/:submissionId/submit-coding', submissionController.submitCoding);
 router.post('/submissions/:submissionId/submit-web', submissionController.submitWeb);
+router.post('/submissions/:submissionId/tab-switch', submissionController.tabSwitch);
 router.post('/submissions/:submissionId/submit-mcq', submissionController.submitMCQ);
 router.post('/submissions/:submissionId/submit-theory', submissionController.submitTheory);
 // Files for FILE_UPLOAD assignments: kept in memory only long enough to store them.

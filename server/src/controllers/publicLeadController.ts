@@ -82,8 +82,11 @@ export const submitWebsiteLead = async (req: Request, res: Response) => {
     const noteText = message || notes || '';
 
     if (existing) {
-      if (existing.archivedAt) { existing.archivedAt = null; existing.set('archivedBy', undefined); existing.set('archiveReason', undefined); existing.set('archiveRunId', undefined); }
-      await existing.save();
+      // Un-archive with a targeted update. A full save() re-validates the lead's whole history, and
+      // an old timeline entry without `createdBy` made every repeat enquiry for that lead fail with a 500.
+      if (existing.archivedAt) {
+        await Lead.updateOne({ _id: existing._id }, { $set: { archivedAt: null }, $unset: { archivedBy: 1, archiveReason: 1, archiveRunId: 1 } });
+      }
       // Timeline entry, hot priority, flag and a notification to the owner (see leadReEnquiryService).
       await recordReEnquiry(String(tenant._id), existing._id, { channel: 'website', note: noteText ? String(noteText).slice(0, 300) : undefined });
       return res.status(200).json({ success: true, message: 'Thank you! We will contact you shortly.', isExisting: true });

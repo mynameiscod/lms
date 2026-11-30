@@ -37,6 +37,7 @@ const EmployeeDirectory: React.FC = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
   const canManage = userCan(user, ['manage_employees']);
+  const canLetters = userCan(user, ['manage_hr_letters', 'approve_hr_letters'], ['TENANT_ADMIN']);
   const [summary, setSummary] = useState<EmployeeSummary | null>(null);
   const [config, setConfig] = useState<EmployeeConfig | null>(null);
   const [searchInput, setSearchInput] = useState('');
@@ -81,10 +82,11 @@ const EmployeeDirectory: React.FC = () => {
           <h1>Employees</h1>
           <p className="emp-sub">Your own team: profiles, jobs, pay history, logins and documents.</p>
         </div>
-        {canManage && (
+        {(canManage || canLetters) && (
           <div className="emp-actions">
-            <button type="button" className="emp-btn ghost" onClick={() => navigate('/employee-settings')}>Employee settings</button>
-            <button type="button" className="emp-btn" onClick={() => navigate('/employees/new')}>Add employee</button>
+            {canLetters && <button type="button" className="emp-btn ghost" onClick={() => navigate('/employees/letters')}>HR letters</button>}
+            {canManage && <button type="button" className="emp-btn ghost" onClick={() => navigate('/employee-settings')}>Employee settings</button>}
+            {canManage && <button type="button" className="emp-btn" onClick={() => navigate('/employees/new')}>Add employee</button>}
           </div>
         )}
       </div>

@@ -203,7 +203,7 @@ const PATH_MODULE: [string, ModuleKey][] = ([
   ['/lead-stages', 'crmPipeline'], ['/qualification-settings', 'crmPipeline'], ['/lead-form-settings', 'crmPipeline'],
   ['/admissions-dashboard', 'crmReports'], ['/leads/analytics', 'crmReports'], ['/lead-manager-board', 'crmReports'], ['/team-activity', 'crmReports'], ['/lead-my-performance', 'crmReports'],
   ['/sales-teams', 'crmSalesTeams'], ['/my-team', 'crmSalesTeams'], ['/my-day', 'crmSalesTeams'], ['/lead-report', 'crmLeadReport'],
-  ['/workflows', 'crmAutomation'], ['/lead-automation', 'crmAutomation'], ['/lead-assignment-settings', 'crmAutomation'], ['/lead-scoring-settings', 'crmAutomation'], ['/lead-priority-settings', 'crmAutomation'],
+  ['/workflows', 'crmAutomation'], ['/lead-automation', 'crmAutomation'], ['/lead-assignment-settings', 'crmAutomation'], ['/lead-alerts', 'crmAutomation'], ['/lead-scoring-settings', 'crmAutomation'], ['/lead-priority-settings', 'crmAutomation'],
   ['/lead-sources', 'crmSources'], ['/meta-sync', 'crmSources'], ['/google-sheet-integration', 'crmSources'], ['/event-apis', 'crmSources'],
   ['/admin/outpero', 'crmCalling'], ['/ai-call-config', 'crmCalling'], ['/admin/callyzer', 'crmCalling'],
   ['/sales-content', 'crmSalesContent'],

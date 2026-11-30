@@ -40,6 +40,7 @@ import leadStageRoutes from './leadStageRoutes';
 import leadPipelineRoutes from './leadPipelineRoutes';
 import leadSavedViewRoutes from './leadSavedViewRoutes';
 import leadReportRoutes from './leadReportRoutes';
+import leadAlertRoutes from './leadAlertRoutes';
 import leadAutomationRoutes from './leadAutomationRoutes';
 import workflowRoutes from './workflowRoutes';
 import leadFormConfigRoutes from './leadFormConfigRoutes';
@@ -374,6 +375,7 @@ router.use('/college/alumni', alumniRoutes);
 router.use('/notifications', notificationRoutes);
 router.use('/meetings', meetingRoutes);
 router.use('/lead-assignment', leadAssignmentRoutes); // the one lead assignment setting
+router.use('/lead-alerts', leadAlertRoutes); // who hears about a new lead, how, and the escalations
 router.use('/whatsapp-drip-config', whatsappDripConfigRoutes);
 router.use('/whatsapp-templates', whatsAppTemplateRoutes); // author Meta templates in the LMS + assign to system uses
 router.use('/problem-bank', problemBankRoutes); // single store of runnable coding problems

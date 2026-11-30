@@ -38,6 +38,13 @@ export async function createFirstContactTask(tenantId: string, leadId: string, a
   }
 }
 
+/** Has the owner done anything themselves (call log, note, message, meeting, stage move) since `since` (ms)? */
+export function ownerActedSince(l: { assignedTo?: any; activities?: any[] }, since: number): boolean {
+  return (l.activities || []).some((a: any) =>
+    String(a.createdBy) === String(l.assignedTo) && new Date(a.createdAt).getTime() >= since
+    && ['note', 'call', 'email', 'whatsapp', 'meeting', 'status_change'].includes(a.type) && !isSystemText(a.description));
+}
+
 /** Put a one-time note on assigned leads whose owner has done nothing for an hour. Returns how many. */
 export async function flagUntouchedLeads(limit = 100): Promise<number> {
   const now = Date.now();
@@ -48,10 +55,7 @@ export async function flagUntouchedLeads(limit = 100): Promise<number> {
   }).sort({ 'assignment.assignedAt': 1 }).limit(limit).select('assignedTo assignment.assignedAt activities.type activities.createdBy activities.createdAt activities.description').lean();
   let flagged = 0;
   for (const l of leads) {
-    const since = new Date(l.assignment.assignedAt).getTime();
-    const touched = (l.activities || []).some((a: any) =>
-      String(a.createdBy) === String(l.assignedTo) && new Date(a.createdAt).getTime() >= since
-      && ['note', 'call', 'email', 'whatsapp', 'meeting', 'status_change'].includes(a.type) && !isSystemText(a.description));
+    const touched = ownerActedSince(l, new Date(l.assignment.assignedAt).getTime());
     if (touched) { await Lead.updateOne({ _id: l._id, untouchedAlertAt: null }, { $set: { untouchedAlertAt: new Date() } }); continue; }
     const r = await Lead.updateOne({ _id: l._id, untouchedAlertAt: null }, {
       $set: { untouchedAlertAt: new Date() },

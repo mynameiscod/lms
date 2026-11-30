@@ -34,8 +34,8 @@ export const CRM_FEATURES: CrmFeature[] = [
   // Its own switch, but it lists the leads of team members, so it is on only while Sales Teams is on too.
   { key: 'crmLeadReport', label: 'CRM: Lead Report & probables', desc: 'Leads by stage and sub-stage, follow-ups and overdue, probables per batch (needs Sales Teams)',
     paths: ['/lead-report'], gate: ['/sales-teams/report', '/sales-teams/probables'] },
-  { key: 'crmAutomation', label: 'CRM: Automation & assignment', desc: 'Workflows, CRM automation, lead assignment, lead scoring, priority settings',
-    paths: ['/workflows', '/lead-automation', '/lead-assignment-settings', '/lead-scoring-settings', '/lead-priority-settings'], gate: ['/workflows', '/lead-automation'] },
+  { key: 'crmAutomation', label: 'CRM: Automation & assignment', desc: 'Workflows, CRM automation, lead assignment, lead alerts, lead scoring, priority settings',
+    paths: ['/workflows', '/lead-automation', '/lead-assignment-settings', '/lead-alerts', '/lead-scoring-settings', '/lead-priority-settings'], gate: ['/workflows', '/lead-automation'] },
   { key: 'crmSources', label: 'CRM: Lead sources & integrations', desc: 'Lead sources, Meta sync, Google Sheets, event APIs for the website',
     paths: ['/lead-sources', '/meta-sync', '/google-sheet-integration', '/event-apis'], gate: ['/google-sheet-integrations', '/event-apis', '/lead-source-config', '/meta-crm'] },
   { key: 'crmCalling', label: 'CRM: Calling (AI calls & Callyzer)', desc: 'Outpero AI calls, AI call settings, Callyzer SIM calls and recordings',

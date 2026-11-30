@@ -57,3 +57,29 @@ it('never listens for a student', () => {
   expect(mockHandlers['lead:assigned']).toBeUndefined();
   act(() => { root.unmount(); });
 });
+
+it('with Lead Alerts on, the alert stays until closed; with it off it goes after 12 s', () => {
+  jest.useFakeTimers();
+  mockRole = 'STAFF';
+  const { el, root } = mount();
+  act(() => { mockHandlers['lead:assigned']({ title: '⏰ Not called yet: Priya', body: 'Call now.', link: '/leads/p1', stage: 'remind', sticky: true }); });
+  act(() => { mockHandlers['lead:assigned']({ title: '📞 New lead assigned: Ravi', body: '', link: '/leads/r1' }); });
+  expect(el.querySelectorAll('.laa-card')).toHaveLength(2);
+  expect(el.querySelector('.laa-card.remind')).not.toBeNull();
+  act(() => { jest.advanceTimersByTime(13000); });
+  expect(el.querySelectorAll('.laa-card')).toHaveLength(1);
+  expect(el.textContent).toContain('Not called yet: Priya');
+  act(() => { (el.querySelector('.laa-x') as HTMLButtonElement).click(); });
+  expect(el.querySelector('.laa-card')).toBeNull();
+  act(() => { root.unmount(); });
+  jest.useRealTimers();
+});
+
+it('a manager alert with a Reassign link says so', () => {
+  mockRole = 'STAFF';
+  const { el, root } = mount();
+  act(() => { mockHandlers['lead:assigned']({ title: "⚠️ Ravi hasn't called Priya", body: '', link: '/leads/p1?reassign=1', stage: 'manager', sticky: true }); });
+  expect(el.querySelector('.laa-card.warn')).not.toBeNull();
+  expect((el.querySelector('.laa-go') as HTMLElement).textContent).toContain('Open to reassign');
+  act(() => { root.unmount(); });
+});

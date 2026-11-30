@@ -57,6 +57,7 @@ export const PERMISSION_MODULE: Record<string, ModuleKey> = {
   // Leads / CRM features
   manage_sales_teams: 'crmSalesTeams' as ModuleKey,
   manage_lead_stages: 'crmPipeline' as ModuleKey,
+  manage_lead_alerts: 'crmAutomation' as ModuleKey,
   archive_leads: 'crmArchive' as ModuleKey,
   view_lead_analytics: 'crmReports' as ModuleKey,
   manage_event_apis: 'crmSources' as ModuleKey,

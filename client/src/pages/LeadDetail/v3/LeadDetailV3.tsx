@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { telHref, waNumber, displayPhone, phoneNeedsCheck } from '../../../utils/phone';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { leadApi, leadPipelineApi, qualificationApi, followUpApi, meetingApi, leadFormConfigApi } from '../../../api';
 import { leadArchiveApi, archiveError } from '../../../api/leadArchiveApi';
 import { canChat } from '../../../api/whatsAppChatApi';
@@ -64,6 +64,7 @@ const milestoneOf = (s: any): string => s?.milestone || (s?.isLostStage ? 'lost'
 const LeadDetailV3: React.FC = () => {
   const { leadId } = useParams<{ leadId: string }>();
   const navigate = useNavigate();
+  const routeLoc = useLocation();
   const { user } = useAuth();
   const chatAllowed = canChat(user as any);
   const perms: string[] = (user as any)?.permissions || [];
@@ -194,6 +195,14 @@ const LeadDetailV3: React.FC = () => {
     setMenu(null); setAssignTo(lead?.assignedTo?._id || ''); setModal('assign');
     if (!staff.length) leadApi.getCounsellors().then((r: any) => setStaff(r.data || [])).catch(() => {});
   };
+  // A manager's "hasn't called" alert links here with ?reassign=1: open the Reassign dialog once.
+  const wantsReassign = /(?:^|[?&])reassign=1(?:&|$)/.test(routeLoc.search);
+  useEffect(() => {
+    if (!wantsReassign || !lead || !canReassign) return;
+    openAssign();
+    navigate(routeLoc.pathname, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wantsReassign, lead?._id, canReassign]);
   const markTaskDone = (t: any) => run(() => followUpApi.completeFollowUp(t._id, { outcome: 'done' }), 'Follow-up marked done', false);
   const addNote = () => {
     if (!noteDraft.trim()) return;

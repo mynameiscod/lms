@@ -265,6 +265,7 @@ const TalentPortal = lazy(() => import('./pages/TalentPortal'));
 const FeesPage = lazy(() => import('./pages/Fees'));
 const TeamActivity = lazy(() => import('./pages/TeamActivity'));
 const LeadDetailPage = lazy(() => import('./pages/LeadDetail'));
+const LeadAlertsPage = lazy(() => import('./pages/LeadAlerts'));
 const LeadStagesPage = lazy(() => import('./pages/LeadStages'));
 const LeadFormSettingsPage = lazy(() => import('./pages/LeadFormSettings'));
 const LeadManagerBoardPage = lazy(() => import('./pages/LeadManagerBoard'));
@@ -2628,6 +2629,10 @@ const AppRoutes: React.FC = () => {
           </ProtectedRoute>
         }
       />
+      {/* Lead Alerts: who hears about a new lead, how, and the escalations (2026-11-30). */}
+      <Route path="/lead-alerts" element={
+        <ProtectedRoute requiredRoles={['SUPER_ADMIN', 'TENANT_ADMIN']} requiredPermissions={['manage_lead_alerts']}><Layout><LeadAlertsPage /></Layout></ProtectedRoute>
+      } />
       <Route
         path="/lead-assignment-settings"
         element={

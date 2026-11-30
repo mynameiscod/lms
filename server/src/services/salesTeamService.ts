@@ -4,12 +4,13 @@ import Role from '../models/Role';
 import Lead from '../models/Lead';
 import FollowUpReminder from '../models/FollowUpReminder';
 import {
-  SalesTeam, DailyTeamReport, SalesAssignAlert, DayMetrics, Targets, TARGET_KEYS, RATINGS, Rating,
+  SalesTeam, DailyTeamReport, DayMetrics, Targets, TARGET_KEYS, RATINGS, Rating,
 } from '../models/SalesTeam';
 import { createNotifications } from '../notifications/notificationService';
 import { istDay, istMinuteOfDay, istRange } from '../utils/istTime';
 import { emitToUser } from '../realtime/userSocket';
 import { analyseDay, emptyDayMetrics } from './salesDayAnalysis';
+import * as leadAlerts from './leadAlertService';
 
 /**
  * SALES TEAMS — the rules (models/SalesTeam.ts has the shape).
@@ -498,37 +499,11 @@ export async function remindPendingReviews(day: string) {
 
 /* ═══════════════════════════════ "A lead was assigned to you" ═══════════════════════════════ */
 
-/** Alerts every assignment of the last few minutes once (any instance, any number of runs). */
-export async function alertNewAssignments(now = new Date()) {
-  const since = new Date(now.getTime() - 10 * 60_000);
-  const leads: any[] = await Lead.find({ 'assignment.assignedAt': { $gte: since }, assignedTo: { $ne: null }, archivedAt: null })
-    .select('tenantId name assignedTo assignment.assignedAt assignment.assignedBy').limit(500).lean();
-  const byUser = new Map<string, { tenantId: string; leads: { _id: string; name: string }[] }>();
-  for (const l of leads) {
-    if (!l.assignment?.assignedAt) continue;
-    // Someone who took a lead themselves needs no alert.
-    if (l.assignment.assignedBy && String(l.assignment.assignedBy) === String(l.assignedTo)) continue;
-    try {
-      await SalesAssignAlert.create({ leadId: l._id, assignedAt: l.assignment.assignedAt });
-    } catch (e: any) {
-      if (e?.code === 11000) continue; // already alerted
-      throw e;
-    }
-    const k = String(l.assignedTo);
-    const cur = byUser.get(k) || { tenantId: String(l.tenantId), leads: [] };
-    cur.leads.push({ _id: String(l._id), name: l.name || 'New lead' });
-    byUser.set(k, cur);
-  }
-  for (const [userId, v] of byUser) {
-    const one = v.leads.length === 1;
-    const title = one ? `📞 New lead assigned: ${v.leads[0].name}` : `📞 ${v.leads.length} new leads assigned to you`;
-    const body = one ? 'Call them now and log the call on the lead.' : `${v.leads.slice(0, 3).map((x) => x.name).join(', ')}${v.leads.length > 3 ? '…' : ''}. Call them now.`;
-    const link = one ? `/leads/${v.leads[0]._id}` : '/follow-up-queue';
-    createNotifications(v.tenantId, [userId], 'general', title, body, link).catch((e: any) => console.error('[sales-teams] assign alert failed', e?.message));
-    emitToUser(userId, 'lead:assigned', { title, body, link, count: v.leads.length });
-  }
-  return byUser.size;
-}
+/**
+ * Moved to services/leadAlertService.ts (2026-11-30), where the admin's Lead Alerts settings decide
+ * the channels. With Lead Alerts switched off it does exactly what it did here: bell + live popup.
+ */
+export const alertNewAssignments = (now = new Date()) => leadAlerts.alertNewAssignments(now);
 
 /* ═══════════════════════════════ Scheduler ═══════════════════════════════ */
 
@@ -547,6 +522,7 @@ export function startSalesTeamScheduler() {
   const tick = async () => {
     try {
       await alertNewAssignments();
+      await leadAlerts.runLeadAlertJobs();
       const day = istDay();
       const min = istMinuteOfDay();
       if (min >= 21 * 60 && min < 21 * 60 + 30 && await claim(`snapshot:${day}`)) {

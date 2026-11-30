@@ -1,0 +1,20 @@
+/* "Get new-lead alerts on this device" — bottom right on desktop, full width at the bottom on phones. */
+.lad-ask { position: fixed; right: 18px; bottom: 18px; z-index: 99997; width: min(400px, calc(100vw - 32px)); display: flex; gap: 12px; padding: 14px 16px; border-radius: 14px; background: #fff; border: 1px solid #D2DDE8; border-left: 5px solid #051D64; box-shadow: 0 16px 40px rgba(5, 29, 100, .18); color: #102A4F; }
+.lad-ic { flex: none; width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; background: #E8EDF8; color: #051D64; font-size: 17px; }
+.lad-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.lad-body b { font-size: 15.5px; line-height: 1.3; }
+.lad-body span { font-size: 14px; color: #4A5D73; line-height: 1.45; }
+.lad-actions { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+.lad-on, .lad-later { min-height: 36px; padding: 0 14px; border-radius: 9px; font: inherit; font-size: 14.5px; font-weight: 700; cursor: pointer; }
+.lad-on { border: 0; background: #051D64; color: #fff; }
+.lad-on:hover:not(:disabled) { background: #0B2D72; }
+.lad-on:disabled { opacity: .7; cursor: default; }
+.lad-later { border: 1px solid #C9D5E3; background: #fff; color: #31465F; }
+.lad-later:hover { background: #F2F6FA; }
+@media (max-width: 560px) { .lad-ask { right: 16px; left: 16px; bottom: 16px; width: auto; } }
+
+/* Reminder and manager alerts look different from a new lead. */
+.laa-card.remind { border-left-color: #D98A1C; }
+.laa-card.remind .laa-ic { background: #FDF1DF; color: #A8650B; }
+.laa-card.warn { border-left-color: #C2412D; }
+.laa-card.warn .laa-ic { background: #FCE9E6; color: #A3301F; }

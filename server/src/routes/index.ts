@@ -155,6 +155,7 @@ import employeeRoutes from './employeeRoutes';
 import employeePortalRoutes from './employeePortalRoutes';
 import employeeActivityRoutes from './employeeActivityRoutes';
 import employeeExpenseRoutes from './employeeExpenseRoutes';
+import hrLetterRoutes, { publicLetterRoutes } from './hrLetterRoutes';
 import companyExpenseRoutes from './companyExpenseRoutes';
 import interviewHubRoutes from './interviewHubRoutes';
 import questionBookRoutes from './questionBookRoutes';
@@ -272,6 +273,7 @@ router.use('/public/certificate', publicCertificateRoutes); // certificate verif
 router.get('/public/partner-unsubscribe/:token', partnerUnsubscribe); // one-click opt-out (public, signed token) — before the generic /public mount
 router.use('/public/proof', publicProofRoutes); // HR-facing candidate proof profile (specific, before generic /public)
 router.use('/public/events', publicEventRoutes); // Event APIs: what the website calls (live events, fields, registrations)
+router.use('/public/letters', publicLetterRoutes); // HR letters: the person opens their letter, accepts or declines (no auth)
 router.use('/public/placement-program', publicPlacementProgramRoutes); // ad landing form (specific, before generic /public)
 router.get('/public/unsubscribe', unsubscribe);
 // Amazon SES bounce/complaint events via SNS (public, signature-verified).
@@ -382,6 +384,7 @@ router.use('/coding-practice', careerPilotMemberActivity, codingPracticeRoutes);
 router.use('/employees', employeeRoutes); // employee directory, profiles, pay history, logins, lists
 router.use('/employee-portal', employeePortalRoutes); // an employee's own profile, daily activity, expenses
 router.use('/employee-activity', employeeActivityRoutes); // daily activity review
+router.use('/hr-letters', hrLetterRoutes); // HR letters: offer letters prepared, approved, sent and signed
 router.use('/employee-expenses', employeeExpenseRoutes); // employee claims: approval, payment
 router.use('/company-expenses', companyExpenseRoutes); // the company expense ledger: bills, recurring, salaries, reports
 router.use('/practice-pass', practicePassRoutes); // daily practice attendance + placement hold

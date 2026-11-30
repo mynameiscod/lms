@@ -35,6 +35,7 @@ import { startRecordingAlertScheduler } from './jobs/recordingAlertCron';
 import { startPracticePassScheduler } from './jobs/practicePassCron';
 import { startWeeklyReportScheduler } from './jobs/weeklyReportCron';
 import { startInactivityScheduler } from './jobs/inactivityCron';
+import { startHrLetterScheduler } from './jobs/hrLetterCron';
 import { startInterviewHubScheduler } from './jobs/interviewHubCron';
 import { startInterviewReminderScheduler } from './jobs/interviewReminderCron';
 import { startDemoBookingScheduler } from './jobs/demoBookingCron';
@@ -423,6 +424,7 @@ const startServer = async () => {
     startPracticePassScheduler(); // Daily Practice Pass: hourly standings + 7 PM reminders
     startWeeklyReportScheduler(); // Weekly reports: automatic Monday 8 AM send for institutes that switched it on
     startInactivityScheduler(); // Student Rules: daily inactivity WhatsApps (student → trainer → parent)
+    startHrLetterScheduler(); // HR letters: appointment letter on the joining date, offer reminders
     startInterviewHubScheduler(); // Interview Hub: email a reminder 2 days after an unanswered invite
 
     // Start AI-interview start-reminder scheduler (in-app, 30m lead, every 5 min)

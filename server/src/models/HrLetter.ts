@@ -51,6 +51,13 @@ const HrLetterSettingsSchema = new Schema({
   /** Told on WhatsApp/email when someone accepts or declines. */
   hrNotifyPhones: { type: [String], default: [] },
   hrNotifyEmails: { type: [String], default: [] },
+  /** Days before an offer expires to remind the person once (0 = no reminder). */
+  reminderDaysBefore: { type: Number, default: 2, min: 0, max: 30 },
+  /**
+   * On a new joiner's joining date (from an accepted offer): `off` does nothing, `approval` prepares
+   * the appointment letter and puts it in "Waiting for approval", `auto` prepares, approves and sends it.
+   */
+  appointmentOnJoining: { type: String, enum: ['off', 'approval', 'auto'], default: 'approval' },
   updatedBy: { type: Schema.Types.ObjectId, default: null },
 }, { timestamps: true });
 
@@ -98,6 +105,12 @@ const HrLetterSchema = new Schema({
     noticeDays: { type: Number, default: 30 },
     reportingManagerId: { type: Schema.Types.ObjectId, default: null },
     reportingManagerName: { type: String, trim: true, default: '' },
+    /** Hike / promotion letters. */
+    previousCtc: { type: Number, default: 0 },
+    previousDesignation: { type: String, trim: true, default: '' },
+    effectiveDate: { type: Date, default: null },
+    /** Experience / relieving letters. */
+    exitDate: { type: Date, default: null },
   },
   subject: { type: String, default: '' },
   /** The wording with placeholders already filled in; editable while a draft. */
@@ -118,6 +131,12 @@ const HrLetterSchema = new Schema({
 
   /** sha256 of the secret link token; the token itself is only ever in the message sent. */
   tokenHash: { type: String, default: '', index: true },
+  /** The same token, encrypted, so a reminder can repeat the link already sent instead of replacing it. */
+  tokenEnc: { type: String, default: '', select: false },
+  reminderSentAt: Date,
+  /** `joining_day`: prepared automatically on the joining date from the accepted offer `sourceLetterId`. */
+  source: { type: String, enum: ['manual', 'joining_day'], default: 'manual' },
+  sourceLetterId: { type: Schema.Types.ObjectId, default: null },
   sentAt: Date,
   sentBy: { type: Schema.Types.ObjectId, default: null },
   sentVia: { type: [String], default: [] },

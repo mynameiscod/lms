@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { employeesApi, EmployeeConfig } from '../../../api/employeesApi';
-import { hrLettersApi, letterErr, Letter, LetterSettings, LetterTemplate, SalaryRow, STATUS_LABEL, STATUS_TONE, inr } from '../../../api/hrLettersApi';
+import { hrLettersApi, letterErr, Letter, LetterSettings, LetterTemplate, SalaryRow, statusLabel, statusTone, inr } from '../../../api/hrLettersApi';
 import { useLetterPerms } from './index';
 import '../employees.css';
 import './letters.css';
@@ -14,12 +14,11 @@ const ACTION_LABEL: Record<string, string> = {
   created: 'Prepared', edited: 'Edited', submitted: 'Sent for approval', approved: 'Approved', rejected: 'Sent back', back_to_draft: 'Back to draft',
   sent: 'Sent', resent: 'Sent again', send_failed: 'Sending failed', viewed: 'Opened by the person', accepted: 'Accepted and signed', declined: 'Declined',
   withdrawn: 'Withdrawn', expired: 'Expired', employee_created: 'Employee record created', employee_not_created: 'Employee record NOT created',
-  document_uploaded: 'Document uploaded', documents_completed: 'All joining documents in',
+  document_uploaded: 'Document uploaded', documents_completed: 'All joining documents in', reminded: 'Reminder sent',
 };
 
-const STEPS: [string, string[]][] = [
-  ['Prepared', ['draft']], ['Approved', ['pending_approval']], ['Sent', ['approved']], ['Opened', ['sent']], ['Accepted', ['viewed']],
-];
+const STEPS = ['Prepared', 'Approved', 'Sent', 'Opened', 'Accepted'];
+const STEPS_NO_REPLY = ['Prepared', 'Approved', 'Issued', 'Opened'];
 const ORDER = ['draft', 'pending_approval', 'approved', 'sent', 'viewed', 'accepted'];
 
 /** The letter as the person will read it (a screen version of the PDF). */
@@ -85,7 +84,7 @@ const LetterDetail: React.FC = () => {
     if (!l) return;
     setDraft({
       candidate: { ...(l.candidate || {}) },
-      fields: { ...l.fields, joiningDate: isoDay(l.fields.joiningDate) },
+      fields: { ...l.fields, joiningDate: isoDay(l.fields.joiningDate), effectiveDate: isoDay(l.fields.effectiveDate), exitDate: isoDay(l.fields.exitDate) },
       subject: l.subject, body: l.body, salaryRows: l.salaryRows.map((r) => ({ ...r })), includeSalaryTable: l.includeSalaryTable,
     });
     setEdit(true);
@@ -94,7 +93,7 @@ const LetterDetail: React.FC = () => {
 
   const saveEdit = async (extra: any = {}) => {
     if (!l || !draft) return;
-    const body: any = { fields: { ...draft.fields, ctc: Number(draft.fields.ctc) || 0 }, subject: draft.subject, body: draft.body, salaryRows: draft.salaryRows, includeSalaryTable: draft.includeSalaryTable, ...extra };
+    const body: any = { fields: { ...draft.fields, ctc: Number(draft.fields.ctc) || 0, previousCtc: Number(draft.fields.previousCtc) || 0 }, subject: draft.subject, body: draft.body, salaryRows: draft.salaryRows, includeSalaryTable: draft.includeSalaryTable, ...extra };
     if (l.newHire) body.candidate = draft.candidate;
     if (extra.recomputeSalary || extra.refill) delete body.salaryRows;
     if (extra.refill) { delete body.subject; delete body.body; }
@@ -153,13 +152,25 @@ const LetterDetail: React.FC = () => {
                   <div className="emp-field" style={{ gridColumn: '1 / -1' }}><label htmlFor="ed-addr">Address</label><input id="ed-addr" className="emp-input" value={draft.candidate.address || ''} onChange={(e) => setDraft({ ...draft, candidate: { ...draft.candidate, address: e.target.value } })} /></div>
                 </div>
               )}
+              {l.type === 'hike' && (
+                <div className="emp-grid c3" style={{ marginBottom: 12 }}>
+                  <div className="emp-field"><label htmlFor="ed-pctc">Previous CTC (₹)</label><input id="ed-pctc" className="emp-input" type="number" min={0} value={draft.fields.previousCtc || 0} onChange={(e) => setDraft({ ...draft, fields: { ...draft.fields, previousCtc: e.target.value } })} /></div>
+                  <div className="emp-field"><label htmlFor="ed-eff">Effective from</label><input id="ed-eff" className="emp-input" type="date" value={draft.fields.effectiveDate || ''} onChange={(e) => setDraft({ ...draft, fields: { ...draft.fields, effectiveDate: e.target.value } })} /></div>
+                  <div className="emp-field"><label htmlFor="ed-pdes">Previous designation (if promoted)</label><input id="ed-pdes" className="emp-input" value={draft.fields.previousDesignation || ''} onChange={(e) => setDraft({ ...draft, fields: { ...draft.fields, previousDesignation: e.target.value } })} /></div>
+                </div>
+              )}
+              {(l.type === 'experience' || l.type === 'relieving') && (
+                <div className="emp-grid c3" style={{ marginBottom: 12 }}>
+                  <div className="emp-field"><label htmlFor="ed-exit">Last working day</label><input id="ed-exit" className="emp-input" type="date" value={draft.fields.exitDate || ''} onChange={(e) => setDraft({ ...draft, fields: { ...draft.fields, exitDate: e.target.value } })} /></div>
+                </div>
+              )}
               <div className="emp-grid c3" style={{ marginBottom: 12 }}>
                 <div className="emp-field"><label htmlFor="ed-des">Designation</label><input id="ed-des" className="emp-input" list="ed-des-l" value={draft.fields.designation} onChange={(e) => setDraft({ ...draft, fields: { ...draft.fields, designation: e.target.value } })} /><datalist id="ed-des-l">{(config?.designations || []).map((x) => <option key={x} value={x} />)}</datalist></div>
                 <div className="emp-field"><label htmlFor="ed-dep">Department</label><input id="ed-dep" className="emp-input" value={draft.fields.department} onChange={(e) => setDraft({ ...draft, fields: { ...draft.fields, department: e.target.value } })} /></div>
                 <div className="emp-field"><label htmlFor="ed-typ">Employment type</label><input id="ed-typ" className="emp-input" value={draft.fields.employmentType} onChange={(e) => setDraft({ ...draft, fields: { ...draft.fields, employmentType: e.target.value } })} /></div>
                 <div className="emp-field"><label htmlFor="ed-loc">Work location</label><input id="ed-loc" className="emp-input" value={draft.fields.workLocation} onChange={(e) => setDraft({ ...draft, fields: { ...draft.fields, workLocation: e.target.value } })} /></div>
                 <div className="emp-field"><label htmlFor="ed-jd">Date of joining</label><input id="ed-jd" className="emp-input" type="date" value={draft.fields.joiningDate || ''} onChange={(e) => setDraft({ ...draft, fields: { ...draft.fields, joiningDate: e.target.value } })} /></div>
-                <div className="emp-field"><label htmlFor="ed-ctc">Annual CTC (₹)</label><input id="ed-ctc" className="emp-input" type="number" min={0} value={draft.fields.ctc} onChange={(e) => setDraft({ ...draft, fields: { ...draft.fields, ctc: e.target.value } })} /></div>
+                <div className="emp-field"><label htmlFor="ed-ctc">{l.type === 'hike' ? 'New annual CTC (₹)' : 'Annual CTC (₹)'}</label><input id="ed-ctc" className="emp-input" type="number" min={0} value={draft.fields.ctc} onChange={(e) => setDraft({ ...draft, fields: { ...draft.fields, ctc: e.target.value } })} /></div>
                 <div className="emp-field"><label htmlFor="ed-mgr">Reporting to (as printed)</label><input id="ed-mgr" className="emp-input" value={draft.fields.reportingManagerName} onChange={(e) => setDraft({ ...draft, fields: { ...draft.fields, reportingManagerName: e.target.value } })} /></div>
                 <div className="emp-field"><label htmlFor="ed-prob">Probation (months)</label><input id="ed-prob" className="emp-input" type="number" min={0} value={draft.fields.probationMonths} onChange={(e) => setDraft({ ...draft, fields: { ...draft.fields, probationMonths: Number(e.target.value) } })} /></div>
                 <div className="emp-field"><label htmlFor="ed-not">Notice (days)</label><input id="ed-not" className="emp-input" type="number" min={0} value={draft.fields.noticeDays} onChange={(e) => setDraft({ ...draft, fields: { ...draft.fields, noticeDays: Number(e.target.value) } })} /></div>
@@ -209,11 +220,11 @@ const LetterDetail: React.FC = () => {
 
         <div className="ltr-side">
           <div className="emp-card">
-            <div className="ltr-status"><span className={`emp-badge ${STATUS_TONE[st]}`}>{STATUS_LABEL[st]}</span>{l.validUntil && ['sent', 'viewed'].includes(st) && <span className="emp-muted" style={{ fontSize: 12.5 }}>valid until {fmtDate(l.validUntil)}</span>}</div>
+            <div className="ltr-status"><span className={`emp-badge ${statusTone(st, l.requiresAcceptance)}`}>{statusLabel(st, l.requiresAcceptance)}</span>{l.validUntil && ['sent', 'viewed'].includes(st) && <span className="emp-muted" style={{ fontSize: 12.5 }}>valid until {fmtDate(l.validUntil)}</span>}</div>
             <ul className="ltr-steps">
-              {STEPS.map(([label], i) => {
-                const done = stepIndex > i || st === 'accepted';
-                const now = stepIndex === i && st !== 'accepted';
+              {(l.requiresAcceptance ? STEPS : STEPS_NO_REPLY).map((label, i, all) => {
+                const done = stepIndex > i || st === 'accepted' || (!l.requiresAcceptance && st === 'viewed' && i === all.length - 1);
+                const now = stepIndex === i && st !== 'accepted' && !done;
                 return <li key={label} className={done ? 'done' : now ? 'now' : ''}><i className={`fa-solid ${done ? 'fa-circle-check' : now ? 'fa-circle-dot' : 'fa-circle'}`} aria-hidden="true" />{label}</li>;
               })}
             </ul>
@@ -235,14 +246,14 @@ const LetterDetail: React.FC = () => {
               </>}
 
               {st === 'approved' && canManage && <>
-                <p className="emp-hint" style={{ margin: 0 }}>Approved by {l.approvedByName}. Sending emails the PDF{l.contact?.email ? ` to ${l.contact.email}` : ''} and sends a WhatsApp link{l.contact?.phone ? ` to ${l.contact.phone}` : ''}.</p>
+                <p className="emp-hint" style={{ margin: 0 }}>Approved by {l.approvedByName}. Sending emails the PDF{l.contact?.email ? ` to ${l.contact.email}` : ''} and sends a WhatsApp link{l.contact?.phone ? ` to ${l.contact.phone}` : ''}.{l.requiresAcceptance ? '' : ' No reply is needed — a copy is filed on the employee profile.'}</p>
                 <button type="button" className="emp-btn" disabled={busy} onClick={() => doSend(false)}>{busy ? 'Sending…' : 'Send letter'}</button>
                 <button type="button" className="emp-btn ghost sm" disabled={busy} onClick={() => doSend(true)}>Copy link instead (share it yourself)</button>
                 {!edit && <button type="button" className="emp-btn ghost sm" onClick={startEdit}>Edit (needs approval again)</button>}
               </>}
 
               {['sent', 'viewed'].includes(st) && canManage && <>
-                <p className="emp-hint" style={{ margin: 0 }}>{st === 'viewed' ? `Opened ${fmtStamp(l.viewedAt)}. No reply yet.` : `Sent ${fmtStamp(l.sentAt)} by ${(l.sentVia || []).join(' + ')}. Not opened yet.`}</p>
+                <p className="emp-hint" style={{ margin: 0 }}>{!l.requiresAcceptance ? `Issued ${fmtStamp(l.sentAt)} by ${(l.sentVia || []).join(' + ')}${st === 'viewed' ? `, opened ${fmtStamp(l.viewedAt)}` : ''}.` : st === 'viewed' ? `Opened ${fmtStamp(l.viewedAt)}. No reply yet.` : `Sent ${fmtStamp(l.sentAt)} by ${(l.sentVia || []).join(' + ')}. Not opened yet.`}</p>
                 <button type="button" className="emp-btn ghost" disabled={busy} onClick={() => doSend(false)}>Send again (new link)</button>
                 <button type="button" className="emp-btn ghost sm" disabled={busy} onClick={() => doSend(true)}>Copy a new link</button>
                 <button type="button" className="emp-btn ghost sm" disabled={busy} onClick={async () => { const why = window.prompt('Why are you withdrawing this letter? (kept on the record)'); if (why) { const r = await run(() => hrLettersApi.withdraw(l._id, why), 'Withdrawn. The link no longer works.'); if (r) setL(r); } }}>Withdraw</button>
@@ -274,7 +285,11 @@ const LetterDetail: React.FC = () => {
               <div><b>{l.name}</b> <span className="emp-badge grey">{l.newHire ? 'New candidate' : 'Employee'}</span></div>
               <div>{l.contact?.phone || <span className="emp-muted">No mobile</span>}</div>
               <div>{l.contact?.email || <span className="emp-muted">No email</span>}</div>
-              <div>CTC {inr(l.fields.ctc)} · joins {fmtDate(l.fields.joiningDate) || '—'}</div>
+              {l.fields.ctc > 0 && <div>CTC {inr(l.fields.ctc)}{l.type === 'hike' && l.fields.previousCtc ? ` (was ${inr(l.fields.previousCtc)})` : ''}</div>}
+              {l.type === 'hike' ? <div>Effective {fmtDate(l.fields.effectiveDate) || '—'}</div>
+                : l.type === 'experience' || l.type === 'relieving' ? <div>Last working day {fmtDate(l.fields.exitDate) || '—'}</div>
+                : <div>Joins {fmtDate(l.fields.joiningDate) || '—'}</div>}
+              {l.source === 'joining_day' && <div className="emp-muted" style={{ fontSize: 12 }}>Prepared automatically on the joining day</div>}
             </div>
             {l.newHire && st === 'accepted' && (
               <>

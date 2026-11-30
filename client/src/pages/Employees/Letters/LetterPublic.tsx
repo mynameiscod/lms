@@ -34,7 +34,8 @@ const LetterPublic: React.FC = () => {
   if (err) return <div className="ltrp-page"><div className="ltrp-wrap"><div className="ltrp-card"><h2>Link not available</h2><p className="ltrp-muted">{err}</p></div></div></div>;
   if (!l) return <div className="ltrp-page"><div className="ltrp-wrap"><div className="ltrp-card">Loading your letter…</div></div></div>;
 
-  const open = ['sent', 'viewed'].includes(l.status);
+  const open = l.requiresAcceptance && ['sent', 'viewed'].includes(l.status);
+  const issued = !l.requiresAcceptance && ['sent', 'viewed'].includes(l.status);
   const total = l.salaryRows.reduce((n, r) => n + r.annual, 0);
 
   const sendCode = async () => {
@@ -67,11 +68,12 @@ const LetterPublic: React.FC = () => {
   return (
     <div className="ltrp-page">
       <div className="ltrp-wrap">
-        {l.status === 'accepted' && <div className="ltr-banner good">You accepted this letter on {fmtDate(l.acceptedAt)}. Welcome aboard! A signed copy is below.</div>}
+        {l.status === 'accepted' && <div className="ltr-banner good">You accepted this letter on {fmtDate(l.acceptedAt)}.{l.type === 'offer' ? ' Welcome aboard!' : ''} A signed copy is below.</div>}
         {l.status === 'declined' && <div className="ltr-banner bad">You declined this letter. Thank you for letting us know.</div>}
         {l.status === 'expired' && <div className="ltr-banner warn">This offer expired on {fmtDate(l.validUntil)}. Please contact HR if you are still interested.</div>}
         {l.status === 'withdrawn' && <div className="ltr-banner bad">This letter has been withdrawn.</div>}
-        {open && <div className="ltr-banner info">Please read your {l.typeLabel.toLowerCase()} and respond by <b>{fmtDate(l.validUntil)}</b>.</div>}
+        {open && <div className="ltr-banner info">Please read your {l.typeLabel.toLowerCase()} and respond{l.validUntil ? <> by <b>{fmtDate(l.validUntil)}</b></> : null}.</div>}
+        {issued && <div className="ltr-banner good">Here is your {l.typeLabel.toLowerCase()}. You can download it as a PDF below; no reply is needed.</div>}
 
         <div className="ltr-paper">
           <div className="ltr-paper-head">
@@ -106,7 +108,7 @@ const LetterPublic: React.FC = () => {
             <h2>Your response</h2>
             <p className="ltrp-muted">Accepting takes a minute: type your name, sign if you like, and confirm with a code sent to your mobile.</p>
             <div className="ltrp-actions" style={{ justifyContent: 'center' }}>
-              <button type="button" className="emp-btn good ltrp-big" onClick={() => setMode('accept')}>Accept the offer</button>
+              <button type="button" className="emp-btn good ltrp-big" onClick={() => setMode('accept')}>{l.type === 'offer' ? 'Accept the offer' : 'Accept'}</button>
               <button type="button" className="emp-btn ghost ltrp-big" onClick={() => setMode('decline')}>Decline</button>
             </div>
           </div>
@@ -114,7 +116,7 @@ const LetterPublic: React.FC = () => {
 
         {open && mode === 'accept' && (
           <div className="ltrp-card">
-            <h2>Accept the offer</h2>
+            <h2>{l.type === 'offer' ? 'Accept the offer' : 'Accept the letter'}</h2>
             <div className="emp-field" style={{ marginTop: 10 }}>
               <label htmlFor="lp-name">Type your full name as on the letter</label>
               <input id="lp-name" className="emp-input" placeholder={l.toName} value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />

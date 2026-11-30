@@ -26,6 +26,7 @@ export interface LetterSettings {
   signatoryName: string; signatoryTitle: string; signatureFileId: string | null;
   refPrefix: string; offerValidDays: number; salaryRules: SalaryRule[]; requiredDocs: RequiredDoc[];
   hrNotifyPhones: string[]; hrNotifyEmails: string[]; configured: boolean;
+  reminderDaysBefore: number; appointmentOnJoining: 'off' | 'approval' | 'auto';
 }
 
 export interface LetterTemplate {
@@ -35,6 +36,7 @@ export interface LetterTemplate {
 export interface LetterFields {
   designation: string; department: string; employmentType: string; workLocation: string; joiningDate: string | null;
   ctc: number; probationMonths: number; noticeDays: number; reportingManagerId: string | null; reportingManagerName: string;
+  previousCtc?: number; previousDesignation?: string; effectiveDate?: string | null; exitDate?: string | null;
 }
 
 export interface TrailEntry { at: string; byName?: string; action: string; note?: string }
@@ -43,7 +45,7 @@ export interface Letter {
   _id: string; type: string; typeLabel: string; templateId?: string; employeeId?: string | null; newHire: boolean;
   candidate?: { firstName: string; lastName: string; email: string; phone: string; address: string };
   name: string; contact?: { email: string; phone: string };
-  fields: LetterFields; subject: string; body: string; includeSalaryTable: boolean; salaryRows: SalaryRow[];
+  fields: LetterFields; subject: string; body: string; includeSalaryTable: boolean; requiresAcceptance: boolean; source?: 'manual' | 'joining_day'; salaryRows: SalaryRow[];
   status: LetterStatus; refNo: string; validUntil?: string | null;
   submittedAt?: string; approvedAt?: string; approvedByName?: string; rejectionNote?: string;
   sentAt?: string; sentVia?: string[]; sendErrors?: string[]; viewedAt?: string; hasLink: boolean;
@@ -56,7 +58,8 @@ export interface Letter {
 
 export interface LetterRow {
   _id: string; type: string; typeLabel: string; status: LetterStatus; name: string; employeeCode: string; newHire: boolean;
-  fields: { designation?: string; department?: string; ctc?: number; joiningDate?: string };
+  requiresAcceptance?: boolean; source?: string;
+  fields: { designation?: string; department?: string; ctc?: number; joiningDate?: string; effectiveDate?: string; exitDate?: string };
   refNo: string; validUntil?: string; sentAt?: string; viewedAt?: string; acceptedAt?: string; declinedAt?: string;
   createdAt: string; createdByName?: string; approvedByName?: string; createdEmployeeId?: string; docsCompletedAt?: string; employeeId?: string;
 }
@@ -81,7 +84,7 @@ export const hrLettersApi = {
   deleteTemplate: (id: string) => axios.delete(`${API}/hr-letters/templates/${id}`, h()).then(d),
   salaryPreview: (ctc: number, rules?: SalaryRule[]): Promise<SalaryRow[]> => axios.post(`${API}/hr-letters/salary-preview`, { ctc, rules }, h()).then(d),
 
-  list: (q: { status?: string; search?: string; employeeId?: string } = {}): Promise<{ letters: LetterRow[]; counts: Record<string, number> }> =>
+  list: (q: { status?: string; type?: string; search?: string; employeeId?: string } = {}): Promise<{ letters: LetterRow[]; counts: Record<string, number> }> =>
     axios.get(`${API}/hr-letters`, { ...h(), params: q }).then(d),
   get: (id: string): Promise<Letter> => axios.get(`${API}/hr-letters/${id}`, h()).then(d),
   create: (body: any): Promise<Letter> => axios.post(`${API}/hr-letters`, body, h()).then(d),
@@ -105,7 +108,7 @@ export const hrLettersApi = {
 /* ── Public (the person's own page) ─────────────────────────────────────────── */
 
 export interface PublicLetter {
-  status: LetterStatus; type: string; typeLabel: string; refNo: string; sentAt?: string; validUntil?: string;
+  status: LetterStatus; type: string; typeLabel: string; refNo: string; sentAt?: string; validUntil?: string; requiresAcceptance: boolean;
   company: { name: string; address: string; footer: string; hasLogo: boolean };
   toName: string; phoneMasked: string; hasEmail: boolean; subject: string; body: string; salaryRows: SalaryRow[]; ctc: number;
   signatory: { name: string; title: string }; acceptedAt?: string; declinedAt?: string; signedName: string;
@@ -135,3 +138,18 @@ export const STATUS_TONE: Record<LetterStatus, string> = {
   draft: 'grey', pending_approval: 'amber', approved: 'violet', sent: 'blue', viewed: 'blue', accepted: 'green', declined: 'red', expired: 'grey', withdrawn: 'grey',
 };
 export const inr = (n?: number) => `₹${Math.round(Number(n) || 0).toLocaleString('en-IN')}`;
+
+export type LetterType = 'offer' | 'appointment' | 'hike' | 'experience' | 'relieving';
+export const LETTER_TYPES: { key: LetterType; label: string; hint: string }[] = [
+  { key: 'offer', label: 'Offer letter', hint: 'Before joining. The person accepts online; a new candidate becomes an employee.' },
+  { key: 'appointment', label: 'Appointment letter', hint: 'On joining. Filled in from the employee record.' },
+  { key: 'hike', label: 'Hike / promotion letter', hint: 'Filled in from the latest pay change on the profile (Pay & hikes).' },
+  { key: 'experience', label: 'Experience letter', hint: 'When someone leaves. Needs the last working day.' },
+  { key: 'relieving', label: 'Relieving letter', hint: 'When someone leaves. Needs the last working day.' },
+];
+
+/** A letter that needs no reply is simply "Issued" once sent. */
+export const statusLabel = (status: LetterStatus, requiresAcceptance = true) =>
+  !requiresAcceptance && status === 'sent' ? 'Issued' : !requiresAcceptance && status === 'viewed' ? 'Issued · opened' : STATUS_LABEL[status];
+export const statusTone = (status: LetterStatus, requiresAcceptance = true) =>
+  !requiresAcceptance && (status === 'sent' || status === 'viewed') ? 'green' : STATUS_TONE[status];

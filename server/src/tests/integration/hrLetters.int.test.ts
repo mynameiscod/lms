@@ -16,7 +16,7 @@ process.env.JWT_SECRET = process.env.JWT_SECRET || 'hr-letters-integration-test-
 const sentMail: any[] = [];
 jest.mock('../../services/emailService', () => ({
   EmailService: jest.fn().mockImplementation(() => ({
-    sendGenericEmail: jest.fn(async (to: string, subject: string, _html: string, _text?: string, attachments?: any[]) => { sentMail.push({ to, subject, attachments }); return true; }),
+    sendGenericEmail: jest.fn(async (to: string, subject: string, html: string, _text?: string, attachments?: any[]) => { sentMail.push({ to, subject, html, attachments }); return true; }),
   })),
 }));
 // The code itself is covered by the OTP service's own tests; here a fixed code stands in for the phone.
@@ -36,7 +36,7 @@ import Role from '../../models/Role';
 import Employee from '../../models/Employee';
 import { HrLetter } from '../../models/HrLetter';
 import hrLetterRoutes, { publicLetterRoutes } from '../../routes/hrLetterRoutes';
-import { computeSalary, DEFAULT_RULES } from '../../services/hrLetterService';
+import { computeSalary, DEFAULT_RULES, runJoiningDay, runReminders, tenure } from '../../services/hrLetterService';
 
 const app = express();
 app.use(express.json({ limit: '2mb' }));
@@ -256,5 +256,92 @@ describe('existing employee, decline, link-only, withdraw and expiry', () => {
     const r = await call('admin', 'get', '/?search=arjun');
     expect(r.body.data.letters).toHaveLength(1);
     expect(r.body.data.counts.accepted).toBe(1);
+  });
+});
+
+describe('P2: appointment, hike, experience / relieving, joining day and reminders', () => {
+  it('tenure reads naturally', () => {
+    expect(tenure('2024-01-15', '2026-04-20')).toBe('2 years 3 months');
+    expect(tenure('2026-01-15', '2026-01-20')).toBe('less than a month');
+  });
+
+  it('letters other than offers need an existing employee', async () => {
+    const r = await call('hr', 'post', '/', { type: 'experience', candidate: { firstName: 'X', phone: '9876500077' } });
+    expect(r.status).toBe(400);
+  });
+
+  it('a hike letter is prefilled from the latest pay change and needs no reply', async () => {
+    await Employee.updateOne({ _id: ids.meena }, {
+      $set: { currentCtc: 420000, designation: 'Senior Trainer' },
+      $push: {
+        compensationHistory: { effectiveFrom: new Date('2027-04-01'), type: 'hike', ctc: 420000, previousCtc: 360000, hikePercent: 16.7 },
+        roleHistory: { $each: [{ effectiveFrom: new Date('2024-01-01'), type: 'joining', designation: 'Trainer' }, { effectiveFrom: new Date('2027-04-01'), type: 'promotion', designation: 'Senior Trainer' }] },
+      },
+    });
+    const r = await call('hr', 'post', '/', { type: 'hike', employeeId: ids.meena });
+    expect(r.status).toBe(200);
+    expect(r.body.data.fields).toMatchObject({ ctc: 420000, previousCtc: 360000, previousDesignation: 'Trainer' });
+    expect(r.body.data.requiresAcceptance).toBe(false);
+    expect(r.body.data.body).toContain('Rs. 3,60,000');
+    expect(r.body.data.body).toContain('16.7%');
+    const id = r.body.data._id;
+    await call('hr', 'post', `/${id}/submit`); await call('admin', 'post', `/${id}/approve`);
+    const s = await call('hr', 'post', `/${id}/send`);
+    expect(s.body.data.letter).toMatchObject({ status: 'sent', validUntil: null });
+    const e: any = await Employee.findById(ids.meena).lean();
+    expect(e.documents.some((d: any) => d.kind === 'Hike / promotion letter')).toBe(true);
+    const tk = tokenOf(s.body.data.link);
+    expect((await pub('get', `/${tk}`)).body.data.requiresAcceptance).toBe(false);
+    expect((await pub('post', `/${tk}/otp`)).status).toBe(409);
+  });
+
+  it('an experience letter needs the last working day, and states the tenure', async () => {
+    const r = await call('hr', 'post', '/', { type: 'experience', employeeId: ids.meena, fields: { joiningDate: '2024-01-15' } });
+    const id = r.body.data._id;
+    expect((await call('hr', 'post', `/${id}/submit`)).body.message).toMatch(/last working day/);
+    const u = await call('hr', 'put', `/${id}`, { fields: { exitDate: '2026-04-20' }, refill: true });
+    expect(u.body.data.body).toContain('2 years 3 months');
+    expect(u.body.data.includeSalaryTable).toBe(false);
+    expect((await call('hr', 'post', `/${id}/submit`)).status).toBe(200);
+  });
+
+  it('on the joining day the appointment letter is prepared once, waiting for approval', async () => {
+    const r = await runJoiningDay(tenantId, '2026-12-15');
+    expect(r).toMatchObject({ prepared: 1, sent: 0 });
+    const offer: any = await HrLetter.findById(letterId).lean();
+    const appt: any = await HrLetter.findOne({ type: 'appointment', employeeId: offer.createdEmployeeId }).lean();
+    expect(appt).toMatchObject({ status: 'pending_approval', source: 'joining_day', requiresAcceptance: true });
+    expect(appt.body).toContain('Senior Java Trainer');
+    expect((await runJoiningDay(tenantId, '2026-12-15')).prepared).toBe(0);
+  });
+
+  it('with "auto" it is approved and sent', async () => {
+    const offer: any = await HrLetter.findById(letterId).lean();
+    await HrLetter.updateOne({ type: 'appointment', employeeId: offer.createdEmployeeId }, { $set: { status: 'withdrawn' } });
+    expect((await call('admin', 'put', '/settings', { appointmentOnJoining: 'auto' })).status).toBe(200);
+    const r = await runJoiningDay(tenantId, '2026-12-15');
+    expect(r).toMatchObject({ prepared: 1, sent: 1 });
+    const appt: any = await HrLetter.findOne({ type: 'appointment', employeeId: offer.createdEmployeeId, status: { $ne: 'withdrawn' } }).lean();
+    expect(appt.status).toBe('sent');
+    expect(appt.approvedByName).toMatch(/Auto-approved/);
+  });
+
+  it('one reminder before an offer expires, repeating the same link', async () => {
+    const a = await call('hr', 'post', '/', { type: 'offer', candidate: { firstName: 'Ravi', phone: '9876500055', email: 'ravi@x.test' }, fields: { designation: 'Counsellor', joiningDate: '2027-03-01', ctc: 300000 } });
+    const id = a.body.data._id;
+    await call('hr', 'post', `/${id}/submit`); await call('admin', 'post', `/${id}/approve`);
+    const s = await call('hr', 'post', `/${id}/send`);
+    await HrLetter.updateOne({ _id: id }, { $set: { validUntil: new Date(Date.now() + 86_400_000) } });
+    expect((await runReminders(tenantId)).reminded).toBe(1);
+    const mail = sentMail.filter((m) => m.to === 'ravi@x.test').pop();
+    expect(mail.subject).toMatch(/Reminder/);
+    expect(mail.html).toContain(tokenOf(s.body.data.link));
+    expect((await runReminders(tenantId)).reminded).toBe(0);
+    expect((await pub('get', `/${tokenOf(s.body.data.link)}`)).status).toBe(200);
+  });
+
+  it('every letter type has a ready template', async () => {
+    const types = (await call('admin', 'get', '/templates')).body.data.map((x: any) => x.type);
+    expect(new Set(types)).toEqual(new Set(['offer', 'appointment', 'hike', 'experience', 'relieving']));
   });
 });

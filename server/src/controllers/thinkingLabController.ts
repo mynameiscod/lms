@@ -15,6 +15,7 @@ import { judgeLogic, LOGIC_AI_CHECKS } from '../services/logicCheckService';
 import { labBatchFor, labStudentIds } from '../services/placementBatchService';
 import { istToday, ymd } from '../utils/planSchedule';
 import * as lab from '../services/thinkingLabService';
+import { testResultsView, firstError } from '../services/drillService';
 import ThinkingQuestion from '../models/ThinkingQuestion';
 import { memberQuestion, checkSteps } from '../services/thinkingDailyService';
 import { answerMatches, puzzleShare, ATTEMPTS_PUZZLE, explanationLongEnough, EXPLANATION_MIN_WORDS } from '../data/thinkingDailyPolicy';
@@ -565,8 +566,9 @@ export const run = async (req: Request, res: Response) => {
     if (ch.status === 'thinking_done') ch.status = 'in_progress';
     await ch.save();
     const { results, allPassed, compileError } = await lab.runCode(ch.language, code, p.testCases as any);
+    // Every test is shown, hidden ones too (marked), with the student's output and any error.
     res.json({
-      results: results.map((r: any) => ({ index: r.index, passed: r.passed, hidden: r.hidden })),
+      results: testResultsView(results as any), error: firstError(results as any, compileError),
       allPassed, compileError, passedCount: results.filter((r: any) => r.passed).length, total: results.length,
     });
   } catch (err: any) { res.status(500).json({ message: err.message }); }
@@ -593,7 +595,7 @@ export const submit = async (req: Request, res: Response) => {
     ch.code = code.slice(0, 20000); ch.language = req.body?.language || ch.language; ch.attempts += 1;
     if (typeof req.body?.timeSpentSec === 'number') ch.timeSpentSec = Math.max(ch.timeSpentSec, Math.min(86400, req.body.timeSpentSec));
 
-    const { results, allPassed } = await lab.runCode(ch.language, code, p.testCases as any);
+    const { results, allPassed, compileError } = await lab.runCode(ch.language, code, p.testCases as any);
     const passedCount = results.filter((r: any) => r.passed).length;
 
     const feedback = await lab.evaluateSubmission({
@@ -643,7 +645,7 @@ export const submit = async (req: Request, res: Response) => {
 
     res.json({
       allPassed, passedCount, total: results.length,
-      results: results.map((r: any) => ({ index: r.index, passed: r.passed, hidden: r.hidden })),
+      results: testResultsView(results as any), error: firstError(results as any, compileError), compileError,
       feedback, xpEarned: member ? (reward?.xpNow || 0) : xp, coinsEarned, newBadges, status: ch.status,
       ...(reward ? { reward } : {}),
     });

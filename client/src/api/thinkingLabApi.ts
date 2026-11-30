@@ -47,7 +47,7 @@ export interface TLBadge { key: string; name: string; icon: string; desc: string
 export interface TLLeaderRow { rank: number; studentId: string; name: string; xp: number; level?: number; solved?: number; streak?: number; isMe: boolean; }
 export interface TLVoiceEval { transcript: string; durationSec: number; confidence: number; communication: number; grammar: number; logic: number; flow: number; professionalism: number; technicalVocabulary: number; overall: number; summary: string; tips: string[]; }
 export interface TLProfile { summary?: string; strengths: string[]; weaknesses: string[]; traits: { label: string; note?: string }[]; recommendations: string[]; basedOnCount: number; computedAt?: string; }
-export interface TLRunResult { results: { index: number; passed: boolean; hidden: boolean }[]; allPassed: boolean; compileError?: string; passedCount: number; total: number; }
+export interface TLRunResult { results: { index: number; passed: boolean; hidden: boolean; input?: string; expected?: string; actual?: string; error?: string }[]; allPassed: boolean; compileError?: string; error?: string; passedCount: number; total: number; }
 export interface TLSubmitResult extends TLRunResult { feedback: TLRubric; xpEarned: number; coinsEarned: number; newBadges: { key: string; name: string; icon: string }[]; status: string; }
 export interface TLAdminProblem { id: string; title: string; category: string; difficulty: string; language: string; xp: number; active: boolean; timesAssigned: number; timesSolved: number; createdAt: string;
   /** Empty or absent means LMS only — the same rule the server applies. */
@@ -63,10 +63,13 @@ export interface TQQuestion {
   estimatedMinutes: number | null; answerFormat: 'number' | 'text' | 'choice' | null; choices: string[];
   hintsTotal: number; hints: string[]; language: string | null; starterCode: string | null;
   examples: { input: string; expectedOutput: string; explanation?: string }[]; visibleTests: { input: string; expectedOutput: string }[];
+  /** Every test case, hidden ones included (marked). */
+  testCases?: { input: string; expectedOutput: string; hidden?: boolean }[];
   keyStepCount: number; attemptsAllowed: number; state: 'new' | 'trying' | 'solved' | 'finished'; attemptsUsed: number;
   /** Coding: the plan checked before the editor opens. */
   logic?: { text: string; ok: boolean; verdict: 'good' | 'partial' | 'off' | null; feedback: string } | null;
-  last: { answer: string | null; explanation: string; code: string | null; language?: string | null; correct: boolean; share: number; passed: number | null; total: number | null; feedback: string; steps: TQStep[] } | null;
+  last: { answer: string | null; explanation: string; code: string | null; language?: string | null; correct: boolean; share: number; passed: number | null; total: number | null; feedback: string; steps: TQStep[];
+    tests?: { index: number; hidden?: boolean; passed: boolean; input?: string; expected?: string; actual?: string; error?: string }[]; error?: string } | null;
   bestShare: number; xpEarned: number;
   reveal: { answer: string | null; keySteps: string[]; explanation: string; referenceSolution: string | null } | null;
 }
@@ -86,7 +89,7 @@ export const memberLabApi = {
   hint: async (id: string): Promise<{ hints: string[]; hintsTotal: number }> => (await axios.post(`${BASE}/member/questions/${id}/hint`, {}, h())).data,
   logic: async (id: string, logic: string): Promise<{ ok: boolean; verdict: 'good' | 'partial' | 'off'; feedback: string; question: TQQuestion }> =>
     (await axios.post(`${BASE}/member/questions/${id}/logic`, { logic }, { ...h(), timeout: 60000 })).data,
-  run: async (id: string, code: string, language: string): Promise<{ compileError: string | null; results: { index: number; passed: boolean; input: string; expected: string }[]; firstFail: { input: string; expected: string; actual: string } | null }> =>
+  run: async (id: string, code: string, language: string): Promise<{ compileError: string | null; error?: string | null; results: { index: number; hidden?: boolean; passed: boolean; input?: string; expected?: string; actual?: string; error?: string }[]; passedCount?: number; total?: number; firstFail: { input: string; expected: string; actual: string } | null }> =>
     (await axios.post(`${BASE}/member/questions/${id}/run`, { code, language }, { ...h(), timeout: 120000 })).data,
   review: async (id: string): Promise<{ question: TQQuestion; date: string; practice: boolean }> => (await axios.get(`${BASE}/member/questions/${id}`, h())).data,
   practice: async (type?: TQType): Promise<TQToday> => (await axios.post(`${BASE}/member/practice`, { type }, h())).data,

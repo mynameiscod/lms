@@ -75,7 +75,8 @@ const ThinkingAnswerSchema = new Schema<IThinkingAnswer>(
     attempts: {
       type: [{
         answer: String, explanation: String, code: String, language: String,
-        correct: Boolean, steps: [String], share: Number, passed: Number, total: Number, feedback: String, at: Date, _id: false,
+        correct: Boolean, steps: [String], share: Number, passed: Number, total: Number, feedback: String,
+        tests: { type: Schema.Types.Mixed }, error: String, at: Date, _id: false,
       }],
       default: [],
     },

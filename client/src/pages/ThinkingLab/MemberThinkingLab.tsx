@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Editor from '@monaco-editor/react';
+import TestResults from './TestResults';
 import { memberLabApi, TQQuestion, TQReward, TQToday, TQType, TL_LANGS, TL_TEMPLATES } from '../../api/thinkingLabApi';
 import { useMember } from '../Passport/MemberLayout';
 import SectionLock from '../Passport/SectionLock';
@@ -372,6 +373,7 @@ export const Solve: React.FC<{ q: TQQuestion; practice: boolean; demo: boolean; 
       setBusy('submit'); setErr('');
       try {
         const r = await api.answer(q.id, coding ? { code, language, explanation } : { answer, explanation });
+        setRun(null); // the submission's own test results show now
         onUpdate(r.question, r.reward);
       } catch (e) { setErr(errOf(e, 'Could not check your answer.')); }
       setBusy('');
@@ -492,18 +494,18 @@ export const Solve: React.FC<{ q: TQQuestion; practice: boolean; demo: boolean; 
                       <Editor height="340px" theme="light" language={language} value={code} onChange={(v) => setCode(v ?? '')}
                         options={{ minimap: { enabled: false }, fontSize: 14, scrollBeyondLastLine: false, tabSize: 4, automaticLayout: true, wordWrap: 'on' }} />
                     </div>
-                    {run && (
-                      <div className="tl2-run">
-                        {run.compileError ? <pre className="bad">{run.compileError}</pre> : run.results.map((r) => (
-                          <span key={r.index} className={r.passed ? 'ok' : 'bad'}><i className={`bi ${r.passed ? 'bi-check-circle-fill' : 'bi-x-circle-fill'}`} /> Example {r.index + 1}</span>
-                        ))}
-                        {run.firstFail && <pre className="bad">Input: {run.firstFail.input}{'\n'}Expected: {run.firstFail.expected}{'\n'}Got: {run.firstFail.actual}</pre>}
-                      </div>
-                    )}
+                    {/* Every test, hidden ones too, with the output and any error of the last Run (or the last Submit). */}
+                    <TestResults
+                      cases={q.testCases?.length ? q.testCases : q.visibleTests}
+                      results={run ? run.results : (q.last?.tests?.length ? q.last.tests : null)}
+                      compileError={run ? run.compileError : null}
+                      error={run ? (run.compileError ? null : run.error) : (q.last?.error || null)}
+                      title={run ? 'Run results' : q.last?.tests?.length ? 'Last submission' : 'Test cases'}
+                    />
                     {err && <div className="tl2-err"><i className="bi bi-exclamation-circle" /> {err}</div>}
                     <div className="tl2-actions">
                       {q.hintsTotal > hints.length && <button className="tl2-btn" disabled={!!busy} onClick={hint}><i className="bi bi-lightbulb" /> Hint {hints.length + 1} of {q.hintsTotal}</button>}
-                      <button className="tl2-btn" disabled={!!busy} onClick={runCode}>{busy === 'run' ? <span className="tl2-spin" /> : <i className="bi bi-play-fill" />} Run examples</button>
+                      <button className="tl2-btn" disabled={!!busy} onClick={runCode}>{busy === 'run' ? <span className="tl2-spin" /> : <i className="bi bi-play-fill" />} Run tests</button>
                       <button className="tl2-btn primary" disabled={!!busy} onClick={submit}>{busy === 'submit' ? <><span className="tl2-spin" /> Checking…</> : <>Submit {demo ? '' : `· ${left} ${left === 1 ? 'try' : 'tries'} left`}</>}</button>
                     </div>
                   </div>

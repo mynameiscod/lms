@@ -75,6 +75,27 @@ export async function evaluatePlan(prompt: string, plan: string): Promise<{ ok: 
  * than three cases, or simulation mode — and falls back to running the cases individually
  * with a small in-flight cap.
  */
+/** One test case's run: what went in, what was expected, what the code printed, and any error it raised. */
+export interface TestRun { passed: boolean; hidden: boolean; index: number; input: string; expected: string; actual: string; error: string }
+
+const clip = (s: any, n = 4000) => { const t = String(s ?? ''); return t.length > n ? `${t.slice(0, n)}
+… (cut off)` : t; };
+
+/**
+ * Every test as the student sees it: hidden ones included (they are shown, marked hidden), with the
+ * input, the expected output, what their code printed and the error it raised, if any.
+ */
+export function testResultsView(results: TestRun[]) {
+  return results.map((r) => ({
+    index: r.index, hidden: !!r.hidden, passed: !!r.passed,
+    input: clip(r.input, 2000), expected: clip(r.expected, 2000), actual: clip(r.actual), error: clip(r.error),
+  }));
+}
+
+/** The first error the code raised (compile or run time), for the banner above the tests. */
+export const firstError = (results: TestRun[], compileError = '') =>
+  clip(compileError || results.find((r) => r.error)?.error || '');
+
 export async function runAgainstTests(language: string, code: string, testCases: { input: string; expectedOutput: string; hidden: boolean }[]) {
   const lang = RUNNABLE[(language || '').toLowerCase()] || ProgrammingLanguage.JAVASCRIPT;
   if (!testCases.length) return { results: [], allPassed: true, firstFail: null as any, compileError: '' };
@@ -92,14 +113,14 @@ export async function runAgainstTests(language: string, code: string, testCases:
   if (firstCompileError) {
     // Nothing can pass, and the message is the same for every case.
     return {
-      results: testCases.map((tc, i) => ({ passed: false, hidden: tc.hidden, index: i })),
+      results: testCases.map((tc, i) => ({ passed: false, hidden: tc.hidden, index: i, input: tc.input || '', expected: tc.expectedOutput || '', actual: '', error: firstCompileError })),
       allPassed: false,
       firstFail: { input: testCases[0].input, expected: testCases[0].expectedOutput, actual: firstCompileError },
       compileError: firstCompileError,
     };
   }
 
-  const results: { passed: boolean; hidden: boolean; index: number }[] = [];
+  const results: TestRun[] = [];
   let firstFail: { input: string; expected: string; actual: string } | null = null;
   let compileError = '';
 
@@ -108,13 +129,13 @@ export async function runAgainstTests(language: string, code: string, testCases:
     const tc = testCases[i];
     if (r.compilationError) {
       compileError = compileError || r.compilationError;
-      results.push({ passed: false, hidden: tc.hidden, index: i });
+      results.push({ passed: false, hidden: tc.hidden, index: i, input: tc.input || '', expected: tc.expectedOutput || '', actual: '', error: r.compilationError });
       if (!firstFail) firstFail = { input: tc.input, expected: tc.expectedOutput, actual: r.compilationError };
       return;
     }
     const actual = norm(r.output || '');
     const passed = actual === norm(tc.expectedOutput);
-    results.push({ passed, hidden: tc.hidden, index: i });
+    results.push({ passed, hidden: tc.hidden, index: i, input: tc.input || '', expected: tc.expectedOutput || '', actual: r.output || '', error: r.error || '' });
     if (!passed && !firstFail) firstFail = { input: tc.input, expected: tc.expectedOutput, actual: r.error ? `${actual}
 ${r.error}`.trim() : (actual || '(no output)') };
   });

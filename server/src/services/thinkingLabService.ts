@@ -170,6 +170,8 @@ export const publicProblem = (p: any, revealedHints = 0) => ({
   title: p.title, category: p.category, difficulty: p.difficulty, language: p.language,
   statement: p.statement, examples: p.examples, constraints: p.constraints, notes: p.notes,
   starterCode: p.starterCode, xp: p.xp, estimatedMinutes: p.estimatedMinutes,
+  // Every test case, hidden ones included and marked: students see what their code is checked against.
+  testCases: (p.testCases || []).map((t: any) => ({ input: String(t.input ?? ''), expectedOutput: String(t.expectedOutput ?? ''), hidden: !!t.hidden })),
   totalHints: (p.hints || []).length,
   hints: (p.hints || []).slice(0, revealedHints),
   expectedTimeComplexity: p.expectedTimeComplexity, expectedSpaceComplexity: p.expectedSpaceComplexity,

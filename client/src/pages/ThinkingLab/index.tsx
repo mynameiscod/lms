@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import Editor from '@monaco-editor/react';
+import TestResults from './TestResults';
 import { thinkingLabApi, TLChallenge, TLStats, TLRunResult, TLSubmitResult, TLBadge, TLLeaderRow, TLVoiceEval, TLProfile, TLAnalytics, TLExplanation, TL_LANGS, DIFF_COLORS, TL_TEMPLATES } from '../../api/thinkingLabApi';
 import { toast } from '../../components/feedback/appFeedback';
 import '../Passport/interviewDashboard.css';
@@ -662,15 +663,22 @@ const ThinkingLab: React.FC<{ variant?: Variant }> = ({ variant = 'lms' }) => {
                   <button className="tl-submit" onClick={submit} disabled={submitting} style={btn(t.success)}>{submitting ? 'Evaluating…' : '✓ Submit for evaluation'}</button>
                 </div>
               )}
-              {runResult && !done && (
-                <div className="tl-run-result" style={{ marginTop: 12 }}>
-                  {runResult.compileError && <pre style={{ background: t.dangerSoft, color: t.danger, borderRadius: 8, padding: 10, fontSize: fz(t, 12), whiteSpace: 'pre-wrap' }}>{runResult.compileError.slice(0, 400)}</pre>}
-                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                    {runResult.results.map(r => <span key={r.index} style={{ fontSize: fz(t, 11.5), fontWeight: 700, borderRadius: 6, padding: '3px 9px', background: r.passed ? t.successSoft : t.dangerSoft, color: r.passed ? t.success : t.danger }}>{r.passed ? '✓' : '✕'} {r.hidden ? 'Hidden' : 'Test'} {r.index + 1}</span>)}
+              {/* Every test case, hidden ones too, with the output and any error of the last Run (or Submit). */}
+              {(() => {
+                const shownRun = runResult && !done ? runResult : (submitResult?.results?.length ? submitResult as any : null);
+                return (
+                  <div className="tl-run-result">
+                    <TestResults
+                      cases={(challenge?.problem as any)?.testCases || []}
+                      results={shownRun?.results || null}
+                      compileError={shownRun?.compileError || null}
+                      error={shownRun && !shownRun.compileError ? shownRun.error : null}
+                      title={shownRun ? (runResult && !done ? 'Run results' : 'Submission results') : 'Test cases'}
+                    />
+                    {runResult && !done && <div style={{ fontSize: fz(t, 12.5), color: t.sub, marginTop: 6 }}>{runResult.passedCount}/{runResult.total} passing — Submit when ready for full AI feedback.</div>}
                   </div>
-                  <div style={{ fontSize: fz(t, 12.5), color: t.sub, marginTop: 6 }}>{runResult.passedCount}/{runResult.total} passing — Submit when ready for full AI feedback.</div>
-                </div>
-              )}
+                );
+              })()}
             </div>
           )}
 

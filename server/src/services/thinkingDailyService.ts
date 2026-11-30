@@ -7,7 +7,7 @@ import { GamificationConfig, XpLedger } from '../models/GamificationModels';
 import PlatformLimits, { PLATFORM_LIMITS_KEY } from '../models/PlatformLimits';
 import { istToday, ymd } from '../utils/planSchedule';
 import { aiComplete } from './aiGateway';
-import { runAgainstTests } from './drillService';
+import { runAgainstTests, testResultsView, firstError } from './drillService';
 import { judgeLogic, LOGIC_AI_CHECKS } from './logicCheckService';
 import { awardLabDay, labStreakSettingsFor, labDayXp } from './labRewardService';
 import { advanceLabStreak, labStreakToday } from '../data/labStreakPolicy';
@@ -222,6 +222,8 @@ export function memberQuestion(q: any, a: any | null) {
     starterCode: coding ? (q.starterCode || '') : null,
     examples: coding ? (q.examples || []) : [],
     visibleTests: coding ? (q.testCases || []).filter((t: any) => !t.hidden).map((t: any) => ({ input: t.input, expectedOutput: t.expectedOutput })) : [],
+    // Every test case, hidden ones included and marked, so students see what their code is checked against.
+    testCases: coding ? (q.testCases || []).map((t: any) => ({ input: String(t.input ?? ''), expectedOutput: String(t.expectedOutput ?? ''), hidden: !!t.hidden })) : [],
     keyStepCount: coding ? 0 : (q.keySteps || []).length,
     attemptsAllowed: max,
     state: !a ? 'new' : finished ? (a.correct ? 'solved' : 'finished') : (a.attempts?.length ? 'trying' : 'new'),
@@ -242,6 +244,7 @@ export function memberQuestion(q: any, a: any | null) {
 const lastAttemptView = (t: any, q: any, finished: boolean) => ({
   answer: t.answer ?? null, explanation: t.explanation ?? '', code: t.code ?? null, language: t.language ?? null, correct: !!t.correct, share: t.share,
   passed: t.passed ?? null, total: t.total ?? null, feedback: t.feedback || '',
+  tests: t.tests || [], error: t.error || '',
   // The step checklist names the steps only once finished; before, it shows how many were covered.
   steps: (t.steps || []).map((s: string, i: number) => ({ status: s, step: finished ? (q.keySteps || [])[i] || '' : '' })),
 });
@@ -383,7 +386,13 @@ export async function submitAnswer(tenantId: string, studentId: string, question
     const run = await runAgainstTests(language, code, q.testCases || []);
     const passed = run.results.filter((r: any) => r.passed).length;
     const total = run.results.length;
-    attempt = { code, language, explanation, correct: run.allPassed, steps: [], share: codingShare(passed, total), passed, total, feedback: run.compileError ? 'Your code did not run. Check the error and try again.' : '', at: new Date() };
+    attempt = {
+      code, language, explanation, correct: run.allPassed, steps: [], share: codingShare(passed, total), passed, total,
+      feedback: run.compileError ? 'Your code did not run. Check the error and try again.' : '',
+      // Every test, hidden ones too, with the output and any error — shown under the editor.
+      tests: testResultsView(run.results as any), error: firstError(run.results as any, run.compileError),
+      at: new Date(),
+    };
   } else {
     const given = String(body?.answer ?? '').trim().slice(0, 300);
     if (!given) throw new LabError(400, 'Give your final answer.');
@@ -471,11 +480,13 @@ export async function runCode(tenantId: string, studentId: string, questionId: s
   if (!logicPassed(await ThinkingAnswer.findOne({ tenantId, studentId: oid(studentId), questionId: oid(questionId) }).lean())) throw new LabError(403, LOGIC_FIRST);
   const code = String(body?.code || '');
   if (!code.trim()) throw new LabError(400, 'Write some code first.');
-  const tests = (q.testCases || []).filter((t: any) => !t.hidden);
-  const run = await runAgainstTests(String(body?.language || q.language || 'python'), code, tests.length ? tests : (q.testCases || []).slice(0, 1));
+  // Run every test, hidden ones included: the student sees each one with their output and any error.
+  const run = await runAgainstTests(String(body?.language || q.language || 'python'), code, q.testCases || []);
   return {
     compileError: run.compileError || null,
-    results: run.results.map((r: any, i: number) => ({ index: i, passed: r.passed, input: tests[i]?.input ?? '', expected: tests[i]?.expectedOutput ?? '' })),
+    error: firstError(run.results as any, run.compileError) || null,
+    results: testResultsView(run.results as any),
+    passedCount: run.results.filter((r: any) => r.passed).length, total: run.results.length,
     firstFail: run.compileError ? null : (run.firstFail || null),
   };
 }

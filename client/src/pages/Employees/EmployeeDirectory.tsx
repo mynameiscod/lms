@@ -84,7 +84,7 @@ const EmployeeDirectory: React.FC = () => {
         </div>
         {(canManage || canLetters) && (
           <div className="emp-actions">
-            {canLetters && <button type="button" className="emp-btn ghost" onClick={() => navigate('/employees/letters')}>Offer letters</button>}
+            {canLetters && <button type="button" className="emp-btn ghost" onClick={() => navigate('/employees/letters')}>HR letters</button>}
             {canManage && <button type="button" className="emp-btn ghost" onClick={() => navigate('/employee-settings')}>Employee settings</button>}
             {canManage && <button type="button" className="emp-btn" onClick={() => navigate('/employees/new')}>Add employee</button>}
           </div>

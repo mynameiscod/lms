@@ -93,3 +93,15 @@ It also records: approvals [{by, at, note}], sentVia [email, whatsapp], token (h
 - **WhatsApp purposes:** `HR_LETTER_SENT` (to the person: first name, letter, company, link) and `HR_LETTER_UPDATE` (to HR: person, what happened, letter). Until templates are approved and assigned, letters go by email and HR alerts by email.
 - **Not yet (P2):** appointment letter auto-sent on the joining date, hike/promotion and experience/relieving letters, reminders before expiry.
 - **Tests:** `server/src/tests/integration/hrLetters.int.test.ts` (20 cases).
+
+## P2 as built (2026-11-30)
+
+- **All five letter types** (offer, appointment, hike/promotion, experience, relieving), each with a ready-made template (created the first time Templates is opened) and its own placeholders: `employee_code`, `previous_ctc`, `hike_percent`, `effective_date`, `previous_designation`, `exit_date`, `tenure`.
+- **Prefill from the employee record** (`prefillFromEmployee`): appointment from role/joining/CTC/manager/probation end; hike from the latest `compensationHistory` entry (new + previous CTC, effective date) and, after a promotion, the previous designation from `roleHistory`; experience/relieving from joining and exit dates. A letter never writes to the employee record.
+- **Reply or not:** offers always need acceptance; for other types the template decides (`requiresAcceptance`; default on for appointment, off for hike/experience/relieving). A letter that needs no reply has no expiry, shows as "Issued" once sent, and its PDF is filed on the employee's Documents straight away.
+- **Required details per type** before approval: offer = designation, joining date, CTC; appointment = designation, joining date; hike = new CTC, effective date; experience/relieving = joining date, last working day.
+- **Joining day** (`runJoiningDay`, `jobs/hrLetterCron.ts`, from 9 AM IST): for accepted offers whose joining date is today, prepare the appointment letter once (source `joining_day`). Setting `appointmentOnJoining`: `approval` (default — waits for an approver), `auto` (approves and sends), `off`. HR is told.
+- **Reminders** (`runReminders`): one reminder `reminderDaysBefore` days (default 2, 0 = off) before an offer expires, by email and WhatsApp, repeating the same link (the token is kept encrypted as `tokenEnc`). Resending resets it.
+- **UI:** menu renamed **HR Letters**; "New letter" chooses the type; list filters by type; profile Letters tab starts any type for that employee.
+- **Tests:** 28 integration cases (8 new for P2).
+- **Next (P3, not built):** bulk send, Word export of templates, acceptance analytics.

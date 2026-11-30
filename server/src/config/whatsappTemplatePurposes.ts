@@ -192,16 +192,16 @@ export const WA_TEMPLATE_PURPOSES: WaTemplatePurpose[] = [
     help: 'Sent when an admin sends the agreement. Keep it UTILITY, e.g. "Hi {{1}}, your Placement Program agreement is ready to review and sign: {{2}}".',
   },
   {
-    key: 'HR_LETTER_SENT', label: 'HR letters — your letter is ready', module: 'Employees: Offer letters',
+    key: 'HR_LETTER_SENT', label: 'HR letters — your letter is ready', module: 'Employees: HR letters',
     settingsKey: 'WHATSAPP_TEMPLATE_HR_LETTER_SENT',
     variables: ['Person first name', 'Letter (e.g. "offer letter")', 'Company name', 'Link to view and respond'],
-    help: 'Sent when HR sends an approved letter. Keep it UTILITY, e.g. "Hi {{1}}, your {{2}} from {{3}} is ready. Please read it and accept or decline here: {{4}}".',
+    help: 'Sent when HR sends an approved letter (offer, appointment, hike, experience, relieving) and as the one reminder before an offer expires. Keep it UTILITY, e.g. "Hi {{1}}, your {{2}} from {{3}} is ready. You can view it here: {{4}}".',
   },
   {
-    key: 'HR_LETTER_UPDATE', label: 'HR letters — accepted / declined (to HR)', module: 'Employees: Offer letters',
+    key: 'HR_LETTER_UPDATE', label: 'HR letters — accepted / declined (to HR)', module: 'Employees: HR letters',
     settingsKey: 'WHATSAPP_TEMPLATE_HR_LETTER_UPDATE',
     variables: ['Person name', 'What happened (e.g. "accepted")', 'Letter (e.g. "Offer letter — Trainer")'],
-    help: 'Sent to the HR numbers in Letter settings when someone accepts, declines or uploads their joining documents. Keep it UTILITY, e.g. "{{1}} has {{2}} the {{3}}."',
+    help: 'Sent to the HR numbers in Letter settings when someone accepts, declines or uploads joining documents, and on a new joiner\'s joining day. Keep it UTILITY, e.g. "{{1}}: {{2}} ({{3}})."',
   },
 ];
 

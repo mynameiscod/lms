@@ -8,6 +8,7 @@ import { letterPdf, acceptedLetterPdf, rupees, LetterPdfInput } from './hrLetter
 import { sendOtp, verifyOtp } from './assessmentOtpService';
 import { sendByPurpose } from './purposeMessaging';
 import { EmailService } from './emailService';
+import { encryptField, decryptField } from '../utils/fieldCrypto';
 
 /**
  * HR Letters (P1: offer letters, end to end).
@@ -65,7 +66,9 @@ export const PLACEHOLDERS: [string, string][] = [
   ['employment_type', 'Employment type'], ['work_location', 'Work location'], ['joining_date', 'Date of joining'],
   ['reporting_manager', 'Reporting manager'], ['ctc', 'Annual CTC (Rs.)'], ['monthly_gross', 'Monthly CTC (Rs.)'],
   ['probation_months', 'Probation (months)'], ['notice_days', 'Notice period (days)'], ['offer_valid_until', 'Offer valid until'],
-  ['company', 'Company name'], ['today', "Today's date"], ['signatory', 'Signatory name'],
+  ['company', 'Company name'], ['today', "Today's date"], ['signatory', 'Signatory name'], ['employee_code', 'Employee code'],
+  ['previous_ctc', 'Previous CTC (hike)'], ['hike_percent', 'Hike % (hike)'], ['effective_date', 'Effective date (hike)'],
+  ['previous_designation', 'Previous designation (promotion)'], ['exit_date', 'Last working day (exit)'], ['tenure', 'Time with the company'],
 ];
 
 const DEFAULT_OFFER = {
@@ -93,6 +96,69 @@ This offer is valid until {{offer_valid_until}}. Please accept it online using t
 We look forward to welcoming you to {{company}}.`,
 };
 
+/** Starting wording for each type. Every institute edits these under Templates. */
+export const DEFAULT_TEMPLATES: Record<LetterType, { name: string; subject: string; body: string; includeSalaryTable: boolean; requiresAcceptance: boolean }> = {
+  offer: { ...DEFAULT_OFFER, includeSalaryTable: true, requiresAcceptance: true },
+  appointment: {
+    name: 'Standard appointment letter', includeSalaryTable: true, requiresAcceptance: true,
+    subject: 'Letter of appointment — {{designation}}',
+    body: `Dear {{first_name}},
+
+Further to your acceptance of our offer, we are pleased to appoint you as {{designation}} in the {{department}} team at {{company}}, with effect from {{joining_date}}. Your employee code is {{employee_code}}.
+
+The terms of your appointment are:
+- Designation: {{designation}}
+- Department: {{department}}
+- Employment type: {{employment_type}}
+- Work location: {{work_location}}
+- Reporting to: {{reporting_manager}}
+- Annual cost to company (CTC): {{ctc}}
+
+You will be on probation for {{probation_months}} months. On successful completion, your appointment will be confirmed in writing. After confirmation, either party may end the employment by giving {{notice_days}} days' notice in writing.
+
+Your compensation structure is set out in Annexure A. You will follow the company's policies, rules and code of conduct as in force from time to time, and keep all company and student information confidential during and after your employment.
+
+Please confirm your acceptance of these terms online using the secure link shared with you.
+
+We wish you a rewarding career with {{company}}.`,
+  },
+  hike: {
+    name: 'Salary revision / promotion letter', includeSalaryTable: true, requiresAcceptance: false,
+    subject: 'Revision of compensation — effective {{effective_date}}',
+    body: `Dear {{first_name}},
+
+In recognition of your contribution to {{company}}, we are pleased to inform you that your annual cost to company has been revised from {{previous_ctc}} to {{ctc}} (an increase of {{hike_percent}}), with effect from {{effective_date}}.
+
+Your designation with effect from the same date is {{designation}}.
+
+Your revised compensation structure is set out in Annexure A. All other terms of your employment remain unchanged.
+
+We appreciate your efforts and look forward to your continued growth with us.`,
+  },
+  experience: {
+    name: 'Experience letter', includeSalaryTable: false, requiresAcceptance: false,
+    subject: 'Experience certificate',
+    body: `TO WHOMSOEVER IT MAY CONCERN
+
+This is to certify that {{name}} (Employee code: {{employee_code}}) worked with {{company}} from {{joining_date}} to {{exit_date}}, a period of {{tenure}}. At the time of leaving, the designation held was {{designation}} in the {{department}} team.
+
+During this period, we found {{first_name}} sincere, hardworking and dependable.
+
+We wish {{first_name}} every success in future endeavours.`,
+  },
+  relieving: {
+    name: 'Relieving letter', includeSalaryTable: false, requiresAcceptance: false,
+    subject: 'Relieving letter',
+    body: `Dear {{first_name}},
+
+This is to confirm that you have been relieved from your duties at {{company}} at the close of working hours on {{exit_date}}, after serving as {{designation}} in the {{department}} team since {{joining_date}}.
+
+We confirm that you have handed over your responsibilities and company assets, and that there are no dues pending from you as on the date of relieving.
+
+We thank you for your contributions and wish you the very best for the future.`,
+  },
+};
+
 // ── Settings ─────────────────────────────────────────────────────────────────
 
 export async function getSettings(tenantId: string) {
@@ -115,6 +181,8 @@ export async function getSettings(tenantId: string) {
     requiredDocs: r.requiredDocs?.length ? r.requiredDocs : DEFAULT_DOCS,
     hrNotifyPhones: r.hrNotifyPhones || [],
     hrNotifyEmails: r.hrNotifyEmails || [],
+    reminderDaysBefore: r.reminderDaysBefore ?? 2,
+    appointmentOnJoining: (r.appointmentOnJoining || 'approval') as 'off' | 'approval' | 'auto',
     configured: !!row,
   };
 }
@@ -153,6 +221,15 @@ export async function saveSettings(tenantId: string, actorId: string, b: any) {
   }
   if (b.hrNotifyPhones !== undefined) set.hrNotifyPhones = cleanList(b.hrNotifyPhones, 5, /^\+?\d[\d\s-]{8,15}$/);
   if (b.hrNotifyEmails !== undefined) set.hrNotifyEmails = cleanList(b.hrNotifyEmails, 5, /^\S+@\S+\.\S+$/);
+  if (b.reminderDaysBefore !== undefined) {
+    const n = Math.round(Number(b.reminderDaysBefore));
+    if (!(n >= 0 && n <= 30)) throw new HrLetterError('Reminder days must be between 0 (off) and 30.');
+    set.reminderDaysBefore = n;
+  }
+  if (b.appointmentOnJoining !== undefined) {
+    if (!['off', 'approval', 'auto'].includes(String(b.appointmentOnJoining))) throw new HrLetterError('Choose what happens on the joining date.');
+    set.appointmentOnJoining = String(b.appointmentOnJoining);
+  }
   await HrLetterSettings.updateOne({ tenantId: oid(tenantId) }, { $set: set }, { upsert: true });
   return getSettings(tenantId);
 }
@@ -192,9 +269,10 @@ export async function assetBytes(tenantId: string, which: 'logo' | 'signature') 
 
 export async function listTemplates(tenantId: string, type?: string) {
   const t = oid(tenantId);
-  if (!(await HrLetterTemplate.exists({ tenantId: t, type: 'offer' }))) {
-    await HrLetterTemplate.create({ tenantId: t, type: 'offer', ...DEFAULT_OFFER, includeSalaryTable: true, requiresAcceptance: true });
-  }
+  // Every type starts with one ready-made template, created the first time anyone looks.
+  const have: string[] = await HrLetterTemplate.distinct('type', { tenantId: t });
+  const missing = LETTER_TYPES.filter((x) => !have.includes(x));
+  if (missing.length) await HrLetterTemplate.insertMany(missing.map((x) => ({ tenantId: t, type: x, ...DEFAULT_TEMPLATES[x] })));
   const filter: any = { tenantId: t, active: true };
   if (type && (LETTER_TYPES as readonly string[]).includes(type)) filter.type = type;
   return HrLetterTemplate.find(filter).sort({ type: 1, name: 1 }).lean();
@@ -211,16 +289,22 @@ function cleanTemplate(b: any) {
 }
 
 export async function createTemplate(tenantId: string, actorId: string, b: any) {
-  const type = String(b?.type || 'offer');
-  if (type !== 'offer') throw new HrLetterError('Only offer letter templates are available for now.');
-  const data = cleanTemplate({ name: b?.name || 'New offer letter', subject: b?.subject ?? DEFAULT_OFFER.subject, body: b?.body ?? DEFAULT_OFFER.body, includeSalaryTable: b?.includeSalaryTable ?? true, requiresAcceptance: true });
+  const type = String(b?.type || 'offer') as LetterType;
+  if (!(LETTER_TYPES as readonly string[]).includes(type)) throw new HrLetterError('Choose a letter type.');
+  const base = DEFAULT_TEMPLATES[type];
+  const data = cleanTemplate({
+    name: b?.name || `New ${TYPE_LABEL[type].toLowerCase()}`, subject: b?.subject ?? base.subject, body: b?.body ?? base.body,
+    includeSalaryTable: b?.includeSalaryTable ?? base.includeSalaryTable, requiresAcceptance: type === 'offer' ? true : (b?.requiresAcceptance ?? base.requiresAcceptance),
+  });
   return (await HrLetterTemplate.create({ tenantId: oid(tenantId), type, ...data, createdBy: oid(actorId), updatedBy: oid(actorId) })).toObject();
 }
 
 export async function saveTemplate(tenantId: string, actorId: string, id: string, b: any) {
   if (!validId(id)) throw new HrLetterError('Template not found', 404);
   const data = cleanTemplate(b || {});
-  if (data.requiresAcceptance === false) delete data.requiresAcceptance; // offers are always accepted online
+  const cur: any = await HrLetterTemplate.findOne({ _id: oid(id), tenantId: oid(tenantId), active: true }).select('type').lean();
+  if (!cur) throw new HrLetterError('Template not found', 404);
+  if (cur.type === 'offer') delete data.requiresAcceptance; // offers are always accepted online
   const r: any = await HrLetterTemplate.findOneAndUpdate({ _id: oid(id), tenantId: oid(tenantId), active: true }, { $set: { ...data, updatedBy: oid(actorId) } }, { new: true }).lean();
   if (!r) throw new HrLetterError('Template not found', 404);
   return r;
@@ -274,7 +358,7 @@ const personName = (l: any, e?: any) => (l.employeeId && e ? [e.firstName, e.las
 
 async function vars(tenantId: string, l: any, st?: any): Promise<Record<string, string>> {
   st = st || await getSettings(tenantId);
-  const e: any = l.employeeId ? await Employee.findOne({ _id: l.employeeId, tenantId: oid(tenantId) }).select('firstName lastName').lean() : null;
+  const e: any = l.employeeId ? await Employee.findOne({ _id: l.employeeId, tenantId: oid(tenantId) }).select('firstName lastName employeeCode').lean() : null;
   const name = personName(l, e);
   const f = l.fields || {};
   const validUntil = l.validUntil || new Date(Date.now() + (st.offerValidDays || 7) * 86_400_000);
@@ -283,10 +367,25 @@ async function vars(tenantId: string, l: any, st?: any): Promise<Record<string, 
     work_location: f.workLocation, joining_date: longDate(f.joiningDate), reporting_manager: f.reportingManagerName,
     ctc: f.ctc ? rupees(f.ctc) : '', monthly_gross: f.ctc ? rupees(f.ctc / 12) : '', probation_months: String(f.probationMonths ?? ''),
     notice_days: String(f.noticeDays ?? ''), offer_valid_until: longDate(validUntil), company: st.companyName, today: longDate(new Date()),
-    signatory: st.signatoryName,
+    signatory: st.signatoryName, employee_code: e?.employeeCode || '',
+    previous_ctc: f.previousCtc ? rupees(f.previousCtc) : '', previous_designation: f.previousDesignation,
+    hike_percent: f.previousCtc && f.ctc ? `${Math.round(((f.ctc - f.previousCtc) / f.previousCtc) * 1000) / 10}%` : '',
+    effective_date: longDate(f.effectiveDate), exit_date: longDate(f.exitDate), tenure: tenure(f.joiningDate, f.exitDate),
   };
   // An empty detail prints as "—"; only an unknown {{name}} is left for HR to notice.
   return Object.fromEntries(Object.entries(out).map(([k, v]) => [k, v === undefined || v === null ? '' : String(v)]));
+}
+
+/** "2 years 3 months" between two dates (or up to today). */
+export function tenure(from?: Date | string | null, to?: Date | string | null): string {
+  if (!from) return '';
+  const a = new Date(from); const b = to ? new Date(to) : new Date();
+  let months = (b.getFullYear() - a.getFullYear()) * 12 + (b.getMonth() - a.getMonth());
+  if (b.getDate() < a.getDate()) months -= 1;
+  if (months < 0) return '';
+  const y = Math.floor(months / 12); const m = months % 12;
+  const part = (n: number, w: string) => (n ? `${n} ${w}${n === 1 ? '' : 's'}` : '');
+  return [part(y, 'year'), part(m, 'month')].filter(Boolean).join(' ') || 'less than a month';
 }
 
 export const fill = (text: string, v: Record<string, string>) =>
@@ -297,12 +396,17 @@ export const fill = (text: string, v: Record<string, string>) =>
 
 function cleanFields(b: any, prev: any = {}) {
   const f: any = { ...prev };
-  for (const k of ['designation', 'department', 'employmentType', 'workLocation', 'reportingManagerName']) if (b?.[k] !== undefined) f[k] = s(b[k], 120);
-  if (b?.joiningDate !== undefined) {
-    if (!b.joiningDate) f.joiningDate = null;
-    else { const d = new Date(String(b.joiningDate)); if (Number.isNaN(d.getTime())) throw new HrLetterError('Choose a valid joining date.'); f.joiningDate = d; }
+  for (const k of ['designation', 'department', 'employmentType', 'workLocation', 'reportingManagerName', 'previousDesignation']) if (b?.[k] !== undefined) f[k] = s(b[k], 120);
+  const dates: [string, string][] = [['joiningDate', 'joining date'], ['effectiveDate', 'effective date'], ['exitDate', 'last working day']];
+  for (const [k, label] of dates) {
+    if (b?.[k] === undefined) continue;
+    if (!b[k]) { f[k] = null; continue; }
+    const d = new Date(String(b[k])); if (Number.isNaN(d.getTime())) throw new HrLetterError(`Choose a valid ${label}.`); f[k] = d;
   }
-  if (b?.ctc !== undefined) { const n = Math.round(Number(b.ctc)); if (!(n >= 0 && n <= 1e9)) throw new HrLetterError('Enter the annual CTC in rupees.'); f.ctc = n; }
+  for (const [k, label] of [['ctc', 'annual CTC'], ['previousCtc', 'previous CTC']] as [string, string][]) {
+    if (b?.[k] === undefined) continue;
+    const n = Math.round(Number(b[k])); if (!(n >= 0 && n <= 1e9)) throw new HrLetterError(`Enter the ${label} in rupees.`); f[k] = n;
+  }
   if (b?.probationMonths !== undefined) f.probationMonths = Math.min(24, Math.max(0, Math.round(Number(b.probationMonths) || 0)));
   if (b?.noticeDays !== undefined) f.noticeDays = Math.min(180, Math.max(0, Math.round(Number(b.noticeDays) || 0)));
   if (b?.reportingManagerId !== undefined) f.reportingManagerId = b.reportingManagerId && validId(b.reportingManagerId) ? oid(b.reportingManagerId) : null;
@@ -356,7 +460,7 @@ async function contactOf(tenantId: string, l: any) {
 
 function shape(l: any, extra: any = {}) {
   const o = typeof l.toObject === 'function' ? l.toObject() : l;
-  const { tokenHash, ...rest } = o;
+  const { tokenHash, tokenEnc, ...rest } = o;
   return { ...rest, hasLink: !!tokenHash, typeLabel: TYPE_LABEL[o.type as LetterType], ...extra };
 }
 
@@ -376,7 +480,7 @@ export async function listLetters(tenantId: string, q: ListQuery = {}) {
     filter.$and = [{ $or: [{ 'candidate.firstName': re }, { 'candidate.lastName': re }, { 'candidate.email': re }, { 'candidate.phone': re }, { refNo: re }, { 'fields.designation': re }, { employeeId: { $in: emps.map((e) => e._id) } }] }];
   }
   const rows: any[] = await HrLetter.find(filter).sort({ createdAt: -1 }).limit(300)
-    .select('type status employeeId candidate fields.designation fields.department fields.ctc fields.joiningDate refNo validUntil sentAt viewedAt acceptedAt declinedAt createdAt createdByName approvedByName createdEmployeeId docsCompletedAt').lean();
+    .select('type status requiresAcceptance source employeeId candidate fields.designation fields.department fields.ctc fields.joiningDate fields.effectiveDate fields.exitDate refNo validUntil sentAt viewedAt acceptedAt declinedAt createdAt createdByName approvedByName createdEmployeeId docsCompletedAt').lean();
   const ids = rows.filter((r) => r.employeeId).map((r) => r.employeeId);
   const emps: any[] = ids.length ? await Employee.find({ _id: { $in: ids } }).select('firstName lastName employeeCode').lean() : [];
   const byId = new Map(emps.map((e) => [String(e._id), e]));
@@ -397,12 +501,41 @@ export async function getLetter(tenantId: string, id: string) {
   return shape(l, { name: contact.name, contact: { email: contact.email, phone: contact.phone }, newHire: !l.employeeId });
 }
 
+/**
+ * What a letter of each type starts with, read from the employee's record:
+ *   appointment - role, joining date, CTC, manager, probation from the probation end date
+ *   hike        - the latest pay change (new and previous CTC, effective date) and, after a promotion, the old designation
+ *   experience / relieving - joining date, exit date and the role held at exit
+ */
+export function prefillFromEmployee(type: LetterType, e: any, mgr?: any) {
+  const joining = e.joiningDate ? new Date(e.joiningDate) : null;
+  const probationEnd = e.probationEndDate ? new Date(e.probationEndDate) : null;
+  const probationMonths = joining && probationEnd ? Math.max(0, Math.round((probationEnd.getTime() - joining.getTime()) / (30.44 * 86_400_000))) : 6;
+  const f: any = {
+    designation: e.designation, department: e.department, employmentType: e.employmentType, workLocation: e.workLocation,
+    joiningDate: e.joiningDate || null, ctc: e.currentCtc || 0, noticeDays: e.noticePeriodDays ?? 30, probationMonths,
+    reportingManagerId: e.reportingManagerId || null, reportingManagerName: mgr ? [mgr.firstName, mgr.lastName].filter(Boolean).join(' ') : '',
+  };
+  if (type === 'hike') {
+    const byDate = (a: any, b: any) => new Date(a.effectiveFrom).getTime() - new Date(b.effectiveFrom).getTime();
+    const pay = [...(e.compensationHistory || [])].sort(byDate);
+    const last = pay[pay.length - 1];
+    if (last) { f.ctc = last.ctc || f.ctc; f.previousCtc = last.previousCtc || 0; f.effectiveDate = last.effectiveFrom || null; }
+    const roles = [...(e.roleHistory || [])].sort(byDate);
+    const lastRole = roles[roles.length - 1];
+    if (lastRole && ['promotion', 'role_change'].includes(lastRole.type) && roles.length > 1) f.previousDesignation = roles[roles.length - 2].designation || '';
+  }
+  if (type === 'experience' || type === 'relieving') f.exitDate = e.exitDate || null;
+  return f;
+}
+
 export async function createLetter(tenantId: string, actor: { id: string; name: string }, b: any) {
-  const type = String(b?.type || 'offer');
-  if (type !== 'offer') throw new HrLetterError('Only offer letters are available for now.');
-  const templates: any[] = await listTemplates(tenantId, 'offer');
+  const type = String(b?.type || 'offer') as LetterType;
+  if (!(LETTER_TYPES as readonly string[]).includes(type)) throw new HrLetterError('Choose a letter type.');
+  if (type !== 'offer' && !b?.employeeId) throw new HrLetterError(`The ${TYPE_LABEL[type].toLowerCase()} is for someone already in Employees. Choose the employee.`);
+  const templates: any[] = await listTemplates(tenantId, type);
   const tpl: any = (b?.templateId && templates.find((t) => String(t._id) === String(b.templateId))) || templates[0];
-  if (!tpl) throw new HrLetterError('Add an offer letter template first.');
+  if (!tpl) throw new HrLetterError(`Add a template for the ${TYPE_LABEL[type].toLowerCase()} first.`);
   const st = await getSettings(tenantId);
 
   const doc: any = { tenantId: oid(tenantId), type, templateId: tpl._id, createdBy: oid(actor.id), createdByName: actor.name, trail: [] };
@@ -412,11 +545,7 @@ export async function createLetter(tenantId: string, actor: { id: string; name: 
     if (!e) throw new HrLetterError('That employee was not found.', 404);
     doc.employeeId = e._id;
     const mgr: any = e.reportingManagerId ? await Employee.findById(e.reportingManagerId).select('firstName lastName').lean() : null;
-    doc.fields = cleanFields({
-      designation: e.designation, department: e.department, employmentType: e.employmentType, workLocation: e.workLocation,
-      joiningDate: e.joiningDate || null, ctc: e.currentCtc || 0, noticeDays: e.noticePeriodDays ?? 30, probationMonths: 6,
-      reportingManagerId: e.reportingManagerId || null, reportingManagerName: mgr ? [mgr.firstName, mgr.lastName].filter(Boolean).join(' ') : '',
-    });
+    doc.fields = cleanFields(prefillFromEmployee(type, e, mgr));
     doc.fields = cleanFields(b?.fields || {}, doc.fields);
   } else {
     doc.candidate = cleanCandidate(b?.candidate || {});
@@ -429,7 +558,8 @@ export async function createLetter(tenantId: string, actor: { id: string; name: 
     doc.fields.reportingManagerName = m ? [m.firstName, m.lastName].filter(Boolean).join(' ') : '';
   }
   doc.includeSalaryTable = tpl.includeSalaryTable !== false;
-  doc.requiresAcceptance = true;
+  doc.requiresAcceptance = type === 'offer' ? true : tpl.requiresAcceptance === true;
+  if (b?.source === 'joining_day') { doc.source = 'joining_day'; doc.sourceLetterId = b.sourceLetterId || null; }
   doc.salaryRows = computeSalary(doc.fields.ctc, st.salaryRules);
   const v = await vars(tenantId, doc, st);
   doc.subject = fill(tpl.subject, v);
@@ -492,7 +622,14 @@ export async function updateLetter(tenantId: string, actor: { id: string; name: 
 
 function assertReady(l: any) {
   const f = l.fields || {};
-  const missing = [!f.designation && 'designation', !f.joiningDate && 'joining date', !(f.ctc > 0) && 'CTC'].filter(Boolean);
+  const need: Record<string, [boolean, string][]> = {
+    offer: [[!f.designation, 'designation'], [!f.joiningDate, 'joining date'], [!(f.ctc > 0), 'CTC']],
+    appointment: [[!f.designation, 'designation'], [!f.joiningDate, 'joining date']],
+    hike: [[!(f.ctc > 0), 'new CTC'], [!f.effectiveDate, 'effective date']],
+    experience: [[!f.joiningDate, 'joining date'], [!f.exitDate, 'last working day']],
+    relieving: [[!f.joiningDate, 'joining date'], [!f.exitDate, 'last working day']],
+  };
+  const missing = (need[l.type] || need.offer).filter(([gap]) => gap).map(([, label]) => label);
   if (missing.length) throw new HrLetterError(`Fill in the ${missing.join(', ')} first.`);
   if (/\{\{\s*[a-z_]+\s*\}\}/i.test(`${l.subject}\n${l.body}`)) throw new HrLetterError('The letter still has a {{placeholder}} that was not filled. Fix the text first.');
 }
@@ -570,15 +707,15 @@ async function nextRef(tenantId: string, prefix: string) {
   return `${stem}${String(n).padStart(4, '0')}`;
 }
 
-function emailHtml(company: string, name: string, typeLabel: string, link: string, validUntil?: Date | null) {
+function emailHtml(company: string, name: string, typeLabel: string, link: string, validUntil?: Date | null, respond = true) {
   const esc = (v: string) => String(v || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' } as any)[c]);
   return `<div style="font-family:Arial,Helvetica,sans-serif;max-width:560px;margin:0 auto;color:#0f172a">
   <h2 style="color:#1e3a8a;margin:0 0 12px">${esc(company)}</h2>
   <p>Dear ${esc(name)},</p>
   <p>Your <b>${esc(typeLabel.toLowerCase())}</b> from ${esc(company)} is attached as a PDF.</p>
-  <p>Please read it and accept or decline it online:</p>
-  <p style="margin:22px 0"><a href="${link}" style="background:#4f46e5;color:#fff;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:bold">View and respond</a></p>
-  ${validUntil ? `<p style="color:#64748b;font-size:13px">This offer is valid until ${esc(longDate(validUntil))}.</p>` : ''}
+  <p>${respond ? 'Please read it and respond online:' : 'You can also view and download it online at any time:'}</p>
+  <p style="margin:22px 0"><a href="${link}" style="background:#4f46e5;color:#fff;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:bold">${respond ? 'View and respond' : 'View letter'}</a></p>
+  ${validUntil ? `<p style="color:#64748b;font-size:13px">Please respond by ${esc(longDate(validUntil))}.</p>` : ''}
   <p style="color:#64748b;font-size:12px">The link is personal to you. If the button does not work, copy this address into your browser:<br>${link}</p>
 </div>`;
 }
@@ -591,10 +728,10 @@ export async function send(tenantId: string, actor: { id: string; name: string }
   if (!resend && l.status !== 'approved') throw new HrLetterError(l.status === 'pending_approval' ? 'This letter is still waiting for approval.' : 'Only an approved letter can be sent.', 409);
   const st = await getSettings(tenantId);
   const contact = await contactOf(tenantId, l);
-  if (!contact.email && !contact.phone) throw new HrLetterError('Add a mobile number or email for this person first — it is needed for the acceptance code.');
+  if (!contact.email && !contact.phone) throw new HrLetterError('Add a mobile number or email for this person first.');
 
   if (!resend) {
-    l.validUntil = new Date(Date.now() + st.offerValidDays * 86_400_000);
+    l.validUntil = l.requiresAcceptance ? new Date(Date.now() + st.offerValidDays * 86_400_000) : null;
   }
   // Issued once: a retry after a failed delivery reuses the same number and PDF.
   if (!resend && !l.pdfFileId) {
@@ -608,6 +745,8 @@ export async function send(tenantId: string, actor: { id: string; name: string }
   // A fresh link every send: an old message can no longer be used once a new one goes out.
   const token = crypto.randomBytes(32).toString('base64url');
   l.tokenHash = hashToken(token);
+  l.tokenEnc = encryptField(token);
+  l.reminderSentAt = undefined;
   const link = letterLink(token);
   const pdf = await issuedPdf(tenantId, l);
   const typeLabel = TYPE_LABEL[l.type as LetterType];
@@ -615,7 +754,7 @@ export async function send(tenantId: string, actor: { id: string; name: string }
 
   if (opts.linkOnly) via.push('link');
   if (contact.email && !opts.linkOnly) {
-    const ok = await new EmailService(tenantId).sendGenericEmail(contact.email, `${typeLabel} — ${st.companyName}`, emailHtml(st.companyName, contact.name, typeLabel, link, l.validUntil), undefined,
+    const ok = await new EmailService(tenantId).sendGenericEmail(contact.email, `${typeLabel} — ${st.companyName}`, emailHtml(st.companyName, contact.name, typeLabel, link, l.validUntil, l.requiresAcceptance), undefined,
       [{ filename: `${(l.refNo || 'letter').replace(/[^\w-]+/g, '-')}.pdf`, content: pdf }], { ignoreSuppression: true } as any).catch(() => false);
     if (ok) via.push('email'); else errors.push('Email could not be sent.');
   }
@@ -630,6 +769,11 @@ export async function send(tenantId: string, actor: { id: string; name: string }
     await l.save();
     throw new HrLetterError(`Nothing could be delivered. ${errors.join(' ')} Use "Copy link instead" to share it yourself.`, 502);
   }
+  // A letter that needs no reply is complete once issued: file it on the employee's profile now.
+  if (!resend && !l.requiresAcceptance && l.employeeId) {
+    await Employee.updateOne({ _id: l.employeeId, tenantId: oid(tenantId), 'documents.fileId': { $ne: l.pdfFileId } },
+      { $push: { documents: { fileId: l.pdfFileId, name: `${typeLabel} ${l.refNo}`, kind: typeLabel, uploadedAt: new Date(), uploadedBy: oid(actor.id) } } });
+  }
   l.status = resend ? l.status : 'sent';
   l.sentBy = oid(actor.id);
   l.sentVia = via; l.sendErrors = errors;
@@ -643,7 +787,7 @@ export async function withdraw(tenantId: string, actor: { id: string; name: stri
   if (['accepted', 'declined', 'withdrawn'].includes(l.status)) throw new HrLetterError('This letter can no longer be withdrawn.', 409);
   const why = s(reason, 500);
   if (['sent', 'viewed', 'expired'].includes(l.status) && !why) throw new HrLetterError('Give a reason — it is kept on the record.');
-  l.status = 'withdrawn'; l.withdrawnAt = new Date(); l.withdrawReason = why; l.tokenHash = '';
+  l.status = 'withdrawn'; l.withdrawnAt = new Date(); l.withdrawReason = why; l.tokenHash = ''; l.tokenEnc = '';
   trail(l, actor, 'withdrawn', why);
   await l.save();
   return getLetter(tenantId, id);
@@ -677,14 +821,14 @@ export async function publicView(token: string) {
   if (l.status === 'sent') { l.status = 'viewed'; l.viewedAt = new Date(); trail(l, null, 'viewed'); await l.save(); }
   const [st, contact] = await Promise.all([getSettings(tenantId), contactOf(tenantId, l)]);
   return {
-    status: l.status, type: l.type, typeLabel: TYPE_LABEL[l.type as LetterType], refNo: l.refNo, sentAt: l.sentAt, validUntil: l.validUntil,
+    status: l.status, type: l.type, typeLabel: TYPE_LABEL[l.type as LetterType], refNo: l.refNo, requiresAcceptance: !!l.requiresAcceptance, sentAt: l.sentAt, validUntil: l.validUntil,
     company: { name: st.companyName, address: st.address, footer: st.footer, hasLogo: !!st.logoFileId },
     toName: contact.name, phoneMasked: maskPhone(contact.phone), hasEmail: !!contact.email,
     subject: l.subject, body: l.body, salaryRows: l.includeSalaryTable ? l.salaryRows : [], ctc: l.fields?.ctc || 0,
     signatory: { name: st.signatoryName, title: st.signatoryTitle },
     acceptedAt: l.acceptedAt, declinedAt: l.declinedAt, signedName: l.signature?.typedName || '',
     newHire: !l.employeeId,
-    documents: !l.employeeId ? st.requiredDocs.map((d: any) => ({ ...d, uploaded: (l.candidateDocs || []).some((c: any) => c.key === d.key) })) : [],
+    documents: !l.employeeId && l.type === 'offer' ? st.requiredDocs.map((d: any) => ({ ...d, uploaded: (l.candidateDocs || []).some((c: any) => c.key === d.key) })) : [],
     docsCompletedAt: l.docsCompletedAt || null,
   };
 }
@@ -702,6 +846,7 @@ export async function publicPdf(token: string) {
 const otpKey = (l: any) => `hr-letter:${l._id}`;
 
 function assertOpen(l: any) {
+  if (!l.requiresAcceptance) throw new HrLetterError('This letter does not need a response.', 409);
   if (l.status === 'accepted') throw new HrLetterError('You have already accepted this letter.', 409);
   if (l.status === 'declined') throw new HrLetterError('You declined this letter.', 409);
   if (l.status === 'expired') throw new HrLetterError('This offer has expired. Please contact HR.', 410);
@@ -850,5 +995,95 @@ async function notifyHr(tenantId: string, l: any, name: string, what: 'accepted'
   for (const to of st.hrNotifyEmails) {
     await mail.sendGenericEmail(to, `${name} ${text} — ${label}`,
       `<p><b>${name}</b> ${text}.</p><p>${label}${l.refNo ? ` · ${l.refNo}` : ''}</p><p>Open Employees → Offer letters in the LMS to see it.</p>`, undefined, undefined, { ignoreSuppression: true } as any).catch(() => undefined);
+  }
+}
+
+// ── Scheduled work (jobs/hrLetterCron.ts) ────────────────────────────────────
+
+const istDay = (d = new Date()) => new Date(d.getTime() + 330 * 60_000).toISOString().slice(0, 10);
+
+/** Institutes that have used letters at all — nobody else is touched by the jobs. */
+export async function letterTenants(): Promise<string[]> {
+  return (await HrLetter.distinct('tenantId')).map(String);
+}
+
+/**
+ * Joining day: for each new joiner whose accepted offer says they join today, prepare the
+ * appointment letter from the employee record (once). `approval` leaves it waiting for an
+ * approver; `auto` approves and sends it. HR is told either way.
+ */
+export async function runJoiningDay(tenantId: string, today = istDay()) {
+  const st = await getSettings(tenantId);
+  if (st.appointmentOnJoining === 'off') return { prepared: 0, sent: 0, skipped: 0 };
+  const start = new Date(`${today}T00:00:00+05:30`); const end = new Date(start.getTime() + 86_400_000);
+  const offers: any[] = await HrLetter.find({
+    tenantId: oid(tenantId), type: 'offer', status: 'accepted', createdEmployeeId: { $ne: null },
+    'fields.joiningDate': { $gte: start, $lt: end },
+  }).select('createdEmployeeId createdBy createdByName fields').lean();
+  let prepared = 0; let sent = 0; let skipped = 0;
+  for (const o of offers) {
+    const employeeId = String(o.createdEmployeeId);
+    if (await HrLetter.exists({ tenantId: oid(tenantId), type: 'appointment', employeeId: oid(employeeId), status: { $ne: 'withdrawn' } })) { skipped++; continue; }
+    const actor = { id: String(o.createdBy || ''), name: 'System (joining day)' };
+    try {
+      const l: any = await createLetter(tenantId, actor, { type: 'appointment', employeeId, source: 'joining_day', sourceLetterId: o._id });
+      await submitForApproval(tenantId, actor, String(l._id));
+      prepared++;
+      const name = l.name || 'New joiner';
+      if (st.appointmentOnJoining === 'auto') {
+        await approve(tenantId, { id: actor.id, name: 'Auto-approved (joining day)' }, String(l._id), 'Approved automatically from the accepted offer');
+        await send(tenantId, actor, String(l._id));
+        sent++;
+        await notifyHrText(tenantId, name, 'joins today — the appointment letter was sent', 'Appointment letter');
+      } else {
+        await notifyHrText(tenantId, name, 'joins today — the appointment letter is waiting for approval', 'Appointment letter');
+      }
+    } catch (e: any) {
+      console.error('[hr-letters] joining day', tenantId, employeeId, e?.message);
+      skipped++;
+    }
+  }
+  return { prepared, sent, skipped };
+}
+
+/** One reminder per sent offer, `reminderDaysBefore` days before it expires, repeating the same link. */
+export async function runReminders(tenantId: string, now = new Date()) {
+  const st = await getSettings(tenantId);
+  if (!st.reminderDaysBefore) return { reminded: 0 };
+  const due: any[] = await HrLetter.find({
+    tenantId: oid(tenantId), status: { $in: ['sent', 'viewed'] }, requiresAcceptance: true, reminderSentAt: null,
+    validUntil: { $gt: now, $lte: new Date(now.getTime() + st.reminderDaysBefore * 86_400_000) },
+  }).select('+tokenEnc');
+  let reminded = 0;
+  for (const l of due) {
+    const token = l.tokenEnc ? decryptField(l.tokenEnc) : '';
+    if (!token || hashToken(token) !== l.tokenHash) continue;
+    const contact = await contactOf(tenantId, l);
+    const typeLabel = TYPE_LABEL[l.type as LetterType];
+    const link = letterLink(token);
+    const via: string[] = [];
+    if (contact.email) {
+      const ok = await new EmailService(tenantId).sendGenericEmail(contact.email, `Reminder: your ${typeLabel.toLowerCase()} — ${st.companyName}`,
+        emailHtml(st.companyName, contact.name, typeLabel, link, l.validUntil, true).replace('is attached as a PDF', 'is waiting for your response'), undefined, undefined, { ignoreSuppression: true } as any).catch(() => false);
+      if (ok) via.push('email');
+    }
+    if (contact.phone) {
+      const wa: any = await sendByPurpose(tenantId, contact.phone, SENT_PURPOSE, [contact.name.split(' ')[0] || contact.name, typeLabel.toLowerCase(), st.companyName, link]).catch(() => ({ ok: false }));
+      if (wa?.ok) via.push('whatsapp');
+    }
+    l.reminderSentAt = now;
+    trail(l, null, 'reminded', via.length ? via.join(' + ') : 'no channel worked');
+    await l.save();
+    if (via.length) reminded++;
+  }
+  return { reminded };
+}
+
+async function notifyHrText(tenantId: string, name: string, text: string, label: string) {
+  const st = await getSettings(tenantId);
+  for (const phone of st.hrNotifyPhones) await sendByPurpose(tenantId, phone, UPDATE_PURPOSE, [name, text, label]).catch(() => undefined);
+  const mail = new EmailService(tenantId);
+  for (const to of st.hrNotifyEmails) {
+    await mail.sendGenericEmail(to, `${name} ${text}`, `<p><b>${name}</b> ${text}.</p><p>Open Employees → HR Letters in the LMS.</p>`, undefined, undefined, { ignoreSuppression: true } as any).catch(() => undefined);
   }
 }

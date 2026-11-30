@@ -62,6 +62,7 @@ const SettingsTab: React.FC = () => {
       const r = await hrLettersApi.saveSettings({
         companyName: s.companyName, address: s.address, footer: s.footer, signatoryName: s.signatoryName, signatoryTitle: s.signatoryTitle,
         refPrefix: s.refPrefix, offerValidDays: s.offerValidDays, salaryRules: s.salaryRules, requiredDocs: s.requiredDocs,
+        reminderDaysBefore: s.reminderDaysBefore, appointmentOnJoining: s.appointmentOnJoining,
         hrNotifyPhones: phones.split(/[,\n]/).map((x) => x.trim()).filter(Boolean), hrNotifyEmails: emails.split(/[,\n]/).map((x) => x.trim()).filter(Boolean),
       } as any);
       setS(r); setPhones(r.hrNotifyPhones.join(', ')); setEmails(r.hrNotifyEmails.join(', '));
@@ -138,6 +139,15 @@ const SettingsTab: React.FC = () => {
         <div className="emp-grid c2">
           <div className="emp-field"><label htmlFor="st-ref">Reference prefix</label><input id="st-ref" className="emp-input" value={s.refPrefix} onChange={(e) => setS({ ...s, refPrefix: e.target.value })} /><p className="emp-hint">Letters are numbered {s.refPrefix || 'HR'}/{new Date().getFullYear()}/0001, 0002…</p></div>
           <div className="emp-field"><label htmlFor="st-val">Offer valid for (days after sending)</label><input id="st-val" className="emp-input" type="number" min={1} max={90} value={s.offerValidDays} onChange={(e) => setS({ ...s, offerValidDays: Number(e.target.value) })} /></div>
+          <div className="emp-field"><label htmlFor="st-rem">Remind the person (days before it expires)</label><input id="st-rem" className="emp-input" type="number" min={0} max={30} value={s.reminderDaysBefore} onChange={(e) => setS({ ...s, reminderDaysBefore: Number(e.target.value) })} /><p className="emp-hint">One reminder with the same link, by email and WhatsApp. 0 = no reminder.</p></div>
+          <div className="emp-field"><label htmlFor="st-join">On a new joiner's joining date</label>
+            <select id="st-join" className="emp-select" value={s.appointmentOnJoining} onChange={(e) => setS({ ...s, appointmentOnJoining: e.target.value as any })}>
+              <option value="approval">Prepare the appointment letter and wait for approval</option>
+              <option value="auto">Prepare, approve and send the appointment letter</option>
+              <option value="off">Do nothing</option>
+            </select>
+            <p className="emp-hint">For people who joined through an accepted offer letter. Runs at 9 AM; HR is told.</p>
+          </div>
           <div className="emp-field"><label htmlFor="st-ph">Tell HR on WhatsApp (mobiles, comma-separated)</label><input id="st-ph" className="emp-input" placeholder="9876543210, 9123456780" value={phones} onChange={(e) => setPhones(e.target.value)} /><p className="emp-hint">When someone accepts, declines or sends their documents. Needs the "HR letters — accepted / declined" WhatsApp template.</p></div>
           <div className="emp-field"><label htmlFor="st-em">Tell HR by email</label><input id="st-em" className="emp-input" placeholder="hr@example.com" value={emails} onChange={(e) => setEmails(e.target.value)} /></div>
         </div>

@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { hrLettersApi, letterErr, LetterTemplate } from '../../../api/hrLettersApi';
+import { hrLettersApi, letterErr, LetterTemplate, LETTER_TYPES, LetterType } from '../../../api/hrLettersApi';
 
-/** The wording of the offer letter. Placeholders like {{designation}} are filled in for each person. */
+/** The wording of each letter type. Placeholders like {{designation}} are filled in for each person. */
 const TemplatesTab: React.FC = () => {
   const [items, setItems] = useState<LetterTemplate[]>([]);
   const [placeholders, setPlaceholders] = useState<[string, string][]>([]);
@@ -31,11 +31,11 @@ const TemplatesTab: React.FC = () => {
   const save = async () => {
     if (!sel) return;
     setBusy(true); setMsg(null);
-    try { const r = await hrLettersApi.saveTemplate(sel._id, { name: sel.name, subject: sel.subject, body: sel.body, includeSalaryTable: sel.includeSalaryTable }); await load(r._id); setMsg({ ok: true, text: 'Template saved. Letters already prepared keep their own text.' }); } catch (e) { setMsg({ ok: false, text: letterErr(e) }); } finally { setBusy(false); }
+    try { const r = await hrLettersApi.saveTemplate(sel._id, { name: sel.name, subject: sel.subject, body: sel.body, includeSalaryTable: sel.includeSalaryTable, requiresAcceptance: sel.requiresAcceptance }); await load(r._id); setMsg({ ok: true, text: 'Template saved. Letters already prepared keep their own text.' }); } catch (e) { setMsg({ ok: false, text: letterErr(e) }); } finally { setBusy(false); }
   };
-  const add = async () => {
+  const add = async (type: LetterType) => {
     setBusy(true); setMsg(null);
-    try { const r = await hrLettersApi.createTemplate({ name: 'New offer letter' }); await load(r._id); } catch (e) { setMsg({ ok: false, text: letterErr(e) }); } finally { setBusy(false); }
+    try { const r = await hrLettersApi.createTemplate({ type }); await load(r._id); } catch (e) { setMsg({ ok: false, text: letterErr(e) }); } finally { setBusy(false); }
   };
   const remove = async () => {
     if (!sel || !window.confirm(`Remove the template "${sel.name}"? Letters already prepared from it are not affected.`)) return;
@@ -62,8 +62,14 @@ const TemplatesTab: React.FC = () => {
               <input type="checkbox" checked={sel.includeSalaryTable} onChange={(e) => setSel({ ...sel, includeSalaryTable: e.target.checked })} />
               Add the salary breakup as "Annexure A"
             </label>
+            {sel.type !== 'offer' && (
+              <label className="emp-row" style={{ marginTop: 6, fontSize: 14 }}>
+                <input type="checkbox" checked={sel.requiresAcceptance} onChange={(e) => setSel({ ...sel, requiresAcceptance: e.target.checked })} />
+                The employee accepts it online (name + code on their mobile)
+              </label>
+            )}
             <div className="emp-row" style={{ marginTop: 14, justifyContent: 'space-between' }}>
-              <button type="button" className="emp-btn ghost sm" onClick={remove} disabled={busy || items.length <= 1}>Remove template</button>
+              <button type="button" className="emp-btn ghost sm" onClick={remove} disabled={busy || items.filter((x) => x.type === sel.type).length <= 1}>Remove template</button>
               <button type="button" className="emp-btn" onClick={save} disabled={busy}>{busy ? 'Saving…' : 'Save template'}</button>
             </div>
           </>
@@ -71,9 +77,17 @@ const TemplatesTab: React.FC = () => {
       </div>
       <div className="ltr-side">
         <div className="emp-card">
-          <h2>Templates <button type="button" className="emp-btn sm ghost" onClick={add} disabled={busy}>+ Add</button></h2>
-          {items.map((x) => (
-            <button key={x._id} type="button" className={`emp-chip ${sel?._id === x._id ? 'on' : ''}`} style={{ display: 'flex', width: '100%', marginBottom: 6, justifyContent: 'flex-start' }} onClick={() => setSel(x)}>{x.name}</button>
+          <h2>Templates</h2>
+          {LETTER_TYPES.map((lt) => (
+            <div key={lt.key} style={{ marginBottom: 10 }}>
+              <div className="emp-row" style={{ justifyContent: 'space-between', marginBottom: 4 }}>
+                <span className="emp-label">{lt.label}</span>
+                <button type="button" className="emp-btn sm ghost" style={{ padding: '2px 8px' }} onClick={() => add(lt.key)} disabled={busy} aria-label={`Add ${lt.label} template`}>+</button>
+              </div>
+              {items.filter((x) => x.type === lt.key).map((x) => (
+                <button key={x._id} type="button" className={`emp-chip ${sel?._id === x._id ? 'on' : ''}`} style={{ display: 'flex', width: '100%', marginBottom: 4, justifyContent: 'flex-start' }} onClick={() => setSel(x)}>{x.name}</button>
+              ))}
+            </div>
           ))}
         </div>
         <div className="emp-card">

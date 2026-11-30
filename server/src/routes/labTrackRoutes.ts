@@ -5,7 +5,7 @@ import { roleGuard } from '../middleware/roleGuard';
 import {
   listTracks, createTrack, updateTrack, deleteTrack, getTrack,
   libraryFor, setTrackItems, autofillTrack,
-  listAssignments, upsertAssignment, deleteAssignment, previewToday,
+  listAssignments, upsertAssignment, bulkAssign, deleteAssignment, previewToday,
   myGate, studentGate, setBypass, labProgress, labStudentProgress, xpLeaderboard, labDayProgress, remindLabDay,
 } from '../controllers/labTrackController';
 
@@ -46,6 +46,7 @@ router.post('/:id/autofill', authMiddleware, tenantResolver, MANAGE, autofillTra
 // Batch assignments + config
 router.get('/assignments/list', authMiddleware, tenantResolver, VIEW, listAssignments);
 router.post('/assignments', authMiddleware, tenantResolver, MANAGE, upsertAssignment);
+router.post('/assignments/bulk', authMiddleware, tenantResolver, MANAGE, bulkAssign);
 router.delete('/assignments/:id', authMiddleware, tenantResolver, MANAGE, deleteAssignment);
 router.get('/assignments/preview', authMiddleware, tenantResolver, VIEW, previewToday);
 

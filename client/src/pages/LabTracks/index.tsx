@@ -145,25 +145,33 @@ const COMM_TYPE_LABEL: Record<string, string> = {
 const YEARS: [string, string][] = [['foundation', 'Year 1'], ['build', 'Year 2'], ['specialize', 'Year 3'], ['placement', 'Year 4']];
 
 /*
- * "Fill the track for me": the year, the mix of question types and an easy-to-hard ramp; the server fills every day
- * from the shared bank without repeating a question. The admin can still change any day afterwards.
+ * "Fill the track for me".
+ * Thinking Lab: the year, the mix of question types and an easy-to-hard ramp; filled from the shared bank
+ * without repeating a question.
+ * Communication Lab: the mix of challenge types; filled from the institute's live challenges, easier first
+ * within each type; once a type's challenges are all used they come round again, never within 30 days.
+ * The admin can still change any day afterwards.
  */
-const FillDialog: React.FC<{ trackId: string; totalDays: number; filled: number; onClose: () => void; onDone: () => void }> = ({ trackId, totalDays, filled, onClose, onDone }) => {
+const COMM_DEFAULT_MIX: Record<string, number> = { self_introduction: 2, hr_questions: 2, technical_explanation: 1, project_explanation: 1, group_discussion: 1, presentation: 1 };
+const FillDialog: React.FC<{ trackId: string; lab: string; totalDays: number; filled: number; onClose: () => void; onDone: () => void }> = ({ trackId, lab, totalDays, filled, onClose, onDone }) => {
+  const comm = lab === 'communication';
+  const LABELS = comm ? COMM_TYPE_LABEL : TYPE_LABEL;
+  const noun = comm ? 'challenge' : 'question';
   const [year, setYear] = useState('foundation');
-  const [mix, setMix] = useState<Record<string, number>>({ math: 1, logical: 1, critical: 1, coding: 0 });
+  const [mix, setMix] = useState<Record<string, number>>(comm ? COMM_DEFAULT_MIX : { math: 1, logical: 1, critical: 1, coding: 0 });
   const [ramp, setRamp] = useState(true);
   const [onlyEmpty, setOnlyEmpty] = useState(true);
   const [perDay, setPerDay] = useState(1);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [result, setResult] = useState<Awaited<ReturnType<typeof api.autofill>> | null>(null);
-  const y1 = year === 'foundation';
-  const effective = { ...mix, coding: y1 ? 0 : mix.coding };
+  const y1 = !comm && year === 'foundation';
+  const effective = comm ? mix : { ...mix, coding: y1 ? 0 : mix.coding };
   const sum = Object.values(effective).reduce((a, b) => a + b, 0);
   const days = onlyEmpty ? totalDays - filled : totalDays;
   const run = async () => {
     setBusy(true); setErr('');
-    try { setResult(await api.autofill(trackId, { year, mix: effective, ramp, onlyEmpty, perDay })); }
+    try { setResult(await api.autofill(trackId, comm ? { mix: effective, onlyEmpty, perDay } : { year, mix: effective, ramp, onlyEmpty, perDay })); }
     catch (e: any) { setErr(e.message); }
     setBusy(false);
   };
@@ -173,38 +181,40 @@ const FillDialog: React.FC<{ trackId: string; totalDays: number; filled: number;
         <div className="lt-modal-head"><h4>Fill the track for me</h4><button onClick={onClose} aria-label="Close">×</button></div>
         {result ? (
           <div className="lt-fill-done">
-            <p><b>{result.filled}</b> day{result.filled === 1 ? '' : 's'} filled{perDay > 1 ? ` with up to ${perDay} questions each` : ''} — {result.filledDays} of {result.totalDays} now have questions.</p>
-            {result.byType && <p className="lt-fill-break">{Object.entries(result.byType).map(([k, v]) => `${TYPE_LABEL[k] || k} ${v}`).join(' · ')}{result.byLevel ? ` — ${['easy', 'medium', 'hard'].filter(l => result.byLevel![l]).map(l => `${result.byLevel![l]} ${l}`).join(', ')}` : ''}</p>}
+            <p><b>{result.filled}</b> day{result.filled === 1 ? '' : 's'} filled{perDay > 1 ? ` with up to ${perDay} ${noun}s each` : ''} — {result.filledDays} of {result.totalDays} now have {noun}s.</p>
+            {result.byType && <p className="lt-fill-break">{Object.entries(result.byType).map(([k, v]) => `${LABELS[k] || k} ${v}`).join(' · ')}{result.byLevel ? ` — ${['easy', 'medium', 'hard'].filter(l => result.byLevel![l]).map(l => `${result.byLevel![l]} ${l}`).join(', ')}` : ''}</p>}
             {result.message && <div className="lt-note">{result.message}</div>}
             <p className="lt-fill-hint">Check the days, change any you like, then publish the track.</p>
             <button className="lt-btn primary full" onClick={onDone}>See the track</button>
           </div>
         ) : (
           <>
-            <label className="lt-fill-row"><span>Year this track is for</span>
+            {!comm && <label className="lt-fill-row"><span>Year this track is for</span>
               <select value={year} onChange={e => setYear(e.target.value)}>{YEARS.map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
-            </label>
-            <label className="lt-fill-row"><span>Questions each day</span>
-              <select value={perDay} onChange={e => setPerDay(Number(e.target.value))} aria-label="Questions each day">
+            </label>}
+            <label className="lt-fill-row"><span>{comm ? 'Challenges each day' : 'Questions each day'}</span>
+              <select value={perDay} onChange={e => setPerDay(Number(e.target.value))} aria-label={comm ? 'Challenges each day' : 'Questions each day'}>
                 {[1, 2, 3, 4, 5].map(n => <option key={n} value={n}>{n}</option>)}
               </select>
             </label>
             <div className="lt-fill-mix">
-              <span>Mix of questions <small>how many of each in every {sum || '…'} days</small></span>
-              {Object.entries(TYPE_LABEL).map(([k, label]) => (
+              <span>Mix of {noun}s <small>how many of each in every {sum || '…'} days</small></span>
+              {Object.entries(LABELS).map(([k, label]) => (
                 <label key={k} className={k === 'coding' && y1 ? 'off' : ''}>
-                  <em className={`lt-type t-${k}`}>{label}</em>
+                  <em className={comm ? 'lt-type t-comm' : `lt-type t-${k}`}>{label}</em>
                   <input type="number" min={0} max={10} value={k === 'coding' && y1 ? 0 : mix[k]} disabled={k === 'coding' && y1}
                          onChange={e => setMix(m => ({ ...m, [k]: Math.max(0, Math.min(10, Number(e.target.value) || 0)) }))} aria-label={`${label} share`} />
                 </label>
               ))}
               {y1 && <small className="lt-fill-hint">No coding in Year 1.</small>}
             </div>
-            <label className="lt-check"><input type="checkbox" checked={ramp} onChange={e => setRamp(e.target.checked)} /> Start easy and get harder through the track</label>
+            {comm
+              ? <p className="lt-fill-hint">Only live challenges are used (switched on, not waiting for review), easier ones first within each type. When a type's challenges are all used they come round again, never within 30 days.</p>
+              : <label className="lt-check"><input type="checkbox" checked={ramp} onChange={e => setRamp(e.target.checked)} /> Start easy and get harder through the track</label>}
             <label className="lt-check"><input type="checkbox" checked={onlyEmpty} onChange={e => setOnlyEmpty(e.target.checked)} /> Keep the days I have already filled</label>
             {err && <div className="lt-err">{err}</div>}
             <button className="lt-btn primary full" disabled={busy || !sum || days <= 0} onClick={run}>
-              {busy ? 'Filling…' : days <= 0 ? 'Every day already has a question' : `Fill ${days} day${days === 1 ? '' : 's'}`}
+              {busy ? 'Filling…' : days <= 0 ? `Every day already has a ${noun}` : `Fill ${days} day${days === 1 ? '' : 's'}`}
             </button>
           </>
         )}
@@ -284,7 +294,7 @@ const Builder: React.FC<{ trackId: string; onBack: () => void }> = ({ trackId, o
         </div>
         <div className="lt-head-actions">
           <span className={`lt-status ${track.status}`}>{track.status}</span>
-          {thinking && <button className="lt-btn" onClick={() => setFilling(true)} disabled={busy}>Fill the track for me</button>}
+          <button className="lt-btn" onClick={() => setFilling(true)} disabled={busy}>Fill the track for me</button>
           <button className="lt-btn primary" onClick={publish} disabled={busy}>
             {track.status === 'published' ? 'Unpublish' : 'Publish'}
           </button>
@@ -409,7 +419,7 @@ const Builder: React.FC<{ trackId: string; onBack: () => void }> = ({ trackId, o
           </div>
         </div>
       )}
-      {filling && <FillDialog trackId={trackId} totalDays={track.totalDays} filled={filled} onClose={() => setFilling(false)} onDone={() => { setFilling(false); load(); }} />}
+      {filling && <FillDialog trackId={trackId} lab={track.lab} totalDays={track.totalDays} filled={filled} onClose={() => setFilling(false)} onDone={() => { setFilling(false); load(); }} />}
     </div>
   );
 };

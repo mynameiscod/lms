@@ -63,9 +63,9 @@ export const library = (lab: Lab, q = '', f: LibraryFilters = {}): Promise<any[]
   for (const [k, v] of Object.entries(f)) if (v) p.set(k, v);
   return call(`/library?${p.toString()}`);
 };
-/** "Fill the track for me": fills the days from the shared Thinking Lab bank. */
-export const autofill = (id: string, body: { year: string; mix: Record<string, number>; ramp: boolean; onlyEmpty: boolean; perDay?: number }):
-  Promise<{ filled: number; filledDays: number; totalDays: number; byType?: Record<string, number>; byLevel?: Record<string, number>; short?: number; message?: string }> =>
+/** "Fill the track for me": Thinking Lab from the shared bank (year, mix, ramp); Communication Lab from the institute's live challenges (mix by challenge type). */
+export const autofill = (id: string, body: { year?: string; mix: Record<string, number>; ramp?: boolean; onlyEmpty: boolean; perDay?: number }):
+  Promise<{ filled: number; filledDays: number; totalDays: number; byType?: Record<string, number>; byLevel?: Record<string, number>; short?: number; repeats?: number; poolSize?: number; message?: string }> =>
   call(`/${id}/autofill`, { method: 'POST', body: JSON.stringify(body) });
 
 export const setItems = (id: string, items: { dayIndex: number; contentId: string | null; contentKind?: 'question' | 'problem' }[]) =>
@@ -80,6 +80,10 @@ export const listAssignments = (batchId?: string): Promise<any[]> =>
 
 export const upsertAssignment = (b: any) =>
   call('/assignments', { method: 'POST', body: JSON.stringify(b) });
+
+/** The same track and settings for many batches; the result says per batch what happened. */
+export const bulkAssign = (b: any): Promise<{ results: { batchId: string; batchName: string; status: 'assigned' | 'replaced' | 'updated' | 'failed'; error?: string; currentDay?: number }[]; assigned: number; replaced: number; updated: number; failed: number }> =>
+  call('/assignments/bulk', { method: 'POST', body: JSON.stringify(b) });
 
 export const deleteAssignment = (id: string) =>
   call(`/assignments/${id}`, { method: 'DELETE' });

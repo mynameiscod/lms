@@ -3,7 +3,7 @@ import mongoose from 'mongoose';
 import { LabTrack, LabTrackItem, LabTrackAssignment } from '../models/LabTrack';
 import ThinkingQuestion from '../models/ThinkingQuestion';
 import ThinkingProblem, { audienceFilter } from '../models/ThinkingProblem';
-import CommunicationChallenge from '../models/CommunicationChallenge';
+import CommunicationChallenge, { challengeAudienceFilter } from '../models/CommunicationChallenge';
 import { AuthRequest } from '../types/express';
 import { resolveLabDay, resolveDayFor, dayIndexFor, expectedDaysSoFar } from '../services/labTrackService';
 import { resolveLabGate } from '../services/labGateService';
@@ -264,7 +264,8 @@ export const autofillTrack = async (req: AuthRequest, res: Response) => {
   try {
     const track: any = await LabTrack.findOne({ _id: req.params.id, tenantId: tid(req) }).lean();
     if (!track) return fail(res, 404, 'Track not found');
-    if (track.lab !== 'thinking') return fail(res, 400, 'Only Thinking Lab tracks can be filled from the question bank.');
+    if (track.lab === 'communication') return autofillCommunication(req, res, track);
+    if (track.lab !== 'thinking') return fail(res, 400, 'This track cannot be filled automatically.');
     const YEARS = ['foundation', 'build', 'specialize', 'placement'];
     const year = String(req.body?.year || '');
     if (!YEARS.includes(year)) return fail(res, 400, 'Choose the year this track is for.');
@@ -338,6 +339,97 @@ export const autofillTrack = async (req: AuthRequest, res: Response) => {
   } catch (e: any) { fail(res, 500, e.message); }
 };
 
+/** The Communication Lab challenge types, in the order the fill dialog lists them. */
+export const COMM_TYPES = ['self_introduction', 'hr_questions', 'technical_explanation', 'project_explanation', 'group_discussion', 'presentation'] as const;
+/** A challenge may come round again, but not within this many track days of its last use. */
+export const COMM_REPEAT_GAP = 30;
+
+/**
+ * "Fill the track for me" for a Communication Lab track: the institute's LIVE challenges (switched on,
+ * not waiting for review, not a coach holder), the types in the chosen mix, each type in its list order
+ * (easier first). Speaking practice is worth repeating, so once every challenge of a type has been used
+ * it comes round again — never within COMM_REPEAT_GAP days of its last use.
+ */
+async function autofillCommunication(req: AuthRequest, res: Response, track: any) {
+  const onlyEmpty = req.body?.onlyEmpty !== false;
+  const perDay = Math.max(1, Math.min(MAX_PER_DAY, Math.round(Number(req.body?.perDay) || 1)));
+  const rawMix = req.body?.mix || {};
+  const mix: Record<string, number> = {};
+  for (const t of COMM_TYPES) mix[t] = Math.max(0, Math.min(10, Math.round(Number(rawMix[t]) || 0)));
+  const types: string[] = COMM_TYPES.filter((t) => mix[t] > 0);
+  if (!types.length) return fail(res, 400, 'Pick at least one type of challenge.');
+
+  const pool: any[] = await CommunicationChallenge.find({
+    tenantId: oid(tid(req)), active: true, isCoach: { $ne: true }, pendingReview: { $ne: true },
+    challengeType: { $in: types }, ...challengeAudienceFilter('lms'),
+  }).select('_id challengeType sequenceNumber title').sort({ sequenceNumber: 1, createdAt: 1 }).lean();
+  const byTypePool: Record<string, any[]> = {};
+  for (const t of types) byTypePool[t] = pool.filter((c) => (c.challengeType || 'self_introduction') === t);
+  const emptyTypes = types.filter((t) => !byTypePool[t].length);
+  if (emptyTypes.length === types.length) return fail(res, 400, 'There are no live challenges of the chosen types. Add or switch some on first.');
+
+  const existing: any[] = await LabTrackItem.find({ trackId: track._id }).select('dayIndex contentId').lean();
+  const filledDays = new Set(existing.map((i: any) => i.dayIndex));
+  const days: number[] = [];
+  for (let d = 1; d <= track.totalDays; d++) if (!onlyEmpty || !filledDays.has(d)) days.push(d);
+  if (!days.length) return res.json({ success: true, data: { filled: 0, message: 'Every day already has a challenge.' } });
+
+  // When each challenge was last used on this track (days kept as they are count too).
+  const lastUsed = new Map<string, number>();
+  if (onlyEmpty) for (const i of existing) lastUsed.set(String(i.contentId), Math.max(lastUsed.get(String(i.contentId)) || 0, i.dayIndex));
+  const next: Record<string, number> = {};
+  for (const t of types) next[t] = 0;
+
+  /** The next challenge of a type for this day: the next unused one in list order, else the one rested longest (at least the gap). */
+  const takeFrom = (t: string, day: number, today: Set<string>): { c: any; repeat: boolean } | null => {
+    const list = byTypePool[t];
+    while (next[t] < list.length) {
+      const c = list[next[t]++];
+      if (!lastUsed.has(String(c._id)) && !today.has(String(c._id))) return { c, repeat: false };
+    }
+    const rested = list
+      .filter((c) => !today.has(String(c._id)) && day - (lastUsed.get(String(c._id)) ?? -Infinity) >= COMM_REPEAT_GAP)
+      .sort((a, b) => (lastUsed.get(String(a._id)) ?? 0) - (lastUsed.get(String(b._id)) ?? 0) || (a.sequenceNumber || 0) - (b.sequenceNumber || 0));
+    return rested.length ? { c: rested[0], repeat: true } : null;
+  };
+
+  const given: Record<string, number> = {};
+  for (const t of types) given[t] = 0;
+  const ops: any[] = [];
+  const byType: Record<string, number> = {};
+  let short = 0; let filledNow = 0; let repeats = 0;
+  for (const day of days) {
+    const today = new Set<string>();
+    const picked: any[] = [];
+    for (let k = 0; k < perDay; k++) {
+      const ranked = types.filter((t) => byTypePool[t].length).sort((a, b) => (given[a] / mix[a]) - (given[b] / mix[b]) || mix[b] - mix[a]);
+      let got: { c: any; repeat: boolean } | null = null;
+      for (const t of ranked) { got = takeFrom(t, day, today); if (got) { given[t]++; break; } }
+      if (!got) break;
+      picked.push(got.c); today.add(String(got.c._id));
+      lastUsed.set(String(got.c._id), day);
+      if (got.repeat) repeats++;
+      byType[got.c.challengeType] = (byType[got.c.challengeType] || 0) + 1;
+    }
+    if (!picked.length) { short++; continue; }
+    filledNow++;
+    ops.push({ deleteMany: { filter: { trackId: track._id, dayIndex: day } } });
+    picked.forEach((c, position) => ops.push({ insertOne: { document: {
+      tenantId: tid(req), trackId: track._id, dayIndex: day, position, contentId: c._id, optional: false,
+    } } }));
+  }
+  if (ops.length) await LabTrackItem.bulkWrite(ops, { ordered: true });
+  const filled = await filledDaysOf(track._id);
+  const notes: string[] = [];
+  if (repeats) notes.push(`${repeats} challenge${repeats === 1 ? '' : 's'} came round again (never within ${COMM_REPEAT_GAP} days of the last time).`);
+  if (short) notes.push(`${short} day(s) could not be filled — every challenge of the chosen types was used in the last ${COMM_REPEAT_GAP} days. Add more challenges or pick more types.`);
+  if (emptyTypes.length) notes.push(`No live challenges for: ${emptyTypes.join(', ').replace(/_/g, ' ')}.`);
+  res.json({ success: true, data: {
+    filled: filledNow, filledDays: filled, totalDays: track.totalDays, byType, repeats, short,
+    poolSize: pool.length, message: notes.join(' ') || undefined,
+  } });
+}
+
 // ── Batch assignments ───────────────────────────────────────────────────────
 
 export const listAssignments = async (req: AuthRequest, res: Response) => {
@@ -359,32 +451,67 @@ export const listAssignments = async (req: AuthRequest, res: Response) => {
 };
 
 /** Attach a track to a batch, or update that attachment. One active plan per lab. */
+/** Put one batch on a track (replacing its current plan for that lab), with the form's settings. */
+async function applyAssignment(tenantId: string, batchId: any, body: any): Promise<{ doc: any; replaced: boolean; sameTrack: boolean }> {
+  const existing: any = await LabTrackAssignment.findOne({ tenantId, batchId: oid(batchId), lab: body.lab, status: 'active' });
+  const doc: any = existing || new LabTrackAssignment({ tenantId, batchId: oid(batchId), lab: body.lab });
+  const sameTrack = !!existing && String(existing.trackId) === String(body.trackId);
+  doc.trackId = oid(body.trackId);
+  doc.startDate = new Date(body.startDate);
+  for (const k of ['workingDays', 'holidays', 'cadence', 'cadenceDays', 'status'] as const) {
+    if (body[k] !== undefined) doc[k] = body[k];
+  }
+  if (body.window) doc.window = { ...(doc.window || {}), ...body.window };
+  if (body.gate) doc.gate = { ...(doc.gate?.toObject?.() || doc.gate || {}), ...body.gate };
+  await doc.save();
+  return { doc, replaced: !!existing && !sameTrack, sameTrack };
+}
+
+/** The track and dates every assignment needs; answers the request itself when they are wrong. */
+async function checkAssignmentBody(req: AuthRequest, res: Response): Promise<any | null> {
+  const { trackId, lab, startDate } = req.body || {};
+  if (!oid(trackId)) { fail(res, 400, 'batchId and trackId are required'); return null; }
+  if (!['thinking', 'communication'].includes(lab)) { fail(res, 400, 'lab must be thinking or communication'); return null; }
+  if (!startDate || isNaN(new Date(startDate).getTime())) { fail(res, 400, 'A valid startDate is required'); return null; }
+  const track: any = await LabTrack.findOne({ _id: oid(trackId), tenantId: tid(req) }).lean();
+  if (!track) { fail(res, 404, 'Track not found'); return null; }
+  if (track.lab !== lab) { fail(res, 400, `That track is a ${track.lab} track`); return null; }
+  return track;
+}
+
 export const upsertAssignment = async (req: AuthRequest, res: Response) => {
   try {
-    const { batchId, trackId, lab, startDate } = req.body;
-    if (!oid(batchId) || !oid(trackId)) return fail(res, 400, 'batchId and trackId are required');
-    if (!['thinking', 'communication'].includes(lab)) return fail(res, 400, 'lab must be thinking or communication');
-    if (!startDate || isNaN(new Date(startDate).getTime())) return fail(res, 400, 'A valid startDate is required');
-
-    const track: any = await LabTrack.findOne({ _id: oid(trackId), tenantId: tid(req) }).lean();
-    if (!track) return fail(res, 404, 'Track not found');
-    if (track.lab !== lab) return fail(res, 400, `That track is a ${track.lab} track`);
-
-    const existing: any = await LabTrackAssignment.findOne({
-      tenantId: tid(req), batchId: oid(batchId), lab, status: 'active',
-    });
-    const doc: any = existing || new LabTrackAssignment({ tenantId: tid(req), batchId: oid(batchId), lab });
-
-    doc.trackId = oid(trackId);
-    doc.startDate = new Date(startDate);
-    for (const k of ['workingDays', 'holidays', 'cadence', 'cadenceDays', 'status'] as const) {
-      if (req.body[k] !== undefined) doc[k] = req.body[k];
-    }
-    if (req.body.window) doc.window = { ...(doc.window || {}), ...req.body.window };
-    if (req.body.gate) doc.gate = { ...(doc.gate?.toObject?.() || doc.gate || {}), ...req.body.gate };
-
-    await doc.save();
+    if (!oid(req.body?.batchId)) return fail(res, 400, 'batchId and trackId are required');
+    if (!(await checkAssignmentBody(req, res))) return;
+    const { doc } = await applyAssignment(tid(req), req.body.batchId, req.body);
     res.json({ success: true, data: doc, currentDay: dayIndexFor(doc) });
+  } catch (e: any) { fail(res, 500, e.message); }
+};
+
+/**
+ * POST /lab-tracks/assignments/bulk { batchIds[], trackId, lab, startDate, ...settings }
+ * The same track and settings for many batches at once. Each batch is saved on its own, so one that
+ * fails does not stop the rest; the result says, per batch, whether it was new, replaced or failed.
+ */
+export const bulkAssign = async (req: AuthRequest, res: Response) => {
+  try {
+    const ids: string[] = Array.from(new Set((Array.isArray(req.body?.batchIds) ? req.body.batchIds : []).map(String))).filter((x: any) => oid(x)) as string[];
+    if (!ids.length) return fail(res, 400, 'Choose at least one batch.');
+    if (ids.length > 300) return fail(res, 400, 'Choose at most 300 batches at a time.');
+    if (!(await checkAssignmentBody(req, res))) return;
+    const names = new Map((await Batch.find({ _id: { $in: ids.map((x) => oid(x)) } }).select('name').lean() as any[]).map((b) => [String(b._id), b.name]));
+    const results: any[] = [];
+    for (const id of ids) {
+      if (!names.has(id)) { results.push({ batchId: id, batchName: '', status: 'failed', error: 'Batch not found' }); continue; }
+      try {
+        const r = await applyAssignment(tid(req), id, req.body);
+        results.push({ batchId: id, batchName: names.get(id), status: r.replaced ? 'replaced' : r.sameTrack ? 'updated' : 'assigned', currentDay: dayIndexFor(r.doc) });
+      } catch (e: any) {
+        results.push({ batchId: id, batchName: names.get(id), status: 'failed', error: e?.message || 'Could not save' });
+      }
+    }
+    const count = (st: string) => results.filter((r) => r.status === st).length;
+    res.json({ success: true, data: { results, assigned: count('assigned'), replaced: count('replaced'), updated: count('updated'), failed: count('failed') } });
   } catch (e: any) { fail(res, 500, e.message); }
 };
 

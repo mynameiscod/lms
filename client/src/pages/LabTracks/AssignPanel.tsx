@@ -34,6 +34,10 @@ const AssignPanel: React.FC = () => {
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<any>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
+  /** New assignments: every batch ticked gets the same track and settings. */
+  const [picked, setPicked] = useState<string[]>([]);
+  const [batchQ, setBatchQ] = useState('');
+  const [bulkResult, setBulkResult] = useState<any>(null);
 
   const [f, setF] = useState<any>({
     batchId: '', trackId: '', lab: 'thinking' as Lab,
@@ -84,7 +88,7 @@ const AssignPanel: React.FC = () => {
   };
 
   const cancelEdit = () => {
-    setEditingId(null); setPreview(null); setMsg('');
+    setEditingId(null); setPreview(null); setMsg(''); setPicked([]);
     setF((p: any) => ({ ...p, batchId: '', trackId: '' }));
   };
   const toggleDay = (key: 'workingDays' | 'cadenceDays', d: number) =>
@@ -97,7 +101,40 @@ const AssignPanel: React.FC = () => {
   const existingName = existingRow ? (existingRow.trackId?.name || 'a track') : '';
   const batchName = batches.find((b: any) => String(b._id) === String(f.batchId))?.name || 'This batch';
 
+  /** Ticked batches that already have a track for this lab: saving replaces it (one per batch per lab). */
+  const activeFor = (batchId: string) => rows.find((r: any) => String(r.batchId?._id || r.batchId) === String(batchId) && r.lab === f.lab && (r.status || 'active') === 'active');
+  const nameOf = (batchId: string) => batches.find((b: any) => String(b._id) === String(batchId))?.name || 'Batch';
+  const replacing = picked.map((id) => ({ id, row: activeFor(id) })).filter((x) => x.row && String(x.row.trackId?._id || x.row.trackId) !== String(f.trackId));
+  const shownBatches = batches.filter((b: any) => !batchQ.trim() || String(b.name || '').toLowerCase().includes(batchQ.trim().toLowerCase()));
+  const allShownPicked = shownBatches.length > 0 && shownBatches.every((b: any) => picked.includes(String(b._id)));
+  const togglePick = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
+  const pickAllShown = () => setPicked((p) => (allShownPicked
+    ? p.filter((x) => !shownBatches.some((b: any) => String(b._id) === x))
+    : Array.from(new Set([...p, ...shownBatches.map((b: any) => String(b._id))]))));
+
+  const settings = () => ({
+    trackId: f.trackId, lab: f.lab, startDate: f.startDate,
+    workingDays: f.workingDays,
+    cadence: f.cadence, cadenceDays: f.cadence === 'custom' ? f.cadenceDays : [],
+    window: { startTime: f.startTime, endTime: f.endTime, tz: 'Asia/Kolkata' },
+    gate: { mode: f.gateMode },
+  });
+
+  const saveMany = async () => {
+    if (replacing.length && !window.confirm(`${replacing.length} of the ${picked.length} batches already ${replacing.length === 1 ? 'has' : 'have'} a ${f.lab} track:\n\n${replacing.map((x) => `• ${nameOf(x.id)} — "${x.row.trackId?.name || 'a track'}"`).join('\n')}\n\nSaving replaces it with the new track: their students start again from day 1 on the new start date (what they already answered stays in their history). Continue?`)) return;
+    setBusy(true); setErr(''); setMsg(''); setBulkResult(null);
+    try {
+      const r = await api.bulkAssign({ ...settings(), batchIds: picked });
+      setBulkResult(r);
+      const parts = [r.assigned && `${r.assigned} assigned`, r.replaced && `${r.replaced} replaced`, r.updated && `${r.updated} updated`, r.failed && `${r.failed} failed`].filter(Boolean);
+      setMsg(`Done for ${picked.length} batch${picked.length === 1 ? '' : 'es'}: ${parts.join(', ')}. Each batch resolves its day automatically from now on.`);
+      if (!r.failed) setPicked([]);
+      await loadAll();
+    } catch (e: any) { setErr(e.message); } finally { setBusy(false); }
+  };
+
   const save = async () => {
+    if (!editingId) return saveMany();
     if (existingRow && String(existingRow.trackId?._id || existingRow.trackId) !== String(f.trackId)
       && !window.confirm(`${batchName} already has the ${f.lab} track "${existingName}". Saving replaces it with the new track: students start again from day 1 on the new start date (what they already answered stays in their history). Replace it?`)) return;
     setBusy(true); setErr(''); setMsg('');
@@ -129,7 +166,7 @@ const AssignPanel: React.FC = () => {
   };
 
   const trackChoices = tracks.filter(t => t.lab === f.lab);
-  const ready = f.batchId && f.trackId && f.startDate;
+  const ready = (editingId ? f.batchId : picked.length > 0) && f.trackId && f.startDate;
 
   if (loading) return <div className="lt-loading"><Spinner /></div>;
 
@@ -139,7 +176,7 @@ const AssignPanel: React.FC = () => {
       {msg && <div className="lt-ok">{msg}</div>}
 
       <div className="lt-form">
-        <h4>{editingId ? 'Edit assignment' : 'Attach a track to a batch'}</h4>
+        <h4>{editingId ? 'Edit assignment' : 'Attach a track to batches'}</h4>
         {editingId && (
           <p className="lt-hint">
             Editing an existing plan. Changing the start date re-derives which day the batch is on,
@@ -155,12 +192,13 @@ const AssignPanel: React.FC = () => {
             </select>
           </label>
 
-          <label>Batch
-            <select value={f.batchId} onChange={e => set('batchId', e.target.value)}>
-              <option value="">Select a batch…</option>
-              {batches.map((b: any) => <option key={b._id} value={b._id}>{b.name}</option>)}
-            </select>
-          </label>
+          {editingId && (
+            <label>Batch
+              <select value={f.batchId} disabled>
+                {batches.map((b: any) => <option key={b._id} value={b._id}>{b.name}</option>)}
+              </select>
+            </label>
+          )}
 
           <label>Track
             <select value={f.trackId} onChange={e => set('trackId', e.target.value)}>
@@ -180,6 +218,34 @@ const AssignPanel: React.FC = () => {
             <input type="time" value={f.endTime} onChange={e => set('endTime', e.target.value)} />
           </label>
         </div>
+
+        {!editingId && (
+          <div className="lt-field lt-batchpick">
+            <span className="lt-field-label">Batches <small>{picked.length ? `${picked.length} selected` : 'tick every batch that gets this track'}</small></span>
+            <div className="lt-bp-bar">
+              <input className="lt-bp-search" value={batchQ} onChange={(e) => setBatchQ(e.target.value)} placeholder="Search batches" aria-label="Search batches" />
+              <label className="lt-bp-all"><input type="checkbox" checked={allShownPicked} onChange={pickAllShown} disabled={!shownBatches.length} /> Select all{batchQ.trim() ? ' shown' : ''} ({shownBatches.length})</label>
+              {picked.length > 0 && <button type="button" className="lt-btn ghost" onClick={() => setPicked([])}>Clear</button>}
+            </div>
+            <div className="lt-bp-list" role="group" aria-label="Batches">
+              {shownBatches.length === 0 && <p className="lt-hint">No batch matches.</p>}
+              {shownBatches.map((b: any) => {
+                const id = String(b._id);
+                const row = activeFor(id);
+                const same = row && String(row.trackId?._id || row.trackId) === String(f.trackId);
+                return (
+                  <label key={id} className={`lt-bp-item${picked.includes(id) ? ' on' : ''}`}>
+                    <input type="checkbox" checked={picked.includes(id)} onChange={() => togglePick(id)} />
+                    <span className="lt-bp-name">{b.name}</span>
+                    {row && <em className={`lt-bp-has${same ? ' same' : ''}`} title={same ? 'Already on this track: saving updates its settings' : 'Has another track: saving replaces it'}>
+                      {same ? 'on this track' : `has "${row.trackId?.name || 'a track'}"`}
+                    </em>}
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         {trackChoices.length === 0 && (
           <p className="lt-hint">
@@ -232,7 +298,14 @@ const AssignPanel: React.FC = () => {
           <small>{GATE_MODES.find(g => g.key === f.gateMode)?.help}</small>
         </div>
 
-        {existingRow && (
+        {!editingId && replacing.length > 0 && (
+          <div className="lt-replace-warn" role="alert">
+            <b>{replacing.length === 1 ? '1 of the selected batches already has' : `${replacing.length} of the selected batches already have`} a {f.lab} track</b>: {replacing.map((x) => `${nameOf(x.id)} ("${x.row.trackId?.name || 'a track'}")`).join(', ')}.
+            {' '}A batch has one {f.lab} track at a time, so saving <b>replaces</b> it.
+          </div>
+        )}
+
+        {editingId && existingRow && (
           <div className="lt-replace-warn" role="alert">
             <b>{batchName} already has a {f.lab} track: "{existingName}"</b>, started {new Date(existingRow.startDate).toLocaleDateString()}.
             {String(existingRow.trackId?._id || existingRow.trackId) === String(f.trackId)
@@ -243,12 +316,24 @@ const AssignPanel: React.FC = () => {
         )}
 
         <div className="lt-form-actions">
-          <button className="lt-btn" onClick={doPreview} disabled={!f.batchId}>Preview today</button>
+          <button className="lt-btn" onClick={doPreview} disabled={!f.trackId && !f.batchId}>Preview today</button>
           <button className="lt-btn primary" onClick={save} disabled={!ready || busy}>
-            {busy ? 'Saving…' : editingId ? 'Update assignment' : 'Save assignment'}
+            {busy ? 'Saving…' : editingId ? 'Update assignment' : picked.length > 1 ? `Assign to ${picked.length} batches` : 'Save assignment'}
           </button>
           {editingId && <button className="lt-btn ghost" onClick={cancelEdit} disabled={busy}>Cancel edit</button>}
         </div>
+
+        {bulkResult && bulkResult.results?.length > 0 && (
+          <ul className="lt-bulk-res">
+            {bulkResult.results.map((r: any) => (
+              <li key={r.batchId} className={r.status}>
+                <i className={`bi ${r.status === 'failed' ? 'bi-x-circle-fill' : 'bi-check-circle-fill'}`} aria-hidden />
+                <b>{r.batchName || 'Batch'}</b>
+                <span>{r.status === 'failed' ? `failed — ${r.error}` : r.status === 'replaced' ? 'track replaced' : r.status === 'updated' ? 'settings updated' : 'assigned'}{r.currentDay ? ` · day ${r.currentDay}` : ''}</span>
+              </li>
+            ))}
+          </ul>
+        )}
 
         {preview && (
           <div className="lt-preview">

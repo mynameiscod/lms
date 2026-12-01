@@ -3,6 +3,12 @@ import { htmlCss } from './m01HtmlCss';
 import { javascript } from './m02Javascript';
 import { dynamicJs } from './m03DynamicJs';
 import { react } from './m04React';
+import { coreJava } from './m05CoreJava';
+import { databases } from './m06Databases';
+import { advancedJava } from './m07AdvancedJava';
+import { hibernate } from './m08Hibernate';
+import { spring } from './m09Spring';
+import { tools } from './m10Tools';
 
 /**
  * Java Full Stack with AI — the CodeBegun curriculum (145 days), one quiz and one assignment per topic.
@@ -20,5 +26,11 @@ export const javaFullStack: LibTrack = {
     javascript,
     dynamicJs,
     react,
+    coreJava,
+    databases,
+    advancedJava,
+    hibernate,
+    spring,
+    tools,
   ],
 };

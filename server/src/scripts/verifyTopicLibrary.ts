@@ -95,6 +95,9 @@ function checkCoding(where: string, a: any) {
 }
 
 function checkSql(where: string, a: any) {
+  // Production's runner is sqlite 3.36: no RIGHT/FULL JOIN (3.39+). This machine's sqlite is newer
+  // and would accept them, so they are refused here rather than failing on the server.
+  if (/\b(RIGHT|FULL)\s+(OUTER\s+)?JOIN\b/i.test(a.solution || '')) fail(where, 'RIGHT/FULL JOIN does not exist in production sqlite 3.36');
   // sqlite3's CLI prints each SELECT's rows, columns joined by |, NULL as empty. executescript cannot
   // return rows, so statements are run one by one (split on ; outside quotes).
   const script = `

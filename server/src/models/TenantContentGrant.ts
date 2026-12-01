@@ -11,7 +11,8 @@ import mongoose, { Schema, Document } from 'mongoose';
  * One document per (tenant, content type). Today the content type is the practice library
  * (Problem Bank problems); the shape is the same for any shared content added later.
  */
-export type ContentGrantType = 'practice_problems';
+/** practice_problems: the shared Problem Bank. topic_library: the Topic Library courses (problemIds unused; trackIds). */
+export type ContentGrantType = 'practice_problems' | 'topic_library';
 export type ContentGrantMode = 'all' | 'none' | 'filter' | 'pick';
 
 export interface ITenantContentGrant extends Document {
@@ -25,6 +26,8 @@ export interface ITenantContentGrant extends Document {
   tags: string[];
   /** 'pick': exactly these problems. */
   problemIds: mongoose.Types.ObjectId[];
+  /** topic_library 'pick': exactly these Topic Library courses. */
+  trackIds: mongoose.Types.ObjectId[];
   updatedBy?: string;
   updatedByName?: string;
   createdAt: Date;
@@ -33,12 +36,13 @@ export interface ITenantContentGrant extends Document {
 
 const TenantContentGrantSchema = new Schema<ITenantContentGrant>({
   tenantId: { type: String, required: true, index: true },
-  contentType: { type: String, required: true, enum: ['practice_problems'] },
+  contentType: { type: String, required: true, enum: ['practice_problems', 'topic_library'] },
   mode: { type: String, required: true, enum: ['all', 'none', 'filter', 'pick'], default: 'all' },
   difficulties: { type: [String], default: [] },
   topics: { type: [String], default: [] },
   tags: { type: [String], default: [] },
   problemIds: { type: [Schema.Types.ObjectId], default: [] },
+  trackIds: { type: [Schema.Types.ObjectId], default: [] },
   updatedBy: { type: String },
   updatedByName: { type: String },
 }, { timestamps: true });

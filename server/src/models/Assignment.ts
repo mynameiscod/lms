@@ -1,5 +1,6 @@
 import mongoose, { Document, Schema, Types } from 'mongoose';
 import { CONTENT_AUDIENCES, ContentAudience, DEFAULT_CONTENT_AUDIENCE } from '../services/learnerAudience';
+import { ILibraryStamp, LibraryStampSchema } from './TopicLibrary';
 
 // Enums
 export enum AssignmentType {
@@ -225,6 +226,8 @@ export interface IAssignment extends Document {
    * before this field existed have none and are read as 'lms'.
    */
   audience?: ContentAudience;
+  /** Topic Library master or an institute's copy of one. Absent on every other assignment. */
+  library?: ILibraryStamp | null;
   topics: string[];
   tags: string[];
 
@@ -362,6 +365,7 @@ const AssignmentSchema = new Schema<IAssignment>({
     /** See IAssignment note above. Sparse: only a minority of rows will ever carry one. */
     unitCode: { type: String, trim: true, uppercase: true },
   audience: { type: String, enum: [...CONTENT_AUDIENCES], default: DEFAULT_CONTENT_AUDIENCE, index: true },
+  library: { type: LibraryStampSchema, default: undefined },
   topics: [{ type: String, trim: true }],
   tags: [{ type: String, trim: true }],
   
@@ -528,6 +532,8 @@ const AssignmentSchema = new Schema<IAssignment>({
 AssignmentSchema.index({ tenant: 1, status: 1 });
 AssignmentSchema.index({ tenant: 1, batch: 1, status: 1 });
 AssignmentSchema.index({ tenant: 1, course: 1, status: 1 });
+/** "Has this institute already used that library assignment" — asked for every topic by the Topic Library tab. */
+AssignmentSchema.index({ tenant: 1, 'library.masterId': 1 }, { sparse: true });
 AssignmentSchema.index({ tenant: 1, type: 1, difficulty: 1 });
 AssignmentSchema.index({ tenant: 1, isInBank: 1, bankCategory: 1 });
 AssignmentSchema.index({ topics: 1 });

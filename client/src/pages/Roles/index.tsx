@@ -15,6 +15,7 @@ const MODULE_META: Record<string, { icon: string; tint: string; desc: string }> 
   batches:        { icon: '🏫', tint: 'indigo', desc: 'Manage batches and batch students' },
   attendance:     { icon: '🗓️', tint: 'green',  desc: 'Mark and view attendance' },
   quizzes:        { icon: '❓', tint: 'amber',  desc: 'Create, edit and take quizzes' },
+  topic_library:  { icon: '📚', tint: 'blue',   desc: 'CodeBegun’s ready-made quiz and assignment for every topic, copied into your library to use' },
   questions:      { icon: '🧩', tint: 'purple', desc: 'Manage the question bank' },
   assignments:    { icon: '📝', tint: 'orange', desc: 'Create, submit and grade assignments' },
   interviews:     { icon: '🎤', tint: 'rose',   desc: 'Mock interviews and templates' },

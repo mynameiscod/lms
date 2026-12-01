@@ -53,6 +53,13 @@ export const PERMISSION_GROUPS: Record<string, { label: string; permissions: { k
       { key: 'view_quiz', label: 'View / Take Quizzes' },
     ]
   },
+  // CodeBegun's predefined quiz + assignment for every topic (2026-12-01). Using makes the institute's own copy.
+  topic_library: {
+    label: 'Topic Library',
+    permissions: [
+      { key: 'use_topic_library', label: 'Topic Library: browse the ready-made quiz and assignment for every topic, and use them in your batches' },
+    ]
+  },
   questions: {
     label: 'Question Bank',
     permissions: [
@@ -475,6 +482,7 @@ export const ROLE_PERMISSIONS: Record<string, string[]> = {
     'mark_attendance', 'view_attendance',
     // Quizzes
     'create_quiz', 'edit_quiz', 'delete_quiz', 'view_quiz',
+    'use_topic_library',
     // Questions
     'create_question', 'edit_question', 'delete_question',
     // Assignments
@@ -537,6 +545,7 @@ export const ROLE_PERMISSIONS: Record<string, string[]> = {
     'mark_attendance', 'view_attendance',
     // Quizzes
     'create_quiz', 'edit_quiz', 'delete_quiz', 'view_quiz',
+    'use_topic_library',
     // Questions
     'create_question', 'edit_question', 'delete_question',
     // Assignments

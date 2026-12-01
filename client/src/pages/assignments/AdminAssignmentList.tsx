@@ -11,6 +11,7 @@ import {
 import { batchApi, userApi } from '../../api';
 import AssignmentPreviewModal from '../AssignmentReports/AssignmentPreviewModal';
 import AssignToBatchesModal from '../../components/AssignToBatches/AssignToBatchesModal';
+import TopicLibraryPanel from '../../components/TopicLibrary';
 import { TECH_CATEGORIES, techDef } from '../../config/techCategories';
 import { AUDIENCE_OPTIONS, audienceDef } from '../../config/contentAudience';
 import './assignments.css';
@@ -156,6 +157,9 @@ const AdminAssignmentList: React.FC = () => {
   // Preview modal
   const [previewId, setPreviewId] = useState<string | null>(null);
   const [assignTarget, setAssignTarget] = useState<{ contentId: string; contentTitle: string } | null>(null);
+  /** Our own assignments, or CodeBegun's Topic Library. Remembered per browser. */
+  const [libView, setLibViewState] = useState<boolean>(() => { try { return localStorage.getItem('cb:assignment-tab') === 'library'; } catch { return false; } });
+  const setLibView = (on: boolean) => { setLibViewState(on); try { localStorage.setItem('cb:assignment-tab', on ? 'library' : 'mine'); } catch { /* private window */ } };
 
   // Pagination
   const [page, setPage] = useState(1);
@@ -803,6 +807,20 @@ const AdminAssignmentList: React.FC = () => {
         </div>
       )}
 
+      {/* Our assignments / Topic Library */}
+      <div className="alist-view-tabs" role="tablist" aria-label="Which assignments">
+        <button role="tab" aria-selected={!libView} className={!libView ? 'on' : ''} onClick={() => setLibView(false)}>Our assignments</button>
+        <button role="tab" aria-selected={libView} className={libView ? 'on' : ''} onClick={() => setLibView(true)}>📚 Topic Library</button>
+      </div>
+
+      {libView ? (
+        <TopicLibraryPanel
+          kind="assignment"
+          onAssign={(id, title) => setAssignTarget({ contentId: id, contentTitle: title })}
+          onOpen={(id) => navigate(`/admin/assignments/${id}/edit`)}
+          onChanged={() => { loadAssignments(); loadStats(); }}
+        />
+      ) : (<>
       {/* Stats */}
       {(() => {
         const t = stats?.totalAssignments ?? total;
@@ -1133,6 +1151,7 @@ const AdminAssignmentList: React.FC = () => {
       )}
       </div>
       </div>
+      </>)}
 
       {previewId && <AssignmentPreviewModal assignmentId={previewId} onClose={() => setPreviewId(null)} />}
       {assignTarget && (

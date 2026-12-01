@@ -1,6 +1,7 @@
 import mongoose, { Schema, Document } from 'mongoose';
 import { TechCategory } from './Assignment';
 import { CONTENT_AUDIENCES, ContentAudience, DEFAULT_CONTENT_AUDIENCE } from '../services/learnerAudience';
+import { ILibraryStamp, LibraryStampSchema } from './TopicLibrary';
 
 export interface IQuiz extends Document {
   _id: string;
@@ -37,6 +38,9 @@ export interface IQuiz extends Document {
    * individual). Rows written before this field existed have none and are read as 'lms'.
    */
   audience?: ContentAudience;
+
+  /** Topic Library master or an institute's copy of one. Absent on every other quiz. */
+  library?: ILibraryStamp | null;
 
   startDate: Date;
   endDate: Date;
@@ -96,6 +100,7 @@ const quizSchema = new Schema<IQuiz>(
     /** See ICurriculum note above. Sparse: only a minority of rows will ever carry one. */
     unitCode: { type: String, trim: true, uppercase: true },
     audience: { type: String, enum: [...CONTENT_AUDIENCES], default: DEFAULT_CONTENT_AUDIENCE, index: true },
+    library: { type: LibraryStampSchema, default: undefined },
 
     startDate: { type: Date, required: true },
     endDate: { type: Date, required: true },
@@ -142,5 +147,7 @@ const quizSchema = new Schema<IQuiz>(
 quizSchema.index({ tenantId: 1, archivedAt: 1, endDate: 1 });
 /** "Which quizzes belong to this learning unit" — the only query the binding exists to serve. */
 quizSchema.index({ tenantId: 1, unitCode: 1 }, { sparse: true });
+/** "Has this institute already used that library quiz" — the Topic Library tab asks it for every topic. */
+quizSchema.index({ tenantId: 1, 'library.masterId': 1 }, { sparse: true });
 
 export default mongoose.model<IQuiz>('Quiz', quizSchema);

@@ -20,6 +20,7 @@ export const GROUP_MODULE: Record<string, ModuleKey> = {
   attendance: 'attendance',
   quizzes: 'quizzes',
   questions: 'quizzes',
+  topic_library: 'quizzes',
   assignments: 'assignments',
   exams: 'assignments',
   interviews: 'mockInterviews',

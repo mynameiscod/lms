@@ -9,6 +9,7 @@ import { Quiz, Batch } from '../../types';
 import { TECH_CATEGORIES, techDef } from '../../config/techCategories';
 import { AUDIENCE_OPTIONS, audienceDef } from '../../config/contentAudience';
 import AssignToBatchesModal from '../../components/AssignToBatches/AssignToBatchesModal';
+import TopicLibraryPanel from '../../components/TopicLibrary';
 import '../library-shared.css';
 import './QuizManagementPage.css';
 
@@ -112,7 +113,10 @@ const QuizManagementPage: React.FC = () => {
     selectedBatches: [] as string[]
   });
   const [cloning, setCloning] = useState(false);
-  const [activeTab, setActiveTab] = useState<'active' | 'archived'>('active');
+  const [activeTab, setActiveTab] = useState<'active' | 'archived' | 'library'>(() => {
+    try { return localStorage.getItem('cb:quiz-tab') === 'library' ? 'library' : 'active'; } catch { return 'active'; }
+  });
+  const showTab = (t: 'active' | 'archived' | 'library') => { setActiveTab(t); try { localStorage.setItem('cb:quiz-tab', t === 'library' ? 'library' : 'active'); } catch { /* private window */ } };
   const [archivedQuizzes, setArchivedQuizzes] = useState<Quiz[]>([]);
   // Organize / reuse: filters + group-by
   const [techFilter, setTechFilter] = useState('');
@@ -227,6 +231,21 @@ const QuizManagementPage: React.FC = () => {
   const handleEditQuiz = (quiz: Quiz) => {
     setEditingQuiz(quiz);
     setShowCreateModal(true);
+  };
+
+  /** "Open my copy" from the Topic Library: the copy may be newer than the list on screen. */
+  const openLibraryCopy = async (id: string) => {
+    let quiz = quizzes.find((q) => q._id === id);
+    if (!quiz) {
+      try {
+        const res = await quizApi.getQuizzes();
+        const list: Quiz[] = res.data || res || [];
+        setQuizzes(list);
+        quiz = list.find((q) => q._id === id);
+      } catch { /* shown below */ }
+    }
+    if (quiz) handleEditQuiz(quiz);
+    else setError('Could not open that quiz. Refresh and try again.');
   };
 
   const handleDeleteQuiz = async (quizId: string) => {
@@ -460,7 +479,7 @@ const QuizManagementPage: React.FC = () => {
       {/* Active / Archived tabs */}
       <div style={{ display: 'flex', gap: 0, marginBottom: 16, borderBottom: '2px solid #e5e7eb' }}>
         <button
-          onClick={() => setActiveTab('active')}
+          onClick={() => showTab('active')}
           style={{
             padding: '8px 20px', border: 'none', background: 'none', cursor: 'pointer',
             fontWeight: 600, fontSize: 14,
@@ -472,7 +491,7 @@ const QuizManagementPage: React.FC = () => {
           Active ({quizzes.length})
         </button>
         <button
-          onClick={() => setActiveTab('archived')}
+          onClick={() => showTab('archived')}
           style={{
             padding: '8px 20px', border: 'none', background: 'none', cursor: 'pointer',
             fontWeight: 600, fontSize: 14,
@@ -482,6 +501,18 @@ const QuizManagementPage: React.FC = () => {
           }}
         >
           Archived ({archivedQuizzes.length})
+        </button>
+        <button
+          onClick={() => showTab('library')}
+          style={{
+            padding: '8px 20px', border: 'none', background: 'none', cursor: 'pointer',
+            fontWeight: 600, fontSize: 14,
+            borderBottom: activeTab === 'library' ? '2px solid #051D64' : '2px solid transparent',
+            color: activeTab === 'library' ? '#051D64' : '#6b7280',
+            marginBottom: -2
+          }}
+        >
+          📚 Topic Library
         </button>
       </div>
 
@@ -826,6 +857,16 @@ const QuizManagementPage: React.FC = () => {
       })()}
 
       {/* ── Archived tab ── */}
+      {/* ── Topic Library: CodeBegun's ready-made quiz for every topic ── */}
+      {activeTab === 'library' && (
+        <TopicLibraryPanel
+          kind="quiz"
+          onAssign={(id, title) => setAssignTarget({ contentId: id, contentTitle: title })}
+          onOpen={openLibraryCopy}
+          onChanged={() => { quizApi.getQuizzes().then((res: any) => setQuizzes(res.data || res || [])).catch(() => {}); }}
+        />
+      )}
+
       {activeTab === 'archived' && (
         archivedQuizzes.length === 0 ? (
           <div className="empty-state">

@@ -2579,3 +2579,11 @@
   .pex .pex-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .pex .pex-grid .pex-pool { grid-column: 1 / -1; }
 }
+
+/* Our assignments / Topic Library */
+.alist-view-tabs { display: flex; gap: 0; margin: 0 0 16px; border-bottom: 2px solid #e5e7eb; overflow-x: auto; }
+.alist-view-tabs button {
+  padding: 8px 20px; border: none; background: none; cursor: pointer; font-weight: 600; font-size: 14px;
+  color: #6b7280; border-bottom: 2px solid transparent; margin-bottom: -2px; white-space: nowrap; border-radius: 0; box-shadow: none;
+}
+.alist-view-tabs button.on { color: #051D64; border-bottom-color: #051D64; }

@@ -1,3 +1,4 @@
+import { topicLibraryApi } from '../TopicLibrary/topicLibraryApi';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import './tenantContentAccess.css';
 
@@ -230,7 +231,88 @@ const TenantContentAccess: React.FC<{ tenantId: string }> = ({ tenantId }) => {
           </button>
         </div>
       </div>
+
+      <TopicLibraryAccess tenantId={tenantId} />
     </section>
+  );
+};
+
+/**
+ * Topic Library: which of CodeBegun's ready-made courses (a quiz and an assignment per topic) this
+ * institute sees. Default: every published course.
+ */
+const TopicLibraryAccess: React.FC<{ tenantId: string }> = ({ tenantId }) => {
+  const [data, setData] = useState<any>(null);
+  const [mode, setMode] = useState<'all' | 'none' | 'pick'>('all');
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [saving, setSaving] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [err, setErr] = useState('');
+
+  useEffect(() => {
+    let live = true;
+    topicLibraryApi.getAccess(tenantId).then((d) => {
+      if (!live) return;
+      setData(d); setMode(d.access.mode); setPicked(new Set(d.access.trackIds));
+    }).catch((e) => live && setErr(e.message));
+    return () => { live = false; };
+  }, [tenantId]);
+
+  if (err) return <div className="tca-type"><div className="tca-type-head"><b><i className="fa-solid fa-book" /> Topic Library</b></div><p className="tca-note">{err}</p></div>;
+  if (!data) return <div className="tca-type"><div className="tca-loading">Loading Topic Library access…</div></div>;
+
+  const saved = data.access;
+  const dirty = mode !== saved.mode || (mode === 'pick' && (picked.size !== saved.trackIds.length || saved.trackIds.some((id: string) => !picked.has(id))));
+  const save = async () => {
+    setSaving(true); setMsg(null);
+    try {
+      const access = await topicLibraryApi.saveAccess(tenantId, { mode, trackIds: [...picked] });
+      setData({ ...data, access }); setMsg({ ok: true, text: 'Saved.' });
+    } catch (e: any) { setMsg({ ok: false, text: e.message }); } finally { setSaving(false); }
+  };
+  const LIB_MODES = [
+    { key: 'all', icon: 'fa-solid fa-globe', label: 'All courses', hint: 'Every published course, and new ones as they are added' },
+    { key: 'pick', icon: 'fa-solid fa-list-check', label: 'Chosen courses', hint: 'Only the courses you tick' },
+    { key: 'none', icon: 'fa-solid fa-ban', label: 'None', hint: 'The Topic Library tab shows nothing' },
+  ] as const;
+
+  return (
+    <div className="tca-type">
+      <div className="tca-type-head">
+        <b><i className="fa-solid fa-book" /> Topic Library</b>
+        <span className="tca-count">Ready-made quiz and assignment for every topic</span>
+      </div>
+      <div className="tca-modes" role="radiogroup" aria-label="Topic Library access">
+        {LIB_MODES.map((m) => (
+          <button key={m.key} type="button" role="radio" aria-checked={mode === m.key}
+            className={`tca-mode${mode === m.key ? ' on' : ''}`} onClick={() => setMode(m.key)}>
+            <i className={m.icon} />
+            <span><b>{m.label}</b><small>{m.hint}</small></span>
+          </button>
+        ))}
+      </div>
+      {mode === 'pick' && (
+        <div className="tca-chips" style={{ marginTop: 10 }}>
+          {!data.tracks.length && <span className="tca-note" style={{ margin: 0 }}>No courses in the Topic Library yet.</span>}
+          {data.tracks.map((t: any) => {
+            const on = picked.has(t._id);
+            return (
+              <button key={t._id} type="button" className={`tca-chip${on ? ' on' : ''}`}
+                onClick={() => setPicked((s) => { const n = new Set(s); if (on) n.delete(t._id); else n.add(t._id); return n; })}>
+                {t.icon} {t.title} <em>{t.topics} topics{t.status === 'draft' ? ' · draft' : ''}</em>
+              </button>
+            );
+          })}
+        </div>
+      )}
+      <div className="tca-foot">
+        <span className="tca-meta">{saved.isDefault ? 'Not restricted (default): every published course.' : 'Restricted by you.'} Drafts are never shown to institutes.</span>
+        {msg && <span className={`tca-msg ${msg.ok ? 'ok' : 'err'}`}>{msg.text}</span>}
+        <button type="button" className="tca-btn primary" onClick={save} disabled={saving || !dirty || (mode === 'pick' && !picked.size)}>
+          {saving ? 'Saving…' : dirty ? 'Save access' : 'Saved'}
+        </button>
+      </div>
+    </div>
   );
 };
 

@@ -8,7 +8,7 @@ import { AuthenticatedRequest } from '../types';
 import MetaCrmEvent from '../models/MetaCrmEvent';
 import Lead from '../models/Lead';
 import * as settings from '../services/settingsService';
-import { modeFor, retryFailed as retryFailedEvents, sendTestEvent, DEFAULT_EVENT_NAMES, META_GRAPH_VERSION } from '../services/metaCrmEventService';
+import { modeFor, retryFailed as retryFailedEvents, sendTestEvent, DEFAULT_EVENT_NAMES, META_GRAPH_VERSION, websiteEventsOn, websiteConsentRequired } from '../services/metaCrmEventService';
 import { syncRecentSpend, getSpendSummary, adAccountPath, MAX_BACKFILL_DAYS } from '../services/metaAdSpendService';
 
 const tidOf = (req: AuthenticatedRequest) => new mongoose.Types.ObjectId(String(req.tenantId));
@@ -24,6 +24,12 @@ export const getSummary = async (req: AuthenticatedRequest, res: Response) => {
   try {
     const tenantId = tidOf(req);
     const since = new Date(Date.now() - 90 * 86_400_000);
+    const webBase = { tenantId, source: 'website', createdAt: { $gte: since } };
+    const [websiteLeads, websiteTracked, websiteConsented] = await Promise.all([
+      Lead.countDocuments(webBase),
+      Lead.countDocuments({ ...webBase, 'sourceDetails.metaWeb': { $exists: true } }),
+      Lead.countDocuments({ ...webBase, 'sourceDetails.metaWeb.adConsent': true }),
+    ]);
     const [byStatus, byMilestone, metaLeads, metaQualified, last] = await Promise.all([
       MetaCrmEvent.aggregate([{ $match: { tenantId } }, { $group: { _id: '$status', n: { $sum: 1 } } }]),
       MetaCrmEvent.aggregate([{ $match: { tenantId } }, { $group: { _id: { milestone: '$milestone', status: '$status' }, n: { $sum: 1 } } }]),
@@ -44,6 +50,8 @@ export const getSummary = async (req: AuthenticatedRequest, res: Response) => {
           windowDays: 90, metaLeads, qualified: metaQualified,
           qualifiedPct: metaLeads ? Math.round((metaQualified / metaLeads) * 1000) / 10 : 0,
         },
+        // Website enquiries in the same window: how many arrived with Meta data, and with ad consent.
+        website: { leads: websiteLeads, tracked: websiteTracked, consented: websiteConsented },
         lastSentAt: (last as any)?.sentAt || null,
         defaultEventNames: DEFAULT_EVENT_NAMES,
         graphVersion: META_GRAPH_VERSION,
@@ -119,6 +127,8 @@ export const getSettings = async (req: AuthenticatedRequest, res: Response) => {
       hasAccessToken: !!crmToken, accessTokenHint: mask(crmToken),
       testEventCode: settings.getStr('META_CRM_TEST_EVENT_CODE', '', t),
       sourceName: settings.getStr('META_CRM_SOURCE_NAME', '', t) || 'CodeBegun LMS',
+      websiteEvents: websiteEventsOn(t),
+      websiteRequireConsent: websiteConsentRequired(t),
       adAccountId: settings.getCredential('META_AD_ACCOUNT_ID', t),
       hasAdsToken: !!adsToken, adsTokenHint: mask(adsToken),
     },
@@ -146,6 +156,8 @@ export const updateSettings = async (req: AuthenticatedRequest, res: Response) =
     if (b.clearAccessToken === true) entries.push({ key: 'META_CRM_ACCESS_TOKEN', value: '' });
     if (b.testEventCode !== undefined) entries.push({ key: 'META_CRM_TEST_EVENT_CODE', value: String(b.testEventCode).trim().slice(0, 50) });
     if (b.sourceName !== undefined) entries.push({ key: 'META_CRM_SOURCE_NAME', value: String(b.sourceName).trim().slice(0, 60) });
+    if (typeof b.websiteEvents === 'boolean') entries.push({ key: 'META_WEBSITE_EVENTS', value: b.websiteEvents ? 'on' : 'off' });
+    if (typeof b.websiteRequireConsent === 'boolean') entries.push({ key: 'META_WEBSITE_REQUIRE_CONSENT', value: b.websiteRequireConsent ? 'true' : 'false' });
     if (b.adAccountId !== undefined) {
       const v = String(b.adAccountId).trim();
       if (v && !adAccountPath(v)) return fail(res, 400, 'The ad account ID looks like act_1234567890');

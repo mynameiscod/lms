@@ -26,6 +26,8 @@ export interface IMetaCrmEvent extends Document {
   lastError?: string;
   /** Mode when queued/sent ('test' | 'live'). */
   mode: string;
+  /** 'crm' = a Meta Lead Ads lead matched by lead_id; 'website' = a website enquiry matched by browser ids + hashed contact. */
+  channel: 'crm' | 'website';
   testEventCode?: string;
   createdAt: Date;
   updatedAt: Date;
@@ -47,6 +49,7 @@ const MetaCrmEventSchema = new Schema<IMetaCrmEvent>(
     response: { type: String, maxlength: 1000 },
     lastError: { type: String, maxlength: 500 },
     mode: { type: String, enum: ['test', 'live'], default: 'test' },
+    channel: { type: String, enum: ['crm', 'website'], default: 'crm' },
     testEventCode: { type: String },
   },
   { timestamps: true }

@@ -22,9 +22,10 @@ import DemoSlot, { IDemoSlot } from '../models/DemoSlot';
 import DemoBooking, { IDemoBooking } from '../models/DemoBooking';
 import DemoBookingConfig, { DEMO_CONFIG_DEFAULTS } from '../models/DemoBookingConfig';
 import Tenant from '../models/Tenant';
-import Lead from '../models/Lead';
+import Lead, { IMetaWebTracking } from '../models/Lead';
 import LeadStage from '../models/LeadStage';
 import Meeting from '../models/Meeting';
+import { recordWebsiteEnquiry } from './metaCrmEventService';
 import LiveClass from '../models/LiveClass';
 import LiveClassInvite from '../models/LiveClassInvite';
 import User from '../models/User';
@@ -379,7 +380,7 @@ async function bookMeeting(tenantId: string, lead: any, slot: IDemoSlot, token: 
 
 /* ── Leads ────────────────────────────────────────────────────────────────────────────────── */
 
-async function findOrCreateLead(tenant: any, p: { name: string; phone: string; email: string; course: string; utm: any; pageUrl: string }) {
+async function findOrCreateLead(tenant: any, p: { name: string; phone: string; email: string; course: string; utm: any; pageUrl: string; web?: IMetaWebTracking; browserEventId?: string }) {
   const tenantId = String(tenant._id);
   const or: any[] = [{ phone: { $in: [p.phone, `+91${p.phone}`, `91${p.phone}`, `+91 ${p.phone}`] } }];
   if (p.email) or.push({ email: p.email });
@@ -388,6 +389,7 @@ async function findOrCreateLead(tenant: any, p: { name: string; phone: string; e
   if (existing) {
     await Lead.updateOne({ _id: existing._id }, { $set: { archivedAt: null, 'customFields.phoneVerified': 'yes' }, $addToSet: { courseInterest: p.course } });
     await recordReEnquiry(tenantId, existing._id, { channel: 'website', note }).catch(() => undefined);
+    await recordWebsiteEnquiry(tenantId, existing._id, p.web, { isNew: false });
     return { lead: existing, isNew: false };
   }
   const stage = await LeadStage.findOne({ tenantId: tenant._id, isDefault: true }) || await LeadStage.findOne({ tenantId: tenant._id });
@@ -398,11 +400,12 @@ async function findOrCreateLead(tenant: any, p: { name: string; phone: string; e
   const lead: any = await new Lead({
     tenantId: tenant._id, createdBy: adminId, name: p.name, phone: p.phone, email: p.email || undefined,
     source: 'website', priority: 'hot', stageId: stage._id, courseInterest: [p.course],
-    sourceDetails: { platform: 'website', landingPage: pagePath, referrerUrl: p.pageUrl, formId: 'book-demo' },
+    sourceDetails: { platform: 'website', landingPage: pagePath, referrerUrl: p.pageUrl, formId: 'book-demo', ...(p.web ? { metaWeb: p.web } : {}) },
     customFields: new Map(Object.entries({ phoneVerified: 'yes', bookedDemo: 'yes' })),
     utmParams: p.utm,
     activities: [{ type: 'created', description: `Hot lead from the website. ${note} Phone verified by WhatsApp OTP.`, createdBy: adminId, createdAt: new Date() }],
   }).save();
+  await recordWebsiteEnquiry(tenantId, lead._id, p.web, { isNew: true, browserId: p.browserEventId });
   // Lead assignment runs from the save hook; give it a moment so the demo meeting can include the owner.
   await new Promise((r) => setTimeout(r, 400));
   const fresh: any = await Lead.findById(lead._id).select('_id assignedTo stageId').lean();
@@ -465,6 +468,8 @@ export async function publicCatalog(slug: string) {
 export interface BookInput {
   slotId: string; name: string; phone: string; email?: string; verificationToken: string;
   utm?: Record<string, string>; pageUrl?: string;
+  /** Meta browser ids + ad consent from the website (services/metaWebsiteTracking.ts). */
+  web?: IMetaWebTracking; browserEventId?: string;
 }
 
 /**
@@ -500,7 +505,7 @@ export async function book(slug: string, input: BookInput, spendProof: () => Pro
 
     let booking: IDemoBooking;
     try {
-      const { lead } = await findOrCreateLead(tenant, { name: input.name, phone: input.phone, email: input.email || '', course: slot.course, utm: input.utm || {}, pageUrl: input.pageUrl || '' });
+      const { lead } = await findOrCreateLead(tenant, { name: input.name, phone: input.phone, email: input.email || '', course: slot.course, utm: input.utm || {}, pageUrl: input.pageUrl || '', web: input.web, browserEventId: input.browserEventId });
       const token = newToken();
       try {
         booking = await DemoBooking.create({

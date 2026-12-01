@@ -5,6 +5,7 @@ import User from '../models/User';
 import Tenant from '../models/Tenant';
 import * as svc from '../services/demoBookingService';
 import { normalizePhone, spendWebsiteVerification } from './publicWebsiteController';
+import { websiteTrackingFrom, browserEventId } from '../services/metaWebsiteTracking';
 
 /**
  * CRM: Book a demo.
@@ -94,6 +95,7 @@ export const publicBook = async (req: Request, res: Response) => {
     const result = await svc.book(req.params.tenantSlug, {
       slotId: clip(b.slotId, 40), name, phone, email, verificationToken: clip(b.verificationToken, 128), utm,
       pageUrl: clip(b.pageUrl, 500) || clip(req.headers.referer, 500),
+      web: websiteTrackingFrom(req), browserEventId: browserEventId(b),
     }, () => spendWebsiteVerification(String(tenant._id), phone, clip(b.verificationToken, 128)));
     ok(res, { token: result.booking.token, already: !!(result as any).already, rescheduled: !!(result as any).rescheduled }, 201);
   } catch (e) { fail(res, e); }

@@ -10,7 +10,7 @@ import './MetaSync.css';
 type Status = 'pending' | 'sent' | 'failed' | 'skipped';
 const STATUS_LABEL: Record<Status, string> = { pending: 'Waiting', sent: 'Sent', failed: 'Failed', skipped: 'Skipped' };
 const MILESTONE_LABEL: Record<string, string> = {
-  new: 'Initial lead', contacting: 'Contacting', connected: 'Connected', qualified: 'Qualified', demo: 'Demo',
+  lead: 'Website lead', new: 'Initial lead', contacting: 'Contacting', connected: 'Connected', qualified: 'Qualified', demo: 'Demo',
   seat_reserved: 'Seat reserved', enrolled: 'Enrolled', nurture: 'Nurture', lost: 'Lost',
 };
 const inr = (n: number) => `₹${(Math.round((n || 0) * 100) / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
@@ -79,7 +79,10 @@ const MetaSync: React.FC = () => {
     try {
       const [s, c] = await Promise.all([metaCrmApi.summary(), metaCrmApi.getSettings()]);
       setSummary(s.data); setCfg(c.data);
-      setForm({ mode: c.data.mode, datasetId: c.data.datasetId, testEventCode: c.data.testEventCode, sourceName: c.data.sourceName, adAccountId: c.data.adAccountId, accessToken: '', adsAccessToken: '' });
+      setForm({
+        mode: c.data.mode, datasetId: c.data.datasetId, testEventCode: c.data.testEventCode, sourceName: c.data.sourceName, adAccountId: c.data.adAccountId,
+        websiteEvents: !!c.data.websiteEvents, websiteRequireConsent: c.data.websiteRequireConsent !== false, accessToken: '', adsAccessToken: '',
+      });
     } catch (e: any) { notify('error', e.message || 'Could not load Meta sync'); }
   }, []);
   const loadEvents = useCallback(async () => {
@@ -111,8 +114,12 @@ const MetaSync: React.FC = () => {
 
   const saveSettings = () => {
     if (form.mode === 'live' && cfg?.mode !== 'live' && !window.confirm('Switch to LIVE? From now on, leads that reach a milestone are sent to Meta as real conversion events. Nothing from before is back-sent.')) return;
+    if (cfg && form.websiteRequireConsent === false && cfg.websiteRequireConsent !== false && !window.confirm('Send website leads to Meta even when the visitor did not accept advertising cookies? Check this matches your privacy policy first.')) return;
     act('save', async () => {
-      const payload: any = { mode: form.mode, datasetId: form.datasetId, testEventCode: form.testEventCode, sourceName: form.sourceName, adAccountId: form.adAccountId };
+      const payload: any = {
+        mode: form.mode, datasetId: form.datasetId, testEventCode: form.testEventCode, sourceName: form.sourceName, adAccountId: form.adAccountId,
+        websiteEvents: !!form.websiteEvents, websiteRequireConsent: form.websiteRequireConsent !== false,
+      };
       if (form.accessToken) payload.accessToken = form.accessToken;
       if (form.adsAccessToken) payload.adsAccessToken = form.adsAccessToken;
       await metaCrmApi.updateSettings(payload);
@@ -179,6 +186,20 @@ const MetaSync: React.FC = () => {
             <label className="form-label">CRM name sent to Meta</label>
             <input className="form-control form-control-sm" value={form.sourceName || ''} onChange={e => setForm(f => ({ ...f, sourceName: e.target.value }))} />
           </div>
+          <div className="ms-website mb-3">
+            <div className="form-check form-switch mb-1">
+              <input className="form-check-input" type="checkbox" id="ms-web-on" checked={!!form.websiteEvents} onChange={e => setForm(f => ({ ...f, websiteEvents: e.target.checked }))} />
+              <label className="form-check-label" htmlFor="ms-web-on">Also send website leads</label>
+            </div>
+            <div className="form-check form-switch mb-1">
+              <input className="form-check-input" type="checkbox" id="ms-web-consent" disabled={!form.websiteEvents} checked={form.websiteRequireConsent !== false} onChange={e => setForm(f => ({ ...f, websiteRequireConsent: e.target.checked }))} />
+              <label className="form-check-label" htmlFor="ms-web-consent">Only visitors who accepted advertising cookies</label>
+            </div>
+            <p className="text-muted small mb-0">
+              A “Lead” when the website form arrives, then each stage — matched by the browser ids the website sends with the form.
+              {summary?.website && <> Last 90 days: {summary.website.leads} website leads, {summary.website.tracked} arrived with Meta data, {summary.website.consented} with ad consent.</>}
+            </p>
+          </div>
           <div className="ms-actions">
             <button className="btn btn-primary btn-sm" disabled={!!busy} onClick={saveSettings}>{busy === 'save' ? 'Saving…' : 'Save'}</button>
             <button className="btn btn-outline-secondary btn-sm" disabled={!!busy} onClick={() => act('test', () => metaCrmApi.testSend())}>Send test event</button>
@@ -193,7 +214,8 @@ const MetaSync: React.FC = () => {
             <li><b>Dataset ID</b> — Meta Events Manager → Data sources → pick the dataset (pixel) connected to the Facebook Page that runs your Lead Ads → Settings. Copy the ID.</li>
             <li><b>Access token</b> — same page → Conversions API → <i>Generate access token</i>. Or a Business Manager system user with access to that dataset.</li>
             <li><b>Test first</b> — Events Manager → the dataset → Test events → copy the code here, choose <i>Test</i>, Save, then <i>Send test event</i>. It should appear there within a minute.</li>
-            <li><b>Go live</b> — choose <i>Live</i>. Only leads from Meta Lead Ads (Instant Forms) are sent; each lead sends each stage once. Nothing from before switching on is back-sent.</li>
+            <li><b>Go live</b> — choose <i>Live</i>. Leads from Meta Lead Ads (Instant Forms) are sent; each lead sends each stage once. Nothing from before switching on is back-sent.</li>
+            <li><b>Website leads</b> — switch on <i>Also send website leads</i> once the website passes the Meta browser ids with its forms. They go to the same dataset; to optimise a website campaign on a stage, create a custom conversion on that event in Events Manager.</li>
             <li><b>Optimise later</b> — in Events Manager, the CRM stages appear as lead events. Choose <i>Qualified Lead</i> as the conversion leads goal only once enough qualified events flow (Meta suggests ≥200 leads a month and a 1–40% stage rate).</li>
           </ol>
           <p className="text-muted small mb-0">Stage → event names: {Object.entries(summary?.defaultEventNames || {}).map(([k, v]) => `${MILESTONE_LABEL[k] || k} → “${v}”`).join(' · ')}. A stage can override its event name.</p>
@@ -231,7 +253,7 @@ const MetaSync: React.FC = () => {
                 {events.items.map(ev => (
                   <tr key={ev._id}>
                     <td>{ev.leadId?.name || '—'}</td>
-                    <td>{ev.eventName}<div className="text-muted small">{MILESTONE_LABEL[ev.milestone] || ev.milestone}{ev.mode === 'test' ? ' · test' : ''}</div></td>
+                    <td>{ev.eventName}<div className="text-muted small">{MILESTONE_LABEL[ev.milestone] || ev.milestone}{ev.channel === 'website' ? ' · website' : ''}{ev.mode === 'test' ? ' · test' : ''}</div></td>
                     <td className="text-nowrap">{when(ev.eventTime)}</td>
                     <td><span className={`ms-badge ms-badge-${ev.status}`}>{STATUS_LABEL[ev.status as Status]}</span>{ev.attempts > 1 && <div className="text-muted small">{ev.attempts} tries</div>}</td>
                     <td className="ms-detail">{ev.lastError || (ev.status === 'sent' ? `Sent ${when(ev.sentAt)}` : ev.status === 'pending' ? `Next try ${when(ev.nextAttemptAt)}` : '')}</td>

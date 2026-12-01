@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
-<title>codebegun-tech-doc — Product Audit (71%)</title>
+<title>codebegun-tech-doc — Product Audit (72%)</title>
 <style>
   :root{
     --ground:#0f172a; --ground2:#1e293b; --bg:#f1f5f9; --card:#ffffff;
@@ -160,7 +160,7 @@
       <div>🧩 <b>77</b> modules audited</div>
     </div>
     <div class="kpis">
-      <div class="kpi"><div class="n warn">71%</div><div class="l">Overall completion</div></div>
+      <div class="kpi"><div class="n warn">72%</div><div class="l">Overall completion</div></div>
       <div class="kpi"><div class="n poor">48%</div><div class="l">Security posture</div></div>
       <div class="kpi"><div class="n good">82%</div><div class="l">AI readiness</div></div>
       <div class="kpi"><div class="n poor">6%</div><div class="l">Test coverage</div></div>
@@ -558,7 +558,7 @@ const MODULES = [
   {n:"Lead Configuration",d:"CRM / Leads & Marketing",o:85,p:"P2",i:"Medium",s:"8-model config surface; two scoring engines",f:"lead-configuration"},
   {n:"Lead Scoring & AI",d:"CRM / Leads & Marketing",o:78,p:"P2",i:"Medium",s:"OpenAI scoring; redundant with priority config",f:"lead-scoring-ai"},
   {n:"Lead Distribution",d:"CRM / Leads & Marketing",o:72,p:"P2",i:"Medium",s:"Round-robin; race with scoring assign",f:"lead-distribution"},
-  {n:"Meta & Google Ads",d:"CRM / Leads & Marketing",o:50,p:"P2",i:"Medium",s:"AdCampaign controller unwired; scraper dead code",f:"meta-google-ads-integration"},
+  {n:"Meta & Google Ads",d:"CRM / Leads & Marketing",o:55,p:"P1",i:"High",s:"Lead stages sent to Meta (Lead Ads live since 10 Nov; website leads built, off until the website sends browser ids); no campaign optimises on them yet; Google conversions not sent",f:"meta-google-ads-integration"},
   {n:"Google Sheets Integration",d:"CRM / Leads & Marketing",o:80,p:"P3",i:"Medium",s:"Public-CSV poll every 5 min",f:"google-sheets-integration"},
   {n:"WhatsApp Automation",d:"CRM / Leads & Marketing",o:79,p:"P1",i:"High",s:"Templates authored in-LMS (create/sync/approve status/assign to every system send/broadcast); STOP/START opt-out via Workflow Builder; PDF (document) headers with upload (live b3111b70); Send to many reaches Hackathon teams, Tech Battle, Event registrations, Placement applicants, CareerPilot members via one audience registry; redesigned Templates screen (stat cards, filterable paged table with preview and export, Where Used grouped by module with In use / Not set / Issue, Delivery Log with totals, trend, period and source filters and a Why-messages-failed panel giving plain advice per Meta error code plus an invalid-number count, Sent History shows delivered / read / failed reported after a broadcast); every Send-to-many says what it is for (Sales / Hiring / Wishes / Update) and replies to non-sales messages stay in the inbox for 30 days with no bot, workflows or new lead, plus a cleanup that archives leads earlier replies created; old stage drips still free-text",f:"whatsapp-automation"},
   {n:"Workflow Builder",d:"CRM / Leads & Marketing",o:78,p:"P1",i:"High",s:"Redesigned home (stat cards, Quick Start templates, grouped Create New Workflow with goal suggestion, bulk on/pause/delete, Runs & Logs with counts + period, Office Hours with on/off switch, summary and out-of-office preview); Zapier-style canvas (/workflows): triggers new lead, stage, WhatsApp message (keywords / out-of-office), demo booked, demo outcome, AI call result → send message/template/file, ask question (buttons/list/text, saved on lead), AI reply with hand-over, wait, wait-until-demo, paths, update/assign lead, follow-up, notify, hand-over, webhook. Office hours + holidays, STOP opt-out, 8 recipes, run history. Live 6c4aa362 (2026-11-17); old drips/bot/CRM Automation not yet folded in",f:"workflow-builder"},
@@ -582,7 +582,7 @@ const MODULES = [
 ];
 
 const SCORES = [
-  ["Overall Product",71],["Architecture",78],["Code Quality",68],["Scalability",55],["Performance",62],
+  ["Overall Product",72],["Architecture",78],["Code Quality",68],["Scalability",55],["Performance",62],
   ["Security",48],["UI",78],["UX",72],["Student Experience",80],["Trainer Experience",72],
   ["Admin Experience",74],["Placement Experience",64],["AI Readiness",82],["Enterprise Readiness",55],
   ["Commercial Readiness",70],["Maintainability",65],["Test Coverage",6],

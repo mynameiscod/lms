@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { topicLibraryApi, ApiError, LibraryKind, Tree, TrackRow, ModuleRow, TopicRow, SourceOption } from './topicLibraryApi';
+import QuestionText from '../QuestionText';
 import './TopicLibrary.css';
 
 /**
@@ -359,7 +360,7 @@ const PreviewModal: React.FC<{ kind: LibraryKind; topic: TopicRow; data: any | n
           {qs.map((q, i) => (
             <li key={q._id || i}>
               <div className="tlib-q-head"><span className={`tlib-chip lvl-${q.difficultyLevel || 'medium'}`}>{q.difficultyLevel || 'medium'}</span><span className="tlib-muted">{q.marks} mark{q.marks === 1 ? '' : 's'}</span></div>
-              <div className="tlib-q-text">{q.question}</div>
+              <div className="tlib-q-text"><QuestionText text={q.question} /></div>
               {q.description && <pre className="tlib-code">{q.description}</pre>}
               {!!(q.options || []).length && (
                 <ul className="tlib-opts">

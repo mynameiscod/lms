@@ -79,6 +79,8 @@ export interface ILibraryStamp {
   masterId?: Types.ObjectId | null;
   version: number;
   copiedAt?: Date | null;
+  /** Masters written by the content seed: a hash of the source, so a re-run only bumps the version when the content changed. */
+  contentHash?: string | null;
 }
 
 export const LibraryStampSchema = new Schema<ILibraryStamp>({
@@ -87,4 +89,5 @@ export const LibraryStampSchema = new Schema<ILibraryStamp>({
   masterId: { type: Schema.Types.ObjectId, default: null },
   version: { type: Number, default: 1 },
   copiedAt: { type: Date, default: null },
+  contentHash: { type: String, default: null },
 }, { _id: false });

@@ -1,0 +1,18 @@
+import { LibTrack } from '../types';
+import { htmlCss } from './m01HtmlCss';
+
+/**
+ * Java Full Stack with AI — the CodeBegun curriculum (145 days), one quiz and one assignment per topic.
+ * Modules follow the course roadmap: HTML & CSS → JavaScript → Dynamic JavaScript → React → Core Java
+ * → Databases → Advanced Java → Hibernate → Spring & Spring Boot → Tools.
+ */
+export const javaFullStack: LibTrack = {
+  code: 'JFS',
+  title: 'Java Full Stack',
+  icon: '☕',
+  description: 'HTML, CSS, JavaScript and React on the front end; Core Java, SQL, JDBC, Hibernate, Spring Boot and REST APIs on the back end — a quiz and an assignment for every topic.',
+  audience: 'all',
+  modules: [
+    htmlCss,
+  ],
+};

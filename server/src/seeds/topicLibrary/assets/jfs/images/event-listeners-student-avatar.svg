@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300" width="300" height="300">
+  <defs>
+    <clipPath id="c"><circle cx="150" cy="150" r="150"/></clipPath>
+  </defs>
+  <g clip-path="url(#c)">
+    <rect width="300" height="300" fill="#EEF6F8"/>
+    <circle cx="60" cy="50" r="90" fill="#359AAD" opacity="0.25"/>
+    <!-- long hair behind -->
+    <path d="M86 130 C80 74 112 50 150 50 C190 50 222 76 214 132 L222 220 C204 230 184 222 180 206 L120 206 C116 222 96 230 78 220 Z" fill="#1F1A17"/>
+    <!-- top -->
+    <path d="M36 300 C44 226 94 204 150 204 C206 204 256 226 264 300 Z" fill="#051D64"/>
+    <path d="M132 204 L150 232 L168 204 Z" fill="#359AAD"/>
+    <!-- neck -->
+    <rect x="133" y="168" width="34" height="42" rx="12" fill="#A86B47"/>
+    <!-- face -->
+    <ellipse cx="150" cy="128" rx="54" ry="60" fill="#B97A52"/>
+    <!-- fringe -->
+    <path d="M96 120 C96 80 122 64 152 64 C184 64 206 84 204 120 C186 96 160 88 140 92 C120 96 106 104 96 120 Z" fill="#1F1A17"/>
+    <!-- bindi, eyes, smile -->
+    <circle cx="150" cy="104" r="4" fill="#DC3545"/>
+    <path d="M118 116 Q128 110 138 116 M162 116 Q172 110 182 116" fill="none" stroke="#1F1A17" stroke-width="4" stroke-linecap="round"/>
+    <circle cx="128" cy="128" r="5" fill="#1F1A17"/>
+    <circle cx="172" cy="128" r="5" fill="#1F1A17"/>
+    <path d="M134 156 Q150 168 166 156" fill="none" stroke="#7A3E26" stroke-width="5" stroke-linecap="round"/>
+    <!-- earrings -->
+    <circle cx="97" cy="148" r="5" fill="#F4B740"/>
+    <circle cx="203" cy="148" r="5" fill="#F4B740"/>
+  </g>
+</svg>

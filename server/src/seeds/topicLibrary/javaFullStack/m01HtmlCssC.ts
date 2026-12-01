@@ -190,6 +190,8 @@ export const htmlCssC: LibTopic[] = [
         '6. Add a print style (a print media query) that hides the nav when the page is printed.',
         '7. Use the CodeBegun navy #051D64 for the header background.',
         '8. Use the "Poppins" font family for the page (with a sans-serif fallback).',
+        '9. Show the course thumbnail image at the top of every course card, at the full width of the card.',
+        'Image to use: "Course thumbnail". Copy its link from the Design tab → Images to use and paste it into the src of each card\'s img.',
         'Resize the browser to check all three layouts before you submit.',
       ].join('\n\n'),
       hints: [
@@ -216,6 +218,8 @@ export const htmlCssC: LibTopic[] = [
 
   <main class="courses">
     <div class="card">
+      <!-- Paste the "Course thumbnail" link from the Design tab → Images to use -->
+      <img src="" alt="">
       <h2>Java Full Stack</h2>
       <p>6 months</p>
       <p>Fee: Rs. 45,000</p>
@@ -274,31 +278,37 @@ header {
 
   <main class="courses">
     <article class="course-card">
+      <img src="{{img:thumb}}" alt="Java Full Stack course">
       <h2>Java Full Stack</h2>
       <p>6 months</p>
       <p>Fee: Rs. 45,000</p>
     </article>
     <article class="course-card">
+      <img src="{{img:thumb}}" alt="Python Full Stack course">
       <h2>Python Full Stack</h2>
       <p>6 months</p>
       <p>Fee: Rs. 42,000</p>
     </article>
     <article class="course-card">
+      <img src="{{img:thumb}}" alt="Data Analytics course">
       <h2>Data Analytics</h2>
       <p>4 months</p>
       <p>Fee: Rs. 35,000</p>
     </article>
     <article class="course-card">
+      <img src="{{img:thumb}}" alt="React JS course">
       <h2>React JS</h2>
       <p>2 months</p>
       <p>Fee: Rs. 18,000</p>
     </article>
     <article class="course-card">
+      <img src="{{img:thumb}}" alt="SQL Basics course">
       <h2>SQL Basics</h2>
       <p>1 month</p>
       <p>Fee: Rs. 8,000</p>
     </article>
     <article class="course-card">
+      <img src="{{img:thumb}}" alt="Aptitude and Soft Skills course">
       <h2>Aptitude and Soft Skills</h2>
       <p>2 months</p>
       <p>Fee: Rs. 10,000</p>
@@ -347,6 +357,13 @@ nav a {
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
 }
 
+.course-card img {
+  display: block;
+  width: 100%;
+  border-radius: 6px;
+  margin-bottom: 12px;
+}
+
 .course-card h2 {
   margin-top: 0;
   font-size: 18px;
@@ -380,6 +397,9 @@ nav a {
 `,
         },
       ],
+      images: [
+        { key: 'thumb', file: 'media-queries-course-thumbnail.svg', name: 'Course thumbnail', note: 'Use it at the top of every course card.' },
+      ],
       checks: [
         { text: 'The page has a viewport meta tag and a media query', kind: 'responsive', points: 3 },
         { text: 'The heading says "CodeBegun Courses"', kind: 'text', value: 'CodeBegun Courses', selector: 'h1', points: 1 },
@@ -389,6 +409,7 @@ nav a {
         { text: 'A print style that hides the nav', kind: 'source', value: 'print', points: 2 },
         { text: 'The CodeBegun navy #051D64 is used', kind: 'color', value: '#051D64', points: 1 },
         { text: 'The page uses the Poppins font', kind: 'font', value: 'Poppins', points: 1 },
+        { text: 'Uses the Course thumbnail image from the Design tab', kind: 'image', value: '{{img:thumb}}', points: 1 },
       ],
       rubric: [
         { criterion: 'Three layouts', description: 'One card per row on a phone, two from 600px and three from 900px, with no horizontal scrolling at any width.', points: 15 },
@@ -557,6 +578,8 @@ nav a {
         '5. Arrange the stat cards with their own grid using repeat() and minmax() so they wrap on their own as the screen gets narrower.',
         '6. Add the viewport meta tag and a media query: below 700px the sidebar goes under the header and everything is in one column.',
         '7. Use the accent colour #359AAD somewhere on the page (for example the stat numbers or the sidebar links).',
+        '8. Show the admin\'s photo in the header next to the title, and the admissions chart in the main area under the stat cards.',
+        'Images to use: "Admin photo" and "Admissions chart". Copy their links from the Design tab → Images to use.',
       ].join('\n\n'),
       hints: [
         'Each string in grid-template-areas is one row; every row must have the same number of names.',
@@ -576,11 +599,14 @@ nav a {
 <body>
   <header>
     <h1>CodeBegun Admin</h1>
+    <!-- Paste the "Admin photo" link from the Design tab → Images to use -->
+    <img src="" alt="">
   </header>
 
   <!-- TODO: add the sidebar menu (aside) -->
 
   <!-- TODO: add the main area with 4 or more stat cards -->
+  <!-- Under the stat cards, add an img and paste the "Admissions chart" link from the Design tab → Images to use -->
 
   <!-- TODO: add the footer -->
 </body>
@@ -624,6 +650,7 @@ header {
 <body>
   <header>
     <h1>CodeBegun Admin</h1>
+    <img class="avatar" src="{{img:avatar}}" alt="Admin photo">
   </header>
 
   <aside>
@@ -641,6 +668,7 @@ header {
       <div class="stat-card"><span class="num">18</span><p>Trainers</p></div>
       <div class="stat-card"><span class="num">96</span><p>Placements</p></div>
     </div>
+    <img class="chart" src="{{img:chart}}" alt="Monthly admissions chart">
   </main>
 
   <footer>
@@ -670,6 +698,21 @@ header {
   background: #222;
   color: white;
   padding: 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+header h1 {
+  margin: 0;
+  font-size: 22px;
+}
+
+.avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 2px solid #359AAD;
 }
 
 aside {
@@ -718,6 +761,14 @@ footer {
   color: #359AAD;
 }
 
+.chart {
+  display: block;
+  width: 100%;
+  max-width: 600px;
+  margin-top: 24px;
+  border-radius: 8px;
+}
+
 @media (max-width: 700px) {
   body {
     grid-template-columns: 1fr;
@@ -731,6 +782,10 @@ footer {
 `,
         },
       ],
+      images: [
+        { key: 'avatar', file: 'grid-admin-avatar.svg', name: 'Admin photo', note: 'A small round photo in the header, next to the title.' },
+        { key: 'chart', file: 'grid-enrolment-chart.svg', name: 'Admissions chart', note: 'In the main area, under the stat cards.' },
+      ],
       checks: [
         { text: 'The page uses header, aside, main and footer', kind: 'element', selector: 'header, aside, main, footer', min: 4, points: 2 },
         { text: 'The layout is drawn with grid-template-areas', kind: 'source', value: 'grid-template-areas', points: 2 },
@@ -739,6 +794,8 @@ footer {
         { text: 'The stat cards use minmax() so they wrap by themselves', kind: 'source', value: 'minmax(', points: 2 },
         { text: 'The page has a viewport meta tag and a media query', kind: 'responsive', points: 2 },
         { text: 'The accent colour #359AAD is used', kind: 'color', value: '#359AAD', points: 1 },
+        { text: 'Uses the Admin photo image from the Design tab', kind: 'image', value: '{{img:avatar}}', points: 1 },
+        { text: 'Uses the Admissions chart image from the Design tab', kind: 'image', value: '{{img:chart}}', points: 1 },
       ],
       rubric: [
         { criterion: 'Correct dashboard layout', description: 'Header across the top, sidebar on the left, main on the right, footer across the bottom, with no overlap.', points: 15 },
@@ -942,6 +999,8 @@ footer {
         '5. Fix the chat button to the bottom-right corner of the screen (position fixed with bottom and right offsets).',
         '6. In the first section (the hero), put a small "New batch" badge in its top-right corner using position absolute, with the section itself set to position relative.',
         '7. Use z-index so the header and the chat button stay above the page content when they overlap it.',
+        '8. Put the Bright Future logo in the header, before the centre\'s name.',
+        'Image to use: "Bright Future logo". Copy its link from the Design tab → Images to use.',
       ].join('\n\n'),
       hints: [
         'Sticky needs an offset: top 0 for a header.',
@@ -961,7 +1020,11 @@ footer {
 </head>
 <body>
   <header>
-    <strong>Bright Future Coaching</strong>
+    <div class="brand">
+      <!-- Paste the "Bright Future logo" link from the Design tab → Images to use -->
+      <img src="" alt="">
+      <strong>Bright Future Coaching</strong>
+    </div>
     <nav>
       <a href="#about">About</a>
       <a href="#courses">Courses</a>
@@ -1036,7 +1099,10 @@ section {
 </head>
 <body>
   <header>
-    <strong>Bright Future Coaching</strong>
+    <div class="brand">
+      <img class="logo" src="{{img:logo}}" alt="Bright Future Coaching logo">
+      <strong>Bright Future Coaching</strong>
+    </div>
     <nav>
       <a href="#about">About</a>
       <a href="#courses">Courses</a>
@@ -1089,6 +1155,17 @@ header a {
   margin-left: 16px;
 }
 
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.logo {
+  width: 40px;
+  height: 40px;
+}
+
 section {
   min-height: 80vh;
   padding: 40px 20px;
@@ -1126,6 +1203,9 @@ section {
 `,
         },
       ],
+      images: [
+        { key: 'logo', file: 'positioning-bright-future-logo.svg', name: 'Bright Future logo', note: 'About 40px tall, in the header before the name.' },
+      ],
       checks: [
         { text: 'The header has a nav with at least 3 links', kind: 'element', selector: 'header nav a', min: 3, points: 1 },
         { text: 'At least 3 sections so the page scrolls', kind: 'element', selector: 'section', min: 3, points: 1 },
@@ -1135,6 +1215,7 @@ section {
         { text: 'The chat button is fixed to the screen', kind: 'source', value: 'fixed', points: 2 },
         { text: 'The hero badge is placed with position absolute', kind: 'source', value: 'absolute', points: 2 },
         { text: 'z-index keeps the header and button on top', kind: 'source', value: 'z-index', points: 2 },
+        { text: 'Uses the Bright Future logo image from the Design tab', kind: 'image', value: '{{img:logo}}', points: 1 },
       ],
       rubric: [
         { criterion: 'Sticky header works', description: 'The header stays at the top through the whole page and content scrolls underneath it, not over it.', points: 12 },
@@ -1322,6 +1403,8 @@ section {
         '4. An "Enroll Now" button that opens a Bootstrap modal (class modal) with a small enquiry form (name and phone).',
         '5. Open the modal with the data-bs-toggle and data-bs-target attributes, not with your own JavaScript.',
         '6. Use Bootstrap spacing utility classes (such as py-5, mb-4) for spacing instead of writing margins in style.css.',
+        '7. Show the classroom hero image in the header under the Enroll Now button, responsive with the img-fluid class.',
+        'Image to use: "Classroom hero". Copy its link from the Design tab → Images to use.',
       ].join('\n\n'),
       hints: [
         'Copy the navbar structure from the Bootstrap 5.3 docs and change the text and links.',
@@ -1346,6 +1429,8 @@ section {
     <h1>Bright Future Coaching</h1>
     <p>Job-ready IT training in Hyderabad</p>
     <!-- TODO: Enroll button that opens the enquiry popup -->
+    <!-- Paste the "Classroom hero" link from the Design tab → Images to use -->
+    <img src="" alt="">
   </header>
 
   <section class="container">
@@ -1408,6 +1493,9 @@ body {
     <h1 class="mb-3">Bright Future Coaching</h1>
     <p class="lead mb-4">Job-ready IT training in Hyderabad</p>
     <button type="button" class="btn btn-primary btn-lg" data-bs-toggle="modal" data-bs-target="#enquiryModal">Enroll Now</button>
+    <div class="container mt-5">
+      <img src="{{img:hero}}" class="img-fluid rounded" alt="Trainer teaching students in a Bright Future classroom">
+    </div>
   </header>
 
   <section class="container py-5" id="courses">
@@ -1494,6 +1582,9 @@ body {
 `,
         },
       ],
+      images: [
+        { key: 'hero', file: 'bootstrap-hero-classroom.svg', name: 'Classroom hero', note: 'Wide banner for the header; add img-fluid so it shrinks on phones.' },
+      ],
       checks: [
         { text: 'A Bootstrap navbar (nav with the class navbar)', kind: 'element', selector: 'nav.navbar', points: 2 },
         { text: 'At least 3 Bootstrap cards', kind: 'element', selector: '.card', min: 3, points: 2 },
@@ -1503,6 +1594,7 @@ body {
         { text: 'A Bootstrap modal with the class modal', kind: 'element', selector: '.modal', points: 2 },
         { text: 'The modal opens with data-bs-toggle', kind: 'source', value: 'data-bs-toggle', points: 2 },
         { text: 'The modal has a form with an input', kind: 'element', selector: '.modal form input', min: 2, points: 1 },
+        { text: 'Uses the Classroom hero image from the Design tab', kind: 'image', value: '{{img:hero}}', points: 1 },
       ],
       rubric: [
         { criterion: 'Works on every screen', description: 'Navbar collapses on a phone, cards stack on a phone and sit 3 per row on a laptop, nothing overflows.', points: 12 },

@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300" width="300" height="300">
+  <defs>
+    <clipPath id="c"><circle cx="150" cy="150" r="150"/></clipPath>
+  </defs>
+  <g clip-path="url(#c)">
+    <rect width="300" height="300" fill="#359AAD"/>
+    <circle cx="250" cy="40" r="80" fill="#FFFFFF" opacity="0.12"/>
+    <!-- shoulders / shirt -->
+    <path d="M40 300 C48 228 96 206 150 206 C204 206 252 228 260 300 Z" fill="#222222"/>
+    <path d="M128 206 L150 248 L172 206 Z" fill="#FFFFFF"/>
+    <path d="M146 214 L154 214 L158 262 L150 272 L142 262 Z" fill="#359AAD"/>
+    <!-- neck -->
+    <rect x="132" y="170" width="36" height="42" rx="12" fill="#B9764F"/>
+    <!-- face -->
+    <ellipse cx="150" cy="128" rx="56" ry="62" fill="#C98A5E"/>
+    <ellipse cx="94" cy="132" rx="9" ry="14" fill="#C98A5E"/>
+    <ellipse cx="206" cy="132" rx="9" ry="14" fill="#C98A5E"/>
+    <!-- hair -->
+    <path d="M92 118 C88 70 118 52 152 52 C190 52 214 76 208 120 C200 98 182 88 160 90 C132 92 112 96 92 118 Z" fill="#1F1A17"/>
+    <!-- eyes, brows, smile -->
+    <rect x="118" y="112" width="22" height="5" rx="2.5" fill="#1F1A17"/>
+    <rect x="160" y="112" width="22" height="5" rx="2.5" fill="#1F1A17"/>
+    <circle cx="129" cy="130" r="5" fill="#1F1A17"/>
+    <circle cx="171" cy="130" r="5" fill="#1F1A17"/>
+    <path d="M132 158 Q150 172 168 158" fill="none" stroke="#7A3E26" stroke-width="5" stroke-linecap="round"/>
+  </g>
+</svg>

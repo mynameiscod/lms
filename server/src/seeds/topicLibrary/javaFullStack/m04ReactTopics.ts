@@ -138,6 +138,10 @@ export const reactTopics: LibTopic[] = [
       difficulty: 'easy',
       points: 100,
       autoWeight: 50,
+      images: [
+        { key: 'fullstack', file: 'react-intro-course-fullstack.svg', name: 'Full stack course image', note: 'For the Java Full Stack and Python Full Stack cards.' },
+        { key: 'dataai', file: 'react-intro-course-data-ai.svg', name: 'Data and AI course image', note: 'For the Data Analytics and AI Engineering cards.' },
+      ],
       description: `Build the course section of the CodeBegun home page with React. The list of courses is already in App.jsx as an array; your job is to turn it into reusable card components.
 
 1. Create a function component named CourseCard (write it as function CourseCard(props)) that shows one course: its title, duration and fee.
@@ -154,6 +158,8 @@ export const reactTopics: LibTopic[] = [
 
 7. Make the page responsive: the cards sit side by side on a laptop and one per row on a phone (add an @media rule).
 
+8. Every card shows its course image at the top: the "Full stack course image" for the two Full Stack courses and the "Data and AI course image" for Data Analytics and AI Engineering. Copy the links from the Design tab → Images to use, paste them into the image field of each course, and render <img src={props.image} alt={props.title} /> in CourseCard.
+
 Open the preview and check that four cards appear and only the new courses carry the badge.`,
       hints: [
         "Pass every field as an attribute: <CourseCard key={course.id} title={course.title} duration={course.duration} fee={course.fee} isNew={course.isNew} />.",
@@ -164,14 +170,19 @@ Open the preview and check that four cards appear and only the new courses carry
         { name: 'index.html', code: reactIndex('CodeBegun Courses') },
         {
           name: 'App.jsx',
-          code: `const courses = [
-  { id: 1, title: "Java Full Stack", duration: "6 months", fee: 45000, isNew: false },
-  { id: 2, title: "Python Full Stack", duration: "5 months", fee: 40000, isNew: false },
-  { id: 3, title: "Data Analytics", duration: "4 months", fee: 35000, isNew: true },
-  { id: 4, title: "AI Engineering", duration: "6 months", fee: 55000, isNew: true },
+          code: `// Paste the "Full stack course image" link from the Design tab → Images to use
+const FULL_STACK_IMAGE = "";
+// Paste the "Data and AI course image" link from the Design tab → Images to use
+const DATA_AI_IMAGE = "";
+
+const courses = [
+  { id: 1, title: "Java Full Stack", duration: "6 months", fee: 45000, isNew: false, image: FULL_STACK_IMAGE },
+  { id: 2, title: "Python Full Stack", duration: "5 months", fee: 40000, isNew: false, image: FULL_STACK_IMAGE },
+  { id: 3, title: "Data Analytics", duration: "4 months", fee: 35000, isNew: true, image: DATA_AI_IMAGE },
+  { id: 4, title: "AI Engineering", duration: "6 months", fee: 55000, isNew: true, image: DATA_AI_IMAGE },
 ];
 
-// TODO: write a CourseCard component that shows one course
+// TODO: write a CourseCard component that shows one course (image, title, duration, fee)
 
 function App() {
   return (
@@ -207,16 +218,20 @@ main {
         { name: 'index.html', code: reactIndex('CodeBegun Courses') },
         {
           name: 'App.jsx',
-          code: `const courses = [
-  { id: 1, title: "Java Full Stack", duration: "6 months", fee: 45000, isNew: false },
-  { id: 2, title: "Python Full Stack", duration: "5 months", fee: 40000, isNew: false },
-  { id: 3, title: "Data Analytics", duration: "4 months", fee: 35000, isNew: true },
-  { id: 4, title: "AI Engineering", duration: "6 months", fee: 55000, isNew: true },
+          code: `const FULL_STACK_IMAGE = "{{img:fullstack}}";
+const DATA_AI_IMAGE = "{{img:dataai}}";
+
+const courses = [
+  { id: 1, title: "Java Full Stack", duration: "6 months", fee: 45000, isNew: false, image: FULL_STACK_IMAGE },
+  { id: 2, title: "Python Full Stack", duration: "5 months", fee: 40000, isNew: false, image: FULL_STACK_IMAGE },
+  { id: 3, title: "Data Analytics", duration: "4 months", fee: 35000, isNew: true, image: DATA_AI_IMAGE },
+  { id: 4, title: "AI Engineering", duration: "6 months", fee: 55000, isNew: true, image: DATA_AI_IMAGE },
 ];
 
 function CourseCard(props) {
   return (
     <div className="card">
+      <img className="card-img" src={props.image} alt={props.title} />
       <div className="card-top">
         <h2>{props.title}</h2>
         {props.isNew && <span className="badge">New</span>}
@@ -239,6 +254,7 @@ function App() {
             duration={course.duration}
             fee={course.fee}
             isNew={course.isNew}
+            image={course.image}
           />
         ))}
       </div>
@@ -278,6 +294,15 @@ h1 {
   border-radius: 10px;
   padding: 18px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+.card-img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+  border-radius: 8px;
+  margin-bottom: 12px;
 }
 
 .card-top {
@@ -320,6 +345,8 @@ h1 {
         { text: 'Elements are styled with className', kind: 'source', value: 'className=', points: 1 },
         { text: 'The CodeBegun navy #051D64 is used', kind: 'color', value: '#051D64', points: 2 },
         { text: 'The page is responsive (viewport meta and an @media rule)', kind: 'responsive', points: 2 },
+        { text: 'Uses the "Full stack course image" from the Design tab', kind: 'image', value: '{{img:fullstack}}', points: 1 },
+        { text: 'Uses the "Data and AI course image" from the Design tab', kind: 'image', value: '{{img:dataai}}', points: 1 },
       ],
       rubric: [
         { criterion: 'The app really works', description: 'Four cards appear with the right title, duration and fee, and the New badge shows only on Data Analytics and AI Engineering. No errors in the console.', points: 20 },
@@ -450,6 +477,10 @@ h1 {
       difficulty: 'easy',
       points: 100,
       autoWeight: 50,
+      images: [
+        { key: 'header', file: 'react-state-planner-header.svg', name: 'Study planner header', note: 'A wide banner above the "Study Planner" heading.' },
+        { key: 'empty', file: 'react-state-empty-list.svg', name: 'Empty list picture', note: 'Show it only while the list has no tasks.' },
+      ],
       description: `Build a small study planner where a student types topics to revise, adds them to a list, ticks them off and deletes them. Everything lives in React state; nothing is saved to a server.
 
 1. Keep the text box and the list in state with useState (for example text and tasks).
@@ -466,6 +497,8 @@ h1 {
 
 7. Use the teal #359AAD for the Add button and make the layout fit a phone screen (add an @media rule).
 
+8. Show the "Study planner header" image as a banner above the heading, and the "Empty list picture" only while there are no tasks (tasks.length === 0 &&). Copy both links from the Design tab → Images to use and paste them into HEADER_IMAGE and EMPTY_IMAGE in App.jsx.
+
 Test it: add three topics, mark one done, delete one, and check that the count is right every time.`,
       hints: [
         "Give each task an id when you create it, for example { id: Date.now(), title: text, done: false }, and use it as the key.",
@@ -478,17 +511,24 @@ Test it: add three topics, mark one done, delete one, and check that the count i
           name: 'App.jsx',
           code: `// TODO: take the hooks you need from React here (no import statements in this workspace)
 
+// Paste the "Study planner header" link from the Design tab → Images to use
+const HEADER_IMAGE = "";
+// Paste the "Empty list picture" link from the Design tab → Images to use
+const EMPTY_IMAGE = "";
+
 function App() {
   // TODO: state for the text box and for the list of tasks
 
   return (
     <div className="app">
+      {/* TODO: the header image as a banner here */}
       <h1>Study Planner</h1>
       <div className="add-row">
         <input placeholder="Topic to revise, e.g. Java loops" />
         <button>Add</button>
       </div>
       {/* TODO: how many tasks are left */}
+      {/* TODO: the empty list picture, only when there are no tasks */}
       <ul className="tasks">
         {/* TODO: one li per task, with a Delete button */}
       </ul>
@@ -525,6 +565,9 @@ ReactDOM.createRoot(document.getElementById("root")).render(<App />);
           name: 'App.jsx',
           code: `const { useState } = React;
 
+const HEADER_IMAGE = "{{img:header}}";
+const EMPTY_IMAGE = "{{img:empty}}";
+
 function App() {
   const [text, setText] = useState("");
   const [tasks, setTasks] = useState([]);
@@ -548,6 +591,7 @@ function App() {
 
   return (
     <div className="app">
+      <img className="banner" src={HEADER_IMAGE} alt="Study planner with a calendar and checklist" />
       <h1>Study Planner</h1>
       <div className="add-row">
         <input
@@ -558,6 +602,9 @@ function App() {
         <button className="add" onClick={addTask}>Add</button>
       </div>
       <p className="left">{left} of {tasks.length} tasks left</p>
+      {tasks.length === 0 && (
+        <img className="empty" src={EMPTY_IMAGE} alt="Empty list: add your first topic" />
+      )}
       <ul className="tasks">
         {tasks.map((t) => (
           <li key={t.id}>
@@ -594,6 +641,20 @@ ReactDOM.createRoot(document.getElementById("root")).render(<App />);
 h1 {
   margin-top: 0;
   color: #051d64;
+}
+
+.banner {
+  display: block;
+  width: 100%;
+  border-radius: 8px;
+  margin-bottom: 16px;
+}
+
+.empty {
+  display: block;
+  width: 60%;
+  max-width: 240px;
+  margin: 8px auto;
 }
 
 .add-row {
@@ -672,6 +733,8 @@ h1 {
         { text: 'Tasks are removed with filter (a new array)', kind: 'source', value: '.filter(', points: 2 },
         { text: 'The teal #359AAD is used', kind: 'color', value: '#359AAD', points: 1 },
         { text: 'The page is responsive (viewport meta and an @media rule)', kind: 'responsive', points: 2 },
+        { text: 'Uses the "Study planner header" image from the Design tab', kind: 'image', value: '{{img:header}}', points: 1 },
+        { text: 'Uses the "Empty list picture" from the Design tab', kind: 'image', value: '{{img:empty}}', points: 1 },
       ],
       rubric: [
         { criterion: 'The app really works', description: 'Adding, ticking off and deleting all work; empty text is ignored; the box clears after Add; the tasks-left count is always right. No console errors.', points: 20 },
@@ -802,6 +865,9 @@ h1 {
       difficulty: 'medium',
       points: 100,
       autoWeight: 50,
+      images: [
+        { key: 'banner', file: 'react-effects-posts-header.svg', name: 'Latest posts banner', note: 'A wide banner at the top of the page, above "Latest posts".' },
+      ],
       description: `Build a "Latest posts" page that loads five posts from a free test API when the page opens, shows a loading message while it waits and a clear error message if the request fails.
 
 The address is: https://jsonplaceholder.typicode.com/posts?_limit=5
@@ -820,6 +886,8 @@ The address is: https://jsonplaceholder.typicode.com/posts?_limit=5
 
 7. Use the navy #051D64 for the post titles, and add an @media rule so the cards fit a phone.
 
+8. Show the "Latest posts banner" image across the top of the page, above the heading, with an alt text. Copy its link from the Design tab → Images to use and paste it into BANNER_IMAGE in App.jsx.
+
 Test the error message by changing the address to a wrong one for a moment, then change it back.`,
       hints: [
         "fetch(url).then((res) => res.json()).then((data) => setPosts(data)).catch((err) => setError(err.message)).finally(() => setLoading(false));",
@@ -833,6 +901,8 @@ Test the error message by changing the address to a wrong one for a moment, then
           code: `// TODO: take the hooks you need from React here (no import statements in this workspace)
 
 const API_URL = "https://jsonplaceholder.typicode.com/posts?_limit=5";
+// Paste the "Latest posts banner" link from the Design tab → Images to use
+const BANNER_IMAGE = "";
 
 function App() {
   // TODO: state for the posts, the loading flag and the error message
@@ -841,6 +911,7 @@ function App() {
 
   return (
     <main>
+      {/* TODO: the banner image here */}
       <h1>Latest posts</h1>
       {/* TODO: loading message, error message, or one card per post */}
     </main>
@@ -875,6 +946,7 @@ main {
           code: `const { useState, useEffect } = React;
 
 const API_URL = "https://jsonplaceholder.typicode.com/posts?_limit=5";
+const BANNER_IMAGE = "{{img:banner}}";
 
 function PostCard(props) {
   return (
@@ -913,6 +985,7 @@ function App() {
 
   return (
     <main>
+      <img className="banner" src={BANNER_IMAGE} alt="Posts loading from an API into cards" />
       <h1>Latest posts</h1>
       {loading && <p className="info">Loading posts...</p>}
       {error && <p className="error">Could not load posts: {error}</p>}
@@ -942,6 +1015,12 @@ main {
   max-width: 760px;
   margin: 0 auto;
   padding: 24px 16px;
+}
+
+.banner {
+  display: block;
+  width: 100%;
+  border-radius: 10px;
 }
 
 .list {
@@ -1000,6 +1079,7 @@ main {
         { text: 'Each post in the list has a key', kind: 'source', value: 'key=', points: 1 },
         { text: 'The navy #051D64 is used for the titles', kind: 'color', value: '#051D64', points: 1 },
         { text: 'The page is responsive (viewport meta and an @media rule)', kind: 'responsive', points: 2 },
+        { text: 'Uses the "Latest posts banner" image from the Design tab', kind: 'image', value: '{{img:banner}}', points: 1 },
       ],
       rubric: [
         { criterion: 'The app really works', description: 'Five posts appear after a short loading message; with a wrong address a readable error is shown instead; the request runs once, not in a loop.', points: 20 },
@@ -1286,6 +1366,9 @@ main {
       difficulty: 'medium',
       points: 100,
       autoWeight: 50,
+      images: [
+        { key: 'logo', file: 'react-context-logo.svg', name: 'Theme app logo', note: 'Next to "CodeBegun" in the header, about 40px high. It has its own white tile, so it works in both themes.' },
+      ],
       description: `Add a light/dark theme switch to a small CodeBegun page. The header, the course cards and the footer all need to know the current theme, and the button in the header must change it for everyone, without passing the theme down as props.
 
 1. Create a ThemeContext with createContext.
@@ -1301,6 +1384,8 @@ main {
 6. In style.css, use the navy #051D64 as the dark background and the teal #359AAD for the toggle button.
 
 7. Make the cards stack one per row on a phone (add an @media rule).
+
+8. Show the "Theme app logo" image next to "CodeBegun" in the header, with an alt text. Copy its link from the Design tab → Images to use and paste it into LOGO_URL in App.jsx.
 
 Note: React 19 can also read context with use(), but this workspace runs React 18, so use useContext.`,
       hints: [
@@ -1318,9 +1403,13 @@ Note: React 19 can also read context with use(), but this workspace runs React 1
 
 // TODO: a ThemeProvider component that holds the theme and shares it
 
+// Paste the "Theme app logo" link from the Design tab → Images to use
+const LOGO_URL = "";
+
 function Header() {
   return (
     <header className="header">
+      {/* TODO: the logo image next to the title */}
       <h1>CodeBegun</h1>
       {/* TODO: a button that switches the theme */}
     </header>
@@ -1399,11 +1488,16 @@ function ThemeProvider(props) {
   );
 }
 
+const LOGO_URL = "{{img:logo}}";
+
 function Header() {
   const { theme, toggleTheme } = useContext(ThemeContext);
   return (
     <header className="header">
-      <h1>CodeBegun</h1>
+      <div className="brand">
+        <img className="logo" src={LOGO_URL} alt="Theme app logo" />
+        <h1>CodeBegun</h1>
+      </div>
       <button className="toggle" onClick={toggleTheme}>
         {theme === "light" ? "Dark mode" : "Light mode"}
       </button>
@@ -1478,6 +1572,17 @@ ReactDOM.createRoot(document.getElementById("root")).render(<App />);
   padding: 16px 24px;
 }
 
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.logo {
+  width: 40px;
+  height: 40px;
+}
+
 .toggle {
   background: #359AAD;
   color: #ffffff;
@@ -1539,6 +1644,7 @@ ReactDOM.createRoot(document.getElementById("root")).render(<App />);
         { text: 'The navy #051D64 is used for the dark theme', kind: 'color', value: '#051D64', points: 1 },
         { text: 'The teal #359AAD is used for the toggle button', kind: 'color', value: '#359AAD', points: 1 },
         { text: 'The page is responsive (viewport meta and an @media rule)', kind: 'responsive', points: 2 },
+        { text: 'Uses the "Theme app logo" image from the Design tab', kind: 'image', value: '{{img:logo}}', points: 1 },
       ],
       rubric: [
         { criterion: 'The app really works', description: 'The button switches the header, cards and footer between light and dark together; the label and the footer text always match the current theme.', points: 20 },

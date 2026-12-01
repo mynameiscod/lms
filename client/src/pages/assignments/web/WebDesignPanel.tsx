@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { WebAssignmentConfig, WebCheckResult, googleFontsLink, copyText, absoluteAssetUrl } from './webStack';
+import { WebAssignmentConfig, WebCheckResult, googleFontsLink, copyText, absoluteAssetUrl, isSystemFont } from './webStack';
 
 /**
  * The design brief as a student (or a trainer marking) sees it: the design to match shown large (click
@@ -110,7 +110,7 @@ const WebDesignPanel: React.FC<{
             {web.fonts.map((f, i) => (
               <div key={i} className="wd-font">
                 <strong>{f.family}</strong>
-                <span>weights {f.weights.replace(/;/g, ', ')}</span>
+                <span>{isSystemFont(f.family) ? 'already on every computer, no link needed' : `weights ${f.weights.replace(/;/g, ', ')}`}</span>
                 {copyBtn(`f${i}`, `font-family: '${f.family}', sans-serif;`, 'Copy CSS')}
               </div>
             ))}

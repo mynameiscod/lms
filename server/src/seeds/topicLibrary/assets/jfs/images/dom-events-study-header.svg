@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 500" width="1200" height="500">
+  <rect width="1200" height="500" fill="#F4F6FB"/>
+  <circle cx="1060" cy="90" r="170" fill="#359AAD" opacity="0.12"/>
+  <circle cx="140" cy="430" r="150" fill="#051D64" opacity="0.07"/>
+  <!-- clipboard checklist -->
+  <rect x="400" y="60" width="400" height="400" rx="24" fill="#051D64"/>
+  <rect x="425" y="95" width="350" height="345" rx="14" fill="#FFFFFF"/>
+  <rect x="530" y="40" width="140" height="50" rx="14" fill="#359AAD"/>
+  <circle cx="600" cy="62" r="9" fill="#FFFFFF"/>
+  <rect x="460" y="140" width="44" height="44" rx="10" fill="#359AAD"/>
+  <path d="M471 162 L480 172 L494 152" fill="none" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="524" y="150" width="200" height="12" rx="6" fill="#ADB5BD"/>
+  <rect x="524" y="170" width="120" height="8" rx="4" fill="#DEE2E6"/>
+  <rect x="460" y="220" width="44" height="44" rx="10" fill="#359AAD"/>
+  <path d="M471 242 L480 252 L494 232" fill="none" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="524" y="230" width="170" height="12" rx="6" fill="#ADB5BD"/>
+  <rect x="524" y="250" width="140" height="8" rx="4" fill="#DEE2E6"/>
+  <rect x="460" y="300" width="44" height="44" rx="10" fill="none" stroke="#051D64" stroke-width="5"/>
+  <rect x="524" y="310" width="210" height="12" rx="6" fill="#051D64"/>
+  <rect x="524" y="330" width="100" height="8" rx="4" fill="#DEE2E6"/>
+  <rect x="460" y="380" width="44" height="44" rx="10" fill="none" stroke="#051D64" stroke-width="5"/>
+  <rect x="524" y="390" width="150" height="12" rx="6" fill="#051D64"/>
+  <!-- books -->
+  <rect x="150" y="380" width="200" height="34" rx="5" fill="#359AAD"/>
+  <rect x="166" y="346" width="170" height="34" rx="5" fill="#051D64"/>
+  <rect x="140" y="312" width="190" height="34" rx="5" fill="#F4B740"/>
+  <rect x="160" y="414" width="180" height="10" rx="3" fill="#C9D4E8"/>
+  <!-- pencil -->
+  <g transform="rotate(-35 960 300)">
+    <rect x="880" y="282" width="170" height="36" rx="4" fill="#F4B740"/>
+    <rect x="1050" y="282" width="26" height="36" rx="4" fill="#E63946"/>
+    <path d="M880 282 L846 300 L880 318 Z" fill="#E8C9A0"/>
+    <path d="M858 294 L846 300 L858 306 Z" fill="#212529"/>
+  </g>
+  <!-- tea cup -->
+  <rect x="890" y="380" width="80" height="80" rx="12" fill="#FFFFFF" stroke="#051D64" stroke-width="6"/>
+  <path d="M970 400 C996 400 996 440 970 440" fill="none" stroke="#051D64" stroke-width="6"/>
+  <path d="M912 362 C906 350 918 344 912 332 M938 362 C932 350 944 344 938 332" fill="none" stroke="#ADB5BD" stroke-width="4" stroke-linecap="round"/>
+</svg>

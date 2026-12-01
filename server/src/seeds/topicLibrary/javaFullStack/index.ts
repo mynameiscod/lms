@@ -21,6 +21,7 @@ export const javaFullStack: LibTrack = {
   icon: '☕',
   description: 'HTML, CSS, JavaScript and React on the front end; Core Java, SQL, JDBC, Hibernate, Spring Boot and REST APIs on the back end — a quiz and an assignment for every topic.',
   audience: 'all',
+  assets: 'jfs',
   modules: [
     htmlCss,
     javascript,

@@ -167,7 +167,8 @@ export const htmlCssA: LibTopic[] = [
       description: [
         'A junior developer built a notice board page for Sri Venkateswara Degree College, but it is full of small mistakes. The heading looks like plain text, the notices have no bullets, the style sheet never loads, and the link does not work.',
         'Open index.html and style.css, find every mistake (use DevTools to help you), and fix it. Do not rewrite the page from scratch: fix what is there.',
-        'Requirements:\n1. The page title "College Notice Board" must be inside a real <h1> heading.\n2. The notices must be list items (<li>) directly inside the <ul>, at least 3 of them.\n3. The page must link to the file style.css (check the file name carefully).\n4. The college logo image must have an alt attribute describing it.\n5. The "Visit college website" link must have a working href that starts with https.\n6. The heading must be centred with the text-align property (check the spelling).\n7. The heading colour must be the full hex code #0b5ed7.',
+        'Requirements:\n1. The page title "College Notice Board" must be inside a real <h1> heading.\n2. The notices must be list items (<li>) directly inside the <ul>, at least 3 of them.\n3. The page must link to the file style.css (check the file name carefully).\n4. The college logo image must have an alt attribute describing it.\n5. The "Visit college website" link must have a working href that starts with https.\n6. The heading must be centred with the text-align property (check the spelling).\n7. The heading colour must be the full hex code #0b5ed7.\n8. The logo image has an empty src: paste the "College logo" link into it.',
+        'Image to use: "College logo". Copy its link from the Design tab → Images to use.',
       ].join('\n\n'),
       hints: [
         'Open the page with DevTools (F12) and look at the Elements panel: unknown tags and wrong attribute names stand out.',
@@ -186,7 +187,8 @@ export const htmlCssA: LibTopic[] = [
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <img src="logo.png" width="80">
+  <!-- Paste the "College logo" link from the Design tab → Images to use -->
+  <img src="" width="80">
 
   <heading>College Notice Board</heading>
 
@@ -227,7 +229,7 @@ h1 {
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <img src="logo.png" width="80" alt="Sri Venkateswara Degree College logo">
+  <img src="{{img:logo}}" width="80" alt="Sri Venkateswara Degree College logo">
 
   <h1>College Notice Board</h1>
 
@@ -265,6 +267,10 @@ h1 {
         { text: 'The website link has an href starting with https', kind: 'element', selector: 'a[href^="https"]', points: 2 },
         { text: 'The heading uses the text-align property', kind: 'source', value: 'text-align', points: 1 },
         { text: 'The heading colour is #0b5ed7', kind: 'color', value: '#0b5ed7', points: 1 },
+        { text: 'Uses the college logo image from the Design tab', kind: 'image', value: '{{img:logo}}', points: 1 },
+      ],
+      images: [
+        { key: 'logo', file: 'fundamentals-college-logo.svg', name: 'College logo', note: 'Top of the page, above the heading' },
       ],
       rubric: [
         { criterion: 'Every mistake fixed in place', description: 'The student fixed the existing code instead of rewriting it, and no new mistakes were introduced.', points: 15 },
@@ -455,7 +461,8 @@ h1 {
       description: [
         'Your college is holding a one-day tech fest called "CodeFest 2026". Build a simple event page for it using only the HTML elements from this topic: headings, paragraphs and buttons.',
         'The starter has an incomplete skeleton. Complete the head, then build the page content inside the body.',
-        'Requirements:\n1. Add lang="en" to the <html> tag.\n2. Add <meta charset="UTF-8"> inside the <head>.\n3. One <h1> heading with the event name.\n4. At least two <h2> section headings (for example "About the Event" and "Events and Prizes").\n5. At least three paragraphs (<p>) describing the fest, the date and venue, and the prizes.\n6. At least two buttons, and one of them must say "Register Now".',
+        'Requirements:\n1. Add lang="en" to the <html> tag.\n2. Add <meta charset="UTF-8"> inside the <head>.\n3. One <h1> heading with the event name.\n4. At least two <h2> section headings (for example "About the Event" and "Events and Prizes").\n5. At least three paragraphs (<p>) describing the fest, the date and venue, and the prizes.\n6. At least two buttons, and one of them must say "Register Now".\n7. Show the event banner at the top of the page with an <img> that has alt text.',
+        'Image to use: "CodeFest banner". Copy its link from the Design tab → Images to use and paste it into the src of the banner image.',
       ].join('\n\n'),
       hints: [
         'The <head> is for information about the page; everything visible goes in the <body>.',
@@ -473,6 +480,9 @@ h1 {
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <!-- Paste the "CodeFest banner" link from the Design tab → Images to use, and describe the banner in alt -->
+  <img class="banner" src="" alt="">
+
   <!-- Step 2: main heading with the event name -->
 
   <!-- Step 3: section "About the Event" with a heading and paragraphs -->
@@ -497,6 +507,13 @@ button {
   padding: 8px 16px;
   margin-right: 8px;
 }
+
+.banner {
+  width: 100%;
+  max-width: 900px;
+  height: auto;
+  border-radius: 8px;
+}
 `,
         },
       ],
@@ -511,6 +528,8 @@ button {
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <img class="banner" src="{{img:banner}}" alt="CodeFest 2026 banner, 12 January 2026">
+
   <h1>CodeFest 2026</h1>
 
   <h2>About the Event</h2>
@@ -538,6 +557,13 @@ button {
   padding: 8px 16px;
   margin-right: 8px;
 }
+
+.banner {
+  width: 100%;
+  max-width: 900px;
+  height: auto;
+  border-radius: 8px;
+}
 `,
         },
       ],
@@ -549,6 +575,10 @@ button {
         { text: 'At least three paragraphs', kind: 'element', selector: 'p', min: 3, points: 2 },
         { text: 'At least two buttons', kind: 'element', selector: 'button', min: 2, points: 2 },
         { text: 'A button that says "Register Now"', kind: 'text', selector: 'button', value: 'Register Now', points: 2 },
+        { text: 'Uses the CodeFest banner image from the Design tab', kind: 'image', value: '{{img:banner}}', points: 2 },
+      ],
+      images: [
+        { key: 'banner', file: 'html-basics-codefest-banner.svg', name: 'CodeFest banner', note: 'Top of the page, above the event name' },
       ],
       rubric: [
         { criterion: 'Correct skeleton', description: 'Doctype, html, head and body are in the right order; the title and meta tags are in the head and all visible content is in the body.', points: 15 },
@@ -723,8 +753,9 @@ button {
       autoWeight: 60,
       description: [
         'Chai Point Café near your college wants a simple one-page menu. Build it with images, links, containers and lists.',
-        'The starter gives you the page skeleton and a header. Add the content in the places marked with comments. You can use any image file names (for example images/masala-chai.jpg); the images do not need to exist.',
-        'Requirements:\n1. At least two <section> elements: one for the menu and one for "How to Order".\n2. At least two images, each with an alt attribute that describes it.\n3. An unordered list (<ul>) with at least 4 menu items.\n4. Inside one of the menu items, a nested list (a <ul> inside an <li>), for example the flavours of a drink.\n5. An ordered list (<ol>) with at least 3 steps to order.\n6. A link to the café on Google Maps whose href starts with https.\n7. That link (or another link) opens in a new tab with target="_blank".',
+        'The starter gives you the page skeleton and a header. Add the content in the places marked with comments. Two photos are ready for you.',
+        'Images to use: "Masala chai" and "Samosa". Copy each link from the Design tab → Images to use and paste it into the src of an <img>.',
+        'Requirements:\n1. At least two <section> elements: one for the menu and one for "How to Order".\n2. At least two images, each with an alt attribute that describes it.\n3. An unordered list (<ul>) with at least 4 menu items.\n4. Inside one of the menu items, a nested list (a <ul> inside an <li>), for example the flavours of a drink.\n5. An ordered list (<ol>) with at least 3 steps to order.\n6. A link to the café on Google Maps whose href starts with https.\n7. That link (or another link) opens in a new tab with target="_blank".\n8. The two images are the "Masala chai" and "Samosa" photos from the Design tab.',
       ].join('\n\n'),
       hints: [
         'A nested list goes inside the <li>, just before its closing </li>.',
@@ -749,6 +780,12 @@ button {
 
   <!-- Menu section: a heading, two images and a list of at least 4 items.
        One item should have its own sub-list of flavours. -->
+
+  <!-- Move these two images into your menu section.
+       Paste the "Masala chai" and "Samosa" links from the Design tab → Images to use,
+       and add alt text that describes each photo. -->
+  <img src="" width="200">
+  <img src="" width="200">
 
   <!-- How to Order section: a numbered list of steps -->
 
@@ -789,8 +826,8 @@ button {
   <section id="menu">
     <h2>Our Menu</h2>
     <div class="photos">
-      <img src="images/masala-chai.jpg" alt="A glass of hot masala chai" width="200">
-      <img src="images/samosa.jpg" alt="Two crispy samosas with green chutney" width="200">
+      <img src="{{img:chai}}" alt="A glass of hot masala chai" width="200">
+      <img src="{{img:samosa}}" alt="Two crispy samosas with green chutney" width="200">
     </div>
     <ul>
       <li>Masala Chai <span class="price">₹20</span></li>
@@ -851,6 +888,12 @@ button {
         { text: 'An ordered list with at least 3 steps', kind: 'element', selector: 'ol > li', min: 3, points: 2 },
         { text: 'A link whose href starts with https', kind: 'element', selector: 'a[href^="https"]', points: 1 },
         { text: 'A link that opens in a new tab', kind: 'element', selector: 'a[target="_blank"]', points: 1 },
+        { text: 'Uses the masala chai image from the Design tab', kind: 'image', value: '{{img:chai}}', points: 1 },
+        { text: 'Uses the samosa image from the Design tab', kind: 'image', value: '{{img:samosa}}', points: 1 },
+      ],
+      images: [
+        { key: 'chai', file: 'media-links-masala-chai.svg', name: 'Masala chai', note: 'Menu section, first photo' },
+        { key: 'samosa', file: 'media-links-samosa.svg', name: 'Samosa', note: 'Menu section, next to the chai photo' },
       ],
       rubric: [
         { criterion: 'Meaningful alt text and links', description: 'Alt text really describes each image; link text tells the user where it goes.', points: 15 },
@@ -1010,8 +1053,9 @@ button {
       autoWeight: 60,
       description: [
         'The HTML for a student result card is ready in index.html, but it has no styling yet. Your job is to style it with CSS in style.css, using rulesets, colours and units from this topic.',
-        'Do not change the content of the card. You only need to add one line to the HTML (the link to the style sheet); all other work goes in style.css.',
-        'Requirements:\n1. Link style.css from the <head> of index.html with a <link> tag.\n2. Use the font family Verdana for the page (with a fallback such as sans-serif).\n3. Give the page a light background colour #f4f6fb.\n4. Make the card heading colour #1e3a8a.\n5. Centre the heading with text-align.\n6. Set sizes with font-size (try rem for the heading and px or em for the rest).\n7. Use the rgb() colour format for at least one colour, for example the PASS label.',
+        'Do not change the content of the card. In the HTML you only add the link to the style sheet and paste two image links; all other work goes in style.css.',
+        'Images to use: "College crest" (top of the card) and "Student photo" (above the name). Copy each link from the Design tab → Images to use and paste it into the empty src.',
+        'Requirements:\n1. Link style.css from the <head> of index.html with a <link> tag.\n2. Use the font family Verdana for the page (with a fallback such as sans-serif).\n3. Give the page a light background colour #f4f6fb.\n4. Make the card heading colour #1e3a8a.\n5. Centre the heading with text-align.\n6. Set sizes with font-size (try rem for the heading and px or em for the rest).\n7. Use the rgb() colour format for at least one colour, for example the PASS label.\n8. Show the college crest and the student photo from the Design tab; make the photo round and centre both.',
       ].join('\n\n'),
       hints: [
         'Every declaration ends with a semicolon; a missing one breaks the next line too.',
@@ -1030,7 +1074,11 @@ button {
 </head>
 <body>
   <div class="card">
+    <!-- Paste the "College crest" link from the Design tab → Images to use -->
+    <img class="crest" src="" alt="College crest">
     <h1>Semester Result</h1>
+    <!-- Paste the "Student photo" link from the Design tab → Images to use -->
+    <img class="photo" src="" alt="Photo of Priya Sharma">
     <p class="name">Student: Priya Sharma</p>
     <p class="roll">Roll No: 22CS045</p>
     <ul class="marks">
@@ -1051,6 +1099,7 @@ button {
    2. .card: width, padding, white background
    3. h1: heading colour, centred, bigger size
    4. .pass: a colour in the rgb format
+   5. .crest and .photo: small and centred; the photo round
 */
 `,
         },
@@ -1067,7 +1116,9 @@ button {
 </head>
 <body>
   <div class="card">
+    <img class="crest" src="{{img:crest}}" alt="College crest">
     <h1>Semester Result</h1>
+    <img class="photo" src="{{img:photo}}" alt="Photo of Priya Sharma">
     <p class="name">Student: Priya Sharma</p>
     <p class="roll">Roll No: 22CS045</p>
     <ul class="marks">
@@ -1106,6 +1157,21 @@ h1 {
   font-size: 1.75rem;
 }
 
+.crest {
+  display: block;
+  width: 64px;
+  margin: 0 auto;
+}
+
+.photo {
+  display: block;
+  width: 96px;
+  height: 96px;
+  margin: 0 auto 12px;
+  border-radius: 50%;
+  border: 3px solid #1e3a8a;
+}
+
 .marks {
   font-size: 1.1em;
 }
@@ -1125,6 +1191,12 @@ h1 {
         { text: 'The heading is centred with text-align', kind: 'source', value: 'text-align', points: 1 },
         { text: 'Sizes are set with font-size', kind: 'source', value: 'font-size', points: 1 },
         { text: 'At least one colour is written in rgb() format', kind: 'source', value: 'rgb(', points: 1 },
+        { text: 'Uses the college crest image from the Design tab', kind: 'image', value: '{{img:crest}}', points: 1 },
+        { text: 'Uses the student photo from the Design tab', kind: 'image', value: '{{img:photo}}', points: 1 },
+      ],
+      images: [
+        { key: 'crest', file: 'css-basics-college-crest.svg', name: 'College crest', note: 'Top of the card, above the heading' },
+        { key: 'photo', file: 'css-basics-student-photo.svg', name: 'Student photo', note: 'Below the heading, above the student name; make it round' },
       ],
       rubric: [
         { criterion: 'Card looks neat', description: 'The card is centred with comfortable padding; text is easy to read and colours have good contrast.', points: 15 },

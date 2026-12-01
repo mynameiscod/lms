@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240">
+  <defs>
+    <clipPath id="inner"><circle cx="120" cy="120" r="104"/></clipPath>
+  </defs>
+  <circle cx="120" cy="120" r="116" fill="#FFFFFF"/>
+  <circle cx="120" cy="120" r="104" fill="#051D64"/>
+  <g clip-path="url(#inner)">
+    <!-- rising sun -->
+    <circle cx="120" cy="128" r="38" fill="#F4B740"/>
+    <g stroke="#F4B740" stroke-width="8" stroke-linecap="round">
+      <line x1="120" y1="56" x2="120" y2="74"/>
+      <line x1="70" y1="78" x2="82" y2="90"/>
+      <line x1="170" y1="78" x2="158" y2="90"/>
+      <line x1="50" y1="124" x2="66" y2="124"/>
+      <line x1="174" y1="124" x2="190" y2="124"/>
+    </g>
+    <rect x="0" y="128" width="240" height="112" fill="#051D64"/>
+    <!-- open book -->
+    <path d="M64 138 C86 129 106 131 120 142 C134 131 154 129 176 138 L176 170 C154 161 134 163 120 174 C106 163 86 161 64 170 Z" fill="#FFFFFF"/>
+    <path d="M120 142 L120 174" stroke="#359AAD" stroke-width="4"/>
+    <path d="M76 146 C89 142 102 144 111 149 M76 157 C89 153 102 155 111 160 M129 149 C138 144 151 142 164 146 M129 160 C138 155 151 153 164 157" fill="none" stroke="#359AAD" stroke-width="3" stroke-linecap="round"/>
+    <text x="120" y="198" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="bold" fill="#FFFFFF">BRIGHT FUTURE</text>
+  </g>
+</svg>

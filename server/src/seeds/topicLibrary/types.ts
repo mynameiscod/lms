@@ -30,7 +30,8 @@ export interface LibRubric { criterion: string; description: string; points: num
 
 export interface WebCheck {
   text: string;
-  kind: 'element' | 'text' | 'color' | 'font' | 'responsive' | 'source';
+  /** 'image': value is an image token like {{img:logo}} — passes when the page uses that image. */
+  kind: 'element' | 'text' | 'color' | 'font' | 'responsive' | 'source' | 'image';
   selector?: string;
   value?: string;
   min?: number;
@@ -55,6 +56,13 @@ export interface WebAssignment extends AssignmentBase {
   rubric: LibRubric[];
   /** Share of the points the checklist gives (the rest is the rubric). */
   autoWeight: number;
+  /**
+   * Images the student must use, shown under "Images to use" with a copy-link button. `file` is in
+   * seeds/topicLibrary/assets/<track>/images/. Code and checks refer to one as {{img:key}}; the seed
+   * uploads it and puts its real link there. Starters should not contain the token: students copy the
+   * link from the Design tab, which is the skill being practised.
+   */
+  images?: { key: string; file: string; name: string; note?: string }[];
 }
 
 export interface CodingAssignment extends AssignmentBase {
@@ -103,5 +111,7 @@ export interface LibTrack {
   icon: string;
   description: string;
   audience: 'lms' | 'careerpilot' | 'all';
+  /** Folder under seeds/topicLibrary/assets/ with this track's designs/ and images/. */
+  assets?: string;
   modules: LibModule[];
 }

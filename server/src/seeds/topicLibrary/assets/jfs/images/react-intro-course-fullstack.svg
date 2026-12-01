@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 400" width="600" height="400">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#051D64"/>
+      <stop offset="1" stop-color="#16348f"/>
+    </linearGradient>
+  </defs>
+  <rect width="600" height="400" fill="url(#bg)"/>
+  <circle cx="520" cy="70" r="90" fill="#359AAD" opacity="0.18"/>
+  <circle cx="70" cy="360" r="110" fill="#359AAD" opacity="0.14"/>
+  <rect x="60" y="90" width="300" height="220" rx="14" fill="#ffffff"/>
+  <path d="M60 104 A14 14 0 0 1 74 90 L346 90 A14 14 0 0 1 360 104 L360 122 L60 122 Z" fill="#e3e8f3"/>
+  <circle cx="82" cy="106" r="6" fill="#ef6b6b"/>
+  <circle cx="102" cy="106" r="6" fill="#f5c04e"/>
+  <circle cx="122" cy="106" r="6" fill="#4cc38a"/>
+  <rect x="84" y="142" width="120" height="14" rx="7" fill="#051D64"/>
+  <rect x="84" y="168" width="250" height="10" rx="5" fill="#cfd6e6"/>
+  <rect x="84" y="188" width="210" height="10" rx="5" fill="#cfd6e6"/>
+  <rect x="84" y="218" width="110" height="70" rx="10" fill="#359AAD"/>
+  <rect x="206" y="218" width="128" height="70" rx="10" fill="#e9eef8"/>
+  <path d="M360 230 L400 230" stroke="#ffffff" stroke-width="4" stroke-dasharray="6 6"/>
+  <rect x="400" y="170" width="140" height="44" rx="10" fill="#359AAD"/>
+  <rect x="400" y="222" width="140" height="44" rx="10" fill="#2c8597"/>
+  <rect x="400" y="274" width="140" height="44" rx="10" fill="#236f7e"/>
+  <circle cx="422" cy="192" r="6" fill="#ffffff"/>
+  <circle cx="422" cy="244" r="6" fill="#ffffff"/>
+  <circle cx="422" cy="296" r="6" fill="#ffffff"/>
+  <rect x="442" y="188" width="80" height="8" rx="4" fill="#ffffff" opacity="0.7"/>
+  <rect x="442" y="240" width="80" height="8" rx="4" fill="#ffffff" opacity="0.7"/>
+  <rect x="442" y="292" width="80" height="8" rx="4" fill="#ffffff" opacity="0.7"/>
+  <path d="M420 74 L500 74 L492 126 C490 136 482 142 472 142 L448 142 C438 142 430 136 428 126 Z" fill="#ffffff"/>
+  <path d="M498 86 C516 86 520 108 496 114" fill="none" stroke="#ffffff" stroke-width="6"/>
+  <path d="M450 92 L440 104 L450 116" fill="none" stroke="#051D64" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M470 92 L480 104 L470 116" fill="none" stroke="#051D64" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M445 44 C440 54 454 58 448 68 M465 40 C460 50 474 54 468 64" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round" opacity="0.7"/>
+</svg>

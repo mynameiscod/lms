@@ -136,6 +136,10 @@ export const htmlCssB: LibTopic[] = [
 
 6. Inside the empty div with class "stats", add three div elements with class "stat" (for example: Batches 12, Students 450, Rating 4.8) and give each one its own padding and border.
 
+7. The trainer photo has an empty src: paste the "Trainer photo" link into it.
+
+Image to use: "Trainer photo". Copy its link from the Design tab → Images to use.
+
 Open the page and check that the card looks neat with even spacing on all sides.`,
       hints: [
         "Use the shorthand padding: 24px; for equal space on all four sides.",
@@ -155,7 +159,8 @@ Open the page and check that the card looks neat with even spacing on all sides.
 </head>
 <body>
   <div class="card">
-    <img class="photo" src="https://picsum.photos/120" alt="Trainer photo">
+    <!-- Paste the "Trainer photo" link from the Design tab → Images to use -->
+    <img class="photo" src="" alt="Trainer photo">
     <h2 class="name">Ravi Kumar</h2>
     <p class="role">Java Full Stack Trainer</p>
     <p class="about">Ten years of teaching Java, Spring Boot and React to freshers.</p>
@@ -221,7 +226,7 @@ Open the page and check that the card looks neat with even spacing on all sides.
 </head>
 <body>
   <div class="card">
-    <img class="photo" src="https://picsum.photos/120" alt="Trainer photo">
+    <img class="photo" src="{{img:avatar}}" alt="Photo of trainer Ravi Kumar">
     <h2 class="name">Ravi Kumar</h2>
     <p class="role">Java Full Stack Trainer</p>
     <p class="about">Ten years of teaching Java, Spring Boot and React to freshers.</p>
@@ -296,6 +301,10 @@ Open the page and check that the card looks neat with even spacing on all sides.
         { text: 'The card border is blue #0b5ed7', kind: 'color', value: '#0b5ed7', points: 2 },
         { text: 'The line under the name is dashed', kind: 'source', value: 'dashed', points: 2 },
         { text: 'There are three stat boxes inside .stats', kind: 'element', selector: '.stats .stat', min: 3, points: 2 },
+        { text: 'Uses the trainer photo from the Design tab', kind: 'image', value: '{{img:avatar}}', points: 2 },
+      ],
+      images: [
+        { key: 'avatar', file: 'box-model-trainer-avatar.svg', name: 'Trainer photo', note: 'Top of the card; make it a circle' },
       ],
       rubric: [
         { criterion: 'Even spacing', description: 'Padding and margins look balanced; text never touches the card edges.', points: 15 },
@@ -440,6 +449,10 @@ Open the page and check that the card looks neat with even spacing on all sides.
 
 6. Use a child selector (>) for the links that are direct children of the nav, and a descendant selector for the links inside the article.
 
+7. The cover image under the title has an empty src: paste the "Blog cover" link into it and style .cover so it fills the article width with rounded corners.
+
+Image to use: "Blog cover". Copy its link from the Design tab → Images to use.
+
 Keep your selectors simple: prefer classes, and do not use !important.`,
       hints: [
         "Grouping: h1, h2 { ... } applies one rule to both headings.",
@@ -466,6 +479,8 @@ Keep your selectors simple: prefer classes, and do not use !important.`,
 
   <article class="post">
     <h1>Why Every Java Developer Should Learn SQL</h1>
+    <!-- Paste the "Blog cover" link from the Design tab → Images to use -->
+    <img class="cover" src="" alt="A coffee cup and a database: Java talking to SQL">
     <div class="tags">
       <span class="tag">Java</span>
       <span class="tag">SQL</span>
@@ -500,6 +515,8 @@ Keep your selectors simple: prefer classes, and do not use !important.`,
 /* TODO 5: the article font, set once on the article */
 
 /* TODO 6: nav links (child selector) and article links (descendant selector) */
+
+/* TODO 7: the cover image, full width with rounded corners */
 `,
         },
       ],
@@ -523,6 +540,7 @@ Keep your selectors simple: prefer classes, and do not use !important.`,
 
   <article class="post">
     <h1>Why Every Java Developer Should Learn SQL</h1>
+    <img class="cover" src="{{img:cover}}" alt="A coffee cup and a database: Java talking to SQL">
     <div class="tags">
       <span class="tag">Java</span>
       <span class="tag">SQL</span>
@@ -582,6 +600,14 @@ h1, h2 {
   color: #e63946;
 }
 
+.cover {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 8px 0 16px;
+  border-radius: 10px;
+}
+
 .highlight {
   color: #e63946;
   background: #fff1f2;
@@ -598,6 +624,10 @@ h1, h2 {
         { text: 'The highlight uses the colour #e63946', kind: 'color', value: '#e63946', points: 1 },
         { text: 'The article text uses the Georgia font', kind: 'font', value: 'Georgia', points: 1 },
         { text: 'The highlight class is styled in the CSS', kind: 'source', value: '.highlight', points: 1 },
+        { text: 'Uses the blog cover image from the Design tab', kind: 'image', value: '{{img:cover}}', points: 1 },
+      ],
+      images: [
+        { key: 'cover', file: 'selectors-blog-cover.svg', name: 'Blog cover', note: 'Under the post title, full width of the article' },
       ],
       rubric: [
         { criterion: 'Right selector for the job', description: 'Uses the id for the nav, classes for repeated items, grouping for headings, child and descendant selectors correctly.', points: 15 },
@@ -742,6 +772,10 @@ h1, h2 {
 
 6. On screens narrower than 600px, stack the navbar items in a column (use flex-direction inside a media query). Keep the viewport meta tag.
 
+7. Each card starts with a course icon that has an empty src: paste the right icon link into each one and keep the icons small (about 56px).
+
+Images to use: "Java course icon", "Python course icon" and "Data Analytics course icon". Copy each link from the Design tab → Images to use.
+
 Resize the browser to check the cards wrap neatly and nothing overflows.`,
       hints: [
         "justify-content: space-between pushes the first and last items to the two ends.",
@@ -771,6 +805,8 @@ Resize the browser to check the cards wrap neatly and nothing overflows.`,
 
   <section class="cards">
     <div class="card">
+      <!-- Paste the "Java course icon" link from the Design tab → Images to use -->
+      <img class="icon" src="" alt="Java Full Stack course icon">
       <h3>Java Full Stack</h3>
       <p>Core Java, Spring Boot, React and SQL in six months.</p>
       <div class="card-footer">
@@ -779,6 +815,8 @@ Resize the browser to check the cards wrap neatly and nothing overflows.`,
       </div>
     </div>
     <div class="card">
+      <!-- Paste the "Python course icon" link from the Design tab → Images to use -->
+      <img class="icon" src="" alt="Python Full Stack course icon">
       <h3>Python Full Stack</h3>
       <p>Python, Django, React and SQL with live projects.</p>
       <div class="card-footer">
@@ -787,6 +825,8 @@ Resize the browser to check the cards wrap neatly and nothing overflows.`,
       </div>
     </div>
     <div class="card">
+      <!-- Paste the "Data Analytics course icon" link from the Design tab → Images to use -->
+      <img class="icon" src="" alt="Data Analytics course icon">
       <h3>Data Analytics</h3>
       <p>Excel, SQL, Power BI and Python for analysis.</p>
       <div class="card-footer">
@@ -832,6 +872,11 @@ Resize the browser to check the cards wrap neatly and nothing overflows.`,
   /* TODO 3: grow equally, starting from about 220px */
 }
 
+.icon {
+  width: 56px;
+  height: 56px;
+}
+
 .card-footer {
   /* TODO 4: price and button on one line, pushed apart */
 }
@@ -871,6 +916,7 @@ Resize the browser to check the cards wrap neatly and nothing overflows.`,
 
   <section class="cards">
     <div class="card">
+      <img class="icon" src="{{img:java}}" alt="Java Full Stack course icon">
       <h3>Java Full Stack</h3>
       <p>Core Java, Spring Boot, React and SQL in six months.</p>
       <div class="card-footer">
@@ -879,6 +925,7 @@ Resize the browser to check the cards wrap neatly and nothing overflows.`,
       </div>
     </div>
     <div class="card">
+      <img class="icon" src="{{img:python}}" alt="Python Full Stack course icon">
       <h3>Python Full Stack</h3>
       <p>Python, Django, React and SQL with live projects.</p>
       <div class="card-footer">
@@ -887,6 +934,7 @@ Resize the browser to check the cards wrap neatly and nothing overflows.`,
       </div>
     </div>
     <div class="card">
+      <img class="icon" src="{{img:analytics}}" alt="Data Analytics course icon">
       <h3>Data Analytics</h3>
       <p>Excel, SQL, Power BI and Python for analysis.</p>
       <div class="card-footer">
@@ -943,6 +991,11 @@ Resize the browser to check the cards wrap neatly and nothing overflows.`,
   flex-direction: column;
 }
 
+.icon {
+  width: 56px;
+  height: 56px;
+}
+
 .card p {
   flex-grow: 1;
 }
@@ -981,6 +1034,14 @@ Resize the browser to check the cards wrap neatly and nothing overflows.`,
         { text: 'The navbar changes direction with flex-direction', kind: 'source', value: 'flex-direction', points: 1 },
         { text: 'Enrol buttons use the colour #ff6b35', kind: 'color', value: '#ff6b35', points: 1 },
         { text: 'The page has a viewport meta tag and a media query', kind: 'responsive', points: 2 },
+        { text: 'Uses the Java course icon from the Design tab', kind: 'image', value: '{{img:java}}', points: 1 },
+        { text: 'Uses the Python course icon from the Design tab', kind: 'image', value: '{{img:python}}', points: 1 },
+        { text: 'Uses the Data Analytics course icon from the Design tab', kind: 'image', value: '{{img:analytics}}', points: 1 },
+      ],
+      images: [
+        { key: 'java', file: 'flexbox-java-icon.svg', name: 'Java course icon', note: 'Top of the Java Full Stack card' },
+        { key: 'python', file: 'flexbox-python-icon.svg', name: 'Python course icon', note: 'Top of the Python Full Stack card' },
+        { key: 'analytics', file: 'flexbox-analytics-icon.svg', name: 'Data Analytics course icon', note: 'Top of the Data Analytics card' },
       ],
       rubric: [
         { criterion: 'Navbar layout', description: 'Logo and links sit on one line, pushed apart and vertically centred; stacks neatly on small screens.', points: 15 },
@@ -1125,6 +1186,10 @@ Resize the browser to check the cards wrap neatly and nothing overflows.`,
 
 6. Give the "Choose plan" buttons the background colour #198754.
 
+7. Each plan card starts with a small plan icon (about 64px): paste the Basic and Standard icon links into the empty src, and use the Pro icon in your new card.
+
+Images to use: "Basic plan icon", "Standard plan icon" and "Pro plan icon". Copy each link from the Design tab → Images to use.
+
 Check that all three cards are the same width, that long lists scroll, and that nothing spills outside its card.`,
       hints: [
         "*, *::before, *::after { box-sizing: border-box; } is a common first rule.",
@@ -1147,6 +1212,8 @@ Check that all three cards are the same width, that long lists scroll, and that 
     <h1>Choose your practice plan</h1>
     <div class="plans">
       <div class="plan">
+        <!-- Paste the "Basic plan icon" link from the Design tab → Images to use -->
+        <img class="plan-icon" src="" alt="Basic plan icon">
         <h2>Basic</h2>
         <p class="amount">Rs 499 / month</p>
         <ul class="features">
@@ -1157,6 +1224,8 @@ Check that all three cards are the same width, that long lists scroll, and that 
         <a class="choose" href="#">Choose plan</a>
       </div>
       <div class="plan">
+        <!-- Paste the "Standard plan icon" link from the Design tab → Images to use -->
+        <img class="plan-icon" src="" alt="Standard plan icon">
         <h2>Standard</h2>
         <p class="amount">Rs 999 / month</p>
         <ul class="features">
@@ -1169,7 +1238,7 @@ Check that all three cards are the same width, that long lists scroll, and that 
         </ul>
         <a class="choose" href="#">Choose plan</a>
       </div>
-      <!-- TODO: add the third plan card here -->
+      <!-- TODO: add the third plan card here, starting with the "Pro plan icon" from the Design tab -->
     </div>
   </section>
 </body>
@@ -1203,6 +1272,13 @@ body {
   border: 2px solid #dee2e6;
   border-radius: 10px;
   /* TODO 3: the same smallest height for every card */
+}
+
+.plan-icon {
+  display: block;
+  width: 64px;
+  height: 64px;
+  margin: 0 auto 8px;
 }
 
 .features {
@@ -1239,6 +1315,7 @@ body {
     <h1>Choose your practice plan</h1>
     <div class="plans">
       <div class="plan">
+        <img class="plan-icon" src="{{img:basic}}" alt="Basic plan icon">
         <h2>Basic</h2>
         <p class="amount">Rs 499 / month</p>
         <ul class="features">
@@ -1249,6 +1326,7 @@ body {
         <a class="choose" href="#">Choose plan</a>
       </div>
       <div class="plan">
+        <img class="plan-icon" src="{{img:standard}}" alt="Standard plan icon">
         <h2>Standard</h2>
         <p class="amount">Rs 999 / month</p>
         <ul class="features">
@@ -1262,6 +1340,7 @@ body {
         <a class="choose" href="#">Choose plan</a>
       </div>
       <div class="plan">
+        <img class="plan-icon" src="{{img:pro}}" alt="Pro plan icon">
         <h2>Pro</h2>
         <p class="amount">Rs 1,999 / month</p>
         <ul class="features">
@@ -1313,6 +1392,13 @@ body {
   min-height: 340px;
 }
 
+.plan-icon {
+  display: block;
+  width: 64px;
+  height: 64px;
+  margin: 0 auto 8px;
+}
+
 .features {
   height: 120px;
   padding-left: 20px;
@@ -1339,6 +1425,14 @@ body {
         { text: 'Long feature lists scroll using overflow', kind: 'source', value: 'overflow', points: 2 },
         { text: 'There are three plan cards', kind: 'element', selector: '.plan', min: 3, points: 2 },
         { text: 'Buttons use the colour #198754', kind: 'color', value: '#198754', points: 1 },
+        { text: 'Uses the Basic plan icon from the Design tab', kind: 'image', value: '{{img:basic}}', points: 1 },
+        { text: 'Uses the Standard plan icon from the Design tab', kind: 'image', value: '{{img:standard}}', points: 1 },
+        { text: 'Uses the Pro plan icon from the Design tab', kind: 'image', value: '{{img:pro}}', points: 1 },
+      ],
+      images: [
+        { key: 'basic', file: 'sizing-basic-plan-icon.svg', name: 'Basic plan icon', note: 'Top of the Basic card' },
+        { key: 'standard', file: 'sizing-standard-plan-icon.svg', name: 'Standard plan icon', note: 'Top of the Standard card' },
+        { key: 'pro', file: 'sizing-pro-plan-icon.svg', name: 'Pro plan icon', note: 'Top of the Pro card you add' },
       ],
       rubric: [
         { criterion: 'Predictable sizes', description: 'All three cards are the same width and height; padding and borders do not push anything out of line.', points: 15 },

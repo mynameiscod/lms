@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 500" width="1200" height="500">
+  <rect width="1200" height="500" fill="#EEF3FB"/>
+  <circle cx="1080" cy="80" r="180" fill="#0D6EFD" opacity="0.08"/>
+  <circle cx="120" cy="460" r="160" fill="#051D64" opacity="0.07"/>
+  <!-- whiteboard -->
+  <rect x="330" y="50" width="540" height="270" rx="14" fill="#FFFFFF" stroke="#051D64" stroke-width="10"/>
+  <rect x="370" y="90" width="200" height="16" rx="8" fill="#051D64"/>
+  <rect x="370" y="126" width="300" height="12" rx="6" fill="#0D6EFD"/>
+  <rect x="390" y="152" width="240" height="12" rx="6" fill="#9AB8E8"/>
+  <rect x="390" y="178" width="180" height="12" rx="6" fill="#9AB8E8"/>
+  <rect x="370" y="204" width="80" height="12" rx="6" fill="#0D6EFD"/>
+  <!-- chart on the board -->
+  <rect x="700" y="210" width="28" height="70" rx="4" fill="#0D6EFD"/>
+  <rect x="740" y="180" width="28" height="100" rx="4" fill="#051D64"/>
+  <rect x="780" y="140" width="28" height="140" rx="4" fill="#F4B740"/>
+  <!-- trainer -->
+  <circle cx="230" cy="190" r="38" fill="#B9764F"/>
+  <path d="M192 182 C190 150 212 136 232 136 C256 136 272 154 268 184 C260 168 246 162 230 162 C214 162 200 168 192 182 Z" fill="#1F1A17"/>
+  <rect x="210" y="222" width="40" height="22" rx="8" fill="#B9764F"/>
+  <path d="M170 420 L176 290 C178 252 200 236 230 236 C260 236 282 252 284 290 L290 420 Z" fill="#051D64"/>
+  <path d="M276 272 L330 220" stroke="#B9764F" stroke-width="16" stroke-linecap="round"/>
+  <!-- students -->
+  <circle cx="470" cy="378" r="30" fill="#C98A5E"/>
+  <path d="M440 372 C438 348 454 338 470 338 C488 338 502 350 500 374 C492 360 482 356 470 356 C458 356 448 360 440 372 Z" fill="#1F1A17"/>
+  <path d="M420 470 C424 430 444 414 470 414 C496 414 516 430 520 470 Z" fill="#0D6EFD"/>
+  <circle cx="640" cy="378" r="30" fill="#B9764F"/>
+  <path d="M608 380 C604 344 624 334 640 334 C662 334 678 350 674 382 L674 400 C668 380 660 360 640 360 C622 360 612 376 608 400 Z" fill="#2B1D16"/>
+  <path d="M590 470 C594 430 614 414 640 414 C666 414 686 430 690 470 Z" fill="#359AAD"/>
+  <circle cx="810" cy="378" r="30" fill="#D9A27A"/>
+  <path d="M780 372 C778 348 794 338 810 338 C828 338 842 350 840 374 C832 360 822 356 810 356 C798 356 788 360 780 372 Z" fill="#1F1A17"/>
+  <path d="M760 470 C764 430 784 414 810 414 C836 414 856 430 860 470 Z" fill="#F4B740"/>
+  <!-- desk with laptops -->
+  <rect x="380" y="448" width="560" height="52" rx="6" fill="#C7D3E6"/>
+  <rect x="440" y="430" width="60" height="22" rx="3" fill="#051D64"/>
+  <rect x="610" y="430" width="60" height="22" rx="3" fill="#051D64"/>
+  <rect x="780" y="430" width="60" height="22" rx="3" fill="#051D64"/>
+  <!-- graduation cap badge -->
+  <circle cx="1010" cy="300" r="72" fill="#051D64"/>
+  <path d="M960 296 L1010 272 L1060 296 L1010 320 Z" fill="#FFFFFF"/>
+  <path d="M980 306 L980 330 C996 344 1024 344 1040 330 L1040 306 L1010 320 Z" fill="#F4B740"/>
+  <line x1="1060" y1="296" x2="1060" y2="330" stroke="#FFFFFF" stroke-width="4"/>
+</svg>

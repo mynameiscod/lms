@@ -134,6 +134,10 @@ export const dynamicJsA: LibTopic[] = [
 
 5. Keep the line with id "count" up to date, for example "2 task(s) left" (done tasks do not count).
 
+6. Show the study banner image at the top of the card, above the heading, at the full width of the card.
+
+Image to use: "Study banner". Copy its link from the Design tab → Images to use.
+
 Keep the heading "My Study Tasks" as it is.`,
       starter: [
         {
@@ -148,6 +152,8 @@ Keep the heading "My Study Tasks" as it is.`,
 </head>
 <body>
   <main class="app">
+    <!-- Paste the "Study banner" link from the Design tab → Images to use -->
+    <img src="" alt="">
     <h1>My Study Tasks</h1>
     <div class="add-row">
       <input type="text" id="task-input" placeholder="e.g. Revise arrays">
@@ -208,6 +214,7 @@ const count = document.getElementById("count");
 </head>
 <body>
   <main class="app">
+    <img class="banner" src="{{img:banner}}" alt="Study checklist with books and a cup of tea">
     <h1>My Study Tasks</h1>
     <div class="add-row">
       <input type="text" id="task-input" placeholder="e.g. Revise arrays">
@@ -235,6 +242,13 @@ const count = document.getElementById("count");
   background: #ffffff;
   padding: 24px;
   border-radius: 10px;
+}
+
+.banner {
+  display: block;
+  width: 100%;
+  border-radius: 8px;
+  margin-bottom: 12px;
 }
 
 .add-row {
@@ -326,6 +340,9 @@ updateCount();
 `,
         },
       ],
+      images: [
+        { key: 'banner', file: 'dom-events-study-header.svg', name: 'Study banner', note: 'Full width at the top of the card, above the heading.' },
+      ],
       checks: [
         { text: 'The Add button is wired up with addEventListener', kind: 'source', value: 'addEventListener', points: 2 },
         { text: 'New tasks are built with document.createElement', kind: 'source', value: 'createElement', points: 2 },
@@ -335,6 +352,7 @@ updateCount();
         { text: 'Deleting a task uses remove()', kind: 'source', value: 'remove()', points: 2 },
         { text: 'Finished tasks are grey #6c757d', kind: 'color', value: '#6c757d', points: 1 },
         { text: 'The page has the empty task list with id task-list', kind: 'element', selector: 'ul#task-list', points: 1 },
+        { text: 'Uses the Study banner image from the Design tab', kind: 'image', value: '{{img:banner}}', points: 1 },
       ],
       rubric: [
         { criterion: 'It really works', description: 'Adding, marking done, un-marking and deleting all work in the browser; empty text is ignored; the count is always right.', points: 20 },
@@ -480,7 +498,11 @@ updateCount();
 
 4. In the last 10 seconds the display turns red: add a class called "warning" with classList and give it the colour #dc3545 in style.css.
 
-5. When the time reaches 00:00, stop the timer and show "Time's up!" in the status line. Then use setTimeout to change the status back to "Ready" after 3 seconds.`,
+5. When the time reaches 00:00, stop the timer and show "Time's up!" in the status line. Then use setTimeout to change the status back to "Ready" after 3 seconds.
+
+6. Show the exam banner image above the heading, and the small alarm clock icon just before the status line.
+
+Images to use: "Exam banner" and "Alarm clock icon". Copy their links from the Design tab → Images to use.`,
       starter: [
         {
           name: 'index.html',
@@ -494,6 +516,8 @@ updateCount();
 </head>
 <body>
   <main class="clock">
+    <!-- Paste the "Exam banner" link from the Design tab → Images to use -->
+    <img src="" alt="">
     <h1>Exam Countdown</h1>
     <label for="minutes">Minutes</label>
     <input type="number" id="minutes" value="1" min="1">
@@ -503,7 +527,11 @@ updateCount();
       <button id="stop">Stop</button>
       <button id="reset">Reset</button>
     </div>
-    <p id="status">Ready</p>
+    <div class="status-row">
+      <!-- Paste the "Alarm clock icon" link from the Design tab → Images to use -->
+      <img src="" alt="">
+      <p id="status">Ready</p>
+    </div>
   </main>
   <script src="script.js"></script>
 </body>
@@ -566,6 +594,7 @@ let secondsLeft = 0;
 </head>
 <body>
   <main class="clock">
+    <img class="banner" src="{{img:banner}}" alt="Exam paper and a stopwatch">
     <h1>Exam Countdown</h1>
     <label for="minutes">Minutes</label>
     <input type="number" id="minutes" value="1" min="1">
@@ -575,7 +604,10 @@ let secondsLeft = 0;
       <button id="stop">Stop</button>
       <button id="reset">Reset</button>
     </div>
-    <p id="status">Ready</p>
+    <div class="status-row">
+      <img class="alarm" src="{{img:alarm}}" alt="Alarm clock">
+      <p id="status">Ready</p>
+    </div>
   </main>
   <script src="script.js"></script>
 </body>
@@ -622,6 +654,24 @@ let secondsLeft = 0;
   background: #359aad;
   color: #ffffff;
   cursor: pointer;
+}
+
+.banner {
+  display: block;
+  width: 100%;
+  border-radius: 10px;
+}
+
+.status-row {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+}
+
+.alarm {
+  width: 32px;
+  height: 32px;
 }
 
 #status {
@@ -700,6 +750,10 @@ show();
 `,
         },
       ],
+      images: [
+        { key: 'banner', file: 'callbacks-timers-exam-banner.svg', name: 'Exam banner', note: 'Full width above the "Exam Countdown" heading.' },
+        { key: 'alarm', file: 'callbacks-timers-alarm-icon.svg', name: 'Alarm clock icon', note: 'About 32px, just before the status line.' },
+      ],
       checks: [
         { text: 'The countdown uses setInterval', kind: 'source', value: 'setInterval', points: 3 },
         { text: 'Stop and the end of time use clearInterval', kind: 'source', value: 'clearInterval', points: 3 },
@@ -708,6 +762,8 @@ show();
         { text: 'MM:SS has leading zeros made with padStart', kind: 'source', value: 'padStart', points: 1 },
         { text: 'The last seconds are red #dc3545', kind: 'color', value: '#dc3545', points: 1 },
         { text: 'The page has the time display with id display', kind: 'element', selector: '#display', points: 1 },
+        { text: 'Uses the Exam banner image from the Design tab', kind: 'image', value: '{{img:banner}}', points: 1 },
+        { text: 'Uses the Alarm clock icon from the Design tab', kind: 'image', value: '{{img:alarm}}', points: 1 },
       ],
       rubric: [
         { criterion: 'Timer behaves correctly', description: 'Counts down exactly once per second, Start never creates a second timer, Stop and Start resume, Reset clears, stops cleanly at 00:00.', points: 20 },
@@ -853,6 +909,10 @@ show();
 
 4. Listen for keydown on the text box. Show the last key pressed in the line with id "last-key" using event.key. Escape clears the box; Ctrl+Enter posts it.
 
+5. Show the student's photo as a small round picture next to the "Share your progress" heading.
+
+Image to use: "Student photo". Copy its link from the Design tab → Images to use.
+
 Keep the form with id "post-form" as it is.`,
       starter: [
         {
@@ -867,7 +927,11 @@ Keep the form with id "post-form" as it is.`,
 </head>
 <body>
   <main class="wall">
-    <h1>Share your progress</h1>
+    <div class="wall-head">
+      <!-- Paste the "Student photo" link from the Design tab → Images to use -->
+      <img src="" alt="">
+      <h1>Share your progress</h1>
+    </div>
     <form id="post-form">
       <textarea id="message" rows="4" placeholder="What did you learn today?"></textarea>
       <div class="row">
@@ -938,7 +1002,10 @@ const LIMIT = 140;
 </head>
 <body>
   <main class="wall">
-    <h1>Share your progress</h1>
+    <div class="wall-head">
+      <img class="avatar" src="{{img:avatar}}" alt="Student photo">
+      <h1>Share your progress</h1>
+    </div>
     <form id="post-form">
       <textarea id="message" rows="4" placeholder="What did you learn today?"></textarea>
       <div class="row">
@@ -975,6 +1042,18 @@ textarea {
   box-sizing: border-box;
   padding: 10px;
   font-size: 15px;
+}
+
+.wall-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.avatar {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
 }
 
 .row {
@@ -1067,6 +1146,9 @@ form.addEventListener("submit", function (event) {
 `,
         },
       ],
+      images: [
+        { key: 'avatar', file: 'event-listeners-student-avatar.svg', name: 'Student photo', note: 'A small round picture (about 48px) next to the heading.' },
+      ],
       checks: [
         { text: 'Listeners are added with addEventListener', kind: 'source', value: 'addEventListener', points: 1 },
         { text: 'The typed text is read with event.target', kind: 'source', value: 'event.target', points: 2 },
@@ -1076,6 +1158,7 @@ form.addEventListener("submit", function (event) {
         { text: 'The too-long state is toggled with classList', kind: 'source', value: 'classList', points: 1 },
         { text: 'A too-long counter is red #dc3545', kind: 'color', value: '#dc3545', points: 1 },
         { text: 'The page has the form with id post-form', kind: 'element', selector: 'form#post-form', points: 1 },
+        { text: 'Uses the Student photo image from the Design tab', kind: 'image', value: '{{img:avatar}}', points: 1 },
       ],
       rubric: [
         { criterion: 'Every event works', description: 'Counter updates on each keystroke, turns red past 140, posting never reloads the page, Escape and Ctrl+Enter behave as asked, last key is shown.', points: 20 },

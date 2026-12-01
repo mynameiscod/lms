@@ -6,6 +6,9 @@ import Assignment, { AssignmentType, AssignmentStatus } from '../../models/Assig
 import { TopicLibraryNode } from '../../models/TopicLibrary';
 import { LIBRARY_TENANT_ID } from '../../services/topicLibraryService';
 import { LibTrack, LibTopic, LibAssignment } from './types';
+import AssignmentAsset from '../../models/AssignmentAsset';
+import { saveAsset, assetPath } from '../../services/webAssignment/assetService';
+import { textToHtml, deriveColors, deriveFonts, fillTokens, readAsset, designFiles, sha1 } from './webDesign';
 
 /**
  * Writes a LibTrack into the Topic Library: nodes upserted by code, masters written straight into
@@ -18,6 +21,47 @@ const SEED_AUTHOR = '000000000000000000000ca8';
 const LIB_OID = new Types.ObjectId(LIBRARY_TENANT_ID);
 
 const hash = (v: unknown) => crypto.createHash('sha1').update(JSON.stringify(v)).digest('hex');
+
+/** Bumped when the way content is turned into masters changes, so every topic is rewritten once. */
+const FORMAT = 2;
+
+/**
+ * Uploads a picture into the library tenant through the normal asset service (WebP, public URL) —
+ * once: the same bytes are found again by their hash, so re-seeding uploads nothing new.
+ */
+async function uploadImage(buf: Buffer): Promise<string> {
+  const key = `tlib:${sha1(buf)}`;
+  const have: any = await AssignmentAsset.findOne({ tenantId: LIBRARY_TENANT_ID, originalName: key }).select('_id').lean();
+  if (have) return assetPath(LIBRARY_TENANT_ID, String(have._id));
+  const saved = await saveAsset(LIBRARY_TENANT_ID, buf, key);
+  return saved.path;
+}
+
+/** What a web assignment's design is made of, uploaded: reference pictures, images and their links. */
+async function webDesign(a: any, topicCode: string, assetsKey: string) {
+  const urls: Record<string, string> = {};
+  const assets: { url: string; name: string; note?: string }[] = [];
+  for (const img of a.images || []) {
+    const buf = readAsset(assetsKey, `images/${img.file}`);
+    if (!buf) throw new Error(`${topicCode}: image file images/${img.file} is missing`);
+    const url = await uploadImage(buf);
+    urls[img.key.toLowerCase()] = url;
+    assets.push({ url, name: img.name, ...(img.note ? { note: img.note } : {}) });
+  }
+  const referenceImages: { url: string; name: string }[] = [];
+  for (const d of designFiles(topicCode)) {
+    const buf = readAsset(assetsKey, d.rel);
+    if (buf) referenceImages.push({ url: await uploadImage(buf), name: d.name });
+  }
+  return { urls, assets, referenceImages };
+}
+
+/** The bytes the design depends on, so a new picture re-seeds the topic. */
+function designHash(a: any, topicCode: string, assetsKey: string) {
+  if (a.type !== 'web') return '';
+  const parts = [...(a.images || []).map((i: any) => `images/${i.file}`), ...designFiles(topicCode).map((d) => d.rel)];
+  return parts.map((rel) => { const b = readAsset(assetsKey, rel); return b ? sha1(b) : '-'; }).join(',');
+}
 
 export interface SeedReport { nodes: number; quizzes: { created: number; updated: number; same: number }; assignments: { created: number; updated: number; same: number } }
 
@@ -73,10 +117,10 @@ function quizFields(topic: LibTopic, track: LibTrack) {
 const RUBRIC = (r: { criterion: string; description: string; points: number }[]) =>
   r.map((x, i) => ({ criterion: x.criterion, description: x.description, maxPoints: x.points, order: i }));
 
-function assignmentFields(a: LibAssignment, topic: LibTopic, track: LibTrack) {
+function assignmentFields(a: LibAssignment, topic: LibTopic, track: LibTrack, design?: { urls: Record<string, string>; assets: any[]; referenceImages: any[] }) {
   const base: any = {
     title: a.title,
-    description: a.description,
+    description: textToHtml(a.description),
     instructions: '',
     difficulty: a.difficulty,
     primaryTech: topic.tech,
@@ -94,14 +138,27 @@ function assignmentFields(a: LibAssignment, topic: LibTopic, track: LibTrack) {
     testCases: [], starterCode: [], rubric: [], allowedLanguages: [], web: undefined,
   };
   if (a.type === 'web') {
+    const urls = design?.urls || {};
+    const colors = deriveColors(a.solution);
+    const fonts = deriveFonts(a.solution);
     return {
       ...base, type: AssignmentType.WEB,
       allowedLanguages: ['html', 'css'],
-      instructions: 'Build the page in the workspace. The checklist is marked automatically when you submit; your trainer marks the rest with the rubric.',
+      instructions: 'Build the page in the workspace. Open the Design tab: match the design pictures, use the images and colours listed there. The checklist is marked automatically when you submit; your trainer marks the rest with the rubric.',
       web: {
-        stack: a.stack, files: a.starter, brief: a.description,
-        referenceImages: [], assets: [], colors: [], fonts: [],
-        requirements: a.checks.map((c, i) => ({ id: `r${i + 1}`, ...c })),
+        stack: a.stack,
+        files: a.starter.map((f) => ({ name: f.name, code: fillTokens(f.code, urls) })),
+        brief: [
+          'Match the design pictures above: the desktop layout on a wide screen and the mobile layout on a phone.',
+          design?.assets?.length ? `Use the ${design.assets.length === 1 ? 'image' : `${design.assets.length} images`} under "Images to use" — copy each link into your <img src="…">.` : '',
+          colors.length ? 'Use the colours listed under Colours; each is named after where the design uses it.' : '',
+          fonts.length ? `Fonts: ${fonts.map((f) => f.family).join(', ')}.` : '',
+          'The full task and its numbered requirements are in the Description.',
+        ].filter(Boolean).join('\n\n'),
+        referenceImages: design?.referenceImages || [],
+        assets: design?.assets || [],
+        colors, fonts,
+        requirements: a.checks.map((c, i) => ({ id: `r${i + 1}`, ...c, ...(c.value ? { value: fillTokens(c.value, urls) } : {}) })),
         autoWeight: a.autoWeight, aiFeedback: true,
       },
       rubric: RUBRIC(a.rubric),
@@ -164,13 +221,14 @@ async function writeQuiz(topic: LibTopic, track: LibTrack, moduleTitle: string, 
   return id;
 }
 
-async function writeAssignment(topic: LibTopic, track: LibTrack, node: any, report: SeedReport) {
-  const contentHash = hash({ a: topic.assignment, aud: track.audience });
+async function writeAssignment(topic: LibTopic, track: LibTrack, node: any, report: SeedReport, topicCode: string, assetsKey: string) {
+  const contentHash = hash({ a: topic.assignment, aud: track.audience, f: FORMAT, d: designHash(topic.assignment, topicCode, assetsKey) });
   const existing: any = node.assignmentId ? await Assignment.findOne({ _id: node.assignmentId, tenant: LIB_OID }).lean() : null;
   if (existing && existing.library?.contentHash === contentHash) { report.assignments.same++; return existing._id; }
   const version = existing ? (existing.library?.version || 1) + 1 : 1;
+  const design = topic.assignment.type === 'web' ? await webDesign(topic.assignment, topicCode, assetsKey) : undefined;
   const fields = {
-    ...assignmentFields(topic.assignment, topic, track),
+    ...assignmentFields(topic.assignment, topic, track, design),
     status: AssignmentStatus.PUBLISHED,
     library: { role: 'master', nodeId: node._id, masterId: null, version, copiedAt: new Date(), contentHash },
   };
@@ -210,7 +268,7 @@ export async function seedTrack(track: LibTrack, opts: { publish?: boolean } = {
       report.nodes++;
       const node: any = await TopicLibraryNode.findById(nodeId).lean();
       const quizId = await writeQuiz(topic, track, mod.title, node, report);
-      const assignmentId = await writeAssignment(topic, track, node, report);
+      const assignmentId = await writeAssignment(topic, track, node, report, `${mod.code}.${topic.code}`, track.assets || track.code.toLowerCase());
       await TopicLibraryNode.updateOne({ _id: nodeId }, { $set: { quizId, assignmentId } });
     }
   }

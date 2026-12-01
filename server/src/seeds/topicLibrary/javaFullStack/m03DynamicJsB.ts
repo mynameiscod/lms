@@ -122,6 +122,9 @@ export const dynamicJsB: LibTopic[] = [
       difficulty: 'medium',
       points: 100,
       autoWeight: 60,
+      images: [
+        { key: 'avatar', file: 'fetch-json-user-avatar.svg', name: 'Default user avatar', note: 'Show it at the top of every user card (the API has no photos).' },
+      ],
       description: `Build a "Users Directory" page that loads people from a real API and shows each one as a card. The data comes from https://jsonplaceholder.typicode.com/users, a free test API that returns a JSON array of 10 users.
 
 1. In index.html, add a paragraph with id "status" under the heading. Its starting text must be "Loading users..." so the student sees something while the data is on its way.
@@ -137,6 +140,8 @@ export const dynamicJsB: LibTopic[] = [
 6. Wrap the work in try/catch. In the catch block, show a friendly error message in the status paragraph. When the users load, change the status text to say how many users are shown.
 
 7. Style each card with a 2px border in blue #0b5ed7, padding and rounded corners.
+
+8. The API has no photos, so put the "Default user avatar" image at the top of every card (a round img with an alt text). Copy its link from the Design tab → Images to use and paste it into AVATAR_URL in script.js.
 
 Test the error path too: change the URL to a wrong one and check that your error message appears.`,
       hints: [
@@ -185,10 +190,12 @@ Test the error path too: change the URL to a wrong one and check that your error
         {
           name: 'script.js',
           code: `const API_URL = 'https://jsonplaceholder.typicode.com/users';
+// Paste the "Default user avatar" link from the Design tab → Images to use
+const AVATAR_URL = '';
 
 // TODO: write an async function that asks the API for the users
 // TODO: stop with an error if the server did not answer with success
-// TODO: read the body as data and build one card per user
+// TODO: read the body as data and build one card per user (with the avatar image at the top)
 // TODO: show a friendly message on the page if anything goes wrong
 // TODO: call your function when the page loads
 `,
@@ -236,6 +243,14 @@ Test the error path too: change the URL to a wrong one and check that your error
   padding: 16px;
 }
 
+.user-card .avatar {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  display: block;
+  margin-bottom: 10px;
+}
+
 .user-card h3 {
   margin: 0 0 8px;
   color: #0b5ed7;
@@ -254,6 +269,7 @@ Test the error path too: change the URL to a wrong one and check that your error
         {
           name: 'script.js',
           code: `const API_URL = 'https://jsonplaceholder.typicode.com/users';
+const AVATAR_URL = '{{img:avatar}}';
 const statusEl = document.getElementById('status');
 const usersEl = document.getElementById('users');
 
@@ -276,6 +292,11 @@ async function loadUsers() {
     users.forEach(function (user) {
       const card = document.createElement('div');
       card.className = 'user-card';
+      const avatar = document.createElement('img');
+      avatar.className = 'avatar';
+      avatar.src = AVATAR_URL;
+      avatar.alt = 'Avatar of ' + user.name;
+      card.appendChild(avatar);
       const name = document.createElement('h3');
       name.textContent = user.name;
       card.appendChild(name);
@@ -304,6 +325,7 @@ loadUsers();
         { text: 'The body is read with .json()', kind: 'source', value: '.json()', points: 2 },
         { text: 'Errors are handled with a catch block', kind: 'source', value: 'catch', points: 2 },
         { text: 'The cards use the blue #0b5ed7', kind: 'color', value: '#0b5ed7', points: 1 },
+        { text: 'Uses the "Default user avatar" image from the Design tab', kind: 'image', value: '{{img:avatar}}', points: 1 },
       ],
       rubric: [
         { criterion: 'Data loads and shows correctly', description: 'All 10 users appear as cards with name, email, city and company read from the JSON.', points: 15 },
@@ -435,6 +457,9 @@ loadUsers();
       difficulty: 'easy',
       points: 100,
       autoWeight: 60,
+      images: [
+        { key: 'logo', file: 'forms-institute-logo.svg', name: 'Institute logo', note: 'Show it above the "Course Enquiry" heading, about 64px wide.' },
+      ],
       description: `Build the course enquiry form for the CodeBegun website. A visitor fills in their details, chooses a course and sends a question. Your JavaScript checks the data and shows a thank-you message without reloading the page.
 
 1. The form (id "enquiry") must have these fields, each with a label whose for attribute matches the field's id: full name (text), email (type="email"), phone (type="tel"), course (a select named "course" with at least three options) and message (a textarea named "message").
@@ -450,6 +475,8 @@ loadUsers();
 6. Check the data in JavaScript: the phone must be exactly 10 digits, a course must be chosen and the checkbox must be ticked. Show a clear error in formMessage if something is wrong.
 
 7. When everything is fine, show "Thank you, <name>! We will call you about <course>." and clear the form.
+
+8. Show the "Institute logo" image above the heading, with an alt text. Copy its link from the Design tab → Images to use and paste it into the img src.
 
 Try submitting with a 9-digit phone and with the checkbox unticked to see your errors.`,
       hints: [
@@ -470,6 +497,8 @@ Try submitting with a 9-digit phone and with the checkbox unticked to see your e
 </head>
 <body>
   <main class="wrap">
+    <!-- Paste the "Institute logo" link from the Design tab → Images to use into src -->
+    <img class="logo" src="" alt="CodeBegun institute logo">
     <h1>Course Enquiry</h1>
     <form id="enquiry">
       <div class="field">
@@ -536,6 +565,7 @@ const message = document.getElementById('formMessage');
 </head>
 <body>
   <main class="wrap">
+    <img class="logo" src="{{img:logo}}" alt="CodeBegun institute logo">
     <h1>Course Enquiry</h1>
     <form id="enquiry">
       <div class="field">
@@ -596,6 +626,12 @@ const message = document.getElementById('formMessage');
   background: #ffffff;
   padding: 24px;
   border-radius: 10px;
+}
+
+.logo {
+  display: block;
+  width: 64px;
+  height: 64px;
 }
 
 .field {
@@ -709,6 +745,7 @@ form.addEventListener('input', function () {
         { text: 'The page keeps the paragraph with id "formMessage"', kind: 'element', selector: '#formMessage', points: 1 },
         { text: 'The script listens for events with addEventListener', kind: 'source', value: 'addEventListener', points: 1 },
         { text: 'The submit handler calls preventDefault', kind: 'source', value: 'preventDefault', points: 2 },
+        { text: 'Uses the "Institute logo" image from the Design tab', kind: 'image', value: '{{img:logo}}', points: 1 },
       ],
       rubric: [
         { criterion: 'Validation works', description: 'A wrong phone, no course or an unticked box each show a clear, specific error and nothing is sent.', points: 15 },

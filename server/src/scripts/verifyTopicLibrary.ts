@@ -19,6 +19,7 @@ import { spawnSync } from 'child_process';
 import { TRACKS } from '../seeds/topicLibrary';
 import { LibTopic, LibTrack } from '../seeds/topicLibrary/types';
 import { evaluateWebChecks, requirementProblem } from '../services/webAssignment/webChecks';
+import { fillTokens, readAsset, IMG_TOKEN } from '../seeds/topicLibrary/webDesign';
 
 const JS_PRELUDE = `globalThis.prompt=(function(){var L=null,i=0;return function(){if(L===null){var r='';try{r=require('fs').readFileSync(0,'utf8')}catch(e){r=''}r=String(r).replace(/\\r\\n?/g,'\\n').replace(/\\n+$/,'');L=r.length?r.split('\\n'):[]}if(i>=L.length){throw new Error('asked for more input than given')}return String(L[i++])}})();`;
 
@@ -30,6 +31,7 @@ const java = path.join(JDK, 'bin', 'java');
 const lenient = (s: string) => String(s || '').replace(/\r\n?/g, '\n').split('\n').map((l) => l.trim().replace(/[ \t]+/g, ' ')).join('\n').replace(/\n+$/, '').trim();
 
 const problems: string[] = [];
+let TRACK_ASSETS = '';
 const fail = (where: string, msg: string) => problems.push(`✗ ${where}: ${msg}`);
 
 function checkQuiz(where: string, t: LibTopic, seen: Map<string, string>) {
@@ -136,11 +138,26 @@ function checkTopic(where: string, t: LibTopic, seen: Map<string, string>) {
   if (!t.code || !/^[A-Z0-9_]+$/.test(t.code)) fail(where, `topic code "${t.code}" must be A–Z, 0–9, _`);
   if (!t.tech) fail(where, 'no tech');
   const pos = checkQuiz(where, t, seen);
-  const a: any = t.assignment;
+  let a: any = t.assignment;
   if (!a) { fail(where, 'no assignment'); return pos; }
   const aw = `${where} [${a.type}]`;
   if (!a.title?.trim() || !a.description?.trim() || !(a.points > 0)) fail(aw, 'title, description and points are required');
   if (a.type === 'web') {
+    // {{img:key}} → a stand-in uploaded-asset link, the shape the seed will write.
+    const urls: Record<string, string> = {};
+    (a.images || []).forEach((img: any, i: number) => {
+      urls[img.key.toLowerCase()] = `/public/assignment-assets/000000000000000000000ca7/${String(i + 1).padStart(24, 'a')}.webp`;
+      if (!readAsset(TRACK_ASSETS, `images/${img.file}`)) fail(aw, `image file images/${img.file} is missing`);
+    });
+    const used = new Set<string>();
+    const scan = (txt: string) => { for (const m of String(txt || '').matchAll(IMG_TOKEN)) used.add(m[1].toLowerCase()); };
+    [...(a.solution || []), ...(a.starter || [])].forEach((f: any) => scan(f.code)); (a.checks || []).forEach((c: any) => scan(c.value));
+    used.forEach((k) => { if (!urls[k]) fail(aw, `{{img:${k}}} is used but no image has key "${k}"`); });
+    (a.images || []).forEach((img: any) => { if (!(a.solution || []).some((f: any) => String(f.code).toLowerCase().includes(`{{img:${img.key.toLowerCase()}}}`))) fail(aw, `image "${img.key}" is listed but the solution never uses it`); });
+    a = { ...a,
+      solution: (a.solution || []).map((f: any) => ({ ...f, code: fillTokens(f.code, urls) })),
+      starter: (a.starter || []).map((f: any) => ({ ...f, code: fillTokens(f.code, urls) })),
+      checks: (a.checks || []).map((c: any) => (c.value ? { ...c, value: fillTokens(c.value, urls) } : c)) };
     const reqs = (a.checks || []).map((c: any, i: number) => ({ id: `r${i + 1}`, ...c }));
     const p = requirementProblem(reqs);
     if (p) fail(aw, p);
@@ -167,6 +184,7 @@ function main() {
   const onlyTopics = onlyTopicsArg ? new Set(onlyTopicsArg.split(',').map((x) => x.trim())) : null;
   const track: LibTrack | undefined = (TRACKS as any)[key];
   if (!track) { console.error(`Unknown track "${key}". Known: ${Object.keys(TRACKS).join(', ')}`); process.exit(1); }
+  TRACK_ASSETS = track.assets || track.code.toLowerCase();
   const seen = new Map<string, string>();
   const codes = new Set<string>();
   const pos = [0, 0, 0, 0];

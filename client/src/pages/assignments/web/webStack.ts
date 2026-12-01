@@ -62,8 +62,12 @@ const REACT_DOM_JS = 'https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-do
 const BABEL_JS = 'https://cdn.jsdelivr.net/npm/@babel/standalone@7.26.4/babel.min.js';
 
 /** The <link> line a student pastes into <head> for the brief's fonts. */
+/** Fonts already on every computer: listed in a brief, but never requested from Google Fonts. */
+const SYSTEM_FONTS = new Set(['arial', 'helvetica', 'georgia', 'verdana', 'tahoma', 'times new roman', 'times', 'courier new', 'courier', 'trebuchet ms', 'segoe ui', 'calibri', 'cambria', 'garamond', 'impact', 'lucida console', 'consolas']);
+export const isSystemFont = (family: string) => SYSTEM_FONTS.has(family.trim().toLowerCase());
+
 export function googleFontsLink(fonts: WebFont[]): string {
-  const fams = fonts.filter(f => f.family.trim());
+  const fams = fonts.filter(f => f.family.trim() && !isSystemFont(f.family));
   if (!fams.length) return '';
   const q = fams.map(f => {
     const w = (f.weights || '400').split(/[;,\s]+/).filter(Boolean).map(Number).filter(n => n >= 100 && n <= 900).sort((a, b) => a - b);

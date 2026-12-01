@@ -611,6 +611,28 @@ const PlacementOffer: React.FC<{ topic: string | null; day: number }> = ({ topic
   );
 };
 
+/**
+ * THE DAY THE MEMBER WAS LOOKING AT STAYS PUT (2026-12-01).
+ *
+ * Opening day 40's content and coming back — through the day page's "My Roadmap", the roadmap's
+ * "Back to My N Days" or the menu — reopened this page without `?day=`, so the strip jumped back
+ * to today (day 1, or the welcome days). The last day they opened is kept for this browser tab
+ * and reopened whenever the address does not name one. Per tab and per person, so a new session
+ * still starts on today.
+ */
+const OPEN_KEY = () => {
+  try { const u = JSON.parse(localStorage.getItem('user') || '{}'); return `cb:journey-open:${u.id || u._id || 'me'}`; } catch { return 'cb:journey-open:me'; }
+};
+const recallOpen = (): { day?: number; welcome?: number } => {
+  try {
+    const v = sessionStorage.getItem(OPEN_KEY()) || '';
+    const m = /^(d|w):(\d+(?:\.\d+)?)$/.exec(v);
+    if (!m) return {};
+    return m[1] === 'd' ? { day: Number(m[2]) } : { welcome: Number(m[2]) };
+  } catch { return {}; }
+};
+const rememberOpen = (v: string) => { try { sessionStorage.setItem(OPEN_KEY(), v); } catch { /* private window: the address still carries it */ } };
+
 const FoundationJourneyPage: React.FC = () => {
   const programDays = useProgramDays();
   const [journey, setJourney] = useState<Journey | null>(null);
@@ -643,7 +665,8 @@ const FoundationJourneyPage: React.FC = () => {
       // A preview carries its days in full; only a member's journey fetches a day on its own.
       // `?day=` opens the day a roadmap link pointed at; the journey's current day otherwise.
       if (j.available && j.access !== 'PREVIEW') {
-        setOpenDay(prev => prev ?? initialDay(params.get('day'), j.currentDay ?? 1, j.totalDays ?? 90));
+        const recalled = !params.get('day') && !params.get('welcome') ? recallOpen().day : undefined;
+        setOpenDay(prev => prev ?? initialDay(params.get('day') || (recalled ? String(recalled) : null), j.currentDay ?? 1, j.totalDays ?? 90));
       }
     } catch (e: any) {
       setErr(e?.response?.data?.message || 'Could not load your journey.');
@@ -656,6 +679,7 @@ const FoundationJourneyPage: React.FC = () => {
   const selectDay = useCallback((n: number) => {
     setOpenDay(n);
     setOpenOrientationDay(null);
+    rememberOpen(`d:${n}`);
     const next = new URLSearchParams(params);
     next.set('day', String(n));
     setParams(next, { replace: true });
@@ -671,6 +695,7 @@ const FoundationJourneyPage: React.FC = () => {
   const selectOrientationDay = useCallback((n: number) => {
     setOpenOrientationDay(n);
     setOpenDay(null);
+    rememberOpen(`w:${n}`);
     const next = new URLSearchParams(params);
     next.set('welcome', String(n));
     next.delete('day');
@@ -698,7 +723,9 @@ const FoundationJourneyPage: React.FC = () => {
          * who must finish the welcome before Day 1 is put straight on the day they owe, rather
          * than being shown a learning day they cannot open and a message explaining why.
          */
-        const asked = Number(params.get('welcome'));
+        const urlNamesOne = !!(params.get('day') || params.get('welcome'));
+        const recalled = urlNamesOne ? {} : recallOpen();
+        const asked = Number(params.get('welcome') || recalled.welcome);
         /*
          * THE PLAN STARTS AT 0.1, NOT DAY 1.
          *
@@ -708,7 +735,7 @@ const FoundationJourneyPage: React.FC = () => {
          * Landing them on a learning day the server would refuse is the one thing to avoid.
          */
         /* A link that names a learning day (`?day=`, e.g. the Demo bar's "Demo day") is honoured: the welcome is not forced over it. */
-        const owes = v.mandatory && !v.complete && !params.get('day');
+        const owes = v.mandatory && !v.complete && !params.get('day') && !recalled.day;
         const lastDone = [...v.days].reverse().find(d => d.done)?.dayNumber ?? null;
         const open = v.days.some(d => d.dayNumber === asked && !d.locked) ? asked
           : owes ? (v.nextDay ?? lastDone ?? v.days[0]?.dayNumber ?? null)

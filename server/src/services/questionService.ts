@@ -1,6 +1,7 @@
 import Question, { IQuestion } from '../models/Question';
 import Quiz from '../models/Quiz';
-import { normalizeQuestion } from './aiService';
+import QuizSubmission from '../models/QuizSubmission';
+import { questionFingerprint } from './questionIdentity';
 
 export class QuestionService {
   // Create question
@@ -436,21 +437,26 @@ export class QuestionService {
 
   /**
    * Find (and optionally remove) duplicate question-bank questions for a tenant.
-   * Groups bank questions (not tied to a specific quiz) by normalized text, keeps the
-   * earliest of each group as canonical, and — on execute — repoints any quiz that
-   * referenced a duplicate to the canonical question before deleting the extras, so
-   * no quiz is left with a broken reference. dryRun just reports the counts.
+   *
+   * A duplicate is a question a student could not tell apart from another: same wording, same code
+   * under it, same type, same options and the same answer (questionIdentity.questionFingerprint).
+   * Comparing the wording alone used to merge "What is the output of this code?" over different
+   * programs, and the quiz then showed the wrong answer.
+   *
+   * The earliest of each group is kept. On execute, quizzes AND past answers (QuizSubmission) are
+   * moved to the kept question before the extras are deleted, so no quiz loses a question and no
+   * result loses its answer. dryRun only reports.
    */
   async dedupeBankQuestions(tenantId: string, dryRun = true): Promise<{ groups: number; duplicates: number; removed: number; samples: string[] }> {
     const all = await Question.find({ tenantId, quizId: { $exists: false } })
-      .select('question createdAt')
+      .select('type question description options correctAnswers correctAnswerText testCases createdAt usedInQuizzes')
       .sort({ createdAt: 1, _id: 1 })
       .lean();
 
     const groups = new Map<string, any[]>();
     for (const q of all) {
-      const key = normalizeQuestion((q as any).question || '');
-      if (!key) continue;
+      if (!String((q as any).question || '').trim()) continue;
+      const key = questionFingerprint(q);
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key)!.push(q);
     }
@@ -471,7 +477,7 @@ export class QuestionService {
       return { groups: groupCount, duplicates: dupIds.length, removed: 0, samples };
     }
 
-    // Repoint quizzes off the duplicates, then delete the duplicates.
+    // 1. Quizzes: point at the kept question, order kept, each question once.
     const quizzes = await Quiz.find({ tenantId, questionIds: { $in: dupIds } }).select('questionIds totalQuestions questionCount');
     for (const quiz of quizzes) {
       const mapped = ((quiz as any).questionIds || []).map((id: string) => dupToCanonical.get(String(id)) || String(id));
@@ -481,6 +487,24 @@ export class QuestionService {
       if ((quiz as any).questionCount !== undefined) (quiz as any).questionCount = uniq.length;
       await quiz.save();
     }
+
+    // 2. Past answers: the kept question is identical, so results keep showing the right answer.
+    const ops = dupIds.map((id) => ({ updateMany: { filter: { questionId: id }, update: { $set: { questionId: dupToCanonical.get(id)! } } } }));
+    for (let i = 0; i < ops.length; i += 500) await QuizSubmission.bulkWrite(ops.slice(i, i + 500) as any);
+
+    // 3. The kept question remembers every quiz the extras were used in.
+    const usedBy = new Map<string, Set<string>>();
+    for (const q of all as any[]) {
+      const canon = dupToCanonical.get(String(q._id));
+      if (!canon) continue;
+      const set = usedBy.get(canon) || new Set<string>();
+      (q.usedInQuizzes || []).forEach((x: string) => set.add(String(x)));
+      usedBy.set(canon, set);
+    }
+    for (const [canon, set] of usedBy) {
+      if (set.size) await Question.updateOne({ _id: canon, tenantId }, { $addToSet: { usedInQuizzes: { $each: [...set] } } });
+    }
+
     await Question.deleteMany({ tenantId, _id: { $in: dupIds } });
 
     return { groups: groupCount, duplicates: dupIds.length, removed: dupIds.length, samples };

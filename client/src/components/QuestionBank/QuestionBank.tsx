@@ -121,8 +121,8 @@ const QuestionBank: React.FC<QuestionBankProps> = ({ onClose }) => {
       setDedupingBusy(true); setError(''); setSuccessMessage('');
       const preview = await quizApi.dedupeQuestionBank(true);
       const n = preview?.duplicates || 0;
-      if (n === 0) { setSuccessMessage('✅ No duplicate questions found.'); return; }
-      if (!window.confirm(`Found ${n} duplicate question(s) across ${preview.groups} group(s). Remove the extras (keeping one of each)? Quizzes are automatically re-pointed to the kept copy.`)) return;
+      if (n === 0) { setSuccessMessage('✅ No exact copies found. Questions with the same wording but different code, options or answer are kept.'); return; }
+      if (!window.confirm(`Found ${n} exact copies across ${preview.groups} group(s): same wording, code, options and answer. Remove the extras (keeping one of each)? Quizzes and past results move to the kept question.`)) return;
       const res = await quizApi.dedupeQuestionBank(false);
       setSuccessMessage(`✅ Removed ${res.removed} duplicate question(s).`);
       await fetchQuestionBank();

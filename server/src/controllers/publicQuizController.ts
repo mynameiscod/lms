@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import { correctOptionTexts } from '../services/questionIdentity';
 import crypto from 'crypto';
 import PublicQuizSubmission from '../models/PublicQuizSubmission';
 import WeekConfig from '../models/WeekConfig';
@@ -19,28 +20,18 @@ function gradeAnswer(question: any, selectedOptions: string[]): { isCorrect: boo
     return { isCorrect: false, marksAwarded: 0 };
   }
 
+  // A pick is an option's text, or (older clients) its index. Text first, so options that are
+  // numbers are not misread as positions.
+  const texts = (Array.isArray(question.options) ? question.options : []).map((o: any) => (typeof o === 'string' ? o : String(o?.text ?? '')).trim());
   const resolveOption = (ref: any): string => {
     const s = String(ref ?? '').trim();
-    if (!isNaN(Number(s)) && Array.isArray(question.options)) {
-      const idx = parseInt(s);
-      const opt = question.options[idx];
-      if (opt !== undefined) return typeof opt === 'string' ? opt.trim() : (opt?.text?.trim() || s);
-    }
+    if (texts.includes(s)) return s;
+    if (/^\d+$/.test(s) && Number(s) < texts.length && texts[Number(s)]) return texts[Number(s)];
     return s;
   };
 
   const normalizedSelected = selectedOptions.map(o => resolveOption(o)).filter(Boolean).sort();
-
-  let correctTexts: string[] = [];
-  if (question.correctAnswers?.length) {
-    correctTexts = question.correctAnswers.map((a: any) => resolveOption(a)).filter(Boolean).sort();
-  } else if (Array.isArray(question.options)) {
-    correctTexts = question.options
-      .filter((o: any) => typeof o === 'object' && o.isCorrect)
-      .map((o: any) => o.text?.trim() || '')
-      .filter(Boolean)
-      .sort();
-  }
+  const correctTexts = correctOptionTexts(question).sort();
 
   const isCorrect =
     normalizedSelected.length > 0 &&

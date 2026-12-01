@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import { correctAnswerLabel } from '../services/questionIdentity';
 import quizService from '../services/quizService';
 import { projectQuizAttemptToSkills } from '../services/quizSkillBridge';
 import questionService from '../services/questionService';
@@ -339,28 +340,8 @@ export const getStudentAttemptResults = async (req: Request, res: Response) => {
       const question = questionMap.get(sub.questionId);
 
       // Resolve correct answer text with index-fallback for legacy CSV questions
-      let correctAnswerText = '';
-      if (showAnswers && question) {
-        const opts: any[] = question.options || [];
-        // 1. Try isCorrect flag on option objects
-        const correctOpt = opts.find((o: any) => typeof o === 'object' && o.isCorrect);
-        if (correctOpt) {
-          correctAnswerText = correctOpt.text || '';
-        } else if (question.correctAnswers && question.correctAnswers.length > 0) {
-          // 2. Try to resolve each correctAnswer entry as index or text
-          const resolved = question.correctAnswers.map((ans: string) => {
-            const idx = parseInt(ans);
-            if (!isNaN(idx) && opts[idx] !== undefined) {
-              const opt = opts[idx];
-              return typeof opt === 'string' ? opt : (opt?.text || ans);
-            }
-            return ans; // already text
-          }).filter(Boolean);
-          correctAnswerText = resolved.join(', ');
-        } else if (question.correctAnswerText) {
-          correctAnswerText = question.correctAnswerText;
-        }
-      }
+      // One rule for every reader of the answer key: see questionIdentity.
+      const correctAnswerText = showAnswers && question ? correctAnswerLabel(question) : '';
 
       return {
         questionId: sub.questionId,
@@ -422,25 +403,7 @@ export const getAttemptResultsForAdmin = async (req: Request, res: Response) => 
 
     const answers = submissions.map(sub => {
       const question: any = questionMap.get(sub.questionId);
-      let correctAnswerText = '';
-      if (question) {
-        const opts: any[] = question.options || [];
-        const correctOpts = opts.filter((o: any) => typeof o === 'object' && o.isCorrect);
-        if (correctOpts.length) {
-          correctAnswerText = correctOpts.map((o: any) => o.text).filter(Boolean).join(', ');
-        } else if (question.correctAnswers && question.correctAnswers.length) {
-          correctAnswerText = question.correctAnswers.map((ans: string) => {
-            const idx = parseInt(ans);
-            if (!isNaN(idx) && opts[idx] !== undefined) {
-              const opt = opts[idx];
-              return typeof opt === 'string' ? opt : (opt?.text || ans);
-            }
-            return ans;
-          }).filter(Boolean).join(', ');
-        } else if (question.correctAnswerText) {
-          correctAnswerText = question.correctAnswerText;
-        }
-      }
+      const correctAnswerText = question ? correctAnswerLabel(question) : '';
       return {
         questionNo: sub.questionNo,
         questionText: question?.question || '',

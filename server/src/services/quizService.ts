@@ -9,6 +9,7 @@ import Batch from '../models/Batch';
 import User from '../models/User';
 import { resolveForStudent } from './assessmentDeliveryService';
 import crypto from 'crypto';
+import { correctOptionTexts } from './questionIdentity';
 import { isContentAudience } from './learnerAudience';
 
 /**
@@ -20,34 +21,9 @@ import { isContentAudience } from './learnerAudience';
  * marked wrong even when the student picked the right option. Returns trimmed, sorted texts.
  */
 export function resolveCorrectAnswerTexts(question: any): string[] {
-  const opts: any[] = Array.isArray(question?.options) ? question.options : [];
-
-  // 1. Option-level isCorrect flags.
-  let texts = opts
-    .filter((o: any) => o && typeof o === 'object' && o.isCorrect)
-    .map((o: any) => String(o.text || '').trim())
-    .filter((t: string) => t !== '');
-
-  // 2. Fall back to the correctAnswers array (index or text).
-  if (texts.length === 0 && Array.isArray(question?.correctAnswers) && question.correctAnswers.length > 0) {
-    texts = question.correctAnswers
-      .map((ans: any) => {
-        if (ans === null || ans === undefined || ans === '') return '';
-        const ansStr = String(ans).trim();
-        if (!isNaN(Number(ansStr))) {
-          const index = parseInt(ansStr);
-          if (index >= 0 && opts.length > index) {
-            const option = opts[index];
-            return String((typeof option === 'string' ? option : (option?.text || '')) || '').trim();
-          }
-          return '';
-        }
-        return ansStr; // already option text
-      })
-      .filter((a: string) => a !== '');
-  }
-
-  return texts.sort();
+  // One rule for every reader: see questionIdentity.correctOptionTexts (flags win; an entry that
+  // IS an option's text is that option; only otherwise is a number read as an index).
+  return correctOptionTexts(question).map((t) => String(t).trim()).filter(Boolean).sort();
 }
 
 export class QuizService {

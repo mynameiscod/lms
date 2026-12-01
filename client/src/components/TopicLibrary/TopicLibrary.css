@@ -200,4 +200,6 @@
   .tlib-test { grid-template-columns: 1fr; }
   .tlib-menu-list { right: auto; left: 0; }
   .tlib-toast { left: 16px; right: 16px; top: 68px; max-width: none; }
+  /* Leave room for the floating help button in the bottom-right corner. */
+  .tlib-modal-foot { padding-right: 84px; }
 }

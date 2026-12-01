@@ -87,7 +87,7 @@ const TopicLibraryPanel: React.FC<Props> = ({ kind, onAssign, onOpen, onChanged 
     try { await fn(); } catch (e: any) { say('err', e.message || 'Something went wrong'); } finally { setBusy(''); }
   };
 
-  const useTopic = (t: TopicRow, fresh = false) => run(`use:${t._id}`, async () => {
+  const copyTopic = (t: TopicRow, fresh = false) => run(`use:${t._id}`, async () => {
     const r = await topicLibraryApi.use(t._id, kind, fresh);
     await load(); onChanged?.();
     say('ok', r.created ? `Added "${r.title}" to your ${kind === 'quiz' ? 'quizzes' : 'assignments'}. Now choose the batches.` : `Opening your copy of "${r.title}".`);
@@ -250,7 +250,7 @@ const TopicLibraryPanel: React.FC<Props> = ({ kind, onAssign, onOpen, onChanged 
                           <div className="tlib-topic-actions">
                             {item && <button className="tlib-btn sm ghost" onClick={() => openPreview(t)}>Preview</button>}
                             {item && !mine && (
-                              <button className="tlib-btn sm primary" disabled={busy === `use:${t._id}`} onClick={() => useTopic(t)}>{busy === `use:${t._id}` ? 'Copying…' : 'Use'}</button>
+                              <button className="tlib-btn sm primary" disabled={busy === `use:${t._id}`} onClick={() => copyTopic(t)}>{busy === `use:${t._id}` ? 'Copying…' : 'Use'}</button>
                             )}
                             {item && mine && (
                               <>
@@ -262,7 +262,7 @@ const TopicLibraryPanel: React.FC<Props> = ({ kind, onAssign, onOpen, onChanged 
                             {(mine || canManage) && (
                               <Menu id={`t:${t._id}`} open={menu} setOpen={setMenu} items={[
                                 ...(mine ? [{ label: `Open my copy`, onClick: () => onOpen(mine.id) }] : []),
-                                ...(mine ? [{ label: 'Make another copy', onClick: () => useTopic(t, true) }] : []),
+                                ...(mine ? [{ label: 'Make another copy', onClick: () => copyTopic(t, true) }] : []),
                                 ...(canManage ? [
                                   { divider: true, label: '' },
                                   { label: item ? `Replace ${noun(kind)} from my ${kind === 'quiz' ? 'quizzes' : 'assignments'}…` : `Set ${noun(kind)} from my ${kind === 'quiz' ? 'quizzes' : 'assignments'}…`, onClick: () => setPicker(t) },
@@ -289,7 +289,7 @@ const TopicLibraryPanel: React.FC<Props> = ({ kind, onAssign, onOpen, onChanged 
       )}
 
       {preview && <PreviewModal kind={kind} topic={preview.topic} data={preview.data} onClose={() => setPreview(null)}
-        onUse={itemOf(preview.topic) ? () => { const t = preview.topic; setPreview(null); const mine = mineOf(t); if (mine) onAssign(mine.id, mine.title); else useTopic(t); } : undefined}
+        onUse={itemOf(preview.topic) ? () => { const t = preview.topic; setPreview(null); const mine = mineOf(t); if (mine) onAssign(mine.id, mine.title); else copyTopic(t); } : undefined}
         usedLabel={mineOf(preview.topic) ? 'Assign my copy' : 'Use this'} />}
       {picker && <PickerModal kind={kind} topic={picker} onClose={() => setPicker(null)} onPicked={async (src) => {
         const t = picker; setPicker(null);

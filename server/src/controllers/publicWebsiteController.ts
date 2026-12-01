@@ -7,6 +7,8 @@ import LeadStage from '../models/LeadStage';
 import WebsiteVerification, { IWebsiteVerification } from '../models/WebsiteVerification';
 import { sendOtp, verifyOtp } from '../services/assessmentOtpService';
 import { recordReEnquiry } from '../services/leadReEnquiryService';
+import { websiteTrackingFrom, browserEventId } from '../services/metaWebsiteTracking';
+import { recordWebsiteEnquiry } from '../services/metaCrmEventService';
 import { WEBSITE_COURSES } from '../config/websiteCourses';
 import { websiteCourseName } from '../services/websiteBatchService';
 
@@ -195,6 +197,8 @@ export const submitCourseLead = async (req: Request, res: Response) => {
     const utm = { source: clip(b.utm_source, 100), medium: clip(b.utm_medium, 100), campaign: clip(b.utm_campaign, 100), content: clip(b.utm_content, 100), term: clip(b.utm_term, 100) };
     const detail = `Course: ${course.name}. Page: ${pagePath || 'unknown'}. Degree ${degree}, graduated ${gradYear}, ${designation}. Phone verified by WhatsApp OTP.`;
     const profile = { degree, graduationYear: String(gradYear), designation, phoneVerified: 'yes', landingPath: pagePath, program: course.key };
+    // Meta browser ids + ad consent, when the website sends them (docs/integration/website-meta-tracking-spec.md).
+    const webTracking = websiteTrackingFrom(req);
 
     try {
       // Same person whatever format the number was saved in (old leads: 10 digits; now +91…).
@@ -203,21 +207,23 @@ export const submitCourseLead = async (req: Request, res: Response) => {
         const set: any = { archivedAt: null, 'customFields.phoneVerified': 'yes', 'customFields.program': course.key, 'customFields.landingPath': pagePath };
         await Lead.updateOne({ _id: existing._id }, { $set: set, $addToSet: { courseInterest: course.name } });
         await recordReEnquiry(tenantId, existing._id, { channel: 'website', note: detail.slice(0, 300) });
+        await recordWebsiteEnquiry(tenantId, existing._id, webTracking, { isNew: false });
         return res.status(200).json({ success: true, message: 'Thank you! We will call you within 24 hours.', isExisting: true });
       }
 
       const stage = await LeadStage.findOne({ tenantId: tenant._id, isDefault: true }) || await LeadStage.findOne({ tenantId: tenant._id });
       if (!stage) { await releaseProof(); return fail(res, 500, 'Lead pipeline not configured. Please contact support.'); }
       const adminId = (tenant as any).adminId;
-      await new Lead({
+      const created = await new Lead({
         tenantId: tenant._id, createdBy: adminId, name, phone, email,
         source: 'website', priority: 'hot', stageId: stage._id,
         courseInterest: [course.name],
-        sourceDetails: { platform: 'website', landingPage: pagePath, referrerUrl: pageUrl, formId: `${course.key}-callback` },
+        sourceDetails: { platform: 'website', landingPage: pagePath, referrerUrl: pageUrl, formId: `${course.key}-callback`, ...(webTracking ? { metaWeb: webTracking } : {}) },
         customFields: new Map(Object.entries(profile)),
         utmParams: utm,
         activities: [{ type: 'created', description: `Hot lead from website. ${detail}`, createdBy: adminId, createdAt: new Date() }],
       }).save();
+      await recordWebsiteEnquiry(tenantId, created._id, webTracking, { isNew: true, browserId: browserEventId(b) });
       return res.status(201).json({ success: true, message: 'Thank you! We will call you within 24 hours.', isExisting: false });
     } catch (e) {
       await releaseProof();   // the visitor keeps their verification and can press submit again

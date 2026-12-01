@@ -1,5 +1,5 @@
 # Meta Lead Ads & Google Ads Integration
-**Completion:** 50%  |  **Priority:** P1  |  **Business Impact:** High
+**Completion:** 55%  |  **Priority:** P1  |  **Business Impact:** High
 
 ## Purpose & Business Goal
 Ingest paid-ad leads into the CRM automatically and track ad spend/ROI. Meta Lead Ads (Facebook/Instagram Lead Forms) arrive via real-time webhook or manual sync; Google Ads Lead Form Extension submissions arrive via webhook. Both create/dedupe `Lead` docs, auto-score/assign, and (Meta) can trigger an AI qualification call. `AdCampaign` tracks budget/spend/UTM/ROI. `adScraperService` (Playwright) harvests competitor ads for intelligence. This is the top-of-funnel paid-acquisition pipe — highest business impact, but two of its four pieces are built-but-unwired.
@@ -78,3 +78,9 @@ No native LLM in this cluster. Indirect: enqueues an AI qualification voice call
 
 ## Estimated Dev Effort
 - Security fixes: 2–3 days. Wire AdCampaign + dashboard: 5–7 days. Decide/rebuild or remove scraper: 3–5 days. Meta sync cron: 1 day. Tests: 2–3 days. **Total to ~80%: ~3–4 weeks.**
+
+## Update 2026-12-01: lead stages back to Meta (Conversions API)
+- **Lead Ads leads (live since 2026-11-10):** `services/metaCrmEventService.ts` + `models/MetaCrmEvent.ts` (outbox, job `jobs/metaCrmCron.ts`) send each CRM milestone once (Initial Lead, Contacting, Connected, Qualified Lead, Demo, Seat Reserved, Enrolled, Nurture, Lost), matched by Meta's `lead_id`. About 40 events a day, all accepted. Admin: `/meta-sync`.
+- **Website leads (built 2026-12-01, switch `META_WEBSITE_EVENTS` off by default):** the website forms (`/public/:slug/website-lead`, `/course-lead`, `/form/:slug`, `/public/demo/:slug/book`) store the visitor's `fbp`/`fbc`/IP/browser/ad consent (`services/metaWebsiteTracking.ts`, `Lead.sourceDetails.metaWeb`). A server-side `Lead` is sent with the pixel's eventID (deduplicated), then each stage. Only visitors who accepted advertising cookies, unless `META_WEBSITE_REQUIRE_CONSENT=false`. Tests: `tests/integration/metaWebsiteLeads.int.test.ts`.
+- **Waiting on the website:** spec `docs/integration/website-meta-tracking-spec.md`. The live codebegun.com sends course enquiries to RevenuePilot and keeps ad consent for only 30 minutes, so pixel Lead events have been 0 since 15 Nov 2026.
+- **Gaps:** no ad set optimises on CRM stages yet (needs the Conversion leads goal for Lead Ads, or custom conversions for website campaigns); no rupee values sent with stages; Google Ads conversions are not sent for CRM leads (only the Placement Program CSV).

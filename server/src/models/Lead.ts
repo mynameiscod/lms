@@ -43,6 +43,23 @@ export interface ISourceDetails {
   metaAdSetId?: string;
   metaPageId?: string;
   metaLeadCreatedAt?: Date;
+  /** Website enquiries: what Meta needs to match this person's later stages to the ad click. */
+  metaWeb?: IMetaWebTracking;
+}
+
+/**
+ * Captured when a website form is submitted (services/metaWebsiteTracking.ts). Lets the CRM send
+ * this lead's stages to Meta even though it never had a Meta Lead Ads id.
+ */
+export interface IMetaWebTracking {
+  fbp?: string;
+  fbc?: string;
+  clientIp?: string;
+  userAgent?: string;
+  pageUrl?: string;
+  /** The visitor's advertising-cookie choice on the website; undefined = the website did not say. */
+  adConsent?: boolean;
+  capturedAt?: Date;
 }
 
 export interface ICostData {
@@ -531,7 +548,19 @@ const LeadSchema: Schema = new Schema(
       metaCampaignId: { type: String, trim: true },
       metaAdSetId: { type: String, trim: true },
       metaPageId: { type: String, trim: true },
-      metaLeadCreatedAt: { type: Date }
+      metaLeadCreatedAt: { type: Date },
+      metaWeb: {
+        type: new Schema({
+          fbp: { type: String, trim: true, maxlength: 200 },
+          fbc: { type: String, trim: true, maxlength: 500 },
+          clientIp: { type: String, trim: true, maxlength: 64 },
+          userAgent: { type: String, trim: true, maxlength: 500 },
+          pageUrl: { type: String, trim: true, maxlength: 500 },
+          adConsent: { type: Boolean },
+          capturedAt: { type: Date },
+        }, { _id: false }),
+        default: undefined,
+      }
     },
     
     // NEW: Cost tracking (admin visibility only)

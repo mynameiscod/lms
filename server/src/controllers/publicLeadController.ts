@@ -1,5 +1,7 @@
 import { phoneTail } from '../utils/leadPhone';
 import { recordReEnquiry } from '../services/leadReEnquiryService';
+import { websiteTrackingFrom, browserEventId } from '../services/metaWebsiteTracking';
+import { recordWebsiteEnquiry } from '../services/metaCrmEventService';
 import { Request, Response } from 'express';
 import mongoose from 'mongoose';
 import Tenant from '../models/Tenant';
@@ -82,6 +84,8 @@ export const submitWebsiteLead = async (req: Request, res: Response) => {
 
     const existing = dupQuery.length ? await Lead.findOne({ $or: dupQuery }) : null;
     const adminId  = (tenant as any).adminId;
+    // Meta browser ids + ad consent, when the website sends them (docs/integration/website-meta-tracking-spec.md).
+    const webTracking = websiteTrackingFrom(req);
     const noteText = message || notes || '';
 
     if (existing) {
@@ -92,6 +96,7 @@ export const submitWebsiteLead = async (req: Request, res: Response) => {
       }
       // Timeline entry, hot priority, flag and a notification to the owner (see leadReEnquiryService).
       await recordReEnquiry(String(tenant._id), existing._id, { channel: 'website', note: noteText ? String(noteText).slice(0, 300) : undefined });
+      await recordWebsiteEnquiry(String(tenant._id), existing._id, webTracking, { isNew: false });
       return res.status(200).json({ success: true, message: 'Thank you! We will contact you shortly.', isExisting: true });
     }
 
@@ -111,7 +116,7 @@ export const submitWebsiteLead = async (req: Request, res: Response) => {
       phone:     contactPhone || undefined,
       email:     contactEmail || undefined,
       source:    'website',
-      sourceDetails: { platform: 'website', referrerUrl: req.headers.referer || '' },
+      sourceDetails: { platform: 'website', referrerUrl: req.headers.referer || '', ...(webTracking ? { metaWeb: webTracking } : {}) },
       priority:  'hot',
       stageId:   defaultStage._id,
       courseInterest: course_interest
@@ -127,6 +132,7 @@ export const submitWebsiteLead = async (req: Request, res: Response) => {
     });
 
     await lead.save();
+    await recordWebsiteEnquiry(String(tenant._id), lead._id, webTracking, { isNew: true, browserId: browserEventId(req.body) });
 
     return res.status(201).json({ success: true, message: 'Thank you! We will contact you shortly.', isExisting: false });
   } catch (error) {
@@ -219,9 +225,12 @@ export const submitPublicLeadForm = async (req: Request, res: Response) => {
       phone: phoneTail(sanitizedPhone).length === 10 ? { $regex: `${phoneTail(sanitizedPhone)}$` } : sanitizedPhone,
     });
 
+    const webTracking = websiteTrackingFrom(req);
+
     if (existingLead) {
       // Update existing lead with new activity
       await recordReEnquiry(String(tenant._id), existingLead._id, { channel: 'enquiry_form', note: notes ? String(notes).slice(0, 300) : undefined });
+      await recordWebsiteEnquiry(String(tenant._id), existingLead._id, webTracking, { isNew: false });
 
       return res.status(200).json({
         success: true,
@@ -254,6 +263,7 @@ export const submitPublicLeadForm = async (req: Request, res: Response) => {
       sourceDetails: {
         platform: 'website',
         referrerUrl: req.headers.referer || '',
+        ...(webTracking ? { metaWeb: webTracking } : {}),
       },
       priority: priority || 'cold',
       stageId: defaultStage?._id,
@@ -275,6 +285,7 @@ export const submitPublicLeadForm = async (req: Request, res: Response) => {
     });
 
     await lead.save();
+    await recordWebsiteEnquiry(String(tenant._id), lead._id, webTracking, { isNew: true, browserId: browserEventId(req.body) });
 
     return res.status(201).json({
       success: true,

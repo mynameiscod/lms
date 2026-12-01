@@ -10,15 +10,19 @@
  *  - event_name = the CRM stage name (free text); send the initial lead stage too
  *  - event_time ≤ 7 days old at send time, and after the lead was created
  *
- * Only leads that came from Meta Lead Ads (have metaSubmissionIds) can be matched; others are
- * recorded as "skipped". Mode per institute (META_CRM_MODE): off → nothing is queued at all
- * (so switching on never back-sends history); test → sent with META_CRM_TEST_EVENT_CODE;
- * live → real events.
+ * Leads from Meta Lead Ads (have metaSubmissionIds) are matched by lead_id ("crm" channel).
+ * Website enquiries ("website" channel, META_WEBSITE_EVENTS on) are matched by the browser ids and
+ * hashed contact captured at the form (services/metaWebsiteTracking.ts): a server-side "Lead" when
+ * the enquiry arrives (deduplicated against the browser pixel by event_id), then each stage. Without
+ * the visitor's advertising consent nothing is sent for them unless META_WEBSITE_REQUIRE_CONSENT is
+ * "false". Every other lead is recorded as "skipped".
+ * Mode per institute (META_CRM_MODE): off → nothing is queued at all (so switching on never
+ * back-sends history); test → sent with META_CRM_TEST_EVENT_CODE; live → real events.
  */
 import crypto from 'crypto';
 import mongoose from 'mongoose';
 import MetaCrmEvent from '../models/MetaCrmEvent';
-import Lead from '../models/Lead';
+import Lead, { IMetaWebTracking } from '../models/Lead';
 import * as settings from './settingsService';
 import { LeadMilestone } from '../config/leadMilestones';
 
@@ -51,6 +55,23 @@ export type MetaCrmMode = 'off' | 'test' | 'live';
 export function modeFor(tenantId: string): MetaCrmMode {
   const m = (settings.getStr('META_CRM_MODE', 'off', tenantId) || 'off').toLowerCase();
   return m === 'test' || m === 'live' ? m : 'off';
+}
+
+/** Website enquiries are sent only when this is "on" (default off). */
+export const websiteEventsOn = (tenantId: string) => (settings.getStr('META_WEBSITE_EVENTS', 'off', tenantId) || 'off').toLowerCase() === 'on';
+/** Default: only visitors who accepted advertising cookies on the website are sent. */
+export const websiteConsentRequired = (tenantId: string) => (settings.getStr('META_WEBSITE_REQUIRE_CONSENT', 'true', tenantId) || 'true').toLowerCase() !== 'false';
+
+export const WEBSITE_LEAD_EVENT = 'Lead';
+
+/** Why a website lead cannot be sent to Meta, or null when it can. */
+export function websiteBlock(tenantId: string, lead: any): string | null {
+  const w = lead?.sourceDetails?.metaWeb;
+  if (!w) return 'Not a Meta Lead Ads lead, and the website sent no Meta data for it';
+  if (!websiteEventsOn(tenantId)) return 'Website lead events are switched off (Meta sync page)';
+  if (websiteConsentRequired(tenantId) && w.adConsent !== true) return 'The visitor did not accept advertising cookies on the website';
+  if (!w.fbp && !w.fbc && !normalisePhone(lead.phone) && !normaliseEmail(lead.email)) return 'Nothing Meta can match this person by';
+  return null;
 }
 
 // ─────────────────────────── hashing / payload ───────────────────────────
@@ -91,6 +112,37 @@ export function buildEvent(ev: { eventName: string; eventTime: Date; eventId: st
 }
 
 /**
+ * A website enquiry's event. The "Lead" itself happened on the website (action_source website, the
+ * page URL and the visitor's browser, which Meta requires for website events); later stages happened
+ * in the CRM (system_generated). Both carry the browser ids and hashed contact Meta matches on. No
+ * `event_source: "crm"` marker: that is for Lead Ads leads with a lead_id, and Meta's Conversion
+ * Leads checks would flag these as missing one.
+ */
+export function buildWebsiteEvent(ev: { eventName: string; eventTime: Date; eventId: string; milestone: string }, lead: any, sourceName: string): Record<string, any> {
+  const w = lead?.sourceDetails?.metaWeb || {};
+  const user_data: Record<string, any> = { external_id: [sha256(String(lead._id))] };
+  const ph = normalisePhone(lead.phone);
+  const em = normaliseEmail(lead.email);
+  if (ph) user_data.ph = [sha256(ph)];
+  if (em) user_data.em = [sha256(em)];
+  if (w.fbp) user_data.fbp = w.fbp;
+  if (w.fbc) user_data.fbc = w.fbc;
+  if (w.clientIp) user_data.client_ip_address = w.clientIp;
+  if (w.userAgent) user_data.client_user_agent = w.userAgent;
+  // Meta requires the browser and the page URL on a website event; without either it is sent as system_generated.
+  const onWebsite = ev.milestone === 'lead' && !!w.userAgent && !!w.pageUrl;
+  return {
+    event_name: ev.eventName,
+    event_time: Math.floor(new Date(ev.eventTime).getTime() / 1000),
+    event_id: ev.eventId,
+    action_source: onWebsite ? 'website' : 'system_generated',
+    ...(onWebsite ? { event_source_url: w.pageUrl } : {}),
+    user_data,
+    custom_data: { lead_source: 'website', lead_event_source: sourceName },
+  };
+}
+
+/**
  * JSON body for Meta. lead_id is a 15–17 digit number — larger than JS can hold exactly — so it
  * is serialised as a string first and then written as a bare JSON number, digit for digit.
  */
@@ -112,11 +164,15 @@ export async function enqueueMilestoneEvents(tenantId: string, lead: any, stampe
     if (mode === 'off') return;
     const tid = new mongoose.Types.ObjectId(String(tenantId));
     const metaId = metaLeadIdOf(lead);
+    // A Lead Ads lead goes by lead_id; otherwise a website enquiry may go by its browser ids.
+    const channel: 'crm' | 'website' = metaId ? 'crm' : 'website';
+    const blocked = metaId ? null : websiteBlock(tenantId, lead);
     const now = new Date();
     const leadCreated: Date = lead.sourceDetails?.metaLeadCreatedAt || lead.createdAt || now;
 
     const rows: { milestone: string; eventName: string; eventTime: Date }[] = [];
     // Meta asks for the initial lead stage too; send it once, if still inside the 7-day window.
+    // (A website lead's first event is the "Lead" queued when the form arrived.)
     if (metaId && now.getTime() - new Date(leadCreated).getTime() < SAFE_AGE_MS) {
       rows.push({ milestone: 'new', eventName: DEFAULT_EVENT_NAMES.new!, eventTime: new Date(leadCreated) });
     }
@@ -137,10 +193,10 @@ export async function enqueueMilestoneEvents(tenantId: string, lead: any, stampe
         {
           $setOnInsert: {
             tenantId: tid, leadId: lead._id, milestone: r.milestone, eventName: r.eventName, eventId, eventTime: r.eventTime,
-            mode, attempts: 0,
-            ...(metaId
-              ? { status: 'pending', nextAttemptAt: now }
-              : { status: 'skipped', lastError: 'Not a Meta Lead Ads lead — Meta cannot match it' }),
+            mode, channel, attempts: 0,
+            ...(blocked
+              ? { status: 'skipped', lastError: blocked }
+              : { status: 'pending', nextAttemptAt: now }),
           },
         },
         { upsert: true }
@@ -148,6 +204,57 @@ export async function enqueueMilestoneEvents(tenantId: string, lead: any, stampe
     }
   } catch (err: any) {
     console.error('[META-CRM] enqueue failed:', err?.message);
+  }
+}
+
+/**
+ * A website enquiry arrived: queue Meta's "Lead" for it. `browserId` is the eventID the website's
+ * pixel used for its own Lead, so Meta keeps one of the two. Nothing is queued unless sending is on
+ * and the website sent Meta data for this lead; a lead that may not be sent is recorded as skipped
+ * so the Meta sync page shows why. Never throws into the form.
+ */
+export async function enqueueWebsiteLeadEvent(tenantId: string, lead: any, browserId?: string): Promise<void> {
+  try {
+    const mode = modeFor(tenantId);
+    if (mode === 'off' || !lead?.sourceDetails?.metaWeb || metaLeadIdOf(lead)) return;
+    const blocked = websiteBlock(tenantId, lead);
+    if (blocked && !websiteEventsOn(tenantId)) return;   // switched off: leave no trace at all
+    const now = new Date();
+    await MetaCrmEvent.updateOne(
+      { tenantId: new mongoose.Types.ObjectId(String(tenantId)), eventId: browserId || `web-${lead._id}-lead` },
+      {
+        $setOnInsert: {
+          tenantId: new mongoose.Types.ObjectId(String(tenantId)), leadId: lead._id, milestone: 'lead', eventName: WEBSITE_LEAD_EVENT,
+          eventId: browserId || `web-${lead._id}-lead`, eventTime: now, mode, channel: 'website', attempts: 0,
+          ...(blocked ? { status: 'skipped', lastError: blocked } : { status: 'pending', nextAttemptAt: now }),
+        },
+      },
+      { upsert: true }
+    ).catch((e: any) => { if (e?.code !== 11000) throw e; });
+  } catch (err: any) {
+    console.error('[META-CRM] website lead enqueue failed:', err?.message);
+  }
+}
+
+/**
+ * Called by every website form after it saved (or found) the lead. A new lead gets its "Lead" event;
+ * a repeat enquiry only fills in the Meta data when the lead had none, so its later stages can be
+ * matched (the browser pixel already counted the repeat visit). Never throws into the form.
+ */
+export async function recordWebsiteEnquiry(tenantId: string, leadId: any, web: IMetaWebTracking | undefined, opts: { isNew: boolean; browserId?: string }): Promise<void> {
+  try {
+    if (!web) return;
+    if (!opts.isNew) {
+      await Lead.updateOne(
+        { _id: leadId, tenantId, 'sourceDetails.metaWeb': { $exists: false }, 'metaSubmissionIds.0': { $exists: false } },
+        { $set: { 'sourceDetails.metaWeb': web } },
+      );
+      return;
+    }
+    const lead = await Lead.findOne({ _id: leadId, tenantId }).select('phone email metaSubmissionIds sourceDetails.metaWeb').lean();
+    if (lead) await enqueueWebsiteLeadEvent(String(tenantId), lead, opts.browserId);
+  } catch (err: any) {
+    console.error('[META-CRM] website enquiry failed:', err?.message);
   }
 }
 
@@ -202,10 +309,19 @@ export async function sendEvent(ev: any): Promise<void> {
     return;
   }
 
-  const lead = await Lead.findOne({ _id: ev.leadId, tenantId: ev.tenantId }).select('phone email metaSubmissionIds').lean();
-  if (!lead || !metaLeadIdOf(lead)) { await set({ status: 'skipped', lastError: 'Lead missing or has no Meta lead id', nextAttemptAt: null }); return; }
+  const lead: any = await Lead.findOne({ _id: ev.leadId, tenantId: ev.tenantId }).select('phone email metaSubmissionIds sourceDetails.metaWeb').lean();
+  let payload: Record<string, any>;
+  if (ev.channel === 'website') {
+    // Checked again at send time: an admin may have switched website events off, or required consent, since.
+    const blocked = lead ? websiteBlock(tenantId, lead) : 'Lead missing';
+    if (blocked) { await set({ status: 'skipped', lastError: blocked, nextAttemptAt: null }); return; }
+    payload = buildWebsiteEvent(ev, lead, c.sourceName);
+  } else {
+    if (!lead || !metaLeadIdOf(lead)) { await set({ status: 'skipped', lastError: 'Lead missing or has no Meta lead id', nextAttemptAt: null }); return; }
+    payload = buildEvent(ev, lead, c.sourceName);
+  }
 
-  const body = serialiseBody([buildEvent(ev, lead, c.sourceName)], mode === 'test' ? c.testCode : undefined);
+  const body = serialiseBody([payload], mode === 'test' ? c.testCode : undefined);
   const out = await postEvents(c.datasetId, c.token, body);
   const attempts = (ev.attempts || 0) + 1;
   if (out.ok) {

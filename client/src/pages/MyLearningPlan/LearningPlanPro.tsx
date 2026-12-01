@@ -162,12 +162,21 @@ const LearningPlanPro: React.FC = () => {
   const totalDays = data?.enrollment?.totalDays || journey?.plan?.totalDays || 0;
   const completedDaysCount = data?.enrollment?.completedDays?.length ?? journey?.progress?.completedDays ?? 0;
   // Every day as a card in one scrolling row; the day on show is scrolled into view.
+  //
+  // Opening a day shows the loading screen, which takes the row away; it comes back scrolled to
+  // Day 1. So this runs again once loading ends (the row exists then), and a row that was just
+  // rebuilt jumps straight to the day instead of sliding there from Day 1 (2026-12-01).
   const daysRow = useRef<HTMLDivElement>(null);
+  const placedRow = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
+    if (loading) return;
     const row = daysRow.current; if (!row) return;
     const cur = row.querySelector<HTMLElement>('[aria-current="page"]');
-    if (cur) row.scrollTo({ left: Math.max(0, cur.offsetLeft - row.clientWidth / 2 + cur.clientWidth / 2), behavior: 'smooth' });
-  }, [dayNumber, allDays.length]);
+    if (!cur) return;
+    const fresh = placedRow.current !== row;
+    placedRow.current = row;
+    row.scrollTo({ left: Math.max(0, cur.offsetLeft - row.clientWidth / 2 + cur.clientWidth / 2), behavior: fresh ? 'auto' : 'smooth' });
+  }, [dayNumber, allDays.length, loading]);
   const scrollDays = (dir: number) => { const row = daysRow.current; if (row) row.scrollBy({ left: dir * Math.max(240, row.clientWidth * 0.8), behavior: 'smooth' }); };
 
   if (loading) return <div className="lpd"><div className="lpd-state"><div className="lpd-spin" /> Loading your day…</div></div>;

@@ -221,3 +221,25 @@
 .sidebar-gate-cta { font-weight: 700; color: #c2410c; }
 .sidebar.closed .sidebar-gate-text { display: none; }
 .sidebar.closed .sidebar-gate-note { justify-content: center; margin: 6px 8px 10px; padding: 8px; }
+
+/* Staff menu headings that fold (Sidebar renderAdminSection, 2026-12-01). */
+.nav-fold-all { display: flex; justify-content: flex-end; align-items: center; gap: 6px; padding: 2px 10px 4px; color: #6F86AD; font-size: 11px; }
+.nav-fold-all button { border: 0; background: none; padding: 2px 0; color: #9FB1CF; font: inherit; font-weight: 600; cursor: pointer; }
+.nav-fold-all button:hover { color: #fff; text-decoration: underline; }
+.nav-section.foldable { margin-bottom: 2px; }
+.nav-section-toggle { width: calc(100% - 4px); margin: 0 2px; display: flex; align-items: center; gap: 6px; padding: 0 9px 0 0; border: 0; border-radius: 7px; background: transparent; cursor: pointer; text-align: left; }
+.nav-section-toggle:hover { background: rgba(255, 255, 255, .06); }
+.nav-section-toggle:hover .nav-section-label { color: #fff; }
+.nav-section-toggle:focus-visible { outline: 2px solid #7FD3E0; outline-offset: 1px; }
+.nav-section-toggle .nav-section-label { flex: 1; padding-bottom: 8px; }
+.nav-section-count { min-width: 18px; padding: 1px 6px; border-radius: 999px; background: rgba(255, 255, 255, .1); color: #C9D6EA; font-size: 10px; font-weight: 700; text-align: center; }
+.nav-section-chevron { color: #8FA3C6; font-size: 9px; }
+.nav-section.foldable.open .nav-section-toggle .nav-section-label { color: #C9D6EA; }
+.sidebar.closed .nav-fold-all,
+.layout.sidebar-collapsed .nav-fold-all,
+.sidebar.closed .nav-section-toggle,
+.layout.sidebar-collapsed .nav-section-toggle { display: none; }
+.nav-folded { display: none; }
+/* Icon-only menu: no headings, so every section shows its icons. */
+.sidebar.closed .nav-folded,
+.layout.sidebar-collapsed .nav-folded { display: block; }

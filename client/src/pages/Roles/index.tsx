@@ -23,6 +23,7 @@ const MODULE_META: Record<string, { icon: string; tint: string; desc: string }> 
   fees:           { icon: '🧾', tint: 'orange', desc: 'Fees, payments, receipts and billing' },
   leads:          { icon: '🎯', tint: 'pink',   desc: 'Lead creation, tracking and analytics' },
   marketing:      { icon: '📣', tint: 'green',  desc: 'Marketing dashboards and insights' },
+  website:        { icon: '🌐', tint: 'blue',   desc: 'What your public website shows: next batch, seats, placements and content' },
   codingSnippets: { icon: '💻', tint: 'indigo', desc: 'Coding snippet assessments' },
   careerPassport: { icon: '🧭', tint: 'teal',   desc: 'CareerPilot members, setup, content and assessment' },
   sharedPlatform: { icon: '🌐', tint: 'purple', desc: 'Company job openings, Thinking Lab questions, demo accounts, skill catalogue, member activity' },

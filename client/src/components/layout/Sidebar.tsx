@@ -129,6 +129,16 @@ const Sidebar: React.FC<{ mobileOpen?: boolean; onMobileClose?: () => void }> = 
 
   const isActive = (path?: string) => path ? location.pathname === path : false;
 
+  /* Which staff menu headings are open or closed (see renderAdminSection). Per person, this browser. */
+  const navKey = `cb:nav-sections:${(user as any)?.id || (user as any)?._id || 'me'}`;
+  const [navSections, setNavSections] = useState<Record<string, boolean>>(() => {
+    try { return JSON.parse(localStorage.getItem(navKey) || '{}') || {}; } catch { return {}; }
+  });
+  useEffect(() => {
+    try { setNavSections(JSON.parse(localStorage.getItem(navKey) || '{}') || {}); } catch { setNavSections({}); }
+  }, [navKey]);
+  const saveNavSections = (v: Record<string, boolean>) => { try { localStorage.setItem(navKey, JSON.stringify(v)); } catch { /* private window: works until reload */ } };
+
   // Keep the active item in view: expand the group that holds the current route,
   // then scroll the highlighted link into the centre of the (scrollbar-less) nav
   // so the user always sees where they are and can navigate from there.
@@ -284,6 +294,9 @@ const Sidebar: React.FC<{ mobileOpen?: boolean; onMobileClose?: () => void }> = 
     // ── Hackathons (public team registrations, with a fee) ──
     { label: 'Hackathons', path: '/admin/hackathons', roles: ['SUPER_ADMIN', 'TENANT_ADMIN', 'INSTRUCTOR', 'STAFF'], icon: 'fa-solid fa-laptop-code', permissions: ['manage_hackathons', 'view_hackathons'] },
     { label: 'Event APIs', path: '/event-apis', roles: ['SUPER_ADMIN', 'TENANT_ADMIN'], icon: 'fa-solid fa-calendar-plus', permissions: ['manage_event_apis'] },
+    // What the public website shows (its own WEBSITE heading and its own permission group, 2026-12-01).
+    { label: 'Website Batches', path: '/website-batches', roles: ['SUPER_ADMIN', 'TENANT_ADMIN', 'STAFF', 'INSTRUCTOR'], icon: 'fa-solid fa-calendar-plus', permissions: ['manage_website_batches'] },
+    { label: 'Website Content', path: '/website-content', roles: ['SUPER_ADMIN', 'TENANT_ADMIN', 'STAFF', 'INSTRUCTOR'], icon: 'fa-solid fa-globe', permissions: ['manage_website_content'] },
     // ── CareerPilot (separate product) ──
     { label: 'CareerPilot Config', path: '/admin/passport/config', roles: ['SUPER_ADMIN', 'TENANT_ADMIN'], icon: 'fa-solid fa-sliders', permissions: ['manage_passport', 'manage_passport_setup'] },
     { label: 'CareerPilot Members', path: '/admin/passport/students', roles: ['SUPER_ADMIN', 'TENANT_ADMIN', 'STAFF'], icon: 'fa-solid fa-id-card-clip', permissions: ['view_passport_members', 'manage_passport', 'manage_passport_members'] },
@@ -390,7 +403,7 @@ const Sidebar: React.FC<{ mobileOpen?: boolean; onMobileClose?: () => void }> = 
       roles: ['SUPER_ADMIN', 'TENANT_ADMIN', 'STAFF'],
       icon: 'fa-solid fa-user-tag',
       moduleKey: 'leads',
-      permissions: ['manage_leads', 'view_leads', 'create_leads', 'edit_leads', 'manage_event_apis', 'manage_website_batches', 'manage_website_content'],
+      permissions: ['manage_leads', 'view_leads', 'create_leads', 'edit_leads', 'manage_event_apis'],
       submenu: [
         { label: 'Lead Dashboard', path: '/leads', roles: ['SUPER_ADMIN', 'TENANT_ADMIN', 'STAFF'], icon: 'fa-solid fa-gauge-high', permissions: ['view_leads', 'manage_leads'] },
         { label: 'Admissions Dashboard', path: '/admissions-dashboard', roles: ['SUPER_ADMIN', 'TENANT_ADMIN', 'STAFF'], icon: 'fa-solid fa-chart-column', permissions: ['view_lead_analytics', 'manage_leads'] },
@@ -403,8 +416,6 @@ const Sidebar: React.FC<{ mobileOpen?: boolean; onMobileClose?: () => void }> = 
         { label: 'My Team', path: '/my-team', roles: ['SUPER_ADMIN', 'TENANT_ADMIN', 'STAFF', 'INSTRUCTOR'], icon: 'fa-solid fa-people-group', needsSales: 'manager' },
         { label: 'My Day', path: '/my-day', roles: ['SUPER_ADMIN', 'TENANT_ADMIN', 'STAFF', 'INSTRUCTOR'], icon: 'fa-solid fa-sun', needsSales: 'member' },
         { label: 'Sales Teams', path: '/sales-teams', roles: ['SUPER_ADMIN', 'TENANT_ADMIN', 'STAFF', 'INSTRUCTOR'], icon: 'fa-solid fa-sitemap', permissions: ['manage_sales_teams'] },
-        { label: 'Website Batches', path: '/website-batches', roles: ['SUPER_ADMIN', 'TENANT_ADMIN', 'STAFF', 'INSTRUCTOR'], icon: 'fa-solid fa-calendar-plus', permissions: ['manage_website_batches'] },
-        { label: 'Website Content', path: '/website-content', roles: ['SUPER_ADMIN', 'TENANT_ADMIN', 'STAFF', 'INSTRUCTOR'], icon: 'fa-solid fa-globe', permissions: ['manage_website_content'] },
         { label: 'Demo Slots', path: '/demo-slots', roles: ['SUPER_ADMIN', 'TENANT_ADMIN', 'STAFF', 'INSTRUCTOR'], icon: 'fa-solid fa-calendar-check', permissions: ['manage_demo_slots'] },
         { label: 'Team Activity', path: '/team-activity', roles: ['SUPER_ADMIN', 'TENANT_ADMIN'], icon: 'fa-solid fa-chart-column', permissions: ['view_lead_analytics'] },
         { label: 'Sales Content', path: '/sales-content', roles: ['SUPER_ADMIN', 'TENANT_ADMIN', 'STAFF'], icon: 'fa-solid fa-file-invoice', permissions: ['view_leads', 'create_leads'] },
@@ -644,6 +655,7 @@ const Sidebar: React.FC<{ mobileOpen?: boolean; onMobileClose?: () => void }> = 
     { title: 'ASSESSMENTS & INTERVIEWS',labels: ['Skill Assessment', 'Assessment Candidates', 'AI Interviews', 'Scheduled Interviews', 'Interview Q&A Bank'] },
     { title: 'CAREER',                  labels: ['Resume Builder', 'Career Profiles', 'Project Builder', 'Job Tracker', 'AI Mentor'] },
     { title: 'CRM & GROWTH',            labels: ['Leads'] },
+    { title: 'WEBSITE',                 labels: ['Website Batches', 'Website Content'] },
     { title: 'DRIVES & INTERVIEWS',     labels: ['Placement Desk', 'Drives', 'Question Books'] },
     { title: 'BILLING',                 labels: ['Fees', 'Referrals'] },
     { title: 'EMPLOYEES',               labels: ['Employee Portal', 'Employees', 'HR Letters', 'Employee Activity', 'Expenses'] },
@@ -675,6 +687,61 @@ const Sidebar: React.FC<{ mobileOpen?: boolean; onMobileClose?: () => void }> = 
     { title: 'SETTINGS',                labels: ['Placement Partnership', 'Branding', 'Integrations', 'Platform Settings', 'WhatsApp Templates'] },
   ];
   const adminSectionLabels = new Set(ADMIN_SECTIONS.flatMap(s => s.labels));
+
+  /*
+   * HEADINGS THAT FOLD (2026-12-01). Staff see ~17 headings and 100+ items, so each heading opens
+   * and closes. What a person opened or closed is remembered (per person, this browser); a heading
+   * they never touched is open only when it holds the page they are on. The current page's
+   * heading always opens, so nobody lands on a page whose section is hidden.
+   */
+  const holdsCurrent = (items: MenuItem[]) => items.some(i => i.path === location.pathname || !!i.submenu?.some(s => s.path === location.pathname));
+  const sectionItems = (labels: string[]) => labels.map(l => filteredItems.find(i => i.label === l)).filter(Boolean) as MenuItem[];
+  const sectionOpen = (title: string, items: MenuItem[]) => (title in navSections ? navSections[title] : holdsCurrent(items));
+  const setSection = (title: string, open: boolean) => setNavSections(prev => {
+    const next = { ...prev, [title]: open };
+    saveNavSections(next);
+    return next;
+  });
+  const allAdminSections = (): { title: string; items: MenuItem[] }[] => [
+    ...ADMIN_SECTIONS.map(sec => ({ title: sec.title, items: sectionItems(sec.labels) })),
+    { title: 'MORE', items: adminMiscItems },
+    { title: 'SUPPORT', items: supportItems },
+  ].filter(s => s.items.length > 0);
+  const setAllSections = (open: boolean) => {
+    const next: Record<string, boolean> = {};
+    for (const s of allAdminSections()) next[s.title] = open || holdsCurrent(s.items);
+    saveNavSections(next);
+    setNavSections(next);
+  };
+  /* Arriving on a page whose heading was closed opens that heading (closing it again still works). */
+  useEffect(() => {
+    if (user?.role === 'STUDENT') return;
+    const reopen = allAdminSections().filter(s => navSections[s.title] === false && holdsCurrent(s.items)).map(s => s.title);
+    if (!reopen.length) return;
+    setNavSections(prev => {
+      const next = { ...prev };
+      for (const t of reopen) delete next[t];
+      saveNavSections(next);
+      return next;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.pathname]);
+  const renderAdminSection = (title: string, items: MenuItem[], key = title) => {
+    if (items.length === 0) return null;
+    const open = sectionOpen(title, items);
+    const id = `nav-sec-${key.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}`;
+    return (
+      <div key={key} className={`nav-section foldable${open ? ' open' : ''}`}>
+        <button type="button" className="nav-section-toggle" aria-expanded={open} aria-controls={id} onClick={() => setSection(title, !open)}>
+          <span className="nav-section-label">{title}</span>
+          {!open && <span className="nav-section-count">{items.length}</span>}
+          <i className={`fa-solid fa-chevron-${open ? 'up' : 'down'} nav-section-chevron`} aria-hidden="true"></i>
+        </button>
+        {/* Always rendered: the icon-only menu has no headings and shows every section's icons. */}
+        <ul id={id} className={open ? undefined : 'nav-folded'}>{items.map(item => renderMenuItem(item))}</ul>
+      </div>
+    );
+  };
   const adminMiscItems = filteredItems.filter(i => !adminSectionLabels.has(i.label) && !supportItems.includes(i));
 
   // ── Student navigation grouped by the real daily flow ────────────────────────
@@ -803,30 +870,17 @@ const Sidebar: React.FC<{ mobileOpen?: boolean; onMobileClose?: () => void }> = 
         ) : (
           <>
             {/* SETTINGS renders last, below MORE, so it is always at the bottom of the menu. */}
-            {[...ADMIN_SECTIONS.filter(sec => sec.title !== 'SETTINGS'), null, ...ADMIN_SECTIONS.filter(sec => sec.title === 'SETTINGS')].map(sec => {
-              if (!sec) return adminMiscItems.length > 0 ? (
-                <div key="__more" className="nav-section">
-                  <span className="nav-section-label">MORE</span>
-                  <ul>{adminMiscItems.map(item => renderMenuItem(item))}</ul>
-                </div>
-              ) : null;
-              const items = sec.labels
-                .map(l => filteredItems.find(i => i.label === l))
-                .filter(Boolean) as MenuItem[];
-              if (items.length === 0) return null;
-              return (
-                <div key={sec.title} className="nav-section">
-                  <span className="nav-section-label">{sec.title}</span>
-                  <ul>{items.map(item => renderMenuItem(item))}</ul>
-                </div>
-              );
-            })}
-            {supportItems.length > 0 && (
-              <div className="nav-section">
-                <span className="nav-section-label">SUPPORT</span>
-                <ul>{supportItems.map(item => renderMenuItem(item))}</ul>
+            {isOpen && (
+              <div className="nav-fold-all">
+                <button type="button" onClick={() => setAllSections(true)}>Expand all</button>
+                <span aria-hidden="true">·</span>
+                <button type="button" onClick={() => setAllSections(false)}>Collapse all</button>
               </div>
             )}
+            {[...ADMIN_SECTIONS.filter(sec => sec.title !== 'SETTINGS'), null, ...ADMIN_SECTIONS.filter(sec => sec.title === 'SETTINGS')].map(sec => (
+              sec ? renderAdminSection(sec.title, sectionItems(sec.labels)) : renderAdminSection('MORE', adminMiscItems, '__more')
+            ))}
+            {renderAdminSection('SUPPORT', supportItems)}
           </>
         )}
       </nav>

@@ -25,6 +25,7 @@ export const GROUP_MODULE: Record<string, ModuleKey> = {
   interviews: 'mockInterviews',
   fees: 'feeManagement',
   leads: 'leads',
+  website: 'leads', // same switch as when these sat in Lead Management
   marketing: 'marketing',
   codingSnippets: 'codeAssessments',
   practice: 'codeAssessments', // each key below has its own tool module; this is the fallback

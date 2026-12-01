@@ -133,6 +133,12 @@ export const PERMISSION_GROUPS: Record<string, { label: string; permissions: { k
       { key: 'manage_sales_teams', label: "Sales Teams: set up teams and managers, and see every team's daily reports" },
       { key: 'manage_lead_alerts', label: 'Lead Alerts: switch alerts on/off (app, push, email, WhatsApp), escalation times, quiet hours, delivery log' },
       { key: 'manage_demo_slots', label: 'Book a Demo: set up demo slots, see bookings and mark attendance' },
+    ]
+  },
+  // What the public website shows, given to roles on its own (2026-12-01; was inside Lead Management).
+  website: {
+    label: 'Website',
+    permissions: [
       { key: 'manage_website_batches', label: 'Website Batches: set the next batch date and seats left shown on your website' },
       { key: 'manage_website_content', label: 'Website Content: placement numbers, hiring companies and placed students shown on your website' },
     ]

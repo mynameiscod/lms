@@ -66,6 +66,12 @@ export async function sendLeadWelcomeWhatsApp(
       template = (sourceConfig as any)[sourceKey].autoActions.whatsAppWelcomeTemplate || '';
     }
 
+    // A "New lead arrives" workflow covers this source: it sends the welcome, not this old message.
+    if (sendWelcome) {
+      const { workflowWelcomesSource } = await import('./workflow/engine');
+      if (await workflowWelcomesSource(tenantObjId.toString(), leadSource).catch(() => false)) return;
+    }
+
     if (!sendWelcome || !template) {
       // Fall back to language-specific default template
       const lang = (sourceConfig as any).whatsApp?.config?.qualificationLanguage || 'english';

@@ -6,7 +6,7 @@ export const uid = () => Math.random().toString(36).slice(2, 10);
 
 export const TRIGGERS: Record<TriggerType, { label: string; icon: string; app: string; what: string }> = {
   lead_created: { label: 'New lead arrives', icon: 'fa-user-plus', app: 'Leads', what: 'Any new lead — Meta, website, Google Ads, sheet, WhatsApp, manual. Filter by source, and by office hours (e.g. only leads that arrive after hours).' },
-  stage_changed: { label: 'Lead moves to a stage', icon: 'fa-stairs', app: 'Leads', what: 'A counsellor (or the AI call) moves a lead into one of the stages you pick.' },
+  stage_changed: { label: 'Lead moves to a stage', icon: 'fa-stairs', app: 'Leads', what: 'A counsellor (or the AI call) moves a lead into one of the stages — or sub-stages, e.g. Contacted → Call not answered — you pick.' },
   message_received: { label: 'WhatsApp message received', icon: 'fa-comment-dots', app: 'WhatsApp', what: 'Any message, or only messages containing your keywords. Can be limited to outside office hours.' },
   demo_booked: { label: 'Demo booked', icon: 'fa-calendar-check', app: 'Demos', what: 'A demo or campus visit is booked (or moved). Use "Wait until demo time" steps for reminders.' },
   demo_outcome: { label: 'Demo attended / no-show', icon: 'fa-user-check', app: 'Demos', what: 'A counsellor marks a demo Attended, No-show or Cancelled.' },
@@ -25,6 +25,7 @@ export const STEPS: Record<StepType, StepMeta> = {
   wait_until: { label: 'Wait until demo time', icon: 'fa-clock', app: 'Delay', tone: 'amber', group: 'Timing', what: 'e.g. 1 day before the demo, 10 minutes before, 1 hour after.' },
   wait_office: { label: 'Wait until office opens', icon: 'fa-business-time', app: 'Delay', tone: 'amber', group: 'Timing', what: 'Holds until your office hours start (skips Sundays and holidays). Goes straight on if the office is already open.' },
   paths: { label: 'Paths (if / else)', icon: 'fa-code-branch', app: 'Paths', tone: 'orange', group: 'Logic', what: 'Split into branches by answers, source, stage, course, office hours…' },
+  goto: { label: 'Go back to a step', icon: 'fa-rotate-left', app: 'Logic', tone: 'orange', group: 'Logic', what: 'Jump back to an earlier step, e.g. show the brochure menu again after sending a PDF. Has a limit so it never loops forever.' },
   stop: { label: 'Stop', icon: 'fa-circle-stop', app: 'Logic', tone: 'grey', group: 'Logic', what: 'End the workflow here.' },
   update_lead: { label: 'Update lead', icon: 'fa-pen-to-square', app: 'Leads', tone: 'blue', group: 'Lead', what: 'Change stage or priority, set a field, add a note.' },
   assign: { label: 'Assign lead', icon: 'fa-user-check', app: 'Leads', tone: 'blue', group: 'Lead', what: 'Round robin / rules from Lead Assignment, or one person.' },
@@ -53,6 +54,7 @@ export function newStep(type: StepType): Step {
     case 'notify': return { id, type, config: { to: 'owner', message: '' } };
     case 'handoff': return { id, type, config: { to: 'owner', message: '' } };
     case 'webhook': return { id, type, config: { url: '' } };
+    case 'goto': return { id, type, config: { targetId: '', maxTimes: 5 } };
     default: return { id, type, config: {} };
   }
 }
@@ -65,6 +67,7 @@ export const BASE_VARS: { key: string; label: string }[] = [
   { key: 'first_name', label: 'First name' }, { key: 'name', label: 'Full name' }, { key: 'phone', label: 'Phone' },
   { key: 'course', label: 'Course' }, { key: 'counsellor', label: 'Counsellor' }, { key: 'counsellor_phone', label: 'Counsellor phone' },
   { key: 'institute', label: 'Institute' }, { key: 'next_opening', label: 'When we open' }, { key: 'message', label: 'Their message' },
+  { key: 'stage_name', label: 'Stage' }, { key: 'sub_stage_name', label: 'Sub-stage' },
 ];
 export const DEMO_VARS = [
   { key: 'demo_time', label: 'Demo date & time' }, { key: 'demo_date', label: 'Demo date' }, { key: 'demo_clock', label: 'Demo time' }, { key: 'demo_link', label: 'Demo link' },
@@ -82,13 +85,14 @@ export function answerKeys(steps: Step[]): string[] {
 }
 
 /* ── Condition fields ─────────────────────────────────────────────────── */
-export type FieldKind = 'text' | 'number' | 'stage' | 'source' | 'priority' | 'yesno' | 'outcome' | 'demo' | 'user' | 'course';
+export type FieldKind = 'text' | 'number' | 'stage' | 'substage' | 'source' | 'priority' | 'yesno' | 'outcome' | 'demo' | 'user' | 'course';
 export interface FieldDef { key: string; label: string; group: string; kind: FieldKind }
 export function conditionFields(steps: Step[], custom: string[] = []): FieldDef[] {
   return [
     ...answerKeys(steps).map(k => ({ key: `answer.${k}`, label: `Answer: ${k}`, group: 'Answers', kind: 'text' as FieldKind })),
     { key: 'lead.source', label: 'Source', group: 'Lead', kind: 'source' },
     { key: 'lead.stage', label: 'Stage', group: 'Lead', kind: 'stage' },
+    { key: 'lead.sub_stage', label: 'Sub-stage', group: 'Lead', kind: 'substage' },
     { key: 'lead.priority', label: 'Priority', group: 'Lead', kind: 'priority' },
     { key: 'lead.course', label: 'Course interest', group: 'Lead', kind: 'course' },
     { key: 'lead.passout_year', label: 'Passout year', group: 'Lead', kind: 'number' },
@@ -108,7 +112,7 @@ export const OPS: Record<string, string> = {
 };
 export const opsFor = (kind: FieldKind): string[] => {
   if (kind === 'number') return ['is', 'is_not', 'gt', 'gte', 'lt', 'lte', 'empty', 'not_empty'];
-  if (['stage', 'source', 'priority', 'yesno', 'outcome', 'demo', 'user'].includes(kind)) return ['is', 'is_not', 'empty', 'not_empty'];
+  if (['stage', 'substage', 'source', 'priority', 'yesno', 'outcome', 'demo', 'user'].includes(kind)) return ['is', 'is_not', 'empty', 'not_empty'];
   return ['is', 'is_not', 'contains', 'not_contains', 'starts_with', 'empty', 'not_empty'];
 };
 
@@ -129,7 +133,7 @@ export const offsetText = (m: number) => {
   return m === 0 ? 'at demo time' : `${t} ${m < 0 ? 'before' : 'after'} the demo`;
 };
 
-export function stepSummary(s: Step, o: Options | null): string {
+export function stepSummary(s: Step, o: Options | null, numbers: Record<string, string> = {}): string {
   const c = s.config || {};
   switch (s.type) {
     case 'send_message': return c.text ? `“${cut(c.text)}”` : 'Write the message';
@@ -142,7 +146,7 @@ export function stepSummary(s: Step, o: Options | null): string {
     case 'wait_office': return Number(c.afterMinutes) > 0 ? `Until ${c.afterMinutes} min after the office opens` : 'Until the office opens';
     case 'paths': return `${(s.paths || []).length} paths`;
     case 'update_lead': {
-      const bits = [c.stageId && `stage → ${o?.stages.find(x => x._id === c.stageId)?.name || '?'}`, c.priority && `priority → ${c.priority}`, c.field && `${c.field} → ${cut(c.value, 20)}`, c.note && 'add note'].filter(Boolean);
+      const bits = [c.stageId && `stage → ${o?.stages.find(x => x._id === c.stageId)?.name || '?'}`, c.subStageId && `sub-stage → ${o?.subStages?.find(x => x._id === c.subStageId)?.name || '?'}`, c.priority && `priority → ${c.priority}`, c.field && `${c.field} → ${cut(c.value, 20)}`, c.note && 'add note'].filter(Boolean);
       return bits.length ? bits.join(', ') : 'Choose what to change';
     }
     case 'assign': return c.mode === 'user' ? `To ${o?.users.find(u => u._id === c.userId)?.name || 'someone'}` : 'Using Lead Assignment (round robin / rules)';
@@ -150,6 +154,7 @@ export function stepSummary(s: Step, o: Options | null): string {
     case 'notify': return c.message ? `“${cut(c.message, 50)}”` : 'Write the notification';
     case 'handoff': return 'Pause bot · tell the counsellor';
     case 'webhook': return c.url ? cut(c.url, 50) : 'Add the https link';
+    case 'goto': return c.targetId ? `Back to step ${numbers[c.targetId] || '?'} · up to ${c.maxTimes || 5} times` : 'Choose the step to go back to';
     case 'stop': return 'End of workflow';
     default: return '';
   }
@@ -168,7 +173,11 @@ function triggerWhat(t: Workflow['trigger'], o: Options | null): string {
   const list = (v: any) => (Array.isArray(v) ? v : []);
   switch (t.type) {
     case 'lead_created': return list(c.sources).length ? `From ${list(c.sources).join(', ')}` : 'From any source';
-    case 'stage_changed': return list(c.stageIds).length ? `To ${list(c.stageIds).map((id: string) => o?.stages.find(s => s._id === id)?.name || '?').join(', ')}` : 'Choose stages';
+    case 'stage_changed': return list(c.stageIds).length ? `To ${list(c.stageIds).map((id: string) => {
+      const name = o?.stages.find(s => s._id === id)?.name || '?';
+      const subs = list((c.subStages || {})[id]).map((x: string) => o?.subStages?.find(y => y._id === x)?.name || '?');
+      return subs.length ? `${name} → ${subs.join(' / ')}` : name;
+    }).join(', ')}` : 'Choose stages';
     case 'message_received':
       return c.match === 'keywords' ? (list(c.keywords).length ? `Contains ${list(c.keywords).slice(0, 4).map((k: string) => `“${k}”`).join(', ')}` : 'Add keywords') : 'Any message';
     case 'demo_booked': return list(c.meetingTypes).length ? list(c.meetingTypes).map((x: string) => MEETING_TYPES[x] || x).join(', ') : 'Demos and campus visits';
@@ -178,14 +187,17 @@ function triggerWhat(t: Workflow['trigger'], o: Options | null): string {
   }
 }
 
-export const DEFAULT_SETTINGS: Workflow['settings'] = { sendWindow: 'any', allowReentry: false, cooldownMinutes: 0, stopOnReply: false, runWhenHumanTakenOver: false, stopStageIds: [] };
+export const DEFAULT_SETTINGS: Workflow['settings'] = { sendWindow: 'any', allowReentry: false, cooldownMinutes: 0, stopOnReply: false, runWhenHumanTakenOver: false, stopStageIds: [], stopSubStageIds: [] };
 
 /* ── Recipes ──────────────────────────────────────────────────────────── */
-export interface Recipe { key: string; icon: string; tone: string; title: string; what: string; build: () => Partial<Workflow> }
+/** `build` gets the institute's stages, sub-stages and templates so a recipe can pre-fill them (it may be null). */
+export interface Recipe { key: string; icon: string; tone: string; title: string; what: string; build: (o?: Options | null) => Partial<Workflow> }
 
 /** How the "Create New Workflow" window groups and labels the recipes, plus the short line on Quick Start tiles. */
 export const RECIPE_LOOK: Record<string, { tag: string; short: string; section: 'recommended' | 'engage' | 'advanced'; words: string[] }> = {
   afterhours: { tag: 'After Hours', short: 'New lead at night: reply, then call when we open', section: 'recommended', words: ['after hours', 'after office', 'night', 'late', 'counsellor not available', 'no counsellor', 'new lead at night', 'weekend lead', 'holiday lead'] },
+  cna: { tag: 'Sub-stage', short: 'Call not answered → CNA template', section: 'recommended', words: ['cna', 'call not answered', 'not answered', 'no answer', 'not picked', 'did not pick', 'sub stage', 'substage', 'contacted', 'rnr', 'busy'] },
+  menu: { tag: 'Brochures', short: 'Course menu → send the PDF they pick', section: 'engage', words: ['pdf', 'brochure menu', 'menu', 'pick a course', 'one at a time', 'go back', 'again', 'another pdf', 'syllabus pdf'] },
   ooo: { tag: 'Auto Reply', short: 'Auto reply outside office hours', section: 'recommended', words: ['office', 'closed', 'holiday', 'weekend', 'sunday', 'reply when closed'] },
   welcome: { tag: 'Lead Nurture', short: 'Welcome, qualify and assign', section: 'recommended', words: ['new lead', 'welcome', 'qualify', 'question', 'ask', 'assign', 'arrive'] },
   faq: { tag: 'FAQ / Info', short: 'Reply to fee, course, timing etc.', section: 'recommended', words: ['fee', 'keyword', 'faq', 'price', 'syllabus', 'location', 'timing', 'course detail'] },
@@ -348,3 +360,68 @@ export const RECIPES: Recipe[] = [
     }),
   },
 ];
+
+const CNA_SUB = /not\s*answer|no\s*answer|cna|not\s*pick|didn.?t\s*pick|rnr|ringing/i;
+const CNA_TPL = /cna|not.?answer|no.?answer|not.?pick|missed.?call/i;
+/** The CNA template's first placeholder is the name; any others start empty for the admin to fill. */
+const fillValues = (o: Options | null | undefined, templateId: string) => {
+  const n = o?.templates.find(t => t._id === templateId)?.variables || 0;
+  return Array.from({ length: n }, (_, i) => (i === 0 ? '{{first_name}}' : ''));
+};
+const BROCHURES = ['Java Full Stack', 'Python Full Stack', 'Data Analytics', 'Data Science'];
+
+const LATE_RECIPES: Recipe[] = [
+  {
+    key: 'cna', icon: 'fa-phone-slash', tone: 'red', title: 'Call not answered (CNA)',
+    what: 'A counsellor sets Contacted → Call not answered: send your CNA template at once. If the lead is still “not answered” a day later, a call-again task goes to the counsellor.',
+    build: (o) => {
+      const stage = o?.stages.find(x => x.isActive && /contact/i.test(x.name));
+      const subs = (o?.subStages || []).filter(x => x.isActive && stage && x.stageId === stage._id);
+      const cna = subs.find(x => CNA_SUB.test(x.name));
+      const ok = (o?.templates || []).filter(t => String(t.status).toUpperCase() === 'APPROVED');
+      const tpl = ok.find(t => CNA_TPL.test(t.name)) || null;
+      return {
+        name: 'Call not answered (CNA)',
+        description: 'Sends the CNA template when a counsellor marks a call as not answered, and lines up a second call the next day.',
+        trigger: { type: 'stage_changed', config: { stageIds: stage ? [stage._id] : [], ...(stage && cna ? { subStages: { [stage._id]: [cna._id] } } : {}) } },
+        settings: { ...DEFAULT_SETTINGS, allowReentry: true, cooldownMinutes: 720 },
+        steps: [
+          s('send_template', { templateId: tpl?._id || '', values: tpl ? fillValues(o, tpl._id) : ['{{first_name}}'] }),
+          s('wait', { amount: 1, unit: 'days', officeHoursOnly: true }),
+          s('paths', {}, { paths: [
+            { id: uid(), name: 'Still not answered', match: 'all', conditions: [{ field: 'lead.sub_stage', op: 'is', value: cna?._id || '' }], steps: [
+              s('follow_up', { title: 'Call {{first_name}} again — did not answer yesterday', inHours: 0, type: 'call', priority: 'high' }),
+            ] },
+          ] }),
+        ],
+      };
+    },
+  },
+  {
+    key: 'menu', icon: 'fa-file-pdf', tone: 'green', title: 'Brochure menu',
+    what: 'They ask for a brochure: show a course list, send the PDF they pick, then show the list again so they can pick another — until they say that\'s all.',
+    build: () => {
+      const ask = s('ask_question', { question: 'Which course brochure would you like, {{first_name}}? 📄', key: 'brochure', answerType: 'list', options: [...BROCHURES, "That's all, thanks"], listButton: 'Choose course', timeoutHours: 24, onTimeout: 'stop', acceptOther: false });
+      return {
+        name: 'Brochure menu',
+        description: 'Sends one course brochure at a time and offers the menu again after each one.',
+        trigger: { type: 'message_received', config: { match: 'keywords', keywords: ['brochure', 'pdf', 'syllabus'], matchMode: 'contains', officeHours: 'any' } },
+        settings: { ...DEFAULT_SETTINGS, allowReentry: true, cooldownMinutes: 60 },
+        steps: [
+          ask,
+          s('paths', {}, { paths: [
+            ...BROCHURES.map(c => ({ id: uid(), name: c, match: 'all' as const, conditions: [{ field: 'answer.brochure', op: 'is', value: c }], steps: [
+              s('send_media', { kind: 'document', url: '', fileName: `${c} Brochure.pdf`, caption: `${c} — course brochure` }),
+              s('goto', { targetId: ask.id, maxTimes: 5 }),
+            ] })),
+            { id: uid(), name: 'Done / anything else', match: 'all' as const, conditions: [], steps: [
+              s('send_message', { text: 'Thank you {{first_name}}! 🙌 A counsellor will call you to help you choose.' }),
+            ] },
+          ] }),
+        ],
+      };
+    },
+  },
+];
+RECIPES.splice(1, 0, LATE_RECIPES[0]);
+RECIPES.push(LATE_RECIPES[1]);

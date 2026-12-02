@@ -21,8 +21,9 @@ async function getSequencesForTenant(tenantId: string): Promise<IDripSequence[]>
   try {
     const config = await WhatsAppDripConfig.findOne({
       tenantId: new mongoose.Types.ObjectId(tenantId),
-      isActive: true,
     }).lean() as any;
+    // Switched off = no drip at all (it used to fall back to the default sequences and keep sending).
+    if (config && config.isActive === false) return [];
     if (config?.sequences?.length) return config.sequences as IDripSequence[];
   } catch {
     // Fall through to defaults

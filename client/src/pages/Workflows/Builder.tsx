@@ -144,7 +144,7 @@ const Builder: React.FC = () => {
                 ]} />
               </div>
               <div className="wf-node-title">{numbers[s.id]}. {meta.label}</div>
-              <div className="wf-node-sum">{stepSummary(s, options)}</div>
+              <div className="wf-node-sum">{stepSummary(s, options, numbers)}</div>
             </div>
             {s.type === 'paths' ? (
               <>

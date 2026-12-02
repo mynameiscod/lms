@@ -119,7 +119,7 @@ export const broadcast = wrap(async (req, res) => {
 
 const strList = (v: any) => (Array.isArray(v) ? v.map(String).filter(Boolean).slice(0, 50) : []);
 const leadFilter = (b: any): svc.LeadFilter => ({
-  stageIds: strList(b?.stageIds), sources: strList(b?.sources), passoutYears: strList(b?.passoutYears),
+  stageIds: strList(b?.stageIds), subStageIds: strList(b?.subStageIds), sources: strList(b?.sources), passoutYears: strList(b?.passoutYears),
   skipAlreadySent: b?.skipAlreadySent !== false,
 });
 

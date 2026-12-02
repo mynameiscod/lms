@@ -153,12 +153,19 @@ export function workflowProblems(w: { trigger: { type: string; config: any }; st
     const kws = (Array.isArray(t.keywords) ? t.keywords : []).map((k: any) => str(k).trim()).filter(Boolean);
     if (!kws.length) out.push({ message: 'Add at least one keyword to the trigger' });
   }
-  if (w.trigger?.type === 'stage_changed' && !(Array.isArray(t.stageIds) && t.stageIds.length)) out.push({ message: 'Choose the stage(s) that start this workflow' });
+  if (w.trigger?.type === 'stage_changed' && !(Array.isArray(t.stageIds) && t.stageIds.length)) out.push({ message: 'Choose the stage(s) or sub-stage(s) that start this workflow' });
   if (!w.steps?.length) out.push({ message: 'Add at least one step' });
   const demoAnchored = ['demo_booked'].includes(w.trigger?.type);
-  for (const [, e] of indexSteps(w.steps || [])) {
+  const idx = indexSteps(w.steps || []);
+  for (const [, e] of idx) {
     for (const m of stepProblems(e.step)) out.push({ stepId: e.step.id, message: `Step ${e.number}: ${m}` });
     if (e.step.type === 'wait_until' && !demoAnchored) out.push({ stepId: e.step.id, message: `Step ${e.number}: "Wait until demo time" only works when the trigger is "Demo booked"` });
+    if (e.step.type === 'goto') {
+      const target = String(e.step.config?.targetId || '');
+      if (!target) out.push({ stepId: e.step.id, message: `Step ${e.number}: choose the step to go back to` });
+      else if (target === e.step.id) out.push({ stepId: e.step.id, message: `Step ${e.number}: it cannot go back to itself` });
+      else if (!idx.has(target)) out.push({ stepId: e.step.id, message: `Step ${e.number}: the step it goes back to was removed` });
+    }
   }
   return out;
 }

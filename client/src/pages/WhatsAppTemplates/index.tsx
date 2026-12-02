@@ -471,7 +471,7 @@ const SendModal: React.FC<{ t: WaTemplate; onClose: () => void; onDone: (msg: st
   const [batchId, setBatchId] = useState('');
   const [batches, setBatches] = useState<{ _id: string; name: string }[]>([]);
   const [leadOpts, setLeadOpts] = useState<WaLeadFilterOptions | null>(null);
-  const [leadFilter, setLeadFilter] = useState<WaLeadFilter>({ stageIds: [], sources: [], passoutYears: [], skipAlreadySent: true });
+  const [leadFilter, setLeadFilter] = useState<WaLeadFilter>({ stageIds: [], subStageIds: [], sources: [], passoutYears: [], skipAlreadySent: true });
   const [leadPreview, setLeadPreview] = useState<WaLeadAudience | null>(null);
   const [purpose, setPurpose] = useState<WaBroadcastPurpose | ''>('');
   const [busy, setBusy] = useState(false);
@@ -517,6 +517,16 @@ const SendModal: React.FC<{ t: WaTemplate; onClose: () => void; onDone: (msg: st
   }, [audience, leadFilter, t._id]);
   const toggle = (key: 'stageIds' | 'sources' | 'passoutYears', v: string) =>
     setLeadFilter((f) => ({ ...f, [key]: f[key].includes(v) ? f[key].filter((x) => x !== v) : [...f[key], v] }));
+  // Un-picking a stage drops its sub-stage picks too.
+  const toggleStage = (id: string) => setLeadFilter((f) => {
+    if (!f.stageIds.includes(id)) return { ...f, stageIds: [...f.stageIds, id] };
+    const mine = new Set((leadOpts?.stages.find((s) => s._id === id)?.subStages || []).map((x) => x._id));
+    return { ...f, stageIds: f.stageIds.filter((x) => x !== id), subStageIds: (f.subStageIds || []).filter((x) => !mine.has(x)) };
+  });
+  const toggleSub = (id: string) => setLeadFilter((f) => {
+    const cur = f.subStageIds || [];
+    return { ...f, subStageIds: cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id] };
+  });
 
   const go = async () => {
     setBusy(true); setErr('');
@@ -628,9 +638,19 @@ const SendModal: React.FC<{ t: WaTemplate; onClose: () => void; onDone: (msg: st
                   <div style={{ ...hint, fontWeight: 600, color: C.text }}>Stage</div>
                   <div style={chipRow}>
                     {leadOpts.stages.filter((s) => s.count > 0).map((s) => (
-                      <Chip key={s._id} on={leadFilter.stageIds.includes(s._id)} onClick={() => toggle('stageIds', s._id)}>{s.name} · {s.count}</Chip>
+                      <Chip key={s._id} on={leadFilter.stageIds.includes(s._id)} onClick={() => toggleStage(s._id)}>{s.name} · {s.count}</Chip>
                     ))}
                   </div>
+                  {leadOpts.stages.filter((s) => leadFilter.stageIds.includes(s._id) && (s.subStages || []).some((x) => x.count > 0)).map((s) => (
+                    <div key={s._id} style={{ marginTop: 6 }}>
+                      <div style={hint}>Sub-stage in <b>{s.name}</b> — pick none to send to the whole stage</div>
+                      <div style={chipRow}>
+                        {(s.subStages || []).filter((x) => x.count > 0).map((x) => (
+                          <Chip key={x._id} on={(leadFilter.subStageIds || []).includes(x._id)} onClick={() => toggleSub(x._id)}>{x.name} · {x.count}</Chip>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
                   <div style={{ ...hint, fontWeight: 600, color: C.text, marginTop: 8 }}>Source</div>
                   <div style={chipRow}>
                     {leadOpts.sources.map((s) => (

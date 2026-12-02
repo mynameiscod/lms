@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import Lead from '../../models/Lead';
 import LeadStage from '../../models/LeadStage';
+import LeadSubStage from '../../models/LeadSubStage';
 import User from '../../models/User';
 import Tenant from '../../models/Tenant';
 import Meeting from '../../models/Meeting';
@@ -80,6 +81,8 @@ interface Ctx {
   resolve: Resolve;
   /** Why this pass started: a reply (with its text) or a timer. */
   resumed?: { reason: 'reply' | 'time'; text?: string };
+  /** Every step by id, with its number — for "Go back to a step". */
+  index: ReturnType<typeof indexSteps>;
 }
 
 async function buildCtx(run: IWorkflowRun, wf: IWorkflow, resumed?: Ctx['resumed']): Promise<Ctx> {
@@ -91,12 +94,13 @@ async function buildCtx(run: IWorkflowRun, wf: IWorkflow, resumed?: Ctx['resumed
   const lazy: Record<string, any> = {};
   const once = async <T>(k: string, f: () => Promise<T>): Promise<T> => (k in lazy ? lazy[k] : (lazy[k] = await f()));
   const ownerId = lead?.assignedTo || lead?.assignment?.assignedTo;
-  const [owner, tenant, stage, meeting] = await Promise.all([
+  const [owner, tenant, stage, meeting, subStage] = await Promise.all([
     ownerId ? once('owner', () => User.findById(ownerId).select('firstName lastName phone').lean()) : null,
     once('tenant', () => Tenant.findById(tenantId).select('name').lean()),
     lead?.stageId ? once('stage', () => LeadStage.findById(lead.stageId).select('name').lean()) : null,
     run.meetingId ? once('meeting', () => Meeting.findById(run.meetingId).lean())
       : lead ? once('meeting', () => Meeting.findOne({ leadId: lead._id, tenantId, status: { $in: ['scheduled', 'rescheduled'] }, scheduledAt: { $gte: new Date(now.getTime() - 2 * HOUR) } }).sort({ scheduledAt: 1 }).lean()) : null,
+    lead?.subStageId ? once('subStage', () => LeadSubStage.findById(lead.subStageId).select('name').lean()) : null,
   ]) as any[];
   const vars = run.vars || {};
   const custom = (k: string) => {
@@ -120,6 +124,8 @@ async function buildCtx(run: IWorkflowRun, wf: IWorkflow, resumed?: Ctx['resumed
       case 'source': return lead?.source || '';
       case 'stage': return lead?.stageId ? [String(lead.stageId), stage?.name || ''] : [];
       case 'stage_name': return stage?.name || '';
+      case 'sub_stage': return lead?.subStageId ? [String(lead.subStageId), subStage?.name || ''] : [];
+      case 'sub_stage_name': return subStage?.name || '';
       case 'priority': return lead?.priority || '';
       case 'owner': return ownerId ? String(ownerId) : '';
       case 'passout_year': return lead ? passoutYearOf(lead.customFields) : '';
@@ -140,7 +146,7 @@ async function buildCtx(run: IWorkflowRun, wf: IWorkflow, resumed?: Ctx['resumed
       default: return vars[f] ?? '';
     }
   };
-  return { run, wf, tenantId, lead, phone, oh, now, resolve, resumed };
+  return { run, wf, tenantId, lead, phone, oh, now, resolve, resumed, index: indexSteps(wf.steps || []) };
 }
 
 /* ── Step results ─────────────────────────────────────────────────────────── */
@@ -308,6 +314,17 @@ async function runStep(ctx: Ctx, step: WfStep, nextId: string | null): Promise<S
       if (at.getTime() <= ctx.now.getTime() + 30_000) return next('That time has already passed — skipped');
       return { kind: 'wait', until: at, waitingFor: 'time', phase: `until:${step.id}`, note: `Waiting until ${at.toLocaleString('en-IN', { timeZone: ctx.oh.timezone, day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}` };
     }
+    case 'goto': {
+      // Back to an earlier step (a menu asked again). Counted per step, so it can never loop forever.
+      const target = String(c.targetId || '');
+      if (!target || !ctx.index.has(target)) return next('The step to go back to is missing — continued', false);
+      const max = Math.min(20, Math.max(1, Number(c.maxTimes) || 5));
+      const done = Number(ctx.run.vars?.loops?.[step.id] || 0);
+      if (done >= max) return next(`Went back ${max} time${max === 1 ? '' : 's'} already — continued`);
+      await WorkflowRun.updateOne({ _id: ctx.run._id }, { $set: { [`vars.loops.${step.id}`]: done + 1 } });
+      ctx.run.vars = { ...(ctx.run.vars || {}), loops: { ...(ctx.run.vars?.loops || {}), [step.id]: done + 1 } };
+      return { kind: 'goto', stepId: target, note: `Back to step ${ctx.index.get(target)?.number || ''} (${done + 1} of ${max})` };
+    }
     case 'wait_office': {
       if (phase === `office:${step.id}`) return next('The office is open');
       if (isOpen(ctx.now, ctx.oh)) return next('The office is open — no wait');
@@ -324,11 +341,15 @@ async function runStep(ctx: Ctx, step: WfStep, nextId: string | null): Promise<S
     case 'update_lead': {
       if (!ctx.lead) return next('No lead to update', false);
       const notes: string[] = [];
-      if (c.stageId && String(c.stageId) !== String(ctx.lead.stageId)) {
+      // Stage and/or sub-stage. A sub-stage alone stays in the lead's current stage.
+      const toStage = c.stageId ? String(c.stageId) : (c.subStageId ? String(ctx.lead.stageId || '') : '');
+      const stageMoves = !!toStage && toStage !== String(ctx.lead.stageId);
+      const subMoves = !!c.subStageId && String(c.subStageId) !== String(ctx.lead.subStageId || '');
+      if (toStage && (stageMoves || subMoves)) {
         try {
           const { changeStage } = await import('../leadLifecycleService');
-          const res = await changeStage({ tenantId: ctx.tenantId, leadId: String(ctx.lead._id), stageId: String(c.stageId), actor: await systemActor(ctx), source: 'automation', note: `Workflow: ${ctx.wf.name}` });
-          notes.push(res.status === 'moved' ? `stage → ${res.toStageName}` : `stage change ${res.status}`);
+          const res = await changeStage({ tenantId: ctx.tenantId, leadId: String(ctx.lead._id), stageId: toStage, ...(c.subStageId ? { subStageId: String(c.subStageId) } : {}), actor: await systemActor(ctx), source: 'automation', note: `Workflow: ${ctx.wf.name}` });
+          notes.push(res.status === 'moved' ? `stage → ${res.toStageName}${c.subStageId ? ' (sub-stage set)' : ''}` : `stage change ${res.status}`);
         } catch (e: any) { notes.push(`stage not changed: ${e?.message}`); }
       }
       const set: Record<string, any> = {};
@@ -464,6 +485,10 @@ export async function execute(runId: any, resumed?: Ctx['resumed']): Promise<voi
         await logTo(run._id, { ok: true, note: `Lead is in "${ctx.resolve('stage_name')}" — stopped` });
         return finish(run, 'stopped', `Lead reached "${ctx.resolve('stage_name')}"`);
       }
+      if (ctx.lead?.subStageId && (wf.settings?.stopSubStageIds || []).includes(String(ctx.lead.subStageId))) {
+        await logTo(run._id, { ok: true, note: `Lead is in "${ctx.resolve('stage_name')} → ${ctx.resolve('sub_stage_name')}" — stopped` });
+        return finish(run, 'stopped', `Lead reached "${ctx.resolve('sub_stage_name')}"`);
+      }
       const res = await runStep(ctx, entry.step, entry.next);
       const type = entry.step.type;
       if (res.kind === 'wait') {
@@ -514,7 +539,14 @@ function triggerMatches(wf: any, ev: TriggerEvent, oh: OfficeHours): { ok: boole
   }
   switch (ev.type) {
     case 'lead_created': { const s = list(c.sources); return { ok: !s.length || s.includes(String(d.source || '')) }; }
-    case 'stage_changed': return { ok: list(c.stageIds).includes(String(d.stageId || '')) };
+    case 'stage_changed': {
+      // A stage with sub-stages picked: only those sub-stages, on a stage OR sub-stage change.
+      // A stage with none picked: the whole stage, on a real stage change only (as before).
+      if (!list(c.stageIds).includes(String(d.stageId || ''))) return { ok: false };
+      const picks = list((c.subStages || {})[String(d.stageId)]);
+      if (picks.length) return { ok: picks.includes(String(d.subStageId || '')) };
+      return { ok: d.stageChanged !== false };
+    }
     case 'demo_booked': { const t = list(c.meetingTypes); return { ok: !t.length || t.includes(String(d.meetingType || '')) }; }
     case 'demo_outcome': { const o = list(c.outcomes); return { ok: !o.length || o.includes(String(d.outcome || '')) }; }
     case 'call_result': { const o = list(c.outcomes); return { ok: !o.length || o.includes(String(d.outcome || '')) }; }
@@ -663,6 +695,14 @@ export async function workflowWelcomesNewLeads(tenantId: string): Promise<boolea
   return !!(await Workflow.exists({
     tenantId: oid(tenantId), status: 'active', 'trigger.type': 'lead_created',
     $or: [{ 'trigger.config.sources': { $exists: false } }, { 'trigger.config.sources': { $size: 0 } }, { 'trigger.config.sources': 'whatsapp' }],
+  }));
+}
+
+/** An active "New lead arrives" workflow for this lead source replaces the source's own welcome message. */
+export async function workflowWelcomesSource(tenantId: string, source: string): Promise<boolean> {
+  return !!(await Workflow.exists({
+    tenantId: oid(tenantId), status: 'active', 'trigger.type': 'lead_created',
+    $or: [{ 'trigger.config.sources': { $exists: false } }, { 'trigger.config.sources': { $size: 0 } }, { 'trigger.config.sources': String(source || '') }],
   }));
 }
 

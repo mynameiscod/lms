@@ -5,7 +5,7 @@ import { Step, StepType, TriggerType, Path, Options, Workflow } from '../../api/
 export const uid = () => Math.random().toString(36).slice(2, 10);
 
 export const TRIGGERS: Record<TriggerType, { label: string; icon: string; app: string; what: string }> = {
-  lead_created: { label: 'New lead arrives', icon: 'fa-user-plus', app: 'Leads', what: 'Any new lead — Meta, website, Google Ads, sheet, WhatsApp, manual. Filter by source if you like.' },
+  lead_created: { label: 'New lead arrives', icon: 'fa-user-plus', app: 'Leads', what: 'Any new lead — Meta, website, Google Ads, sheet, WhatsApp, manual. Filter by source, and by office hours (e.g. only leads that arrive after hours).' },
   stage_changed: { label: 'Lead moves to a stage', icon: 'fa-stairs', app: 'Leads', what: 'A counsellor (or the AI call) moves a lead into one of the stages you pick.' },
   message_received: { label: 'WhatsApp message received', icon: 'fa-comment-dots', app: 'WhatsApp', what: 'Any message, or only messages containing your keywords. Can be limited to outside office hours.' },
   demo_booked: { label: 'Demo booked', icon: 'fa-calendar-check', app: 'Demos', what: 'A demo or campus visit is booked (or moved). Use "Wait until demo time" steps for reminders.' },
@@ -23,6 +23,7 @@ export const STEPS: Record<StepType, StepMeta> = {
   ai_reply: { label: 'AI reply', icon: 'fa-wand-magic-sparkles', app: 'AI', tone: 'violet', group: 'WhatsApp', what: 'Answers their message from your knowledge sheet. Hands over to a person when it is not sure.' },
   wait: { label: 'Wait', icon: 'fa-hourglass-half', app: 'Delay', tone: 'amber', group: 'Timing', what: 'Minutes, hours or days.' },
   wait_until: { label: 'Wait until demo time', icon: 'fa-clock', app: 'Delay', tone: 'amber', group: 'Timing', what: 'e.g. 1 day before the demo, 10 minutes before, 1 hour after.' },
+  wait_office: { label: 'Wait until office opens', icon: 'fa-business-time', app: 'Delay', tone: 'amber', group: 'Timing', what: 'Holds until your office hours start (skips Sundays and holidays). Goes straight on if the office is already open.' },
   paths: { label: 'Paths (if / else)', icon: 'fa-code-branch', app: 'Paths', tone: 'orange', group: 'Logic', what: 'Split into branches by answers, source, stage, course, office hours…' },
   stop: { label: 'Stop', icon: 'fa-circle-stop', app: 'Logic', tone: 'grey', group: 'Logic', what: 'End the workflow here.' },
   update_lead: { label: 'Update lead', icon: 'fa-pen-to-square', app: 'Leads', tone: 'blue', group: 'Lead', what: 'Change stage or priority, set a field, add a note.' },
@@ -44,6 +45,7 @@ export function newStep(type: StepType): Step {
     case 'ai_reply': return { id, type, config: { knowledge: '', instructions: '', handoffMessage: 'Let me connect you with our counsellor — they will reply shortly. 🙂', pauseBot: true } };
     case 'wait': return { id, type, config: { amount: 1, unit: 'days', officeHoursOnly: false } };
     case 'wait_until': return { id, type, config: { offsetMinutes: -60 } };
+    case 'wait_office': return { id, type, config: { afterMinutes: 0 } };
     case 'paths': return { id, type, config: {}, paths: [newPath('Path A', true), newPath('Everyone else', false)] };
     case 'update_lead': return { id, type, config: { stageId: '', priority: '', note: '' } };
     case 'assign': return { id, type, config: { mode: 'auto' } };
@@ -137,6 +139,7 @@ export function stepSummary(s: Step, o: Options | null): string {
     case 'ai_reply': return c.knowledge ? 'Answers from your knowledge sheet' : 'Add the knowledge sheet';
     case 'wait': return `Wait ${c.amount || '?'} ${c.unit || 'hours'}${c.officeHoursOnly ? ' (office hours)' : ''}`;
     case 'wait_until': return offsetText(Number(c.offsetMinutes) || 0);
+    case 'wait_office': return Number(c.afterMinutes) > 0 ? `Until ${c.afterMinutes} min after the office opens` : 'Until the office opens';
     case 'paths': return `${(s.paths || []).length} paths`;
     case 'update_lead': {
       const bits = [c.stageId && `stage → ${o?.stages.find(x => x._id === c.stageId)?.name || '?'}`, c.priority && `priority → ${c.priority}`, c.field && `${c.field} → ${cut(c.value, 20)}`, c.note && 'add note'].filter(Boolean);
@@ -152,16 +155,22 @@ export function stepSummary(s: Step, o: Options | null): string {
   }
 }
 
+/** "outside office hours" / "during office hours" / "any time": the trigger's When, shown on every trigger card. */
+export const whenText = (c: Record<string, any>) => (c?.officeHours === 'outside' ? 'outside office hours' : c?.officeHours === 'inside' ? 'during office hours' : 'any time');
+
 export function triggerSummary(t: Workflow['trigger'], o: Options | null): string {
+  const base = triggerWhat(t, o);
+  return t.type === 'manual' ? base : `${base} · ${whenText(t.config || {})}`;
+}
+
+function triggerWhat(t: Workflow['trigger'], o: Options | null): string {
   const c = t.config || {};
   const list = (v: any) => (Array.isArray(v) ? v : []);
   switch (t.type) {
     case 'lead_created': return list(c.sources).length ? `From ${list(c.sources).join(', ')}` : 'From any source';
     case 'stage_changed': return list(c.stageIds).length ? `To ${list(c.stageIds).map((id: string) => o?.stages.find(s => s._id === id)?.name || '?').join(', ')}` : 'Choose stages';
-    case 'message_received': {
-      const when = c.officeHours === 'outside' ? ' · outside office hours' : c.officeHours === 'inside' ? ' · during office hours' : '';
-      return (c.match === 'keywords' ? (list(c.keywords).length ? `Contains ${list(c.keywords).slice(0, 4).map((k: string) => `“${k}”`).join(', ')}` : 'Add keywords') : 'Any message') + when;
-    }
+    case 'message_received':
+      return c.match === 'keywords' ? (list(c.keywords).length ? `Contains ${list(c.keywords).slice(0, 4).map((k: string) => `“${k}”`).join(', ')}` : 'Add keywords') : 'Any message';
     case 'demo_booked': return list(c.meetingTypes).length ? list(c.meetingTypes).map((x: string) => MEETING_TYPES[x] || x).join(', ') : 'Demos and campus visits';
     case 'demo_outcome': return list(c.outcomes).length ? list(c.outcomes).map((x: string) => DEMO_OUTCOMES[x] || x).join(', ') : 'Any outcome';
     case 'call_result': return list(c.outcomes).length ? list(c.outcomes).map((x: string) => CALL_OUTCOMES[x] || x).join(', ') : 'Any outcome';
@@ -176,7 +185,8 @@ export interface Recipe { key: string; icon: string; tone: string; title: string
 
 /** How the "Create New Workflow" window groups and labels the recipes, plus the short line on Quick Start tiles. */
 export const RECIPE_LOOK: Record<string, { tag: string; short: string; section: 'recommended' | 'engage' | 'advanced'; words: string[] }> = {
-  ooo: { tag: 'Auto Reply', short: 'Auto reply outside office hours', section: 'recommended', words: ['office', 'closed', 'night', 'holiday', 'weekend', 'after hours', 'sunday'] },
+  afterhours: { tag: 'After Hours', short: 'New lead at night: reply, then call when we open', section: 'recommended', words: ['after hours', 'after office', 'night', 'late', 'counsellor not available', 'no counsellor', 'new lead at night', 'weekend lead', 'holiday lead'] },
+  ooo: { tag: 'Auto Reply', short: 'Auto reply outside office hours', section: 'recommended', words: ['office', 'closed', 'holiday', 'weekend', 'sunday', 'reply when closed'] },
   welcome: { tag: 'Lead Nurture', short: 'Welcome, qualify and assign', section: 'recommended', words: ['new lead', 'welcome', 'qualify', 'question', 'ask', 'assign', 'arrive'] },
   faq: { tag: 'FAQ / Info', short: 'Reply to fee, course, timing etc.', section: 'recommended', words: ['fee', 'keyword', 'faq', 'price', 'syllabus', 'location', 'timing', 'course detail'] },
   demo: { tag: 'Reminders', short: 'Remind before the demo', section: 'engage', words: ['remind', 'demo booked', 'before the demo', 'meet link', 'confirmation'] },
@@ -199,6 +209,24 @@ export function suggestRecipe(goal: string): string | null {
 const s = (type: StepType, config: Record<string, any>, extra: Partial<Step> = {}): Step => ({ ...newStep(type), config: { ...newStep(type).config, ...config }, ...extra });
 
 export const RECIPES: Recipe[] = [
+  {
+    key: 'afterhours', icon: 'fa-moon', tone: 'indigo', title: 'After-hours lead',
+    what: 'A lead arrives when the office is closed: reply at once on WhatsApp, ask the best time to call, then at opening assign a counsellor, add a call task and tell them.',
+    build: () => ({
+      name: 'After-hours lead',
+      description: 'Leads that arrive outside office hours get an instant reply, and a counsellor is lined up for when the office opens.',
+      trigger: { type: 'lead_created', config: { officeHours: 'outside' } },
+      settings: { ...DEFAULT_SETTINGS },
+      steps: [
+        s('send_template', {}),
+        s('ask_question', { question: 'Thanks {{first_name}}! When is the best time for our counsellor to call you?', key: 'call_time', answerType: 'buttons', options: ['Morning', 'Afternoon', 'Evening'], timeoutHours: 12, onTimeout: 'continue' }),
+        s('wait_office', { afterMinutes: 0 }),
+        s('assign', { mode: 'auto' }),
+        s('follow_up', { title: 'Call {{first_name}} (after-hours lead) · best time: {{answer.call_time}}', inHours: 0.5, type: 'call', priority: 'high' }),
+        s('notify', { to: 'owner', message: '🌙 {{name}} came in after office hours. Please call them first thing — best time: {{answer.call_time}}.' }),
+      ],
+    }),
+  },
   {
     key: 'ooo', icon: 'fa-moon', tone: 'violet', title: 'Out-of-office reply',
     what: 'Outside office hours, reply once: “We are closed, we will reply {{next_opening}}.”',

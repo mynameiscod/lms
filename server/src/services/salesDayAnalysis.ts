@@ -1,4 +1,6 @@
 import mongoose from 'mongoose';
+import { clockStart } from './workflow/officeHours';
+import { savedOfficeHours } from './workflow/officeHoursStore';
 import Lead from '../models/Lead';
 import FollowUpReminder from '../models/FollowUpReminder';
 import { DayMetrics } from '../models/SalesTeam';
@@ -86,7 +88,11 @@ const oid = (v: any) => new mongoose.Types.ObjectId(String(v));
 const inDay = (d: any, start: Date, end: Date) => !!d && new Date(d) >= start && new Date(d) <= end;
 
 /** One lead, one person, one day → the row and the bits that roll up into the day's numbers. */
-export function analyseLead(lead: any, userId: string, start: Date, end: Date, now: Date) {
+/**
+ * `clockFrom` moves the start of the speed-to-call clock: a lead assigned at 11 pm is measured from when
+ * the office opened (institutes with saved office hours only). Omitted = from the assignment, as before.
+ */
+export function analyseLead(lead: any, userId: string, start: Date, end: Date, now: Date, clockFrom?: (assignedAt: Date) => Date) {
   const mine = (lead.activities || []).filter((a: any) => String(a.createdBy) === userId);
   const today = mine.filter((a: any) => inDay(a.createdAt, start, end));
   const work = today.filter((a: any) => !isSystemEntry(a));
@@ -105,8 +111,9 @@ export function analyseLead(lead: any, userId: string, start: Date, end: Date, n
       .sort((x: any, y: any) => +new Date(x.createdAt) - +new Date(y.createdAt))[0];
     firstCallAt = firstCall ? new Date(firstCall.createdAt) : null;
   }
-  const minutesToCall = assignedAt && firstCallAt ? Math.max(0, Math.round((+firstCallAt - +assignedAt) / 60000)) : null;
-  const waitingMin = assignedAt && !firstCallAt ? Math.max(0, Math.round(((now < end ? +now : +end) - +assignedAt) / 60000)) : null;
+  const countFrom = assignedAt ? (clockFrom ? clockFrom(assignedAt) : assignedAt) : null;
+  const minutesToCall = countFrom && firstCallAt ? Math.max(0, Math.round((+firstCallAt - +countFrom) / 60000)) : null;
+  const waitingMin = countFrom && !firstCallAt ? Math.max(0, Math.round(((now < end ? +now : +end) - +countFrom) / 60000)) : null;
   const last = callGroups[callGroups.length - 1];
 
   const row: LeadRow = {
@@ -143,6 +150,9 @@ export async function analyseDay(tenantId: string, userIds: string[], day: strin
   const out = new Map<string, { metrics: DayMetrics; rows: LeadRow[] }>(userIds.map((id) => [id, { metrics: emptyDayMetrics(), rows: [] }]));
   if (!userIds.length) return out;
   const t = oid(tenantId);
+  // Speed to call starts when the office opened, for institutes that saved office hours.
+  const savedHours = await savedOfficeHours(tenantId);
+  const clockFrom = savedHours ? (d: Date) => clockStart(d, savedHours) : undefined;
   const ids = userIds.map(oid);
   const { start, end } = istRange(day, day);
   const cutoff = now < end ? now : end;
@@ -192,7 +202,7 @@ export async function analyseDay(tenantId: string, userIds: string[], day: strin
   for (const lead of leads as any[]) {
     for (const userId of userIds) {
       const slot = out.get(userId)!;
-      const { row, callGroups, waGroups, worked } = analyseLead(lead, userId, start, end, now);
+      const { row, callGroups, waGroups, worked } = analyseLead(lead, userId, start, end, now, clockFrom);
       if (!worked && !row.isNew) continue;
       const m = slot.metrics;
       m.calls += callGroups.length;

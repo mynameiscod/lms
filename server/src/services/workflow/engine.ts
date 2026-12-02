@@ -10,6 +10,7 @@ import { Workflow, WorkflowRun, WorkflowSettings, IWorkflow, IWorkflowRun, WfSte
 import { indexSteps } from './shape';
 import { choosePath, render, matchKeyword, matchOption, OPT_IN_WORDS, OPT_OUT_WORDS, Resolve } from './logic';
 import { DEFAULT_OFFICE_HOURS, OfficeHours, isOpen, nextOpening, describeOpening } from './officeHours';
+import { forgetSavedOfficeHours } from './officeHoursStore';
 import * as wa from './whatsapp';
 import { normalizeTo } from '../assessmentOtpService';
 import { passoutYearOf } from '../whatsAppTemplateService';
@@ -59,7 +60,7 @@ export async function officeHoursFor(tenantId: string): Promise<OfficeHours> {
   ohCache.set(tenantId, { at: Date.now(), v });
   return v;
 }
-export const forgetOfficeHours = (tenantId: string) => ohCache.delete(tenantId);
+export const forgetOfficeHours = (tenantId: string) => { ohCache.delete(tenantId); forgetSavedOfficeHours(tenantId); };
 
 /* ── Who the run is about ─────────────────────────────────────────────────── */
 async function findLeadByPhone(tenantId: string, phone: string) {
@@ -307,6 +308,14 @@ async function runStep(ctx: Ctx, step: WfStep, nextId: string | null): Promise<S
       if (at.getTime() <= ctx.now.getTime() + 30_000) return next('That time has already passed — skipped');
       return { kind: 'wait', until: at, waitingFor: 'time', phase: `until:${step.id}`, note: `Waiting until ${at.toLocaleString('en-IN', { timeZone: ctx.oh.timezone, day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}` };
     }
+    case 'wait_office': {
+      if (phase === `office:${step.id}`) return next('The office is open');
+      if (isOpen(ctx.now, ctx.oh)) return next('The office is open — no wait');
+      const opens = nextOpening(ctx.now, ctx.oh);
+      if (!opens) return next('No office opening in the next 60 days — continued', false);
+      const until = new Date(opens.getTime() + Math.max(0, Number(c.afterMinutes) || 0) * MIN);
+      return { kind: 'wait', until, waitingFor: 'time', phase: `office:${step.id}`, note: `Waiting for the office to open (${describeOpening(opens, ctx.now, ctx.oh.timezone)})` };
+    }
     case 'paths': {
       const p = choosePath(step.paths || [], ctx.resolve);
       if (!p) return { kind: 'goto', stepId: nextId, note: 'No path matched — continued' };
@@ -496,6 +505,13 @@ function triggerMatches(wf: any, ev: TriggerEvent, oh: OfficeHours): { ok: boole
   const c = wf.trigger?.config || {};
   const d = ev.data || {};
   const list = (v: any) => (Array.isArray(v) ? v.map(String).filter(Boolean) : []);
+  // "When": any time / only outside office hours / only during office hours — for every trigger (a
+  // test run is started by hand, so it ignores it). Outside = a lead that arrives at night or on a holiday.
+  if (ev.type !== 'manual' && (c.officeHours === 'outside' || c.officeHours === 'inside')) {
+    const open = isOpen(new Date(), oh);
+    if (c.officeHours === 'outside' && open) return { ok: false };
+    if (c.officeHours === 'inside' && !open) return { ok: false };
+  }
   switch (ev.type) {
     case 'lead_created': { const s = list(c.sources); return { ok: !s.length || s.includes(String(d.source || '')) }; }
     case 'stage_changed': return { ok: list(c.stageIds).includes(String(d.stageId || '')) };

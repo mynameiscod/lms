@@ -1,4 +1,6 @@
 import mongoose from 'mongoose';
+import { clockStart } from './workflow/officeHours';
+import { savedOfficeHours } from './workflow/officeHoursStore';
 import Lead from '../models/Lead';
 import FollowUpReminder from '../models/FollowUpReminder';
 
@@ -20,14 +22,20 @@ export async function createFirstContactTask(tenantId: string, leadId: string, a
   try {
     const lead: any = await Lead.findOne({ _id: leadId, tenantId }).select('name createdBy').lean();
     if (!lead || !assigneeId) return;
-    const now = Date.now();
+    // Assigned after office hours: the 30 minutes start when the office opens, not at 11 pm.
+    const nowDate = new Date();
+    const start = clockStart(nowDate, await savedOfficeHours(tenantId));
+    const afterHours = start.getTime() > nowDate.getTime();
+    const now = start.getTime();
     await FollowUpReminder.updateOne(
       { tenantId: new mongoose.Types.ObjectId(tenantId), automationKey: `first-contact:${leadId}` },
       { $setOnInsert: {
         tenantId: new mongoose.Types.ObjectId(tenantId), leadId: lead._id, assignedTo: new mongoose.Types.ObjectId(String(assigneeId)),
         createdBy: lead.createdBy, type: 'call', automationKey: `first-contact:${leadId}`,
         title: `Call ${lead.name || 'new lead'} (new lead assigned to you)`,
-        description: 'This lead was just assigned to you. Call within 30 minutes and log the call or a note on the lead.',
+        description: afterHours
+          ? 'This lead arrived after office hours and was assigned to you. Call within 30 minutes of the office opening and log the call or a note on the lead.'
+          : 'This lead was just assigned to you. Call within 30 minutes and log the call or a note on the lead.',
         scheduledAt: new Date(now + FIRST_CONTACT_MINUTES * 60_000), reminderAt: new Date(now + 15 * 60_000),
         priority: 'high', status: 'scheduled',
       } },
@@ -52,10 +60,15 @@ export async function flagUntouchedLeads(limit = 100): Promise<number> {
     archivedAt: null, untouchedAlertAt: null,
     'assignment.assignedAt': { $lte: new Date(now - UNTOUCHED_AFTER_MINUTES * 60_000), $gte: new Date(now - LOOKBACK_HOURS * 3_600_000) },
     assignedTo: { $ne: null },
-  }).sort({ 'assignment.assignedAt': 1 }).limit(limit).select('assignedTo assignment.assignedAt activities.type activities.createdBy activities.createdAt activities.description').lean();
+  }).sort({ 'assignment.assignedAt': 1 }).limit(limit).select('tenantId assignedTo assignment.assignedAt activities.type activities.createdBy activities.createdAt activities.description').lean();
   let flagged = 0;
   for (const l of leads) {
-    const touched = ownerActedSince(l, new Date(l.assignment.assignedAt).getTime());
+    const assignedAt = new Date(l.assignment.assignedAt);
+    // A lead assigned after office hours: the hour starts when the office opens. Not flagged (and not
+    // marked) until then, so it is looked at again once the counsellor has really had an hour.
+    const start = clockStart(assignedAt, await savedOfficeHours(String(l.tenantId)));
+    if (now - start.getTime() < UNTOUCHED_AFTER_MINUTES * 60_000) continue;
+    const touched = ownerActedSince(l, assignedAt.getTime());
     if (touched) { await Lead.updateOne({ _id: l._id, untouchedAlertAt: null }, { $set: { untouchedAlertAt: new Date() } }); continue; }
     const r = await Lead.updateOne({ _id: l._id, untouchedAlertAt: null }, {
       $set: { untouchedAlertAt: new Date() },

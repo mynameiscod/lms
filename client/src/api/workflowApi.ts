@@ -19,7 +19,7 @@ const data = <T,>(p: Promise<any>): Promise<T> => p.then(r => r.data.data).catch
 export type TriggerType = 'lead_created' | 'stage_changed' | 'message_received' | 'demo_booked' | 'demo_outcome' | 'call_result' | 'manual';
 export type StepType =
   | 'send_message' | 'send_template' | 'send_media' | 'ask_question' | 'ai_reply'
-  | 'wait' | 'wait_until' | 'paths'
+  | 'wait' | 'wait_until' | 'wait_office' | 'paths'
   | 'update_lead' | 'assign' | 'follow_up' | 'notify' | 'handoff' | 'webhook' | 'stop';
 
 export interface Condition { field: string; op: string; value?: any }

@@ -3,7 +3,7 @@ import { Step, Path, Condition, Options, Workflow, TriggerType, WfSettings } fro
 import { waTemplateApi } from '../../api/whatsAppTemplateApi';
 import {
   TRIGGERS, STEPS, BASE_VARS, DEMO_VARS, answerKeys, conditionFields, OPS, opsFor, FieldDef,
-  PRIORITIES, CALL_OUTCOMES, DEMO_OUTCOMES, MEETING_TYPES, SAVE_TO, offsetText,
+  PRIORITIES, CALL_OUTCOMES, DEMO_OUTCOMES, MEETING_TYPES, SAVE_TO, offsetText, newStep,
 } from './meta';
 
 /* ── Small inputs ─────────────────────────────────────────────────────── */
@@ -112,14 +112,6 @@ export const TriggerEditor: React.FC<{ wf: Workflow; onChange: (t: Workflow['tri
               <Check checked={c.matchMode === 'exact'} onChange={v => set({ matchMode: v ? 'exact' : 'contains' })} label="The whole message must be the keyword" hint="For menu replies like “1”, “2”, “hi”." />
             </>
           )}
-          <Field label="When">
-            <select className="wf-select" value={c.officeHours || 'any'} onChange={e => set({ officeHours: e.target.value })}>
-              <option value="any">Any time</option>
-              <option value="outside">Only outside office hours (out-of-office reply)</option>
-              <option value="inside">Only during office hours</option>
-            </select>
-            <small>Office hours are set on the Workflows page → Office hours.</small>
-          </Field>
           <div className="wf-info">A message that answers a question a workflow asked goes to that workflow, not here. Keyword workflows win over “any message” ones; out-of-office replies still go out.</div>
         </>
       )}
@@ -137,6 +129,16 @@ export const TriggerEditor: React.FC<{ wf: Workflow; onChange: (t: Workflow['tri
       {t.type === 'call_result' && (
         <Field label="Call outcome">
           <MultiChips options={Object.entries(CALL_OUTCOMES).map(([value, label]) => ({ value, label }))} value={list(c.outcomes)} onChange={v => set({ outcomes: v })} empty="None picked = any outcome." />
+        </Field>
+      )}
+      {t.type !== 'manual' && (
+        <Field label="When">
+          <select className="wf-select" value={c.officeHours || 'any'} onChange={e => set({ officeHours: e.target.value })}>
+            <option value="any">Any time</option>
+            <option value="outside">{t.type === 'message_received' ? 'Only outside office hours (out-of-office reply)' : t.type === 'lead_created' ? 'Only outside office hours (after-hours leads)' : 'Only outside office hours'}</option>
+            <option value="inside">Only during office hours</option>
+          </select>
+          <small>Office hours, Sundays and holidays are set on the Workflows page → Office hours.</small>
         </Field>
       )}
     </>
@@ -244,6 +246,16 @@ export const PathEditor: React.FC<{ path: Path; steps: Step[]; onChange: (p: Pat
         <button type="button" className="wf-btn sm" disabled={!customKey} onClick={() => { onChange({ ...path, conditions: [...path.conditions, { field: `custom.${customKey}`, op: 'is', value: '' }] }); setCustomKey(''); }}>+ Lead field</button>
       </div>
       <datalist id="wf-courses">{(options?.courses || []).map(c => <option key={c} value={c} />)}</datalist>
+      <Check
+        checked={path.steps[path.steps.length - 1]?.type === 'stop'}
+        onChange={v => {
+          const last = path.steps[path.steps.length - 1];
+          if (v && last?.type !== 'stop') onChange({ ...path, steps: [...path.steps, newStep('stop')] });
+          if (!v && last?.type === 'stop') onChange({ ...path, steps: path.steps.slice(0, -1) });
+        }}
+        label="Don't continue after this path"
+        hint="Off: when this path's steps are done, the person carries on with the steps where all paths join. On: the workflow ends at the end of this path."
+      />
     </>
   );
 };
@@ -416,6 +428,14 @@ export const StepEditor: React.FC<{ step: Step; wf: Workflow; onChange: (s: Step
           </div>
         </Field>
         <Check checked={!!c.officeHoursOnly} onChange={v => set({ officeHoursOnly: v })} label="If that lands outside office hours, wait until the office opens" />
+      </>
+    );
+    case 'wait_office': return (
+      <>
+        <Field label="Then wait a little longer (optional)" hint="Minutes after opening, e.g. 15 so the team is settled. 0 = right at opening.">
+          <div className="wf-inline"><input className="wf-input" type="number" min={0} value={c.afterMinutes ?? 0} onChange={e => set({ afterMinutes: Math.max(0, Number(e.target.value) || 0) })} /><span className="none wf-muted">minutes after opening</span></div>
+        </Field>
+        <div className="wf-info">If the office is already open when someone reaches this step, they go straight on. Sundays and holidays follow your office hours.</div>
       </>
     );
     case 'wait_until': {

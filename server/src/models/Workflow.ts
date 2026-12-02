@@ -18,7 +18,7 @@ export type TriggerType = typeof TRIGGER_TYPES[number];
 
 export const STEP_TYPES = [
   'send_message', 'send_template', 'send_media', 'ask_question', 'ai_reply',
-  'wait', 'wait_until', 'paths',
+  'wait', 'wait_until', 'wait_office', 'paths',
   'update_lead', 'assign', 'follow_up', 'notify', 'handoff', 'webhook', 'stop',
 ] as const;
 export type StepType = typeof STEP_TYPES[number];

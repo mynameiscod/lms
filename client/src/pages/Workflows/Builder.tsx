@@ -180,8 +180,12 @@ const Builder: React.FC = () => {
                     }}><i className="fa-solid fa-plus" /> Add path</button>
                   )}
                 </div>
-                {i < list.length - 1 && <div className="wf-conn" style={{ height: 30 }}><span className="wf-end" style={{ position: 'relative', zIndex: 1, marginTop: 4 }}>then continues ↓</span></div>}
-                {i < list.length - 1 && <Plus loc={{ pathId, index: i + 1 }} />}
+                {/* Where the paths meet again: steps added here run for everyone, whichever path they took. */}
+                <div className="wf-join" title="Steps below run for everyone, whichever path they took (unless a path ends with Stop)">
+                  <span><i className="fa-solid fa-code-merge" /> All paths join here</span>
+                </div>
+                <Plus loc={{ pathId, index: i + 1 }} />
+                {i === list.length - 1 && <span className="wf-end">{continues ? 'then continues after the paths' : 'End'}</span>}
               </>
             ) : (
               s.type !== 'stop' && <Plus loc={{ pathId, index: i + 1 }} />
@@ -190,7 +194,9 @@ const Builder: React.FC = () => {
         );
       })}
       {(!list.length || list[list.length - 1].type !== 'paths') && (
-        <span className="wf-end">{list.length && list[list.length - 1].type === 'stop' ? 'Stops here' : continues ? 'then continues after the paths' : 'End'}</span>
+        <span className={`wf-end ${pathId && !(list.length && list[list.length - 1].type === 'stop') ? 'joins' : ''}`}>
+          {list.length && list[list.length - 1].type === 'stop' ? 'Stops here' : pathId ? '↓ joins below' : continues ? 'then continues after the paths' : 'End'}
+        </span>
       )}
     </>
   );
@@ -243,7 +249,7 @@ const Builder: React.FC = () => {
             </div>
           </div>
 
-          <aside className="wf-panel">
+          <aside className={`wf-panel ${sel ? '' : 'empty'}`}>
             {sel?.kind === 'trigger' && (
               <>
                 <div className="wf-panel-head"><span className="wf-ico orange"><i className={`fa-solid ${trig.icon}`} /></span><div><h3>Trigger</h3><p>What starts this workflow.</p></div><button className="wf-x" style={{ marginLeft: 'auto' }} onClick={() => setSel(null)}><i className="fa-solid fa-xmark" /></button></div>
@@ -282,7 +288,7 @@ const Builder: React.FC = () => {
             )}
             {!sel && (
               <>
-                <div className="wf-panel-head"><span className="wf-ico indigo"><i className="fa-solid fa-diagram-project" /></span><div><h3>{wf.name}</h3><p>Click a card to edit it. Press + to add a step.</p></div></div>
+                <div className="wf-panel-head"><span className="wf-ico indigo"><i className="fa-solid fa-diagram-project" /></span><div><h3>{wf.name}</h3><p>Click a card to edit it. Click the WHEN card to choose what starts it and when (any time or office hours). Press + to add a step.</p></div></div>
                 <div className="wf-panel-body">
                   {problems.length ? (
                     <div className="wf-warn">

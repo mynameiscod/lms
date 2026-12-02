@@ -75,7 +75,7 @@ it('lists workflows with their trigger', async () => {
   // Cards, quick start and the table.
   expect(el.textContent).toContain('Total Workflows');
   expect(el.textContent).toContain('Quick Start Templates');
-  expect(el.textContent).toContain('Rebook missed demos');
+  expect(el.textContent).toContain('New lead at night: reply, then call when we open');
   expect(el.textContent).toContain('Your Workflows');
   done();
 });
@@ -125,5 +125,7 @@ it('draws every step type, recipe and branch on the canvas, and opens each edito
   // And a path's conditions.
   await act(async () => { (el.querySelector('.wf-path-head') as HTMLElement).click(); });
   expect(el.textContent).toContain('Go this way when');
+  expect(el.textContent).toContain('All paths join here');
+  expect(el.textContent).toContain("Don't continue after this path");
   done();
-});
+}, 20000); // opens every card's editor one by one — slow on a busy machine

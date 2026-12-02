@@ -137,9 +137,9 @@ const NewWorkflowModal: React.FC<{ busy: boolean; onPick: (key: string) => void;
 
 /* ── Workflows tab ───────────────────────────────────────────────────────── */
 
-const QUICK = ['ooo', 'welcome', 'faq', 'demo', 'noshow'];
+const QUICK = ['afterhours', 'ooo', 'welcome', 'faq', 'demo'];
 const QUICK_ICON: Record<string, [string, string]> = {
-  ooo: ['fa-brands fa-whatsapp', 'wa'], welcome: ['fa-solid fa-user-plus', 'violet'], faq: ['fa-regular fa-circle-question', 'violet'],
+  afterhours: ['fa-solid fa-moon', 'violet'], ooo: ['fa-brands fa-whatsapp', 'wa'], welcome: ['fa-solid fa-user-plus', 'violet'], faq: ['fa-regular fa-circle-question', 'violet'],
   demo: ['fa-regular fa-bell', 'orange'], noshow: ['fa-solid fa-user-clock', 'violet'],
 };
 

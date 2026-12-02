@@ -119,6 +119,7 @@ export function stepProblems(s: WfStep): string[] {
     case 'ai_reply': if (str(c.knowledge).trim().length < 20) p.push('Add what the AI may answer from (courses, fees, timings…)'); break;
     case 'wait': if (!(Number(c.amount) > 0)) p.push('How long to wait?'); break;
     case 'wait_until': if (!Number.isFinite(Number(c.offsetMinutes))) p.push('When, relative to the demo?'); break;
+    case 'wait_office': if (c.afterMinutes != null && c.afterMinutes !== '' && !(Number(c.afterMinutes) >= 0)) p.push('Minutes after opening must be 0 or more'); break;
     case 'paths': {
       const paths = s.paths || [];
       if (paths.length < 1) p.push('Add at least one path');

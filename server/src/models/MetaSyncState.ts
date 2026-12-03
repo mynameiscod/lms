@@ -15,6 +15,8 @@ const schema = new Schema({
   webhookError: String,
   webhookCheckedAt: Date,
   tokenExpiresAt: Date,
+  /** When admins were last told that automatic sync stopped working (cleared when it recovers). */
+  alertSentAt: Date,
   created: Number, updated: Number, skipped: Number,
 }, { timestamps: true });
 export default mongoose.model('MetaSyncState', schema);

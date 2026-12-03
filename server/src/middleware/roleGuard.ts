@@ -148,6 +148,8 @@ export const PERMISSION_GROUPS: Record<string, { label: string; permissions: { k
     permissions: [
       { key: 'manage_website_batches', label: 'Website Batches: set the next batch date and seats left shown on your website' },
       { key: 'manage_website_content', label: 'Website Content: placement numbers, hiring companies and placed students shown on your website' },
+      { key: 'view_job_applications', label: 'Website Requests: Join Our Team — job applications from the website (for HR)' },
+      { key: 'view_hiring_requests', label: 'Website Requests: Hire From Us — companies asking to hire from you (for the placement team)' },
     ]
   },
   marketing: {
@@ -498,7 +500,7 @@ export const ROLE_PERMISSIONS: Record<string, string[]> = {
     'manage_billing',
     // Leads (full access)
     'manage_leads', 'view_leads', 'create_leads', 'edit_leads', 'delete_leads',
-    'assign_leads', 'export_leads', 'view_lead_analytics', 'manage_lead_stages', 'convert_leads', 'archive_leads', 'manage_sales_teams', 'manage_lead_alerts', 'manage_demo_slots', 'manage_website_batches', 'manage_website_content',
+    'assign_leads', 'export_leads', 'view_lead_analytics', 'manage_lead_stages', 'convert_leads', 'archive_leads', 'manage_sales_teams', 'manage_lead_alerts', 'manage_demo_slots', 'manage_website_batches', 'manage_website_content', 'view_job_applications', 'view_hiring_requests',
     // Marketing
     'manage_marketing',
     // Coding Snippets

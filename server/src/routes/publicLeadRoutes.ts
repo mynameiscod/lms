@@ -7,8 +7,9 @@ import { sendWebsiteOtp, verifyWebsiteOtp, submitCourseLead } from '../controlle
 import { getPublicNextBatch } from '../controllers/websiteBatchController';
 import {
   getPublicPlacements, getPublicMedia, getPublicTechBattle, getPublicEvents, getPublicCourses, getPublicCourse,
-  getPublicTestimonials, getPublicTrainers, getPublicSite,
+  getPublicTestimonials, getPublicTrainers, getPublicSite, getPublicBrochure,
 } from '../controllers/websiteContentController';
+import { submitJobApplication, submitHiringRequest } from '../controllers/websiteRequestController';
 import { submitPublicLeadForm, getPublicFormConfig, submitWebsiteLead } from '../controllers/publicLeadController';
 import { registerForWeeklyQuizFromWebsite, getQuizByToken, startQuizSession, submitQuizByToken, quizHeartbeat } from '../controllers/publicQuizController';
 
@@ -64,6 +65,8 @@ router.get('/:tenantSlug/next-batch', rateLimit('websiteRead'), getPublicNextBat
 // Website Content: placement numbers, companies, placed students, and their images (read-only, published only).
 router.get('/:tenantSlug/placements', rateLimit('websiteRead'), getPublicPlacements);
 router.get('/:tenantSlug/media/:file', getPublicMedia);
+// Course brochure PDFs (uploaded on Website Content > Courses): no login, never expire.
+router.get('/:tenantSlug/brochures/:file', rateLimit('websiteRead'), getPublicBrochure);
 router.get('/:tenantSlug/tech-battle', rateLimit('websiteRead'), getPublicTechBattle);
 router.get('/:tenantSlug/events', rateLimit('websiteRead'), getPublicEvents);
 router.get('/:tenantSlug/courses', rateLimit('websiteRead'), getPublicCourses);
@@ -72,6 +75,9 @@ router.get('/:tenantSlug/testimonials', rateLimit('websiteRead'), getPublicTesti
 router.get('/:tenantSlug/trainers', rateLimit('websiteRead'), getPublicTrainers);
 router.get('/:tenantSlug/site', rateLimit('websiteRead'), getPublicSite);
 router.post('/:tenantSlug/course-lead', rateLimit('websiteIp'), submitCourseLead);
+// Website Requests: "Join our team" and "Hire from us" — saved apart from leads; 5 tries an hour per address each.
+router.post('/:tenantSlug/job-applications', submitJobApplication);
+router.post('/:tenantSlug/hiring-requests', submitHiringRequest);
 
 // Register for the current weekly/featured public quiz (called from external website)
 // POST /api/v1/public/:tenantSlug/weekly-quiz-register

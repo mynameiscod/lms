@@ -133,16 +133,21 @@ describe('events', () => {
 });
 
 describe('courses', () => {
+  /** Everything a course needs before it can be switched on (2026-12-03). */
+  const COMPLETE = {
+    title: 'Java Full Stack with AI', tagline: '145-day live course with 6 real projects', tags: ['Java', 'Spring Boot', ''], duration: '145 Days',
+    mode: 'Online & Offline', seatsText: 'Only 27 / Batch', fee: '₹35,000', badge: 'Most Popular', tools: ['Git', 'Docker'],
+    pageUrl: '/courses/java-full-stack', modules: [{ title: 'Core Java', days: '1–25', topics: ['OOP', 'Collections'] }, { title: '' }],
+    projects: [{ title: 'ShopKart', description: 'An online store.', tags: ['React'] }],
+    faqs: [{ q: 'Is it online?', a: 'Online and offline.' }, { q: 'No answer', a: '' }],
+  };
+
   it('card and course page come from what was typed, with the next batch from Website Batches', async () => {
     const before = await sec.adminCourses(TENANT);
     expect(before.map((c) => c.key)).toContain('java_full_stack');
     await createBatch(TENANT, ADMIN, { courseKey: 'java_full_stack', startDate: day(9), seatsLeft: 12 });
 
-    await sec.saveCourseSite(TENANT, ADMIN, 'java_full_stack', {
-      title: 'Java Full Stack with AI', tags: ['Java', 'Spring Boot', ''], duration: '145 Days', fee: '₹35,000', badge: 'Most Popular',
-      pageUrl: '/courses/java-full-stack', modules: [{ title: 'Core Java', days: '1–25', topics: ['OOP', 'Collections'] }, { title: '' }],
-      faqs: [{ q: 'Is it online?', a: 'Online and offline.' }, { q: 'No answer', a: '' }],
-    });
+    await sec.saveCourseSite(TENANT, ADMIN, 'java_full_stack', COMPLETE);
     expect(await sec.publicCourses(TENANT)).toEqual([]);   // not published yet
     await sec.saveCourseSite(TENANT, ADMIN, 'java_full_stack', { published: true });
 
@@ -159,17 +164,116 @@ describe('courses', () => {
     const missing = fakeRes();
     await getPublicCourse(fakeReq({ tenantSlug: 'codebegun', key: 'data_science' }), missing);
     expect(missing.statusCode).toBe(404);
+    expect(missing.body).toEqual({ success: false, message: 'Not found', data: null });
 
     const admin = (await sec.adminCourses(TENANT)).find((c) => c.key === 'java_full_stack')!;
     expect(admin.history[0].change).toBe('Changed published');
+    expect(admin.missing).toEqual([]);
     await expect(sec.saveCourseSite(TENANT, ADMIN, 'nope', { title: 'x' })).rejects.toThrow(WebsiteContentError);
 
     // Order follows the team's order.
-    await sec.saveCourseSite(TENANT, ADMIN, 'data_science', { title: 'Data Science with AI', published: true });
+    await sec.saveCourseSite(TENANT, ADMIN, 'data_science', { ...COMPLETE, title: 'Data Science with AI', pageUrl: '/courses/data-science', published: true });
     const ids = (await sec.adminCourses(TENANT)).map((c) => c.id);
     const ds = (await sec.adminCourses(TENANT)).find((c) => c.key === 'data_science')!.id;
     await sec.reorderCourses(TENANT, [ds, ...ids.filter((x) => x !== ds)]);
     expect((await sec.publicCourses(TENANT)).map((c) => c.key)).toEqual(['data_science', 'java_full_stack']);
+  });
+
+  it('publishing a course with a required field missing is blocked and names every missing item', async () => {
+    await sec.adminCourses(TENANT);   // loads the default course list
+    await sec.saveCourseSite(TENANT, ADMIN, 'python_full_stack', { ...COMPLETE, pageUrl: '/courses/python', tagline: '', tools: [], modules: [{ title: 'Python', topics: [] }] });
+    await expect(sec.saveCourseSite(TENANT, ADMIN, 'python_full_stack', { published: true }))
+      .rejects.toThrow('Fill these in before publishing: tagline, tools, topics for module 1 (Python).');
+    expect(await sec.publicCourses(TENANT)).toEqual([]);
+    const row = (await sec.adminCourses(TENANT)).find((c) => c.key === 'python_full_stack')!;
+    expect(row.missing).toEqual(['tagline', 'tools', 'topics for module 1 (Python)']);
+  });
+
+  it('a course already live stays live with only a warning; switched OFF it leaves the list and is 404', async () => {
+    // Live before the rule existed (imported with no curriculum).
+    const { WebsiteCourse } = await import('../../models/WebsiteBatch');
+    await sec.adminCourses(TENANT);
+    await WebsiteCourse.updateOne({ tenantId: TENANT, key: 'data_analytics' }, { $set: { site: { published: true, title: 'Data Analytics', fee: '₹30,000', tags: [], tools: [], modules: [], projects: [], timeline: [], faqs: [], history: [] } } });
+    await sec.saveCourseSite(TENANT, ADMIN, 'data_analytics', { fee: '₹32,000' });   // editing it is fine
+    expect((await sec.publicCourses(TENANT)).map((c) => c.key)).toEqual(['data_analytics']);
+    expect((await sec.adminCourses(TENANT)).find((c) => c.key === 'data_analytics')!.missing).toContain('curriculum modules');
+
+    await sec.saveCourseSite(TENANT, ADMIN, 'data_analytics', { published: false });
+    expect(await sec.publicCourses(TENANT)).toEqual([]);
+    const off = fakeRes();
+    await getPublicCourse(fakeReq({ tenantSlug: 'codebegun', key: 'data_analytics' }), off);
+    expect(off.statusCode).toBe(404);
+    // Switching it back on now needs the full course page.
+    await expect(sec.saveCourseSite(TENANT, ADMIN, 'data_analytics', { published: true })).rejects.toThrow(/Fill these in before publishing/);
+  });
+
+  it('new fields are always present ("" and []), HTML is dropped, and two courses cannot share a page link', async () => {
+    await sec.adminCourses(TENANT);   // loads the default course list
+    await sec.saveCourseSite(TENANT, ADMIN, 'java_full_stack', { ...COMPLETE, published: true });
+    const plainCard = (await sec.publicCourses(TENANT))[0];
+    expect(plainCard).toMatchObject({ imageUrl: '', codingLevel: '' });
+    const r0 = fakeRes();
+    await getPublicCourse(fakeReq({ tenantSlug: 'codebegun', key: 'java_full_stack' }), r0);
+    expect(r0.body.data).toMatchObject({ seoTitle: '', seoDescription: '', highlights: [], careerRoles: [], imageUrl: '', codingLevel: '' });
+
+    await sec.saveCourseSite(TENANT, ADMIN, 'java_full_stack', {
+      imageUrl: 'https://cdn.codebegun.com/java.webp', codingLevel: 'HIGH', seoTitle: 'Java Full Stack Course in Hyderabad <b>2026</b>',
+      seoDescription: 'Learn Java <script>alert(1)</script>with projects.', highlights: ['6 real projects', '<i>Placement</i> support'], careerRoles: ['Java Developer'],
+      tagline: 'Live <a href="x">course</a>',
+    });
+    const r = fakeRes();
+    await getPublicCourse(fakeReq({ tenantSlug: 'codebegun', key: 'java_full_stack' }), r);
+    expect(r.body.data).toMatchObject({
+      imageUrl: 'https://cdn.codebegun.com/java.webp', codingLevel: 'high', seoTitle: 'Java Full Stack Course in Hyderabad 2026',
+      seoDescription: 'Learn Java alert(1)with projects.', highlights: ['6 real projects', 'Placement support'], careerRoles: ['Java Developer'], tagline: 'Live course',
+    });
+    expect((await sec.publicCourses(TENANT))[0]).toMatchObject({ imageUrl: 'https://cdn.codebegun.com/java.webp', codingLevel: 'high' });
+    expect((await sec.publicCourses(TENANT))[0]).not.toHaveProperty('seoTitle');
+
+    await expect(sec.saveCourseSite(TENANT, ADMIN, 'java_full_stack', { codingLevel: 'expert' })).rejects.toThrow('Coding level must be none, basic or high.');
+    await expect(sec.saveCourseSite(TENANT, ADMIN, 'java_full_stack', { imageUrl: 'http://evil.test/x.png' })).rejects.toThrow(/https/);
+    await expect(sec.saveCourseSite(TENANT, ADMIN, 'data_science', { pageUrl: '/courses/java-full-stack' })).rejects.toThrow(/already used by/);
+  });
+
+  it('brochure: a real PDF uploads; a renamed non-PDF and a file over 30 MB are refused; the course changes only on save', async () => {
+    const br = await import('../../services/websiteBrochureService');
+    const { WebsiteBrochure } = await import('../../models/WebsiteBrochure');
+    await sec.adminCourses(TENANT);
+    const pdf = Buffer.concat([Buffer.from('%PDF-1.7\n'), Buffer.alloc(2048, 32), Buffer.from('\n%%EOF')]);
+    await expect(br.saveBrochure(TENANT, 'java_full_stack', Buffer.from('PK\u0003\u0004 not a pdf at all, a zip renamed'), 'brochure.pdf')).rejects.toThrow('That file is not a PDF.');
+    await expect(br.saveBrochure(TENANT, 'java_full_stack', Buffer.concat([pdf, Buffer.alloc(30 * 1024 * 1024)]), 'big.pdf')).rejects.toThrow(/larger than 30 MB/);
+
+    const big = Buffer.concat([Buffer.from('%PDF-1.4\n'), Buffer.alloc(25 * 1024 * 1024, 65)]);
+    const a: any = await br.saveBrochure(TENANT, 'java_full_stack', big, 'Java Brochure.pdf');
+    expect(a.fileName).toMatch(/^java_full_stack-[a-f0-9]{6}\.pdf$/);
+    expect(a.bytes).toBe(big.length);
+    const linkA = `https://lms.test/api/v1/public/codebegun/brochures/${a.fileName}`;
+    expect((await sec.adminCourses(TENANT)).find((c) => c.key === 'java_full_stack')!.brochureUrl).toBe('');   // not saved yet
+
+    await sec.saveCourseSite(TENANT, ADMIN, 'java_full_stack', { brochureUrl: linkA });
+    expect(((await WebsiteBrochure.findById(a._id).lean()) as any).usedAt).toBeTruthy();
+
+    // Replace: a new link; the old file is kept, marked replaced.
+    const b: any = await br.saveBrochure(TENANT, 'java_full_stack', pdf, 'v2.pdf');
+    expect(b.fileName).not.toBe(a.fileName);
+    const linkB = `https://lms.test/api/v1/public/codebegun/brochures/${b.fileName}`;
+    await sec.saveCourseSite(TENANT, ADMIN, 'java_full_stack', { brochureUrl: linkB });
+    expect(((await WebsiteBrochure.findById(a._id).lean()) as any).replacedAt).toBeTruthy();
+    // Kept for 24 hours, then removed (the file in use never is).
+    expect(await br.cleanupBrochures(TENANT)).toBe(0);
+    expect(await br.cleanupBrochures(TENANT, Date.now() + br.KEEP_MS + 60_000)).toBe(1);
+    expect(await WebsiteBrochure.exists({ _id: a._id })).toBeNull();
+    expect(await WebsiteBrochure.exists({ _id: b._id })).not.toBeNull();
+
+    // Another course's file cannot be pointed at; remove gives "".
+    const other: any = await br.saveBrochure(TENANT, 'data_science', pdf, 'ds.pdf');
+    await expect(sec.saveCourseSite(TENANT, ADMIN, 'java_full_stack', { brochureUrl: `https://lms.test/api/v1/public/codebegun/brochures/${other.fileName}` }))
+      .rejects.toThrow(/not uploaded for this course/);
+    await sec.saveCourseSite(TENANT, ADMIN, 'java_full_stack', { brochureUrl: '' });
+    expect((await sec.adminCourses(TENANT)).find((c) => c.key === 'java_full_stack')!.brochureUrl).toBe('');
+    // Old pasted links stay exactly as typed.
+    await sec.saveCourseSite(TENANT, ADMIN, 'java_full_stack', { brochureUrl: '/brochures/codebegun-java-full-stack.pdf' });
+    expect((await sec.adminCourses(TENANT)).find((c) => c.key === 'java_full_stack')!.brochureUrl).toBe('/brochures/codebegun-java-full-stack.pdf');
   });
 });
 

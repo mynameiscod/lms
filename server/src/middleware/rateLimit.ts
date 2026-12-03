@@ -119,6 +119,15 @@ export const POLICIES = {
     max: 600, windowMs: 10 * 60_000,
     message: 'Too many requests from this network. Please try again later.',
   },
+  /** Website "Join our team" and "Hire from us": every try counts, 5 an hour per address, per form. */
+  websiteJobApply: {
+    max: 5, windowMs: 60 * 60_000,
+    message: 'Please try again in a few minutes.',
+  },
+  websiteHireRequest: {
+    max: 5, windowMs: 60 * 60_000,
+    message: 'Please try again in a few minutes.',
+  },
   websiteIp: {
     max: 60, windowMs: 60 * 60_000,
     message: 'Too many requests from this network. Please try again later.',

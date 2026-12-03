@@ -5,6 +5,7 @@ import {
 } from '../../api';
 import { Modal } from '../../components/common';
 import { Ok, Err, History, StatusPill, useReorder, ImagePick, LinesBox, NumbersEditor, confirmRemove, initials, dateText } from './shared';
+import { CourseEditor } from './CourseEditor';
 
 /**
  * Website Content stages 2–4 (2026-11-27): Tech Battle, Events, Courses, Testimonials, Trainers and
@@ -334,37 +335,16 @@ export const EventsPane: React.FC<SectionPaneProps> = ({ data, reload, ok, err }
 
 /* ── Courses ───────────────────────────────────────────────────────────────────────────────── */
 
-type CourseTab = 'card' | 'modules' | 'projects' | 'timeline' | 'faqs';
-
 export const CoursesPane: React.FC<SectionPaneProps> = ({ data, reload, ok, err }) => {
   const { order, move, props } = useReorder<WcCourse>(data.courses, reorderOf('courses', reload, err));
   const [form, setForm] = useState<WcCourse | null>(null);
-  const [ctab, setCtab] = useState<CourseTab>('card');
   const [adding, setAdding] = useState<{ key: string; name: string } | null>(null);
   const { saving, run } = useSaver(reload, ok, err);
   const save = async () => {
     if (!form) return;
-    const { id, key, name, active, nextBatch, history, ...body } = form;
+    const { id, key, name, active, nextBatch, history, missing, ...body } = form;
     if (await run(() => websiteSectionsApi.saveCourse(key, body))) setForm(null);
   };
-  const upd = (p: Partial<WcCourse>) => form && setForm({ ...form, ...p });
-  const listRow = <K extends 'modules' | 'projects' | 'timeline' | 'faqs'>(k: K, i: number, p: Partial<WcCourse[K][number]>) =>
-    form && setForm({ ...form, [k]: (form[k] as any[]).map((x, j) => (j === i ? { ...x, ...p } : x)) } as WcCourse);
-  const listMove = (k: 'modules' | 'projects' | 'timeline' | 'faqs', i: number, d: number) => {
-    if (!form) return;
-    const a = [...(form[k] as any[])]; const j = i + d;
-    if (j < 0 || j >= a.length) return;
-    [a[i], a[j]] = [a[j], a[i]];
-    setForm({ ...form, [k]: a } as WcCourse);
-  };
-  const listDel = (k: 'modules' | 'projects' | 'timeline' | 'faqs', i: number) => form && setForm({ ...form, [k]: (form[k] as any[]).filter((_, j) => j !== i) } as WcCourse);
-  const RowTools: React.FC<{ k: 'modules' | 'projects' | 'timeline' | 'faqs'; i: number; n: number }> = ({ k, i, n }) => (
-    <div className="wct-card-actions">
-      <ReorderButtons i={i} n={n} name={`item ${i + 1}`} move={(d) => listMove(k, i, d)} vertical />
-      <span className="wct-grow" />
-      <button className="wct-icon danger" onClick={() => listDel(k, i)} aria-label={`Remove item ${i + 1}`}><i className="fa-solid fa-trash" /></button>
-    </div>
-  );
   return (
     <section>
       <div className="wct-bar">
@@ -392,11 +372,14 @@ export const CoursesPane: React.FC<SectionPaneProps> = ({ data, reload, ok, err 
             <div className="wct-course-page">
               Course page: {c.modules.length} modules · {c.projects.length} projects · {c.faqs.length} FAQs
             </div>
+            {c.published && c.missing?.length > 0 && (
+              <div className="wct-course-warn" title={`Missing: ${c.missing.join(', ')}`}><i className="fa-solid fa-triangle-exclamation" /> Live, but the page is missing {c.missing.length} item{c.missing.length === 1 ? '' : 's'}</div>
+            )}
             <div className="wct-card-actions">
               <ReorderButtons i={i} n={order.length} name={c.title || c.name} move={(d) => move(c.id, d)} />
               <span className="wct-grow" />
               <button className="wct-icon" onClick={() => run(() => websiteSectionsApi.saveCourse(c.key, { published: !c.published }), c.published ? 'Taken off the website.' : 'Published.')} aria-label={c.published ? `Unpublish ${c.name}` : `Publish ${c.name}`}><i className={`fa-solid ${c.published ? 'fa-eye-slash' : 'fa-eye'}`} /></button>
-              <button className="wct-icon" onClick={() => { setForm({ ...c, title: c.title || c.name }); setCtab('card'); }} aria-label={`Edit ${c.name}`}><i className="fa-solid fa-pen" /></button>
+              <button className="wct-icon" onClick={() => setForm({ ...c, title: c.title || c.name })} aria-label={`Edit ${c.name}`}><i className="fa-solid fa-pen" /></button>
             </div>
           </article>
         ))}
@@ -416,100 +399,7 @@ export const CoursesPane: React.FC<SectionPaneProps> = ({ data, reload, ok, err 
       </Modal>
 
       <Modal isOpen={!!form} onClose={() => setForm(null)} title={form ? `${form.title || form.name}` : ''} size="large">
-        {form && (
-          <div className="wct-form">
-            <div className="wct-tabs small" role="tablist">
-              {([['card', 'Card'], ['modules', `Curriculum (${form.modules.length})`], ['projects', `Projects (${form.projects.length})`], ['timeline', `Placement timeline (${form.timeline.length})`], ['faqs', `FAQs (${form.faqs.length})`]] as [CourseTab, string][]).map(([k, l]) => (
-                <button key={k} role="tab" aria-selected={ctab === k} className={`wct-tab ${ctab === k ? 'on' : ''}`} onClick={() => setCtab(k)}>{l}</button>
-              ))}
-            </div>
-            {ctab === 'card' && (
-              <>
-                <div className="wct-form-two">
-                  <label><span>Title on the website</span><input value={form.title} maxLength={120} onChange={(e) => upd({ title: e.target.value })} /></label>
-                  <label><span>Badge <em>(optional)</em></span><input value={form.badge} maxLength={30} onChange={(e) => upd({ badge: e.target.value })} placeholder="Most Popular" /></label>
-                </div>
-                <label><span>Tagline <em>(optional)</em></span><input value={form.tagline} maxLength={240} onChange={(e) => upd({ tagline: e.target.value })} placeholder="145-day live course with 6 real projects" /></label>
-                <div className="wct-form-three">
-                  <label><span>Duration</span><input value={form.duration} maxLength={40} onChange={(e) => upd({ duration: e.target.value })} placeholder="145 Days" /></label>
-                  <label><span>Mode</span><input value={form.mode} maxLength={60} onChange={(e) => upd({ mode: e.target.value })} placeholder="Online & Offline" /></label>
-                  <label><span>Seats</span><input value={form.seatsText} maxLength={40} onChange={(e) => upd({ seatsText: e.target.value })} placeholder="Only 27 / Batch" /></label>
-                </div>
-                <div className="wct-form-two">
-                  <label><span>Fee</span><input value={form.fee} maxLength={40} onChange={(e) => upd({ fee: e.target.value })} placeholder="₹35,000" /></label>
-                  <label><span>Old fee, shown struck through <em>(optional)</em></span><input value={form.oldFee} maxLength={40} onChange={(e) => upd({ oldFee: e.target.value })} placeholder="₹1,55,000" /></label>
-                </div>
-                <div className="wct-form-two">
-                  <LinesBox label={<>Skill chips <em>(one per line, up to 8)</em></>} value={form.tags} onChange={(v) => upd({ tags: v })} rows={4} placeholder={'Java\nSpring Boot\nReact'} />
-                  <LinesBox label={<>Tools <em>(one per line)</em></>} value={form.tools} onChange={(v) => upd({ tools: v })} rows={4} placeholder={'Git\nDocker\nAWS'} />
-                </div>
-                <div className="wct-form-two">
-                  <label><span>Course page link</span><input value={form.pageUrl} maxLength={300} onChange={(e) => upd({ pageUrl: e.target.value })} placeholder="/courses/java-full-stack" /></label>
-                  <label><span>Brochure link <em>(optional)</em></span><input value={form.brochureUrl} maxLength={500} onChange={(e) => upd({ brochureUrl: e.target.value })} placeholder="/brochures/java.pdf" /></label>
-                </div>
-                <div className="wct-muted">Next batch: {form.nextBatch ? `${form.nextBatch.displayDate}, ${form.nextBatch.seatsLeft} seats` : 'none'} — set in <Link to="/website-batches">Website Batches</Link>.</div>
-                <label className={`wct-check ${form.active ? '' : 'dim'}`}><input type="checkbox" checked={form.published} onChange={(e) => upd({ published: e.target.checked })} /> Published — show this course on the website{form.active ? '' : ' (switched off in Website Batches, so it stays hidden)'}</label>
-              </>
-            )}
-            {ctab === 'modules' && (
-              <>
-                {form.modules.map((m, i) => (
-                  <div key={i} className="wct-rowbox">
-                    <div className="wct-form-two">
-                      <label><span>Module {i + 1}</span><input value={m.title} maxLength={100} onChange={(e) => listRow('modules', i, { title: e.target.value })} placeholder="Core Java" /></label>
-                      <label><span>Days <em>(optional)</em></span><input value={m.days} maxLength={30} onChange={(e) => listRow('modules', i, { days: e.target.value })} placeholder="Days 1–25" /></label>
-                    </div>
-                    <LinesBox label={<>Topics <em>(one per line)</em></>} value={m.topics} onChange={(v) => listRow('modules', i, { topics: v })} rows={3} />
-                    <RowTools k="modules" i={i} n={form.modules.length} />
-                  </div>
-                ))}
-                <button className="wct-btn ghost sm" onClick={() => upd({ modules: [...form.modules, { title: '', days: '', topics: [] }] })}><i className="fa-solid fa-plus" /> Add module</button>
-              </>
-            )}
-            {ctab === 'projects' && (
-              <>
-                {form.projects.map((p, i) => (
-                  <div key={i} className="wct-rowbox">
-                    <label><span>Project {i + 1}</span><input value={p.title} maxLength={80} onChange={(e) => listRow('projects', i, { title: e.target.value })} placeholder="ShopKart" /></label>
-                    <label><span>Description</span><textarea rows={2} value={p.description} maxLength={400} onChange={(e) => listRow('projects', i, { description: e.target.value })} /></label>
-                    <LinesBox label={<>Tags <em>(one per line)</em></>} value={p.tags} onChange={(v) => listRow('projects', i, { tags: v })} rows={2} />
-                    <RowTools k="projects" i={i} n={form.projects.length} />
-                  </div>
-                ))}
-                <button className="wct-btn ghost sm" onClick={() => upd({ projects: [...form.projects, { title: '', description: '', tags: [] }] })}><i className="fa-solid fa-plus" /> Add project</button>
-              </>
-            )}
-            {ctab === 'timeline' && (
-              <>
-                {form.timeline.map((t, i) => (
-                  <div key={i} className="wct-rowbox">
-                    <div className="wct-form-two">
-                      <label><span>Day</span><input value={t.day} maxLength={20} onChange={(e) => listRow('timeline', i, { day: e.target.value })} placeholder="Day 30" /></label>
-                      <label><span>Stage</span><input value={t.title} maxLength={80} onChange={(e) => listRow('timeline', i, { title: e.target.value })} placeholder="Resume & profile" /></label>
-                    </div>
-                    <LinesBox label={<>Points <em>(one per line)</em></>} value={t.points} onChange={(v) => listRow('timeline', i, { points: v })} rows={2} />
-                    <RowTools k="timeline" i={i} n={form.timeline.length} />
-                  </div>
-                ))}
-                <button className="wct-btn ghost sm" onClick={() => upd({ timeline: [...form.timeline, { day: '', title: '', points: [] }] })}><i className="fa-solid fa-plus" /> Add stage</button>
-              </>
-            )}
-            {ctab === 'faqs' && (
-              <>
-                {form.faqs.map((f, i) => (
-                  <div key={i} className="wct-rowbox">
-                    <label><span>Question {i + 1}</span><input value={f.q} maxLength={200} onChange={(e) => listRow('faqs', i, { q: e.target.value })} /></label>
-                    <label><span>Answer</span><textarea rows={3} value={f.a} maxLength={1500} onChange={(e) => listRow('faqs', i, { a: e.target.value })} /></label>
-                    <RowTools k="faqs" i={i} n={form.faqs.length} />
-                  </div>
-                ))}
-                <button className="wct-btn ghost sm" onClick={() => upd({ faqs: [...form.faqs, { q: '', a: '' }] })}><i className="fa-solid fa-plus" /> Add FAQ</button>
-              </>
-            )}
-            <History items={form.history} />
-            <FormActions saving={saving} onCancel={() => setForm(null)} onSave={save} />
-          </div>
-        )}
+        {form && <CourseEditor form={form} setForm={setForm} saving={saving} onCancel={() => setForm(null)} onSave={save} onError={(m) => err({ message: m })} />}
       </Modal>
     </section>
   );

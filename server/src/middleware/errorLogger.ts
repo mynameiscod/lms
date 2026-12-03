@@ -9,6 +9,9 @@ import { redact } from '../utils/redact';
  * one level down, an auth header or an API key went into the log and the activity trail as typed.
  */
 const sanitize = (obj: any): any => redact(obj);
+/** Website forms whose bodies are names, phones and CVs: never logged, not even masked. */
+const PRIVATE_BODY = /\/public\/[^/]+\/(job-applications|hiring-requests)(\?|$)/;
+const bodyOf = (req: Request) => (PRIVATE_BODY.test(req.originalUrl || '') ? '[not logged: website form]' : sanitize(req.body));
 
 // Classify a request into a module + (optional) key learning action.
 function classify(method: string, path: string): { module: string; keyAction: string | null } {
@@ -91,7 +94,7 @@ export function apiErrorLogger(req: Request, res: Response, next: NextFunction) 
 
     if (status >= 500) {
       logger.error(`${method} ${url} → ${status} (${ms}ms)`, {
-        reqBody:  sanitize(req.body),
+        reqBody:  bodyOf(req),
         response: body,
         ip:       req.ip,
         tenant:   req.headers['x-tenant-id'],
@@ -99,7 +102,7 @@ export function apiErrorLogger(req: Request, res: Response, next: NextFunction) 
       });
     } else if (status >= 400) {
       logger.warn(`${method} ${url} → ${status} (${ms}ms)`, {
-        reqBody:  sanitize(req.body),
+        reqBody:  bodyOf(req),
         response: body,
         ip:       req.ip,
         tenant:   req.headers['x-tenant-id'],

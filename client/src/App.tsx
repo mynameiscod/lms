@@ -345,6 +345,7 @@ const BookDemo = lazy(() => import('./pages/DemoBooking/BookDemo'));
 const MyDemoBooking = lazy(() => import('./pages/DemoBooking/MyDemoBooking'));
 const DemoSlots = lazy(() => import('./pages/DemoBooking/DemoSlots'));
 const WebsiteBatches = lazy(() => import('./pages/WebsiteBatches'));
+const WebsiteRequests = lazy(() => import('./pages/WebsiteRequests'));
 const WebsiteContent = lazy(() => import('./pages/WebsiteContent'));
 const CommunicationLab = lazy(() => import('./pages/CommunicationLab'));
 const CommunicationLabAdmin = lazy(() => import('./pages/CommunicationLabAdmin'));
@@ -763,6 +764,10 @@ const AppRoutes: React.FC = () => {
       {/* Website Batches: the next batch date + seats left the public website shows. */}
       <Route path="/website-batches" element={
         <ProtectedRoute requiredRoles={['SUPER_ADMIN', 'TENANT_ADMIN']} requiredPermissions={['manage_website_batches']}><Layout><WebsiteBatches /></Layout></ProtectedRoute>
+      } />
+      {/* Website Requests: "Join our team" (HR) and "Hire from us" (placement) forms from the website; the server checks each tab. */}
+      <Route path="/website-requests" element={
+        <ProtectedRoute requiredRoles={['SUPER_ADMIN', 'TENANT_ADMIN']} requiredPermissions={['view_job_applications', 'view_hiring_requests']}><Layout><WebsiteRequests /></Layout></ProtectedRoute>
       } />
       <Route path="/website-content" element={
         <ProtectedRoute requiredRoles={['SUPER_ADMIN', 'TENANT_ADMIN']} requiredPermissions={['manage_website_content']}><Layout><WebsiteContent /></Layout></ProtectedRoute>

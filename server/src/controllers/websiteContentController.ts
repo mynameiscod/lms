@@ -5,6 +5,9 @@ import User from '../models/User';
 import { WebsiteContentError, saveImage, openImage } from '../services/websiteMediaService';
 import * as svc from '../services/websitePlacementService';
 import * as sec from '../services/websiteSectionsService';
+import * as brochures from '../services/websiteBrochureService';
+import * as bunny from '../services/bunnyStorageService';
+import { WebsiteCourse } from '../models/WebsiteBatch';
 
 /**
  * Website Content screen (2026-11-27). Admin routes live under /website-content (permission
@@ -140,6 +143,54 @@ export const getPublicPlacements = async (req: Request, res: Response) => {
   } catch (err) {
     console.error('[public-placements]', err);
     res.status(500).json({ success: false, message: 'Something went wrong', data: null });
+  }
+};
+
+/**
+ * POST /website-content/courses/:key/brochure  (multipart: file) — a course brochure PDF.
+ * Returns the public link; the course points to it only when its form is saved.
+ */
+export const uploadBrochure = async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const file = (req as any).file;
+    if (!file) throw new WebsiteContentError('Choose a PDF to upload.');
+    const key = String(req.params.key || '').toLowerCase();
+    if (!(await WebsiteCourse.exists({ tenantId: req.tenantId, key }))) throw new WebsiteContentError('That course is not in your list.', 404);
+    const row = await brochures.saveBrochure(req.tenantId!, key, file.buffer, file.originalname, req.user?.id);
+    const slug = await slugOf(req.tenantId!);
+    res.status(201).json({ success: true, data: { url: brochureUrlFor(req, slug, row.fileName), fileName: row.fileName, originalName: row.originalName, bytes: row.bytes } });
+  } catch (err) { fail(res, err, 'Could not upload the brochure'); }
+};
+
+/** The brochure's public link: full https on the live site, on the API's own host. */
+const brochureUrlFor = (req: Request, slug: string, fileName: string) =>
+  `${req.protocol}://${req.get('host')}/api/v1/public/${encodeURIComponent(slug)}/brochures/${fileName}`;
+
+/**
+ * GET /api/v1/public/:tenantSlug/brochures/:file — the PDF, no login, never expires.
+ * A replaced brochure is a new file name, so this one never changes and can be cached for a year.
+ */
+export const getPublicBrochure = async (req: Request, res: Response) => {
+  try {
+    const t = await publicTenant(req);
+    const fileName = String(req.params.file || '');
+    const b: any = t ? await brochures.findBrochure(t.id, fileName) : null;
+    if (!b) return res.status(404).json({ success: false, message: 'Not found', data: null });
+    const course: any = await WebsiteCourse.findOne({ tenantId: t!.id, key: b.courseKey }).select('name site.title').lean();
+    const title = String(course?.site?.title || course?.name || b.courseKey).replace(/[^\w .&()-]+/g, ' ').replace(/\s+/g, ' ').trim() || 'Course';
+    const downloadName = `${title} - Brochure.pdf`;
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `inline; filename="${downloadName.replace(/"/g, '')}"; filename*=UTF-8''${encodeURIComponent(downloadName)}`);
+    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    if (b.storage === 'bunny') return await bunny.sendFileWithRanges(req, res, b.path, 'application/pdf');
+    const local = await brochures.openLocalBrochure(t!.id, fileName);
+    if (!local) { res.removeHeader('Content-Disposition'); return res.status(404).json({ success: false, message: 'Not found', data: null }); }
+    return res.sendFile(local.file, { headers: { 'Content-Type': 'application/pdf' }, acceptRanges: true, cacheControl: false });
+  } catch (err) {
+    console.error('[public-brochure]', (err as any)?.message);
+    if (!res.headersSent) res.status(404).json({ success: false, message: 'Not found', data: null });
   }
 };
 

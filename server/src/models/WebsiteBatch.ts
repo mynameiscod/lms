@@ -40,6 +40,13 @@ export interface IWebsiteCourseSite {
   projects: { title: string; description: string; tags: string[] }[];
   timeline: { day: string; title: string; points: string[] }[];
   faqs: { q: string; a: string }[];
+  /** Added 2026-12-03 so the website can build a full course page from the API alone. */
+  imageUrl: string;
+  codingLevel: '' | 'none' | 'basic' | 'high';
+  seoTitle: string;
+  seoDescription: string;
+  highlights: string[];
+  careerRoles: string[];
   history: { at: Date; by?: mongoose.Types.ObjectId; byName?: string; change: string }[];
 }
 
@@ -61,6 +68,12 @@ const CourseSiteSchema = new Schema({
   projects: { type: [{ title: String, description: String, tags: [String], _id: false }], default: [] },
   timeline: { type: [{ day: String, title: String, points: [String], _id: false }], default: [] },
   faqs: { type: [{ q: String, a: String, _id: false }], default: [] },
+  imageUrl: { type: String, trim: true, maxlength: 500, default: '' },
+  codingLevel: { type: String, enum: ['', 'none', 'basic', 'high'], default: '' },
+  seoTitle: { type: String, trim: true, maxlength: 80, default: '' },
+  seoDescription: { type: String, trim: true, maxlength: 200, default: '' },
+  highlights: { type: [String], default: [] },
+  careerRoles: { type: [String], default: [] },
   history: {
     type: [{ at: { type: Date, default: Date.now }, by: { type: Schema.Types.ObjectId, ref: 'User' }, byName: String, change: String, _id: false }],
     default: [],

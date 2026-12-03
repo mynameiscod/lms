@@ -337,3 +337,42 @@
 }
 .wct-imgpick.thumb .wct-imgpick-preview { width: 176px; height: 99px; border-radius: 10px; }
 .wct-imgpick.thumb .wct-imgpick-preview span { font-size: 15px; }
+
+/* ── Course editor additions (2026-12-03): warnings, brochure upload, SEO preview ── */
+.wct-warn { display: flex; gap: 10px; align-items: flex-start; background: #FFFBEB; border: 1px solid #FDE68A; color: #78350F; border-radius: 10px; padding: 10px 12px; font-size: 13.5px; line-height: 1.5; }
+.wct-warn i { color: #D97706; margin-top: 3px; }
+.wct-course-warn { font-size: 12.5px; color: #92400E; background: #FFFBEB; border: 1px solid #FDE68A; border-radius: 8px; padding: 5px 8px; font-weight: 600; }
+.wct-brochure { display: flex; flex-direction: column; gap: 8px; }
+.wct-brochure-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.wct-brochure-label { font-size: 13px; font-weight: 700; color: #33475B; }
+.wct-brochure-label em { font-style: normal; font-weight: 500; color: #64748B; }
+.wct-seg { display: inline-flex; border: 1px solid #CBD5E1; border-radius: 9px; overflow: hidden; }
+.wct-seg button { border: 0; background: #fff; padding: 6px 11px; font-size: 12.5px; font-weight: 700; color: #475569; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; }
+.wct-seg button + button { border-left: 1px solid #CBD5E1; }
+.wct-seg button.on { background: #051D64; color: #fff; }
+.wct-drop { border: 2px dashed #CBD5E1; border-radius: 12px; padding: 18px 14px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; background: #F8FAFC; color: #475569; font-size: 13.5px; text-align: center; }
+.wct-drop.over { border-color: #359AAD; background: #ECFEFF; }
+.wct-drop > i { font-size: 22px; color: #DC2626; }
+.wct-drop small { flex-basis: 100%; color: #64748B; }
+.wct-progress { position: relative; width: 100%; height: 30px; background: #E2E8F0; border-radius: 8px; overflow: hidden; }
+.wct-progress-bar { position: absolute; inset: 0 auto 0 0; background: #359AAD; transition: width .2s; }
+.wct-progress span { position: relative; display: block; line-height: 30px; font-weight: 700; font-size: 12.5px; color: #0F172A; }
+.wct-brochure-file { display: flex; align-items: center; gap: 10px; border: 1px solid #E2E8F0; border-radius: 10px; padding: 10px 12px; flex-wrap: wrap; background: #fff; }
+.wct-brochure-file > i { font-size: 22px; color: #DC2626; }
+.wct-brochure-name { flex: 1; min-width: 140px; font-weight: 600; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wct-brochure-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.wct-brochure-actions a { text-decoration: none; }
+.wct-btn.danger { color: #B91C1C; }
+.wct-brochure-msg { background: #FEF2F2; color: #991B1B; border: 1px solid #FECACA; border-radius: 8px; padding: 8px 10px; font-size: 13px; }
+.wct-over { color: #B45309 !important; }
+.wct-seo-image { display: flex; flex-direction: column; gap: 8px; }
+.wct-serp { border: 1px solid #E2E8F0; border-radius: 10px; padding: 12px 14px; background: #fff; font-family: Arial, sans-serif; }
+.wct-serp-url { font-size: 12px; color: #4D5156; overflow-wrap: anywhere; }
+.wct-serp-title { font-size: 18px; color: #1A0DAB; margin: 2px 0; overflow-wrap: anywhere; }
+.wct-serp-desc { font-size: 13px; color: #4D5156; line-height: 1.5; }
+@media (max-width: 600px) {
+  .wct-seg { width: 100%; }
+  .wct-seg button { flex: 1; justify-content: center; padding: 8px 6px; }
+  .wct-brochure-actions { width: 100%; }
+  .wct-brochure-actions > * { flex: 1; justify-content: center; }
+}

@@ -3727,6 +3727,10 @@ export interface WcCourse {
   modules: { title: string; days: string; topics: string[] }[]; projects: { title: string; description: string; tags: string[] }[];
   timeline: { day: string; title: string; points: string[] }[]; faqs: { q: string; a: string }[];
   nextBatch: { startDate: string; displayDate: string; daysLeft: number; seatsLeft: number; mode: string } | null; history: WcHistory[];
+  /** 2026-12-03: what a full course page on the website needs. */
+  imageUrl: string; codingLevel: '' | 'none' | 'basic' | 'high'; seoTitle: string; seoDescription: string; highlights: string[]; careerRoles: string[];
+  /** What is still needed before it can be published (a live course only shows these as a warning). */
+  missing: string[];
 }
 export interface WcTestimonial {
   id: string; name: string; thumbId: string | null; thumbUrl: string | null; videoUrl: string; companyId: string | null; company: { name: string; logoUrl: string | null } | null;
@@ -3759,5 +3763,24 @@ export const websiteSectionsApi = {
     (await wbJson(await fetch(`${API_BASE_URL}/website-content/tech-battle/battles/${battleId}/leaderboard?n=${n}`, { headers: getAuthHeaders() }))).data as { place: number; name: string; college: string; score: string }[],
   addCourse: (body: { key: string; name: string }) => wcSend('POST', '/courses', body),
   saveCourse: (key: string, body: any) => wcSend('PUT', `/courses/${key}`, body),
+  /** Upload a brochure PDF with progress (0–100). The course uses it only when its form is saved. */
+  uploadBrochure: (key: string, file: File, onProgress: (pct: number) => void) =>
+    new Promise<{ url: string; fileName: string; originalName: string; bytes: number }>((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', `${API_BASE_URL}/website-content/courses/${encodeURIComponent(key)}/brochure`);
+      const h = getAuthHeaders() as Record<string, string>;
+      Object.entries(h).forEach(([k, v]) => { if (k.toLowerCase() !== 'content-type') xhr.setRequestHeader(k, v); });
+      xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(Math.round((e.loaded / e.total) * 100)); };
+      xhr.onload = () => {
+        let body: any = {};
+        try { body = JSON.parse(xhr.responseText || '{}'); } catch { /* not JSON */ }
+        if (xhr.status >= 200 && xhr.status < 300) resolve(body.data);
+        else reject(new Error(body.message || (xhr.status === 413 ? 'The brochure is larger than 30 MB.' : 'Could not upload the brochure.')));
+      };
+      xhr.onerror = () => reject(new Error('Could not upload the brochure. Check your connection and try again.'));
+      const fd = new FormData();
+      fd.append('file', file);
+      xhr.send(fd);
+    }),
   saveSettings: (body: any) => wcSend('PUT', '/settings', body),
 };

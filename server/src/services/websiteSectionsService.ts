@@ -14,6 +14,7 @@ import {
 import { WebsiteCourse } from '../models/WebsiteBatch';
 import TechBattle from '../models/TechBattle';
 import { WebsiteContentError, ownsImage } from './websiteMediaService';
+import { assertOwnBrochure, brochureLinkChanged } from './websiteBrochureService';
 import { listCourses, publicNextBatch, invalidate, todayIST, saveCourse } from './websiteBatchService';
 import { getBattleLeaderboard } from './battleService';
 import { Actor, MediaUrl, packageText, statsOf } from './websitePlacementService';
@@ -473,6 +474,7 @@ export async function publicBattle(tenantId: string, mediaUrl: MediaUrl) {
 const emptySite = () => ({
   published: false, title: '', tagline: '', tags: [] as string[], duration: '', mode: '', seatsText: '', fee: '', oldFee: '', badge: '',
   pageUrl: '', brochureUrl: '', tools: [] as string[], modules: [] as any[], projects: [] as any[], timeline: [] as any[], faqs: [] as any[],
+  imageUrl: '', codingLevel: '' as string, seoTitle: '', seoDescription: '', highlights: [] as string[], careerRoles: [] as string[],
 });
 function siteOf(c: any) {
   const s = c.site || {};
@@ -486,6 +488,43 @@ function siteOf(c: any) {
   };
 }
 
+/** Course text is plain text: HTML tags typed or pasted in are dropped (2026-12-03). */
+const plain = (v: unknown, n: number) => clip(String(v ?? '').replace(/<\/?[a-z!][^>]*>/gi, ''), n);
+const plainList = (v: unknown, max: number, each: number) =>
+  (Array.isArray(v) ? v : String(v ?? '').split('\n')).map((x) => plain(x, each)).filter(Boolean).slice(0, max);
+export const CODING_LEVELS = ['none', 'basic', 'high'];
+
+/**
+ * What a course must have before it can be switched on (2026-12-03). Courses already on stay on;
+ * the admin only sees these as a warning.
+ */
+export function missingForPublish(key: string, site: any): string[] {
+  const miss: string[] = [];
+  if (!key) miss.push('key');
+  if (!site.title) miss.push('title');
+  if (!site.tagline) miss.push('tagline');
+  if (!site.tags?.length) miss.push('skill chips (tags)');
+  if (!site.duration) miss.push('duration');
+  if (!site.mode) miss.push('mode');
+  if (!site.seatsText) miss.push('seats');
+  if (!site.fee) miss.push('fee');
+  if (!site.pageUrl) miss.push('course page link');
+  if (!site.tools?.length) miss.push('tools');
+  if (!site.modules?.length) miss.push('curriculum modules');
+  else site.modules.forEach((m: any, i: number) => { if (!m.topics?.length) miss.push(`topics for module ${i + 1}${m.title ? ` (${m.title})` : ''}`); });
+  if (!site.projects?.length) miss.push('projects');
+  if (!site.faqs?.length) miss.push('FAQs');
+  return miss;
+}
+
+/** A full https image link (http only for this machine, where uploads are served from localhost). */
+function imageLink(v: unknown) {
+  const u = clip(v, 500);
+  if (!u) return '';
+  if (/^https:\/\/[^\s]+$/i.test(u) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/[^\s]*$/i.test(u)) return u;
+  throw new WebsiteContentError('The course image must be a full link starting with https://.');
+}
+
 async function nextBatchOf(tenantId: string, key: string) {
   const nb: any = await publicNextBatch(tenantId, key).catch(() => null);
   return nb ? { startDate: nb.startDate, displayDate: nb.displayDate, daysLeft: nb.daysLeft, seatsLeft: nb.seatsLeft, mode: nb.mode || '' } : null;
@@ -494,10 +533,14 @@ async function nextBatchOf(tenantId: string, key: string) {
 export async function adminCourses(tenantId: string) {
   await listCourses(tenantId);   // loads the default course list the first time
   const rows: any[] = await WebsiteCourse.find({ tenantId }).sort({ order: 1, name: 1 }).lean();
-  return Promise.all(rows.map(async (c) => ({
-    id: String(c._id), key: c.key, name: c.name, active: c.active !== false, ...siteOf(c),
-    nextBatch: await nextBatchOf(tenantId, c.key), history: c.site?.history || [],
-  })));
+  return Promise.all(rows.map(async (c) => {
+    const site = siteOf(c);
+    return {
+      id: String(c._id), key: c.key, name: c.name, active: c.active !== false, ...site,
+      nextBatch: await nextBatchOf(tenantId, c.key), history: c.site?.history || [],
+      missing: missingForPublish(c.key, { ...site, title: site.title || c.name }),
+    };
+  }));
 }
 
 export async function addCourse(tenantId: string, b: any) {
@@ -513,34 +556,55 @@ export async function saveCourseSite(tenantId: string, a: Actor, key: string, b:
   if (!doc) throw new WebsiteContentError('That course is not in your list.', 404);
   const site: any = siteOf(doc.toObject());
   const before = JSON.stringify(site);
+  const brochureBefore = site.brochureUrl;
   const changed: string[] = [];
   const str: [string, number, string][] = [['title', 120, 'title'], ['tagline', 240, 'tagline'], ['duration', 40, 'duration'], ['mode', 60, 'mode'],
-    ['seatsText', 40, 'seats'], ['fee', 40, 'fee'], ['oldFee', 40, 'old fee'], ['badge', 30, 'badge']];
-  for (const [k, n, label] of str) if (has(b, k)) { const v = clip(b[k], n); if (v !== site[k]) changed.push(label); site[k] = v; }
+    ['seatsText', 40, 'seats'], ['fee', 40, 'fee'], ['oldFee', 40, 'old fee'], ['badge', 30, 'badge'],
+    ['seoTitle', 80, 'SEO title'], ['seoDescription', 200, 'SEO description']];
+  for (const [k, n, label] of str) if (has(b, k)) { const v = plain(b[k], n); if (v !== site[k]) changed.push(label); site[k] = v; }
   for (const [k, label] of [['pageUrl', 'Course page link'], ['brochureUrl', 'Brochure link']] as const) {
     if (has(b, k)) { const v = cleanUrl(b[k], label); if (v !== site[k]) changed.push(label.toLowerCase()); site[k] = v; }
   }
-  if (has(b, 'tags')) { const v = cleanList(b.tags, 8, 30); if (JSON.stringify(v) !== JSON.stringify(site.tags)) changed.push('tags'); site.tags = v; }
-  if (has(b, 'tools')) { const v = cleanList(b.tools, 40, 40); if (JSON.stringify(v) !== JSON.stringify(site.tools)) changed.push('tools'); site.tools = v; }
+  if (has(b, 'imageUrl')) { const v = imageLink(b.imageUrl); if (v !== site.imageUrl) changed.push('image'); site.imageUrl = v; }
+  if (has(b, 'codingLevel')) {
+    const v = clip(b.codingLevel, 10).toLowerCase();
+    if (v && !CODING_LEVELS.includes(v)) throw new WebsiteContentError('Coding level must be none, basic or high.');
+    if (v !== site.codingLevel) changed.push('coding level');
+    site.codingLevel = v;
+  }
+  const lists: [string, number, number, string][] = [['tags', 8, 30, 'tags'], ['tools', 40, 40, 'tools'], ['highlights', 10, 140, 'highlights'], ['careerRoles', 12, 60, 'career roles']];
+  for (const [k, max, each, label] of lists) {
+    if (has(b, k)) { const v = plainList(b[k], max, each); if (JSON.stringify(v) !== JSON.stringify(site[k])) changed.push(label); site[k] = v; }
+  }
   if (has(b, 'modules')) {
-    site.modules = pairList(b.modules, 30, (m) => ({ title: clip(m?.title, 100), days: clip(m?.days, 30), topics: cleanList(m?.topics, 30, 120) }), (m) => !!m.title);
+    site.modules = pairList(b.modules, 30, (m) => ({ title: plain(m?.title, 100), days: plain(m?.days, 30), topics: plainList(m?.topics, 30, 120) }), (m) => !!m.title);
     changed.push('curriculum');
   }
   if (has(b, 'projects')) {
-    site.projects = pairList(b.projects, 20, (p) => ({ title: clip(p?.title, 80), description: clip(p?.description, 400), tags: cleanList(p?.tags, 8, 30) }), (p) => !!p.title);
+    site.projects = pairList(b.projects, 20, (p) => ({ title: plain(p?.title, 80), description: plain(p?.description, 400), tags: plainList(p?.tags, 8, 30) }), (p) => !!p.title);
     changed.push('projects');
   }
   if (has(b, 'timeline')) {
-    site.timeline = pairList(b.timeline, 12, (t) => ({ day: clip(t?.day, 20), title: clip(t?.title, 80), points: cleanList(t?.points, 6, 160) }), (t) => !!t.title);
+    site.timeline = pairList(b.timeline, 12, (t) => ({ day: plain(t?.day, 20), title: plain(t?.title, 80), points: plainList(t?.points, 6, 160) }), (t) => !!t.title);
     changed.push('placement timeline');
   }
   if (has(b, 'faqs')) {
-    site.faqs = pairList(b.faqs, 30, (f) => ({ q: clip(f?.q, 200), a: clip(f?.a, 1500) }), (f) => !!(f.q && f.a));
+    site.faqs = pairList(b.faqs, 30, (f) => ({ q: plain(f?.q, 200), a: plain(f?.a, 1500) }), (f) => !!(f.q && f.a));
     changed.push('FAQs');
   }
+  // Two courses cannot share one page on the website.
+  if (site.pageUrl && site.pageUrl !== siteOf(doc.toObject()).pageUrl) {
+    const clash: any = await WebsiteCourse.findOne({ tenantId, _id: { $ne: doc._id }, 'site.pageUrl': site.pageUrl }).select('name').lean();
+    if (clash) throw new WebsiteContentError(`The course page link ${site.pageUrl} is already used by ${clash.name}.`);
+  }
+  if (site.brochureUrl !== brochureBefore) await assertOwnBrochure(tenantId, doc.key, site.brochureUrl);
   if (has(b, 'published')) {
     const v = !!b.published;
-    if (v && !(site.title || doc.name)) throw new WebsiteContentError('Type the course title before publishing.');
+    // Switching ON needs a complete course page. A course already on stays on (only warned on the screen).
+    if (v && !site.published) {
+      const miss = missingForPublish(doc.key, { ...site, title: site.title || doc.name });
+      if (miss.length) throw new WebsiteContentError(`Fill these in before publishing: ${miss.join(', ')}.`);
+    }
     if (v !== site.published) changed.push(v ? 'published' : 'unpublished');
     site.published = v;
   }
@@ -549,6 +613,9 @@ export async function saveCourseSite(tenantId: string, a: Actor, key: string, b:
     doc.site = { ...site, history };
     await doc.save();
     invalidate(tenantId);
+    if (site.brochureUrl !== brochureBefore) {
+      await brochureLinkChanged(tenantId, doc.key, brochureBefore, site.brochureUrl).catch((e: any) => console.error('[brochures] link change', e?.message));
+    }
   }
   return doc;
 }
@@ -565,6 +632,7 @@ function courseCard(c: any, site: any, nextBatch: any) {
   return {
     key: c.key, title: site.title || c.name, tagline: site.tagline, tags: site.tags, duration: site.duration, mode: site.mode,
     seatsText: site.seatsText, fee: site.fee, oldFee: site.oldFee, badge: site.badge, pageUrl: site.pageUrl, brochureUrl: site.brochureUrl, nextBatch,
+    imageUrl: site.imageUrl || '', codingLevel: site.codingLevel || '',
   };
 }
 
@@ -577,7 +645,10 @@ export async function publicCourse(tenantId: string, key: string) {
   const c: any = await WebsiteCourse.findOne({ tenantId, key: clip(key, 40).toLowerCase(), active: { $ne: false }, 'site.published': true }).lean();
   if (!c) return null;
   const site = siteOf(c);
-  return { ...courseCard(c, site, await nextBatchOf(tenantId, c.key)), tools: site.tools, modules: site.modules, projects: site.projects, timeline: site.timeline, faqs: site.faqs };
+  return {
+    ...courseCard(c, site, await nextBatchOf(tenantId, c.key)), tools: site.tools, modules: site.modules, projects: site.projects, timeline: site.timeline, faqs: site.faqs,
+    seoTitle: site.seoTitle || '', seoDescription: site.seoDescription || '', highlights: site.highlights || [], careerRoles: site.careerRoles || [],
+  };
 }
 
 /* ── Site settings ──────────────────────────────────────────────────────────────────────────── */

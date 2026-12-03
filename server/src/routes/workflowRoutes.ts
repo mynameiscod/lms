@@ -6,6 +6,7 @@ import { roleGuard } from '../middleware/roleGuard';
 import { AuthenticatedRequest } from '../types';
 import { Workflow, WorkflowRun, WorkflowSettings, WEEKDAYS } from '../models/Workflow';
 import LeadStage from '../models/LeadStage';
+import LeadSubStage from '../models/LeadSubStage';
 import Lead from '../models/Lead';
 import User from '../models/User';
 import WhatsAppTemplate from '../models/WhatsAppTemplate';
@@ -14,6 +15,7 @@ import { fire, stopRuns, execute, forgetOfficeHours, officeHoursFor } from '../s
 import { isOpen, nextOpening, describeOpening, validTimezone } from '../services/workflow/officeHours';
 import { leadFilterOptions } from '../services/whatsAppTemplateService';
 import { templateShape } from '../services/whatsAppTemplateShape';
+import { getOldBots, setOldBots, SOURCE_LABELS } from '../services/workflow/oldBots';
 
 /** Workflow Builder — mounted at /workflows. Admin only (manage_leads). */
 const router = express.Router();
@@ -31,6 +33,7 @@ function cleanSettings(raw: any) {
     stopOnReply: !!s.stopOnReply,
     runWhenHumanTakenOver: !!s.runWhenHumanTakenOver,
     stopStageIds: (Array.isArray(s.stopStageIds) ? s.stopStageIds : []).filter((x: any) => mongoose.isValidObjectId(x)).map(String).slice(0, 30),
+    stopSubStageIds: (Array.isArray(s.stopSubStageIds) ? s.stopSubStageIds : []).filter((x: any) => mongoose.isValidObjectId(x)).map(String).slice(0, 60),
   };
 }
 
@@ -51,8 +54,10 @@ router.get('/options', ...guard, async (req: AuthenticatedRequest, res: Response
       Lead.distinct('courseInterest', { tenantId: t }),
     ]);
     const allStages = await LeadStage.find({ tenantId: t }).select('name order isActive').sort({ order: 1 }).lean();
+    const allSubStages = await LeadSubStage.find({ tenantId: t }).select('name stageId order isActive').sort({ order: 1 }).lean();
     res.json({ success: true, data: {
       stages: allStages.map((s: any) => ({ _id: String(s._id), name: s.name, isActive: s.isActive !== false })),
+      subStages: allSubStages.map((s: any) => ({ _id: String(s._id), name: s.name, stageId: String(s.stageId), isActive: s.isActive !== false })),
       sources: filters.sources.map((s) => s.source),
       templates: templates.map((x: any) => {
         const shape = templateShape(x);
@@ -61,6 +66,22 @@ router.get('/options', ...guard, async (req: AuthenticatedRequest, res: Response
       users: users.map((u: any) => ({ _id: String(u._id), name: [u.firstName, u.lastName].filter(Boolean).join(' ') || u.email, role: u.role })),
       courses: (courses as any[]).filter(Boolean).map(String).slice(0, 100),
     } });
+  } catch (e) { fail(res, e); }
+});
+
+/* ── Old automatic messages (qualification bot, source welcomes, stage drip) ── */
+router.get('/old-bots', ...guard, async (req: AuthenticatedRequest, res: Response) => {
+  try { res.json({ success: true, data: { ...(await getOldBots(String(req.tenantId))), sourceLabels: SOURCE_LABELS } }); } catch (e) { fail(res, e); }
+});
+
+router.put('/old-bots', ...guard, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const b = req.body || {};
+    const patch: { qualification?: boolean; welcome?: boolean; drip?: boolean } = {};
+    if (typeof b.qualification === 'boolean') patch.qualification = b.qualification;
+    if (b.welcome === false) patch.welcome = false;
+    if (typeof b.drip === 'boolean') patch.drip = b.drip;
+    res.json({ success: true, data: { ...(await setOldBots(String(req.tenantId), patch)), sourceLabels: SOURCE_LABELS } });
   } catch (e) { fail(res, e); }
 });
 

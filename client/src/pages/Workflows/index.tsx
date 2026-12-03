@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { workflowApi, WorkflowRow, OfficeHours as Hours, Options } from '../../api/workflowApi';
+import { workflowApi, WorkflowRow, OfficeHours as Hours, Options, OldBots } from '../../api/workflowApi';
 import { RECIPES, RECIPE_LOOK, TRIGGERS, triggerSummary, DEFAULT_SETTINGS, suggestRecipe } from './meta';
 import Runs, { StatCard } from './Runs';
 import './workflows.css';
@@ -137,10 +137,58 @@ const NewWorkflowModal: React.FC<{ busy: boolean; onPick: (key: string) => void;
 
 /* ── Workflows tab ───────────────────────────────────────────────────────── */
 
-const QUICK = ['ooo', 'welcome', 'faq', 'demo', 'noshow'];
+
+/**
+ * The automatic messages from before the Workflow Builder. While they are on, a lead can get two
+ * welcomes (one from them, one from a workflow). Switching off only flips their switch.
+ */
+const OldBotsCard: React.FC = () => {
+  const [b, setB] = useState<OldBots | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  useEffect(() => { workflowApi.oldBots().then(setB).catch(() => undefined); }, []);
+  if (!b) return null;
+  const save = async (patch: { qualification?: boolean; welcome?: false; drip?: boolean }) => {
+    setBusy(true); setErr('');
+    try { setB(await workflowApi.setOldBots(patch)); } catch (e: any) { setErr(e.message); } finally { setBusy(false); }
+  };
+  const anyOn = b.qualification || b.welcomeSources.length > 0 || b.drip;
+  const rows: { key: string; on: boolean; title: string; what: string; off: () => void; on2?: () => void }[] = [
+    { key: 'q', on: b.qualification, title: 'WhatsApp qualification bot', what: 'Welcomes every new WhatsApp chat, asks its questions, and replies “Thanks for your message! Our team will get back to you soon”.', off: () => save({ qualification: false }), on2: () => save({ qualification: true }) },
+    { key: 'w', on: b.welcomeSources.length > 0, title: 'Lead source welcome', what: b.welcomeSources.length ? `A welcome message for new leads from ${b.welcomeSources.map(k => b.sourceLabels[k] || k).join(', ')}.` : 'A welcome message when a lead arrives from a lead source.', off: () => save({ welcome: false }) },
+    { key: 'd', on: b.drip, title: 'Stage drip messages', what: b.drip ? `Timed messages after a lead enters ${b.dripStages.slice(0, 4).map(x => x.replace(/_/g, ' ')).join(', ')}${b.dripStages.length > 4 ? '…' : ''}.` : 'Timed messages after a lead enters a stage.', off: () => save({ drip: false }), on2: () => save({ drip: true }) },
+  ];
+  return (
+    <div className={`wf-card wf-panel-card wf-oldbots ${anyOn ? 'warn' : 'ok'}`}>
+      <div className="wf-card-head">
+        <span className="wf-head-ico plain"><i className={`fa-solid ${anyOn ? 'fa-robot' : 'fa-circle-check'}`} /></span>
+        <div>
+          <h3>Old automatic messages</h3>
+          <p>{anyOn ? 'These ran before workflows. Leave them on and a lead can get two messages — switch them off once your workflows do the job.' : 'All off — only your workflows send automatic messages now.'}</p>
+        </div>
+        <span className="wf-spacer" />
+        {anyOn && <button className="wf-btn danger" disabled={busy} onClick={() => { if (window.confirm('Switch off all the old automatic messages? Nothing is deleted — you can switch them back on.')) save({ qualification: false, welcome: false, drip: false }); }}><i className="fa-solid fa-power-off" /> Switch all off</button>}
+      </div>
+      {err && <div className="wf-err">{err}</div>}
+      <div className="wf-oldbots-rows">
+        {rows.map(r => (
+          <div key={r.key} className={`wf-oldbot ${r.on ? 'on' : ''}`}>
+            <span className={`wf-oldbot-dot ${r.on ? 'on' : ''}`} aria-hidden />
+            <div className="wf-oldbot-text"><b>{r.title}</b><small>{r.what}</small></div>
+            {r.on
+              ? <button className="wf-btn sm" disabled={busy} onClick={r.off}>Switch off</button>
+              : r.on2 ? <button className="wf-btn sm ghost" disabled={busy} onClick={r.on2}>Switch on</button> : <span className="wf-small wf-muted">Off</span>}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+const QUICK = ['afterhours', 'cna', 'ooo', 'welcome', 'faq'];
 const QUICK_ICON: Record<string, [string, string]> = {
-  ooo: ['fa-brands fa-whatsapp', 'wa'], welcome: ['fa-solid fa-user-plus', 'violet'], faq: ['fa-regular fa-circle-question', 'violet'],
-  demo: ['fa-regular fa-bell', 'orange'], noshow: ['fa-solid fa-user-clock', 'violet'],
+  afterhours: ['fa-solid fa-moon', 'violet'], ooo: ['fa-brands fa-whatsapp', 'wa'], welcome: ['fa-solid fa-user-plus', 'violet'], faq: ['fa-regular fa-circle-question', 'violet'],
+  demo: ['fa-regular fa-bell', 'orange'], cna: ['fa-solid fa-phone-slash', 'orange'], menu: ['fa-regular fa-file-pdf', 'wa'], noshow: ['fa-solid fa-user-clock', 'violet'],
 };
 
 const WorkflowList: React.FC<{ onNew: () => void; onPick: (key: string) => void; busy: boolean }> = ({ onNew, onPick, busy }) => {
@@ -193,6 +241,8 @@ const WorkflowList: React.FC<{ onNew: () => void; onPick: (key: string) => void;
         <StatCard tone="green" icon="fa-check" label="Completed (Runs)" value={rows ? stats.done : '–'} />
         <StatCard tone="orange" icon="fa-regular fa-calendar" label="Last Run" value={<span className={stats.last ? 'wf-stat-date' : ''}>{fmt(stats.last)}</span>} />
       </div>
+
+      <OldBotsCard />
 
       <div className="wf-card wf-panel-card">
         <div className="wf-card-head">
@@ -492,7 +542,8 @@ const WorkflowsPage: React.FC = () => {
     setBusy(true); setErr('');
     try {
       const r = RECIPES.find(x => x.key === key);
-      const body = r ? r.build() : { name: 'New workflow', trigger: { type: 'lead_created' as const, config: {} }, steps: [], settings: { ...DEFAULT_SETTINGS } };
+      const opts = r ? await workflowApi.options().catch(() => null) : null;
+      const body = r ? r.build(opts) : { name: 'New workflow', trigger: { type: 'lead_created' as const, config: {} }, steps: [], settings: { ...DEFAULT_SETTINGS } };
       const w = await workflowApi.create(body);
       navigate(`/workflows/${w._id}`);
     } catch (e: any) { setErr(e.message); setBusy(false); setShowNew(false); }

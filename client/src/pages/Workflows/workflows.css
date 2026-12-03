@@ -172,11 +172,19 @@
 .wf-answers{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .wf-answers span{background:#F1F5F9;border-radius:6px;padding:2px 8px;font-size:12px}
 
+/* Where paths join again */
+.wf-join{display:flex;justify-content:center;width:100%;position:relative;padding:6px 0 0}
+.wf-join::before{content:'';position:absolute;left:12%;right:12%;top:50%;border-top:2px dashed #C7D2FE}
+.wf-join span{position:relative;z-index:1;background:#EEF2FF;color:#3730A3;border:1px solid #C7D2FE;border-radius:999px;padding:4px 12px;font-size:12px;font-weight:600;display:inline-flex;align-items:center;gap:6px}
+.wf-end.joins{color:#4F46E5;font-weight:600}
+
 /* Office hours */
 .wf-hours{display:grid;grid-template-columns:110px 60px 1fr;gap:8px 12px;align-items:center;max-width:560px}
 
 @media (max-width: 1100px){
   .wf-panel{position:fixed;right:0;top:0;bottom:0;z-index:900;box-shadow:-10px 0 30px rgba(15,23,42,.15);width:min(420px,100vw)}
+  /* Nothing selected: on a narrow screen the summary panel would cover the whole canvas, so it is hidden. */
+  .wf-panel.empty{display:none}
 }
 @media (max-width: 700px){
   .wf-page{padding:14px 16px}

@@ -8,15 +8,17 @@ import { act } from 'react-dom/test-utils';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import WorkflowsPage from './index';
 import Builder from './Builder';
-import { RECIPES, newStep, STEPS, suggestRecipe } from './meta';
+import { RECIPES, newStep, STEPS, suggestRecipe, triggerSummary } from './meta';
 import { StepType } from '../../api/workflowApi';
 
 jest.mock('axios', () => ({ __esModule: true, default: { create: () => ({ interceptors: { request: { use: () => 0 } } }) } }));
 
 const mockOptions = {
-  stages: [{ _id: 's1', name: 'New', isActive: true }, { _id: 's2', name: 'Interested', isActive: true }],
+  stages: [{ _id: 's1', name: 'New', isActive: true }, { _id: 's2', name: 'Interested', isActive: true }, { _id: 's3', name: 'Contacted', isActive: true }],
+  subStages: [{ _id: 'ss1', name: 'Call not answered', stageId: 's3', isActive: true }, { _id: 'ss2', name: 'Busy', stageId: 's3', isActive: true }],
   sources: ['meta_form', 'website'],
-  templates: [{ _id: 't1', name: 'welcome_1', language: 'en', category: 'UTILITY', status: 'APPROVED', body: 'Hi {{1}}, welcome!', variables: 1, hasUrlButton: false }],
+  templates: [{ _id: 't1', name: 'welcome_1', language: 'en', category: 'UTILITY', status: 'APPROVED', body: 'Hi {{1}}, welcome!', variables: 1, hasUrlButton: false },
+    { _id: 't2', name: 'cna_followup', language: 'en', category: 'MARKETING', status: 'APPROVED', body: 'Hi {{1}}, we tried calling you', variables: 1, hasUrlButton: false }],
   users: [{ _id: 'u1', name: 'Asha K', role: 'TENANT_ADMIN' }],
   courses: ['Java Full Stack'],
 };
@@ -44,6 +46,7 @@ jest.mock('../../api/workflowApi', () => ({
     get: async () => mockWf,
     options: async () => mockOptions,
     runs: async () => [mockRun],
+    oldBots: async () => ({ qualification: true, welcomeSources: ['websiteForm'], drip: false, dripStages: [], sourceLabels: { websiteForm: 'Website form' } }),
     runsSummary: async () => ({ live: 2, completed: 5, stopped: 1, failed: 0, total: 8 }),
     settings: async () => ({ timezone: 'Asia/Kolkata', days: Object.fromEntries(['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'].map(d => [d, { open: d !== 'sun', start: '09:30', end: '18:30' }])), holidays: [{ date: '2026-12-25', name: 'Christmas' }], openNow: false, nextOpening: 'tomorrow at 9:30 AM' }),
   },
@@ -75,9 +78,26 @@ it('lists workflows with their trigger', async () => {
   // Cards, quick start and the table.
   expect(el.textContent).toContain('Total Workflows');
   expect(el.textContent).toContain('Quick Start Templates');
-  expect(el.textContent).toContain('Rebook missed demos');
+  expect(el.textContent).toContain('New lead at night: reply, then call when we open');
   expect(el.textContent).toContain('Your Workflows');
+  // The old automatic messages, with a way to switch them off.
+  expect(el.textContent).toContain('Old automatic messages');
+  expect(el.textContent).toContain('WhatsApp qualification bot');
+  expect(el.textContent).toContain('new leads from Website form');
+  expect(el.textContent).toContain('Switch all off');
+  expect(el.textContent).toContain('Call not answered → CNA template');
   done();
+});
+
+it('the CNA recipe picks Contacted → Call not answered and the CNA template it finds', () => {
+  const w = RECIPES.find(r => r.key === 'cna')!.build(mockOptions as any);
+  expect(w.trigger).toEqual({ type: 'stage_changed', config: { stageIds: ['s3'], subStages: { s3: ['ss1'] } } });
+  expect(w.steps![0].config).toMatchObject({ templateId: 't2', values: ['{{first_name}}'] });
+  expect(triggerSummary(w.trigger!, mockOptions as any)).toContain('Contacted → Call not answered');
+  const menu = RECIPES.find(r => r.key === 'menu')!.build();
+  const gotos = menu.steps![1].paths!.flatMap(p => p.steps).filter(x => x.type === 'goto');
+  expect(gotos).toHaveLength(4);
+  expect(gotos.every(g => g.config.targetId === menu.steps![0].id)).toBe(true);
 });
 
 it('opens Create New Workflow with every recipe grouped, and suggests one from a goal', async () => {
@@ -125,5 +145,7 @@ it('draws every step type, recipe and branch on the canvas, and opens each edito
   // And a path's conditions.
   await act(async () => { (el.querySelector('.wf-path-head') as HTMLElement).click(); });
   expect(el.textContent).toContain('Go this way when');
+  expect(el.textContent).toContain('All paths join here');
+  expect(el.textContent).toContain("Don't continue after this path");
   done();
-});
+}, 20000); // opens every card's editor one by one — slow on a busy machine

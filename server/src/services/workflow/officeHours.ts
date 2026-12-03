@@ -106,3 +106,13 @@ export function describeOpening(at: Date | null, now: Date, tz: string): string 
   if (days === 1) return `tomorrow at ${time}`;
   return `${at.toLocaleDateString('en-IN', { timeZone: tz, weekday: 'short', day: 'numeric', month: 'short' })} at ${time}`;
 }
+
+/**
+ * When a counsellor's clock should start for something that happened at `at`: then, if the office
+ * was open, else when it next opened. A lead that arrives at 11 pm is not "45 minutes late" at 11:45 pm;
+ * nobody could call it until the morning. `oh` null (no office hours saved) = always `at`.
+ */
+export function clockStart(at: Date, oh: OfficeHours | null): Date {
+  if (!oh || oh.enabled === false || isOpen(at, oh)) return at;
+  return nextOpening(at, oh) || at;
+}

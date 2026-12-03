@@ -18,7 +18,7 @@ export type TriggerType = typeof TRIGGER_TYPES[number];
 
 export const STEP_TYPES = [
   'send_message', 'send_template', 'send_media', 'ask_question', 'ai_reply',
-  'wait', 'wait_until', 'paths',
+  'wait', 'wait_until', 'wait_office', 'paths', 'goto',
   'update_lead', 'assign', 'follow_up', 'notify', 'handoff', 'webhook', 'stop',
 ] as const;
 export type StepType = typeof STEP_TYPES[number];
@@ -46,6 +46,8 @@ export interface IWorkflow extends Document {
     runWhenHumanTakenOver: boolean;
     /** The run stops when the lead reaches one of these stages (e.g. Enrolled, Lost). */
     stopStageIds: string[];
+    /** Stop when the lead reaches one of these sub-stages. */
+    stopSubStageIds?: string[];
   };
   stats: { started: number; completed: number; stopped: number; failed: number; lastRunAt?: Date };
   createdBy?: mongoose.Types.ObjectId;
@@ -73,6 +75,7 @@ const WorkflowSchema = new Schema<IWorkflow>({
     stopOnReply: { type: Boolean, default: false },
     runWhenHumanTakenOver: { type: Boolean, default: false },
     stopStageIds: { type: [String], default: [] },
+    stopSubStageIds: { type: [String], default: [] },
   },
   stats: {
     started: { type: Number, default: 0 },

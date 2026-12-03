@@ -3,8 +3,9 @@ import { Step, Path, Condition, Options, Workflow, TriggerType, WfSettings } fro
 import { waTemplateApi } from '../../api/whatsAppTemplateApi';
 import {
   TRIGGERS, STEPS, BASE_VARS, DEMO_VARS, answerKeys, conditionFields, OPS, opsFor, FieldDef,
-  PRIORITIES, CALL_OUTCOMES, DEMO_OUTCOMES, MEETING_TYPES, SAVE_TO, offsetText,
+  PRIORITIES, CALL_OUTCOMES, DEMO_OUTCOMES, MEETING_TYPES, SAVE_TO, offsetText, newStep,
 } from './meta';
+import { numberSteps } from './tree';
 
 /* ── Small inputs ─────────────────────────────────────────────────────── */
 
@@ -92,10 +93,29 @@ export const TriggerEditor: React.FC<{ wf: Workflow; onChange: (t: Workflow['tri
       )}
       {t.type === 'stage_changed' && (
         <Field label="When the lead moves into">
-          <MultiChips options={(options?.stages || []).map(s => ({ value: s._id, label: s.name }))} value={list(c.stageIds)} onChange={v => set({ stageIds: v })} />
+          <MultiChips options={(options?.stages || []).map(s => ({ value: s._id, label: s.name }))} value={list(c.stageIds)}
+            onChange={v => {
+              // Un-picking a stage drops its sub-stage picks.
+              const subs: Record<string, string[]> = {};
+              Object.entries(c.subStages || {}).forEach(([k, x]) => { if (v.includes(k) && list(x).length) subs[k] = list(x); });
+              set({ stageIds: v, subStages: subs });
+            }} />
           <small>Stage changes made by a workflow do not start other workflows (so they cannot loop).</small>
         </Field>
       )}
+      {t.type === 'stage_changed' && list(c.stageIds).map(sid => {
+        const subs = (options?.subStages || []).filter(x => x.stageId === sid && x.isActive);
+        if (!subs.length) return null;
+        const name = options?.stages.find(s => s._id === sid)?.name || 'this stage';
+        const picked = list((c.subStages || {})[sid]);
+        return (
+          <Field key={sid} label={`Sub-stage in ${name}`}
+            hint={picked.length ? `Starts when a counsellor sets ${name} → ${picked.map(x => subs.find(y => y._id === x)?.name || '?').join(' or ')} — also when the lead is already in ${name} and only the sub-stage changes.` : `None picked = any move into ${name}.`}>
+            <MultiChips options={subs.map(x => ({ value: x._id, label: x.name }))} value={picked}
+              onChange={v => set({ subStages: { ...(c.subStages || {}), [sid]: v } })} />
+          </Field>
+        );
+      })}
       {t.type === 'message_received' && (
         <>
           <Field label="Which messages">
@@ -112,14 +132,6 @@ export const TriggerEditor: React.FC<{ wf: Workflow; onChange: (t: Workflow['tri
               <Check checked={c.matchMode === 'exact'} onChange={v => set({ matchMode: v ? 'exact' : 'contains' })} label="The whole message must be the keyword" hint="For menu replies like “1”, “2”, “hi”." />
             </>
           )}
-          <Field label="When">
-            <select className="wf-select" value={c.officeHours || 'any'} onChange={e => set({ officeHours: e.target.value })}>
-              <option value="any">Any time</option>
-              <option value="outside">Only outside office hours (out-of-office reply)</option>
-              <option value="inside">Only during office hours</option>
-            </select>
-            <small>Office hours are set on the Workflows page → Office hours.</small>
-          </Field>
           <div className="wf-info">A message that answers a question a workflow asked goes to that workflow, not here. Keyword workflows win over “any message” ones; out-of-office replies still go out.</div>
         </>
       )}
@@ -137,6 +149,16 @@ export const TriggerEditor: React.FC<{ wf: Workflow; onChange: (t: Workflow['tri
       {t.type === 'call_result' && (
         <Field label="Call outcome">
           <MultiChips options={Object.entries(CALL_OUTCOMES).map(([value, label]) => ({ value, label }))} value={list(c.outcomes)} onChange={v => set({ outcomes: v })} empty="None picked = any outcome." />
+        </Field>
+      )}
+      {t.type !== 'manual' && (
+        <Field label="When">
+          <select className="wf-select" value={c.officeHours || 'any'} onChange={e => set({ officeHours: e.target.value })}>
+            <option value="any">Any time</option>
+            <option value="outside">{t.type === 'message_received' ? 'Only outside office hours (out-of-office reply)' : t.type === 'lead_created' ? 'Only outside office hours (after-hours leads)' : 'Only outside office hours'}</option>
+            <option value="inside">Only during office hours</option>
+          </select>
+          <small>Office hours, Sundays and holidays are set on the Workflows page → Office hours.</small>
         </Field>
       )}
     </>
@@ -171,6 +193,12 @@ export const SettingsEditor: React.FC<{ wf: Workflow; onChange: (patch: Partial<
       <Field label="Stop when the lead reaches these stages">
         <MultiChips options={(options?.stages || []).map(x => ({ value: x._id, label: x.name }))} value={s.stopStageIds || []} onChange={v => set({ stopStageIds: v })} empty="e.g. Enrolled, Lost." />
       </Field>
+      {(options?.subStages || []).some(x => x.isActive) && (
+        <Field label="…or these sub-stages" hint="e.g. stop the CNA follow-ups once the counsellor sets Contacted → Interested.">
+          <MultiChips options={(options?.subStages || []).filter(x => x.isActive).map(x => ({ value: x._id, label: `${options?.stages.find(st => st._id === x.stageId)?.name || '?'} → ${x.name}` }))}
+            value={s.stopSubStageIds || []} onChange={v => set({ stopSubStageIds: v })} />
+        </Field>
+      )}
     </>
   );
 };
@@ -187,6 +215,7 @@ const ValueInput: React.FC<{ def?: FieldDef; cond: Condition; onChange: (v: any)
   );
   switch (def?.kind) {
     case 'stage': return select((options?.stages || []).map(s => ({ value: s._id, label: s.name })));
+    case 'substage': return select((options?.subStages || []).filter(x => x.isActive || x._id === v).map(x => ({ value: x._id, label: `${options?.stages.find(s => s._id === x.stageId)?.name || '?'} → ${x.name}` })));
     case 'source': return select((options?.sources || []).map(s => ({ value: s, label: s })));
     case 'priority': return select(PRIORITIES.map(p => ({ value: p, label: p })));
     case 'yesno': return select([{ value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' }]);
@@ -244,6 +273,16 @@ export const PathEditor: React.FC<{ path: Path; steps: Step[]; onChange: (p: Pat
         <button type="button" className="wf-btn sm" disabled={!customKey} onClick={() => { onChange({ ...path, conditions: [...path.conditions, { field: `custom.${customKey}`, op: 'is', value: '' }] }); setCustomKey(''); }}>+ Lead field</button>
       </div>
       <datalist id="wf-courses">{(options?.courses || []).map(c => <option key={c} value={c} />)}</datalist>
+      <Check
+        checked={path.steps[path.steps.length - 1]?.type === 'stop'}
+        onChange={v => {
+          const last = path.steps[path.steps.length - 1];
+          if (v && last?.type !== 'stop') onChange({ ...path, steps: [...path.steps, newStep('stop')] });
+          if (!v && last?.type === 'stop') onChange({ ...path, steps: path.steps.slice(0, -1) });
+        }}
+        label="Don't continue after this path"
+        hint="Off: when this path's steps are done, the person carries on with the steps where all paths join. On: the workflow ends at the end of this path."
+      />
     </>
   );
 };
@@ -418,6 +457,14 @@ export const StepEditor: React.FC<{ step: Step; wf: Workflow; onChange: (s: Step
         <Check checked={!!c.officeHoursOnly} onChange={v => set({ officeHoursOnly: v })} label="If that lands outside office hours, wait until the office opens" />
       </>
     );
+    case 'wait_office': return (
+      <>
+        <Field label="Then wait a little longer (optional)" hint="Minutes after opening, e.g. 15 so the team is settled. 0 = right at opening.">
+          <div className="wf-inline"><input className="wf-input" type="number" min={0} value={c.afterMinutes ?? 0} onChange={e => set({ afterMinutes: Math.max(0, Number(e.target.value) || 0) })} /><span className="none wf-muted">minutes after opening</span></div>
+        </Field>
+        <div className="wf-info">If the office is already open when someone reaches this step, they go straight on. Sundays and holidays follow your office hours.</div>
+      </>
+    );
     case 'wait_until': {
       const m = Number(c.offsetMinutes) || 0;
       const unit = Math.abs(m) % 1440 === 0 && m !== 0 ? 1440 : Math.abs(m) % 60 === 0 && m !== 0 ? 60 : 1;
@@ -439,12 +486,20 @@ export const StepEditor: React.FC<{ step: Step; wf: Workflow; onChange: (s: Step
     case 'update_lead': return (
       <>
         <Field label="Move to stage">
-          <select className="wf-select" value={c.stageId || ''} onChange={e => set({ stageId: e.target.value })}>
+          <select className="wf-select" value={c.stageId || ''} onChange={e => set({ stageId: e.target.value, subStageId: '' })}>
             <option value="">Leave as is</option>
             {(options?.stages || []).filter(s => s.isActive).map(s => <option key={s._id} value={s._id}>{s.name}</option>)}
           </select>
           <small>Uses the normal stage rules (milestones, history). Does not start other “stage changed” workflows.</small>
         </Field>
+        {c.stageId && (options?.subStages || []).some(x => x.stageId === c.stageId && x.isActive) && (
+          <Field label="Sub-stage" hint="If the lead is already in this stage, only the sub-stage changes.">
+            <select className="wf-select" value={c.subStageId || ''} onChange={e => set({ subStageId: e.target.value })}>
+              <option value="">None</option>
+              {(options?.subStages || []).filter(x => x.stageId === c.stageId && x.isActive).map(x => <option key={x._id} value={x._id}>{x.name}</option>)}
+            </select>
+          </Field>
+        )}
         <Field label="Priority">
           <select className="wf-select" value={c.priority || ''} onChange={e => set({ priority: e.target.value })}>
             <option value="">Leave as is</option>{PRIORITIES.map(p => <option key={p} value={p}>{p}</option>)}
@@ -520,6 +575,26 @@ export const StepEditor: React.FC<{ step: Step; wf: Workflow; onChange: (s: Step
         <small className="wf-hint">Sends a POST with JSON: event, workflow, lead (name, phone, email, source, course, stage), phone, answers, trigger.</small>
       </>
     );
+    case 'goto': {
+      const nums = numberSteps(wf.steps);
+      const all: Step[] = [];
+      const walk = (l: Step[]) => l.forEach(x => { all.push(x); (x.paths || []).forEach(pp => walk(pp.steps)); });
+      walk(wf.steps);
+      const targets = all.filter(x => x.id !== step.id && x.type !== 'goto');
+      return (
+        <>
+          <Field label="Go back to" hint="Usually the question with your menu — it is asked again and their new pick takes its path.">
+            <select className="wf-select" value={c.targetId || ''} onChange={e => set({ targetId: e.target.value })}>
+              <option value="">Choose a step…</option>
+              {targets.map(x => <option key={x.id} value={x.id}>{nums[x.id]}. {STEPS[x.type].label}{x.type === 'ask_question' && x.config?.question ? ` — ${String(x.config.question).slice(0, 40)}` : ''}</option>)}
+            </select>
+          </Field>
+          <Field label="At most" hint="After this many times the workflow carries on below instead (so it can never loop forever).">
+            <div className="wf-inline"><input className="wf-input" type="number" min={1} max={20} value={c.maxTimes ?? 5} onChange={e => set({ maxTimes: Math.min(20, Math.max(1, Number(e.target.value) || 1)) })} /><span className="none wf-muted">times</span></div>
+          </Field>
+        </>
+      );
+    }
     case 'stop': return <div className="wf-info">The workflow ends here.</div>;
     case 'paths': return <div className="wf-info">Click a path's label on the canvas to set its conditions. Paths are checked left to right; the first match is taken. Use “+ Add path” under the branches for more.</div>;
     default: return null;

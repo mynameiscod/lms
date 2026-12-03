@@ -364,7 +364,8 @@ async function handleConversation(
   if (state?.conversationStep === 'qualified') {
     await appendMessageToLead(phoneNumber, messageText, tenantId);
     const recent = await WhatsAppChatMessage.exists({ tenantId: new mongoose.Types.ObjectId(tenantId), phone: phoneNumber, direction: 'out', createdAt: { $gte: new Date(Date.now() - 24 * 60 * 60 * 1000) } });
-    if (!recent) await sendWhatsAppMessage(phoneNumberId, phoneNumber, `Thanks for your message! Our team will get back to you soon. 🙂`, accessToken);
+    // A workflow looks after new WhatsApp leads now — it says what to say, the old note stays quiet.
+    if (!recent && !(await workflowWelcomesNewLeads(tenantId))) await sendWhatsAppMessage(phoneNumberId, phoneNumber, `Thanks for your message! Our team will get back to you soon. 🙂`, accessToken);
     return;
   }
 

@@ -19,15 +19,15 @@ const data = <T,>(p: Promise<any>): Promise<T> => p.then(r => r.data.data).catch
 export type TriggerType = 'lead_created' | 'stage_changed' | 'message_received' | 'demo_booked' | 'demo_outcome' | 'call_result' | 'manual';
 export type StepType =
   | 'send_message' | 'send_template' | 'send_media' | 'ask_question' | 'ai_reply'
-  | 'wait' | 'wait_until' | 'paths'
-  | 'update_lead' | 'assign' | 'follow_up' | 'notify' | 'handoff' | 'webhook' | 'stop';
+  | 'wait' | 'wait_until' | 'wait_office' | 'paths'
+  | 'update_lead' | 'assign' | 'follow_up' | 'notify' | 'handoff' | 'webhook' | 'goto' | 'stop';
 
 export interface Condition { field: string; op: string; value?: any }
 export interface Path { id: string; name: string; match: 'all' | 'any'; conditions: Condition[]; steps: Step[] }
 export interface Step { id: string; type: StepType; config: Record<string, any>; paths?: Path[] }
 export interface WfSettings {
   sendWindow: 'any' | 'office_hours'; allowReentry: boolean; cooldownMinutes: number;
-  stopOnReply: boolean; runWhenHumanTakenOver: boolean; stopStageIds: string[];
+  stopOnReply: boolean; runWhenHumanTakenOver: boolean; stopStageIds: string[]; stopSubStageIds?: string[];
 }
 export interface Problem { stepId?: string; message: string }
 export interface Workflow {
@@ -43,6 +43,7 @@ export interface WorkflowRow {
 }
 export interface Options {
   stages: { _id: string; name: string; isActive: boolean }[];
+  subStages?: { _id: string; name: string; stageId: string; isActive: boolean }[];
   sources: string[];
   templates: { _id: string; name: string; language: string; category: string; status: string; body: string; variables: number; hasUrlButton: boolean; headerFormat?: string; fileName?: string; hasDocument?: boolean }[];
   users: { _id: string; name: string; role: string }[];
@@ -67,6 +68,12 @@ export interface OfficeHours {
   openNow?: boolean; nextOpening?: string;
 }
 
+/** The automatic messages from before the Workflow Builder. Switching off only flips their switch. */
+export interface OldBots {
+  qualification: boolean; welcomeSources: string[]; drip: boolean; dripStages: string[];
+  sourceLabels: Record<string, string>;
+}
+
 export const workflowApi = {
   list: () => data<WorkflowRow[]>(api.get('/')),
   get: (id: string) => data<Workflow>(api.get(`/${id}`)),
@@ -83,5 +90,7 @@ export const workflowApi = {
   continueRun: (runId: string) => data<void>(api.post(`/runs/${runId}/continue`)),
   settings: () => data<OfficeHours>(api.get('/settings')),
   saveSettings: (s: OfficeHours) => data<OfficeHours>(api.put('/settings', s)),
+  oldBots: () => data<OldBots>(api.get('/old-bots')),
+  setOldBots: (b: { qualification?: boolean; welcome?: false; drip?: boolean }) => data<OldBots>(api.put('/old-bots', b)),
   findLeads: (q: string) => data<{ _id: string; name: string; phone: string; email?: string }[]>(api.get('/lookup/leads', { params: { q } })),
 };

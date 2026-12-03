@@ -6,6 +6,7 @@ import LeadSourceConfig from '../models/LeadSourceConfig';
 import User from '../models/User';
 import Lead from '../models/Lead';
 import LeadStage from '../models/LeadStage';
+import LeadSubStage from '../models/LeadSubStage';
 import WhatsAppMessageLog from '../models/WhatsAppMessageLog';
 import WhatsAppThread from '../models/WhatsAppThread';
 import * as settings from './settingsService';
@@ -739,6 +740,8 @@ export async function previewSourceAudience(tenantId: string, id: string, a: Sou
 
 export interface LeadFilter {
   stageIds?: string[];
+  /** Narrows a picked stage to these sub-stages; a picked stage with none of its sub-stages picked keeps all its leads. */
+  subStageIds?: string[];
   sources?: string[];
   /** e.g. ["2026"]; "unknown" matches leads whose form had no passout year. */
   passoutYears?: string[];
@@ -768,7 +771,17 @@ export async function resolveLeadAudience(tenantId: string, t: IWhatsAppTemplate
   const tid = new mongoose.Types.ObjectId(tenantId);
   const q: any = { tenantId: tid, phone: { $nin: [null, ''] }, archivedAt: null };
   const stageIds = oids(f.stageIds);
-  if (stageIds.length) q.stageId = { $in: stageIds };
+  const subIds = oids(f.subStageIds);
+  const subs: any[] = stageIds.length && subIds.length
+    ? await LeadSubStage.find({ tenantId: tid, _id: { $in: subIds }, stageId: { $in: stageIds } }).select('name stageId').lean()
+    : [];
+  if (stageIds.length) {
+    if (!subs.length) q.stageId = { $in: stageIds };
+    else q.$or = stageIds.map((sid) => {
+      const picks = subs.filter((x) => String(x.stageId) === String(sid)).map((x) => x._id);
+      return picks.length ? { stageId: sid, subStageId: { $in: picks } } : { stageId: sid };
+    });
+  }
   if (f.sources?.length) q.source = { $in: f.sources };
   const leads = await Lead.find(q).select('name phone customFields').lean();
 
@@ -793,7 +806,10 @@ export async function resolveLeadAudience(tenantId: string, t: IWhatsAppTemplate
     alreadySent = before - rows.length;
   }
 
-  const stageNames = stageIds.length ? (await LeadStage.find({ _id: { $in: stageIds } }).select('name').lean()).map((s: any) => s.name) : [];
+  const stageNames = stageIds.length ? (await LeadStage.find({ _id: { $in: stageIds } }).select('name').lean()).map((s: any) => {
+    const picked = subs.filter((x) => String(x.stageId) === String(s._id)).map((x) => x.name);
+    return picked.length ? `${s.name} (${picked.join(', ')})` : s.name;
+  }) : [];
   const label = [
     stageNames.length ? stageNames.join(', ') : 'all stages',
     f.sources?.length ? f.sources.join(', ') : '',
@@ -815,14 +831,21 @@ export async function previewLeadAudience(tenantId: string, id: string, f: LeadF
 export async function leadFilterOptions(tenantId: string) {
   const tid = new mongoose.Types.ObjectId(tenantId);
   const match = { tenantId: tid, phone: { $nin: [null, ''] }, archivedAt: null };
-  const [byStage, bySource, stages] = await Promise.all([
+  const [byStage, bySource, stages, bySub, subStages] = await Promise.all([
     Lead.aggregate([{ $match: match }, { $group: { _id: '$stageId', n: { $sum: 1 } } }]),
     Lead.aggregate([{ $match: match }, { $group: { _id: '$source', n: { $sum: 1 } } }, { $sort: { n: -1 } }]),
     LeadStage.find({ tenantId: tid }).select('name order').sort({ order: 1 }).lean(),
+    Lead.aggregate([{ $match: { ...match, subStageId: { $ne: null } } }, { $group: { _id: '$subStageId', n: { $sum: 1 } } }]),
+    LeadSubStage.find({ tenantId: tid, isActive: { $ne: false } }).select('name stageId order').sort({ order: 1 }).lean(),
   ]);
   const count = new Map(byStage.map((x: any) => [String(x._id), x.n as number]));
+  const subCount = new Map(bySub.map((x: any) => [String(x._id), x.n as number]));
   return {
-    stages: stages.map((s: any) => ({ _id: String(s._id), name: s.name as string, count: count.get(String(s._id)) || 0 })),
+    stages: stages.map((s: any) => ({
+      _id: String(s._id), name: s.name as string, count: count.get(String(s._id)) || 0,
+      subStages: (subStages as any[]).filter((x) => String(x.stageId) === String(s._id))
+        .map((x) => ({ _id: String(x._id), name: x.name as string, count: subCount.get(String(x._id)) || 0 })),
+    })),
     sources: bySource.filter((x: any) => x._id).map((x: any) => ({ source: String(x._id), count: x.n as number })),
   };
 }

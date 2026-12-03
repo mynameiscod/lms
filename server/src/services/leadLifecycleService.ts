@@ -122,6 +122,7 @@ export async function changeStage(input: StageChangeInput): Promise<StageChangeR
   const fromStageId = lead.stageId ? String(lead.stageId) : null;
   const fromStage: any = fromStageId ? await LeadStage.findOne({ _id: fromStageId, tenantId: tid }).lean() : null;
   const sameStage = fromStageId === String(stage._id);
+  const fromSubStageId = lead.subStageId ? String(lead.subStageId) : '';
 
   // ── sub-stage ──
   const subStages: any[] = await LeadSubStage.find({ tenantId: tid, stageId: stage._id, isActive: true }).sort({ order: 1 }).lean();
@@ -278,12 +279,22 @@ export async function changeStage(input: StageChangeInput): Promise<StageChangeR
       .catch(err => console.error('[lifecycle] pushLeadStageChange failed:', err));
     scheduleDripOnStageEntry(tenantId, String(lead._id), stage.name)
       .catch(err => console.error('[lifecycle] scheduleDripOnStageEntry failed:', err));
-    // A workflow's own stage change does not start other "stage changed" workflows (no loops).
-    if (source !== 'automation') {
-      import('./workflow/engine')
-        .then((m) => m.fire({ tenantId, type: 'stage_changed', leadId: lead._id, data: { stageId: String(stage._id), stageName: stage.name, fromStageId } }))
-        .catch(err => console.error('[lifecycle] workflow trigger failed:', err?.message));
-    }
+  }
+
+  /*
+   * Workflows: "Lead moves to a stage or sub-stage". Also fires when only the sub-stage changed
+   * (Contacted → "Call not answered" again), so a workflow can send the CNA template after every
+   * unanswered call. The engine starts workflows that picked only a stage on a real stage change
+   * alone, so those behave exactly as before. A workflow's own change starts none (no loops).
+   */
+  const subChanged = String(fromSubStageId || '') !== String(sub?._id || '');
+  if (source !== 'automation' && (!sameStage || subChanged)) {
+    import('./workflow/engine')
+      .then((m) => m.fire({ tenantId, type: 'stage_changed', leadId: lead._id, data: {
+        stageId: String(stage._id), stageName: stage.name, fromStageId, stageChanged: !sameStage,
+        subStageId: sub?._id ? String(sub._id) : '', subStageName: sub?.name || '', fromSubStageId: fromSubStageId ? String(fromSubStageId) : '',
+      } }))
+      .catch(err => console.error('[lifecycle] workflow trigger failed:', err?.message));
   }
 
   return { status: 'moved', lead, fromStageName: fromName, toStageName: stage.name };

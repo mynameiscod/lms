@@ -66,9 +66,9 @@ export interface WaBroadcast {
 }
 
 /** CRM leads to broadcast to. An empty list means "any". */
-export interface WaLeadFilter { stageIds: string[]; sources: string[]; passoutYears: string[]; skipAlreadySent: boolean }
+export interface WaLeadFilter { stageIds: string[]; subStageIds?: string[]; sources: string[]; passoutYears: string[]; skipAlreadySent: boolean }
 export interface WaLeadFilterOptions {
-  stages: { _id: string; name: string; count: number }[];
+  stages: { _id: string; name: string; count: number; subStages?: { _id: string; name: string; count: number }[] }[];
   sources: { source: string; count: number }[];
 }
 /** A module that holds people (hackathons, tech battles, events...). The server decides the list. */

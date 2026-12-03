@@ -53,6 +53,12 @@ export function toRows(activities: any[], outcomeLabel: (code: string) => string
         case 'assignment': return { ...base, icon: 'bi-person-check', title: 'Owner changed', text: a.description };
         case 'created': return { ...base, icon: 'bi-megaphone', title: 'Lead Created', text: a.description, chip: 'New Lead' };
         case 'content_shared': return { ...base, icon: 'bi-share', title: 'Content shared', text: a.description };
+        case 'mention': {
+          // A tag of a teammate and what followed (server: leadMentionService).
+          const TITLE: Record<string, string> = { tagged: 'Tagged a teammate', seen: 'Tag seen', replied: 'Reply on a tag', done: 'Tag done', reminded: 'Tag reminder', escalated: 'Tag still open' };
+          const CHIP: Record<string, string> = { tagged: 'Tagged', done: 'Done', reminded: 'Reminded', escalated: 'Open 24h' };
+          return { ...base, by: md.system ? '' : base.by, icon: 'bi-at', title: TITLE[md.mention] || 'Tag', text: a.description, chip: CHIP[md.mention] };
+        }
         default: return { ...base, icon: 'bi-sticky', title: 'Note', text: a.description };
       }
     });

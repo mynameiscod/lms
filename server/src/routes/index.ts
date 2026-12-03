@@ -44,6 +44,7 @@ import leadAlertRoutes from './leadAlertRoutes';
 import topicLibraryRoutes from './topicLibraryRoutes';
 import leadAutomationRoutes from './leadAutomationRoutes';
 import workflowRoutes from './workflowRoutes';
+import leadMentionRoutes from './leadMentionRoutes';
 import leadFormConfigRoutes from './leadFormConfigRoutes';
 import codeSnippetRoutes from './codeSnippetRoutes';
 import shareRoutes from './shareRoutes';
@@ -346,6 +347,7 @@ router.use('/lead-pipeline', leadPipelineRoutes);
 router.use('/lead-views', leadSavedViewRoutes);
 router.use('/lead-reports', leadReportRoutes);
 router.use('/lead-automation', leadAutomationRoutes);
+router.use('/lead-mentions', leadMentionRoutes); // Tags on leads (@teammate)
 router.use('/workflows', workflowRoutes); // Workflow Builder: WhatsApp/lead automations
 router.use('/lead-dispositions', leadDispositionRoutes);
 router.use('/lead-form-config', leadFormConfigRoutes);

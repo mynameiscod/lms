@@ -23,6 +23,7 @@ import { isMilestone, milestoneFromLegacy } from '../config/leadMilestones';
 import { LEAD_DATE_FIELDS, LEAD_REACHED_FIELDS, dateFieldForMilestone } from '../config/leadDateBasis';
 import { onCallLogged } from '../services/leadAutomationService';
 import { listCounsellors, isCounsellor, COUNSELLOR_RULE_TEXT } from '../services/leadCounsellorService';
+import { createMentions, parseMentionIds } from '../services/leadMentionService';
 
 /** GET /leads/counsellors — who can be assigned leads (Super Admin, System Admin, BDM roles). */
 export const getLeadCounsellors = async (req: AuthenticatedRequest, res: Response<ApiResponse<any>>) => {
@@ -822,6 +823,11 @@ export const changeLeadStage = async (req: AuthenticatedRequest, res: Response<A
       actor: { id: String(req.user!.id), role: req.user!.role }, source: 'manual',
       scope: await buildLeadScopeFilter(req),
     });
+    // "@Kavitha please follow up" in the note: tell the people tagged.
+    if (note && req.body.mentions) {
+      await createMentions({ tenantId: String(req.tenantId), leadId: req.params.leadId, fromUserId: String(req.user!.id), userIds: parseMentionIds(req.body.mentions), text: String(note), source: 'stage_change' })
+        .catch((e: any) => console.error('[tags] stage-change tag failed', e?.message));
+    }
     return respondStageChange(req, res, result);
   } catch (error: any) {
     return stageError(res, error, 'Failed to change stage');
@@ -1000,6 +1006,12 @@ export const addLeadActivity = async (req: AuthenticatedRequest, res: Response<A
 
     const now = new Date();
     const scopeFilter = await buildLeadScopeFilter(req);
+    // "@Kavitha please follow up" in what they wrote: tell the people tagged (after the activity is saved).
+    const tagFromActivity = async (): Promise<number> => {
+      if (!req.body.mentions) return 0;
+      return createMentions({ tenantId: String(req.tenantId), leadId, fromUserId: String(req.user!.id), userIds: parseMentionIds(req.body.mentions), text: String(description), source: type === 'note' ? 'note' : 'activity' })
+        .catch((e: any) => { console.error('[tags] activity tag failed', e?.message); return 0; });
+    };
 
     // Check if firstActionAt needs to be set
     const existing = await Lead.findOne({ _id: leadId, tenantId: req.tenantId, ...scopeFilter }).select('telecallerMetrics activities');
@@ -1033,6 +1045,7 @@ export const addLeadActivity = async (req: AuthenticatedRequest, res: Response<A
           .populate('activities.createdBy', 'firstName lastName');
         if (done) {
           if (activityData.callOutcome) onCallLogged(String(req.tenantId), done._id, activityData.callOutcome, (existing.activities as any)[idx]._id).catch(() => {});
+          await tagFromActivity();
           return res.json({ success: true, message: 'Activity added', data: done });
         }
       }
@@ -1065,6 +1078,12 @@ export const addLeadActivity = async (req: AuthenticatedRequest, res: Response<A
     if (type === 'call' && activityData.callOutcome) {
       const added: any = lead.activities[lead.activities.length - 1];
       onCallLogged(String(req.tenantId), lead._id, activityData.callOutcome, added?._id).catch(() => {});
+    }
+    const tagged = await tagFromActivity();
+    if (tagged) {
+      // Return the lead with the "Tagged …" lines the tags just added.
+      const fresh = await Lead.findById(lead._id).populate('stageId', 'name color order').populate('assignedTo', 'firstName lastName email').populate('activities.createdBy', 'firstName lastName');
+      return res.json({ success: true, message: 'Activity added', data: fresh || lead });
     }
 
     res.json({ success: true, message: 'Activity added', data: lead });

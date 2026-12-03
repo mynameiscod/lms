@@ -360,3 +360,5 @@ export const useAuth = () => {
   }
   return context;
 };
+/** The signed-in user if there is an AuthProvider above, else undefined (small widgets used anywhere, and tests). */
+export const useOptionalAuth = () => useContext(AuthContext);

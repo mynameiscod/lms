@@ -63,7 +63,11 @@ export async function getThread(tenantId: string, rawPhone: string, opts: { befo
   const eff = await effectiveOwner(tenantId, t ? { assignedTo: t.assignedTo?._id, links: t.links } : null);
   const owner: { user: any; from: 'lead' | 'chat' | null } = { from: eff.from, user: null };
   if (eff.id) owner.user = eff.from === 'chat' && t?.assignedTo ? t.assignedTo : await User.findById(eff.id).select('firstName lastName email').lean();
+  // The institute-wide switch (Workflows → Old automatic messages). Off there = off for every chat.
+  const { qualificationBotOn } = await import('./workflow/oldBots');
+  const oldBotOn = await qualificationBotOn(tenantId).catch(() => true);
   return {
+    oldBotOn,
     phone,
     messages,
     hasMore: rows.length === limit,

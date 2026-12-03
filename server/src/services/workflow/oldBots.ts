@@ -28,6 +28,12 @@ export interface OldBots {
   dripStages: string[];          // stage names the drip sends to
 }
 
+/** Is the old WhatsApp qualification bot switched on for the institute? (No config = on, with defaults.) */
+export async function qualificationBotOn(tenantId: string): Promise<boolean> {
+  const q: any = await QualificationQuestionConfig.findOne({ tenantId: oid(tenantId), isActive: true }).select('whatsappSettings').lean();
+  return q?.whatsappSettings?.enabled !== false;
+}
+
 export async function getOldBots(tenantId: string): Promise<OldBots> {
   const [q, src, drip]: any[] = await Promise.all([
     QualificationQuestionConfig.findOne({ tenantId: oid(tenantId), isActive: true }).select('whatsappSettings').lean(),

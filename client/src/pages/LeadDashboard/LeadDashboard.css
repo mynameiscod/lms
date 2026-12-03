@@ -131,6 +131,8 @@
 .ldb-nowrap { white-space: nowrap; }
 .ldb-muted { color: var(--ldb-muted); }
 .ldb-person { display: flex; gap: 10px; align-items: center; border: 0; background: none; padding: 0; text-align: left; }
+.ldb-person-row { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.ldb-person-row .ldb-person { min-width: 0; }
 .ldb-avatar { width: 36px; height: 36px; border-radius: 50%; background: var(--ldb-accent-soft); color: var(--ldb-accent); display: inline-grid; place-items: center; font-weight: 700; font-size: 0.8rem; flex-shrink: 0; }
 .ldb-avatar-sm { width: 28px; height: 28px; font-size: 0.7rem; margin-right: 6px; vertical-align: middle; }
 .ldb-name { display: block; font-weight: 700; color: var(--ldb-ink); }

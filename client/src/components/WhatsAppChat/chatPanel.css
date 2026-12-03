@@ -88,3 +88,4 @@
 .wac-owner-wrap { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-size: 12px; color: #64748b; font-weight: 600; }
 .wac-bot.on { border-color: #c4b5fd; color: #6d28d9; background: #f5f3ff; }
 .wac-bot.off { color: #64748b; }
+span.wac-bot { cursor: default; }

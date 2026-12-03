@@ -65,6 +65,18 @@ export async function buildLeadScopeFilter(req: AuthenticatedRequest): Promise<R
     return {};
   }
 
+  // A teammate tagged this person on this one lead ("@Kavitha please follow up"): they may open and
+  // work it, though it is not theirs. Only for routes about one lead (/:leadId); lists stay as they are.
+  const leadId = (req.params as any)?.leadId;
+  if (typeof leadId === 'string' && /^[a-f0-9]{24}$/i.test(leadId)) {
+    try {
+      const { isTaggedOn } = await import('../services/leadMentionService');
+      if (await isTaggedOn(String(req.tenantId || req.user!.tenantId), leadId, String(req.user!.id))) return {};
+    } catch (e: any) {
+      console.error('[lead-scope] tag lookup failed', e?.message);
+    }
+  }
+
   if (scope === 'TEAM') {
     // Manager: see leads assigned to self + direct reports
     const teamMembers = await User.find({

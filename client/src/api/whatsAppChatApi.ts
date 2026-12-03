@@ -31,6 +31,8 @@ export interface ChatThread {
   hasMore: boolean;
   window: { open: boolean; closesAt: string | null };
   botPaused: boolean;
+  /** The institute-wide switch (Workflows → Old automatic messages). false = off for every chat. */
+  oldBotOn?: boolean;
   unreadCount: number;
   contactName?: string;
   lastStaffReply: { at: string; by?: string } | null;

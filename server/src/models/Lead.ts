@@ -151,7 +151,7 @@ export interface IAICallLog {
 }
 
 export interface ILeadActivity {
-  type: 'note' | 'call' | 'email' | 'whatsapp' | 'status_change' | 'assignment' | 'created' | 'meeting' | 'content_shared';
+  type: 'note' | 'call' | 'email' | 'whatsapp' | 'status_change' | 'assignment' | 'created' | 'meeting' | 'content_shared' | 'mention';
   description: string;
   callOutcome?: CallOutcome;
   callSubOutcome?: CallSubOutcome;
@@ -323,7 +323,8 @@ const LeadActivitySchema: Schema = new Schema(
   {
     type: {
       type: String,
-      enum: ['note', 'call', 'email', 'whatsapp', 'status_change', 'assignment', 'created', 'meeting', 'content_shared'],
+      // 'mention' = a tag of a teammate and what followed (models/LeadMention.ts). Not counted as work in Team Activity.
+      enum: ['note', 'call', 'email', 'whatsapp', 'status_change', 'assignment', 'created', 'meeting', 'content_shared', 'mention'],
       required: true
     },
     description: {

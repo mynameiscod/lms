@@ -2163,7 +2163,7 @@ export const leadApi = {
     });
   },
   /** Full stage change: stage → sub-stage → reason (+ details, note, next follow-up). 202 = waiting for approval. */
-  changeStageFull: async (leadId: string, payload: { stageId: string; subStageId?: string; reasonId?: string; reasonDetail?: string; reason?: string; note?: string; nextFollowUp?: string }) => {
+  changeStageFull: async (leadId: string, payload: { stageId: string; subStageId?: string; reasonId?: string; reasonDetail?: string; reason?: string; note?: string; nextFollowUp?: string; mentions?: string[] }) => {
     return authenticatedFetch(`${API_BASE_URL}/leads/${leadId}/stage`, { method: 'PATCH', body: JSON.stringify(payload) });
   },
   bulkChangeStage: async (payload: { leadIds: string[]; stageId: string; subStageId?: string; reasonId?: string; reasonDetail?: string; reason?: string; note?: string }) => {
@@ -2195,13 +2195,14 @@ export const leadApi = {
     markPendingCall(leadId, name);
     return authenticatedFetch(`${API_BASE_URL}/leads/${leadId}/call-click`, { method: 'POST' });
   },
-  addActivity: async (leadId: string, data: { type: string; description: string; callOutcome?: string; disposition?: string }, recordingFile?: File) => {
+  addActivity: async (leadId: string, data: { type: string; description: string; callOutcome?: string; disposition?: string; mentions?: string[] }, recordingFile?: File) => {
     if (recordingFile) {
       // Use FormData so the audio file can be sent as multipart
       const formData = new FormData();
       formData.append('type', data.type);
       formData.append('description', data.description);
       if (data.callOutcome) formData.append('callOutcome', data.callOutcome);
+      if (data.mentions?.length) formData.append('mentions', JSON.stringify(data.mentions));
       formData.append('recording', recordingFile);
 
       const token = localStorage.getItem('token');

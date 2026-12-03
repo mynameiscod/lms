@@ -1,0 +1,19 @@
+.ltp { max-width: 1240px; padding: 20px 24px 32px; }
+.ltp-head h1 { font-size: 1.45rem; font-weight: 700; color: #051D64; margin: 0 0 4px; display: flex; align-items: center; gap: 8px; }
+.ltp-head p { margin: 0 0 16px; color: #475569; font-size: .9rem; max-width: 720px; }
+.ltp-tabs { display: flex; gap: 6px; border-bottom: 1px solid #E2E8F0; margin-bottom: 12px; overflow-x: auto; }
+.ltp-tabs button {
+  border: 0; background: none; padding: 9px 14px; font-weight: 600; font-size: .9rem; color: #64748B; border-bottom: 2px solid transparent;
+  display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; cursor: pointer;
+}
+.ltp-tabs button.active { color: #051D64; border-bottom-color: #051D64; }
+.ltp-count { min-width: 20px; padding: 1px 7px; border-radius: 999px; background: #FEF3C7; color: #92400E; font-size: .75rem; font-weight: 700; text-align: center; }
+.ltp-filters { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+.ltp-filters label { display: flex; flex-direction: column; gap: 3px; font-size: .78rem; font-weight: 600; color: #475569; min-width: 150px; }
+.ltp-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: 0 14px; align-items: start; }
+.ltp-empty { padding: 28px 16px; text-align: center; color: #64748B; background: #fff; border: 1px dashed #CBD5E1; border-radius: 12px; }
+@media (max-width: 600px) {
+  .ltp { padding: 14px 16px 28px; }
+  .ltp-filters label { min-width: calc(50% - 5px); flex: 1; }
+  .ltp-head h1 { font-size: 1.25rem; }
+}

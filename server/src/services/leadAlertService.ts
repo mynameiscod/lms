@@ -201,7 +201,7 @@ async function sendWhatsApp(a: Alert, s: any, user: any, now: Date): Promise<voi
 }
 
 /** WhatsApp is for the first alert; reminders and manager alerts only when the admin allows it. */
-const whatsAppApplies = (s: any, stage: AlertStage) => !!s.channels?.whatsapp && (['assigned', 'summary', 'test'].includes(stage) || !!s.whatsapp?.onEscalations);
+const whatsAppApplies = (s: any, stage: AlertStage) => !!s.channels?.whatsapp && (['assigned', 'summary', 'test', 'mention'].includes(stage) || !!s.whatsapp?.onEscalations);
 
 /** One channel, now. */
 export async function sendOn(channel: Exclude<AlertChannel, 'inapp'>, a: Alert, s: any, now = new Date()): Promise<void> {
@@ -431,4 +431,8 @@ export async function runLeadAlertJobs(now = new Date()): Promise<void> {
   lastSlowRun = now.getTime();
   try { await runEscalations(now); } catch (e: any) { console.error('[lead-alerts] escalations failed', e?.message); }
   try { await releaseHeld(now); } catch (e: any) { console.error('[lead-alerts] summaries failed', e?.message); }
+  try {
+    const { runMentionReminders } = await import('./leadMentionService');
+    await runMentionReminders(now);
+  } catch (e: any) { console.error('[lead-alerts] tag reminders failed', e?.message); }
 }

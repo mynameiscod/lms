@@ -4,6 +4,7 @@ import ChatPanel from '../../components/WhatsAppChat/ChatPanel';
 import { useWaLive } from '../../components/WhatsAppChat/useWaLive';
 import { whatsAppChatApi, InboxFilter, InboxPage, InboxRow, InboxQuery, InboxOptions, InboxStatus, chatErr } from '../../api/whatsAppChatApi';
 import ContextPanel from './ContextPanel';
+import CopyPhone from '../../components/leads/CopyPhone';
 import './whatsAppInbox.css';
 
 /**
@@ -236,7 +237,7 @@ const WhatsAppInbox: React.FC = () => {
               <div className="wai-chat-title">
                 <h2>{current?.name || current?.contactName || pretty(selected)}</h2>
                 <div className="wai-chat-sub">
-                  <span>{pretty(selected)}</span>
+                  <span>{pretty(selected)}<CopyPhone phone={`+${selected}`} /></span>
                   {current?.lead?.stage && <span className="wai-stage" style={{ ['--c' as any]: current.lead.stage.color || '#64748b' }}>{current.lead.stage.name}</span>}
                   {current?.links.leadId && <Link to={`/leads/${current.links.leadId}`}>Open lead</Link>}
                   {current?.links.placementId && <Link to={`/admin/placement-program?open=${current.links.placementId}`}>Placement record</Link>}

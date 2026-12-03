@@ -12,7 +12,9 @@ import mongoose, { Schema, Document } from 'mongoose';
  */
 
 export type AlertChannel = 'inapp' | 'push' | 'email' | 'whatsapp';
-export type AlertStage = 'assigned' | 'remind' | 'manager' | 'summary' | 'test' | 'limit';
+export type AlertStage = 'assigned' | 'remind' | 'manager' | 'summary' | 'test' | 'limit'
+  // Tags on a lead (services/leadMentionService.ts).
+  | 'mention' | 'mention_reply' | 'mention_done' | 'mention_remind' | 'mention_open';
 export type AlertStatus = 'sent' | 'failed' | 'held' | 'skipped' | 'released';
 
 export interface ILeadAlertSetting extends Document {

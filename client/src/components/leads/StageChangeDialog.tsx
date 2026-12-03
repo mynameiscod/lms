@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { leadApi, leadPipelineApi } from '../../api';
 import { Modal } from '../common';
+import MentionText from './MentionText';
 import './StageChangeDialog.css';
 
 /**
@@ -50,6 +51,7 @@ const StageChangeDialog: React.FC<Props> = ({ open, onClose, leadIds, initialSta
   const [reasonText, setReasonText] = useState('');
   const [reasonDetail, setReasonDetail] = useState('');
   const [note, setNote] = useState('');
+  const [mentions, setMentions] = useState<string[]>([]);
   const [followUp, setFollowUp] = useState('');
 
   useEffect(() => {
@@ -108,6 +110,7 @@ const StageChangeDialog: React.FC<Props> = ({ open, onClose, leadIds, initialSta
       ...(reasonDetail.trim() ? { reasonDetail: reasonDetail.trim() } : {}),
       ...(reasonText.trim() ? { reason: reasonText.trim() } : {}),
       ...(note.trim() ? { note: note.trim() } : {}),
+      ...(!bulk && note.trim() && mentions.length ? { mentions } : {}),
       ...(followUp ? { nextFollowUp: new Date(followUp).toISOString() } : {}),
     };
     try {
@@ -126,7 +129,7 @@ const StageChangeDialog: React.FC<Props> = ({ open, onClose, leadIds, initialSta
       } else {
         const res: any = await leadApi.changeStageFull(leadIds[0], payload);
         if (res?.data?.pendingApproval) onDone('pending_approval', `Sent to a manager for approval: ${stage!.name}`);
-        else onDone('moved', `Moved to ${stage!.name}${sub ? ` › ${sub.name}` : ''}`);
+        else onDone('moved', `Moved to ${stage!.name}${sub ? ` › ${sub.name}` : ''}${mentions.length && note.trim() ? ` · ${mentions.length === 1 ? 'teammate' : `${mentions.length} teammates`} told` : ''}`);
       }
       onClose();
     } catch (e: any) {
@@ -191,7 +194,9 @@ const StageChangeDialog: React.FC<Props> = ({ open, onClose, leadIds, initialSta
 
           <div className="mb-3">
             <label className="form-label">Note {needNote ? req : <span className="text-muted fw-normal">(optional)</span>}</label>
-            <textarea className="form-control" rows={2} value={note} maxLength={2000} onChange={e => setNote(e.target.value)} placeholder="What was discussed?" />
+            {bulk
+              ? <textarea className="form-control" rows={2} value={note} maxLength={2000} onChange={e => setNote(e.target.value)} placeholder="What was discussed?" />
+              : <MentionText value={note} onChange={setNote} onMentionsChange={setMentions} maxLength={2000} placeholder="What was discussed? Type @ to tag a teammate." ariaLabel="Note" noHint />}
           </div>
 
           {!bulk && (

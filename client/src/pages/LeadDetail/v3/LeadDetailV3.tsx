@@ -20,6 +20,9 @@ import EditLeadModal from './EditLeadModal';
 import GiveDemoFromLead from '../../../components/lmsDemo/GiveDemoFromLead';
 import '../LeadDetailV2.css';
 import ActionMenu from '../../../components/common/ActionMenu';
+import MentionText from '../../../components/leads/MentionText';
+import LeadTagsCard from '../../../components/leads/LeadTagsCard';
+import CopyPhone from '../../../components/leads/CopyPhone';
 import './LeadDetailV3.css';
 
 /**
@@ -99,6 +102,9 @@ const LeadDetailV3: React.FC = () => {
   const [convertPassword, setConvertPassword] = useState('Welcome@123');
   const [archiveMsg, setArchiveMsg] = useState('');
   const [noteDraft, setNoteDraft] = useState('');
+  const [noteTags, setNoteTags] = useState<string[]>([]);
+  const [actTags, setActTags] = useState<string[]>([]);
+  const [tagsVersion, setTagsVersion] = useState(0);
 
   const notify = (type: 'success' | 'danger', text: string) => { setToast({ type, text }); window.setTimeout(() => setToast(null), 3500); };
 
@@ -166,7 +172,7 @@ const LeadDetailV3: React.FC = () => {
   };
   const run = async (fn: () => Promise<any>, ok: string, close = true) => {
     setBusy(true);
-    try { await fn(); notify('success', ok); if (close) setModal(null); await load(); }
+    try { await fn(); notify('success', ok); if (close) setModal(null); await load(); setTagsVersion(v => v + 1); }
     catch (e: any) { notify('danger', e.message || 'Something went wrong'); }
     finally { setBusy(false); }
   };
@@ -176,7 +182,8 @@ const LeadDetailV3: React.FC = () => {
     const callWithOutcome = act.type === 'call' && !!act.outcome;
     if (!act.text.trim() && !callWithOutcome) { notify('danger', act.type === 'call' ? 'Choose how the call went, or write what happened' : 'Write what happened'); return; }
     const text = act.text.trim() || `Call: ${outcomeLabel(act.outcome)}`;
-    run(() => leadApi.addActivity(lead._id, { type: act.type, description: text, ...(act.type === 'call' && act.outcome ? { callOutcome: act.outcome } : {}) }, act.file || undefined), 'Activity logged');
+    const tags = act.text.trim() ? actTags : [];
+    run(() => leadApi.addActivity(lead._id, { type: act.type, description: text, ...(act.type === 'call' && act.outcome ? { callOutcome: act.outcome } : {}), ...(tags.length ? { mentions: tags } : {}) }, act.file || undefined), tags.length ? 'Activity logged · teammate told' : 'Activity logged');
   };
   const saveFollowUp = () => {
     if (!fu.at) { notify('danger', 'Pick when to follow up'); return; }
@@ -206,7 +213,8 @@ const LeadDetailV3: React.FC = () => {
   const markTaskDone = (t: any) => run(() => followUpApi.completeFollowUp(t._id, { outcome: 'done' }), 'Follow-up marked done', false);
   const addNote = () => {
     if (!noteDraft.trim()) return;
-    run(async () => { await leadApi.addActivity(lead._id, { type: 'note', description: noteDraft.trim() }); setNoteDraft(''); }, 'Note added', false);
+    const tags = noteTags;
+    run(async () => { await leadApi.addActivity(lead._id, { type: 'note', description: noteDraft.trim(), ...(tags.length ? { mentions: tags } : {}) }); setNoteDraft(''); }, tags.length ? `Note added · ${tags.length === 1 ? 'teammate' : `${tags.length} teammates`} told` : 'Note added', false);
   };
 
   if (loading) return <div className="ldv-page"><div className="ldv-empty">Loading lead…</div></div>;
@@ -234,7 +242,7 @@ const LeadDetailV3: React.FC = () => {
     ...Object.entries(cf).filter(([, v]) => v !== null && v !== undefined && v !== '' && typeof v !== 'object').slice(0, 12).map(([k, v]) => [prettyKey(k), String(v)] as [string, any]),
   ].filter(([, v]) => v) as [string, any][];
   const communication = rows.filter(r => /bi-telephone|bi-whatsapp|bi-envelope/.test(r.icon));
-  const notes = rows.filter(r => r.icon === 'bi-sticky');
+  const notes = rows.filter(r => r.icon === 'bi-sticky' || r.icon === 'bi-at');
   const recordings = rows.filter(r => r.recordingUrl);
   const TABS: [Tab, string, string][] = [['timeline', 'Timeline', 'bi-grid'], ['communication', 'Communication', 'bi-telephone'], ['demo', 'Demo', 'bi-camera-video'],
     ['payments', 'Payments', 'bi-credit-card'], ['documents', 'Documents', 'bi-file-earmark-text'], ['notes', 'Notes', 'bi-journal-text']];
@@ -298,7 +306,7 @@ const LeadDetailV3: React.FC = () => {
               {lead.subStageId?.name && <span className="ldv-substage">{lead.subStageId.name}{lead.reasonId?.name ? ` · ${lead.reasonId.name}` : ''}</span>}
             </div>
             <div className="ldv-contact">
-              <span><i className="bi bi-telephone" aria-hidden="true" /> <a href={telHref(lead.phone)} onClick={() => leadApi.logCallClick(lead._id, lead.name).catch(() => {})}>{displayPhone(lead.phone)}</a>{phoneNeedsCheck(lead.phone) && <span title="This number can't be read as a phone number. Please check and correct it." style={{ marginLeft: 6, padding: '1px 7px', borderRadius: 999, background: '#FEF3C7', color: '#92400E', fontSize: 11, fontWeight: 700, whiteSpace: 'nowrap' }}>Check number</span>}
+              <span><i className="bi bi-telephone" aria-hidden="true" /> <a href={telHref(lead.phone)} onClick={() => leadApi.logCallClick(lead._id, lead.name).catch(() => {})}>{displayPhone(lead.phone)}</a><CopyPhone phone={lead.phone} />{phoneNeedsCheck(lead.phone) && <span title="This number can't be read as a phone number. Please check and correct it." style={{ marginLeft: 6, padding: '1px 7px', borderRadius: 999, background: '#FEF3C7', color: '#92400E', fontSize: 11, fontWeight: 700, whiteSpace: 'nowrap' }}>Check number</span>}
                 <button className="ldv-wa" onClick={whatsapp} title="WhatsApp" aria-label="Open WhatsApp chat"><i className="bi bi-whatsapp" /></button></span>
               {lead.email && <span><i className="bi bi-envelope" aria-hidden="true" /> <a href={`mailto:${lead.email}`}>{lead.email}</a></span>}
               {location && <span><i className="bi bi-geo-alt" aria-hidden="true" /> {location}</span>}
@@ -378,7 +386,7 @@ const LeadDetailV3: React.FC = () => {
             {tab === 'notes' && (
               <>
                 <div className="ldv-note-add">
-                  <textarea className="form-control" rows={2} placeholder="Add a note…" value={noteDraft} onChange={e => setNoteDraft(e.target.value)} maxLength={4000} />
+                  <MentionText rows={2} placeholder="Add a note… Type @ to tag a teammate." value={noteDraft} onChange={setNoteDraft} onMentionsChange={setNoteTags} maxLength={4000} ariaLabel="Add a note" />
                   <button className="ldv-btn-primary" disabled={busy || !noteDraft.trim()} onClick={addNote}>Add note</button>
                 </div>
                 <LeadTimeline rows={notes} empty="No notes yet." />
@@ -396,6 +404,7 @@ const LeadDetailV3: React.FC = () => {
 
         {/* ── right column ── */}
         <aside className="ldv-side">
+          <LeadTagsCard leadId={lead._id} version={tagsVersion} onChanged={m => { notify('success', m); load(); }} onError={m => notify('danger', m)} />
           <section className="ldv-card">
             <div className="ldv-card-head">
               <h3><i className="bi bi-bullseye" aria-hidden="true" /> Next Action</h3>
@@ -439,7 +448,7 @@ const LeadDetailV3: React.FC = () => {
       {/* ── dialogs ── */}
       <StageChangeDialog open={stageDialog.open} onClose={() => setStageDialog({ open: false, stageId: null })} leadIds={[lead._id]}
         initialStageId={stageDialog.stageId} currentStageId={stage?._id} currentSubStageId={lead.subStageId?._id || null}
-        onDone={(_o, m) => { notify('success', m); load(); }} />
+        onDone={(_o, m) => { notify('success', m); load(); setTagsVersion(v => v + 1); }} />
 
       <Modal isOpen={modal === 'activity'} onClose={() => setModal(null)} title="Log activity" size="small">
         <div className="d-flex flex-column gap-2">
@@ -455,7 +464,7 @@ const LeadDetailV3: React.FC = () => {
             </label>
           )}
           <label className="small fw-semibold">What happened
-            <textarea className="form-control" rows={3} value={act.text} maxLength={4000} onChange={e => setAct(a => ({ ...a, text: e.target.value }))} autoFocus />
+            <MentionText rows={3} value={act.text} maxLength={4000} onChange={v => setAct(a => ({ ...a, text: v }))} onMentionsChange={setActTags} autoFocus ariaLabel="What happened" />
           </label>
           <label className="small fw-semibold">Recording <span className="text-muted fw-normal">(optional)</span>
             <input type="file" className="form-control" accept="audio/*" onChange={e => setAct(a => ({ ...a, file: e.target.files?.[0] || null }))} />
@@ -512,7 +521,7 @@ const LeadDetailV3: React.FC = () => {
           <div className="ld2-drawer-backdrop" onClick={() => setShowChat(false)} />
           <aside className="ld2-drawer" role="dialog" aria-label={`WhatsApp chat with ${lead.name}`}>
             <div className="ld2-drawer-head">
-              <div><h3><i className="bi bi-whatsapp" /> {lead.name}</h3><small>{displayPhone(lead.phone)}</small></div>
+              <div><h3><i className="bi bi-whatsapp" /> {lead.name}</h3><small>{displayPhone(lead.phone)}<CopyPhone phone={lead.phone} /></small></div>
               <div className="ld2-drawer-tools">
                 <button type="button" className="ld2-drawer-link" onClick={() => window.open(`https://wa.me/${waNumber(lead.phone)}`, '_blank')}>Open in WhatsApp app</button>
                 <button type="button" className="ld2-drawer-close" onClick={() => { setShowChat(false); load(); }} aria-label="Close"><i className="bi bi-x-lg" /></button>

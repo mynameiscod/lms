@@ -1,0 +1,8 @@
+.cb-copy-phone {
+  display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; padding: 2px 6px; vertical-align: middle;
+  border: 1px solid #DCE5EF; border-radius: 6px; background: #fff; color: #475569; font-size: .8rem; line-height: 1.2; cursor: pointer;
+}
+.cb-copy-phone:hover { border-color: #359AAD; color: #051D64; }
+.cb-copy-phone:focus-visible { outline: 2px solid #359AAD; outline-offset: 1px; }
+.cb-copy-phone.done { border-color: #16A34A; color: #15803D; background: #F0FDF4; }
+.cb-copy-phone-msg { font-size: .72rem; font-weight: 700; }

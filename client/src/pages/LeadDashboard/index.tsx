@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { telHref, waNumber, displayPhone, phoneNeedsCheck } from '../../utils/phone';
+import CopyPhone from '../../components/leads/CopyPhone';
 import { useNavigate } from 'react-router-dom';
 import { leadApi, leadPipelineApi, leadReportApi, leadStageApi } from '../../api';
 import { useAuth } from '../../contexts/AuthContext';
@@ -632,6 +633,7 @@ const LeadDashboard: React.FC = () => {
                 <tr key={l._id} className={selected.has(l._id) ? 'selected' : ''}>
                   <td className="ldb-check ldb-c-check"><input type="checkbox" checked={selected.has(l._id)} onChange={() => toggleOne(l._id)} aria-label={`Select ${l.name}`} /></td>
                   <td className="ldb-c-person">
+                    <div className="ldb-person-row">
                     <button className="ldb-person" onClick={() => navigate(`/leads/${l._id}`)}>
                       <span className="ldb-avatar" aria-hidden="true">{initials(l.name)}</span>
                       <span>
@@ -642,6 +644,8 @@ const LeadDashboard: React.FC = () => {
                         <span className="ldb-sub">{displayPhone(l.phone)}{phoneNeedsCheck(l.phone) && <span title="This number can't be read as a phone number. Please check and correct it." style={{ marginLeft: 6, padding: '1px 7px', borderRadius: 999, background: '#FEF3C7', color: '#92400E', fontSize: 11, fontWeight: 700, whiteSpace: 'nowrap' }}>Check number</span>}</span>
                       </span>
                     </button>
+                    <CopyPhone phone={l.phone} />
+                    </div>
                   </td>
                   <td className="ldb-c-course" data-label="Course">{(l.courseInterest || []).slice(0, 2).map((c: string) => <span key={c} className="ldb-chip">{c}</span>)}{!l.courseInterest?.length && <span className="ldb-muted">—</span>}</td>
                   <td className="ldb-nowrap ldb-c-source" data-label="Source"><i className={`bi ${SOURCE_ICON[l.source] || 'bi-dot'} ldb-src-icon`} aria-hidden="true" /> {SOURCE_LABEL[l.source] || (l.source || '').replace(/_/g, ' ')}</td>

@@ -144,6 +144,7 @@
 .ldv-docs audio { display: block; width: 100%; max-width: 360px; height: 32px; margin-top: 4px; }
 .ldv-note-add { display: flex; gap: 8px; align-items: flex-end; margin-bottom: 14px; }
 .ldv-note-add textarea { flex: 1; }
+.ldv-note-add .mt-wrap { flex: 1; min-width: 0; }
 
 /* the shared cards (fees, meetings) use .ld2-card; keep them flat inside a tab */
 .ldv-tab-body .ld2-card { box-shadow: none; border: 1px solid var(--ldv-line); border-radius: 10px; margin-bottom: 12px; }

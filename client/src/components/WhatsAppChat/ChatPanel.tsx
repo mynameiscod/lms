@@ -306,12 +306,18 @@ const ChatPanel: React.FC<{ phone: string; name?: string }> = ({ phone, name }) 
         </span>
         <span className="wac-bar-right">
           <OwnerSelect phone={phone} assignedTo={thread.assignedTo} fromLead={thread.ownerFrom === 'lead'} onChanged={load} onError={setErr} />
-          <button type="button" className={`wac-bot ${thread.botPaused ? 'off' : 'on'}`} onClick={toggleBot}
+{thread.oldBotOn === false ? (
+            <span className="wac-bot off" title="The old qualification bot is switched off for everyone (Workflows → Old automatic messages). It does not answer anyone.">
+              <i className="bi bi-power" /> Old bot: off
+            </span>
+          ) : (
+                    <button type="button" className={`wac-bot ${thread.botPaused ? 'off' : 'on'}`} onClick={toggleBot}
             title={thread.botPaused
               ? 'The old qualification bot will not answer this person. Click to let it answer again.'
               : 'The old qualification bot may answer this person automatically. It stops by itself when someone on the team replies.'}>
             <i className={`bi ${thread.botPaused ? 'bi-pause-circle' : 'bi-robot'}`} /> {thread.botPaused ? 'Old bot: off for this chat' : 'Old bot: on'}
           </button>
+          )}
         </span>
       </div>
 

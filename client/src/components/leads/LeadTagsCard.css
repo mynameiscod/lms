@@ -1,0 +1,32 @@
+.ltc { scroll-margin-top: 90px; }
+.ltc-tag { border: 1px solid #E2E8F0; border-radius: 10px; padding: 10px 12px; margin-top: 10px; background: #fff; }
+.ltc-tag.mine { border-color: #359AAD; box-shadow: 0 0 0 2px rgba(53, 154, 173, .12); }
+.ltc-tag.done { background: #F8FAFC; }
+.ltc-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ltc-who { font-size: .86rem; color: #102A4F; min-width: 0; overflow-wrap: anywhere; }
+.ltc-who .bi { color: #94A3B8; margin: 0 2px; }
+.ltc-chip { flex: none; font-size: .72rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
+.ltc-chip.open { background: #FEF3C7; color: #92400E; }
+.ltc-chip.done { background: #DCFCE7; color: #166534; }
+.ltc-lead { display: inline-flex; gap: 4px; align-items: center; margin-top: 4px; font-size: .82rem; font-weight: 600; color: #051D64; text-decoration: none; }
+.ltc-lead:hover { text-decoration: underline; }
+.ltc-text { margin: 6px 0 4px; font-size: .9rem; color: #1E293B; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ltc-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: .76rem; color: #64748B; }
+.ltc-meta .bi { margin-right: 2px; }
+.ltc-replies { list-style: none; margin: 8px 0 0; padding: 0 0 0 10px; border-left: 2px solid #E2E8F0; }
+.ltc-replies li { font-size: .85rem; color: #1E293B; padding: 4px 0; overflow-wrap: anywhere; }
+.ltc-replies li div { white-space: pre-wrap; }
+.ltc-time { font-size: .74rem; color: #94A3B8; margin-left: 4px; }
+.ltc-done { margin-top: 8px; font-size: .82rem; color: #166534; overflow-wrap: anywhere; }
+.ltc-actions { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; align-items: flex-start; }
+.ltc-reply { display: flex; gap: 6px; width: 100%; }
+.ltc-reply .form-control { min-width: 0; flex: 1; }
+.ltc-btn {
+  flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 4px 12px; border-radius: 8px; font-size: .82rem; font-weight: 600;
+  border: 1px solid #CBD5E1; background: #fff; color: #102A4F; cursor: pointer; white-space: nowrap;
+}
+.ltc-btn:hover:not(:disabled) { border-color: #359AAD; }
+.ltc-btn:disabled { opacity: .55; cursor: default; }
+.ltc-btn.primary { background: #051D64; border-color: #051D64; color: #fff; }
+.ltc-btn.primary:hover:not(:disabled) { background: #0A2A85; }
+.ltc-btn.ghost { border-color: transparent; color: #64748B; }

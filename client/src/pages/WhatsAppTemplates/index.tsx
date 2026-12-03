@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import './waTemplates.css';
 import {
@@ -26,7 +27,6 @@ const btn = (kind: 'primary' | 'ghost' | 'danger' = 'ghost'): React.CSSPropertie
   background: kind === 'primary' ? '#16a34a' : kind === 'danger' ? C.redBg : '#fff',
   color: kind === 'primary' ? '#fff' : kind === 'danger' ? C.red : C.text,
 });
-const chipRow: React.CSSProperties = { display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 4 };
 const Chip: React.FC<{ on: boolean; onClick: () => void; children: React.ReactNode }> = ({ on, onClick, children }) => (
   <button type="button" onClick={onClick} style={{
     padding: '4px 10px', borderRadius: 999, fontSize: 12.5, cursor: 'pointer',
@@ -454,13 +454,33 @@ const PURPOSE_LOOK: Record<WaBroadcastPurpose, { label: string; icon: string; re
   update: { label: 'Update to students / participants', icon: 'bi-megaphone-fill', reply: 'Replies go to the inbox only. No bot, no lead.' },
 };
 
-const SendModal: React.FC<{ t: WaTemplate; onClose: () => void; onDone: (msg: string) => void }> = ({ t, onClose, onDone }) => {
+const CATEGORY_ICON: Record<string, string> = { UTILITY: 'bi-bell', MARKETING: 'bi-megaphone', AUTHENTICATION: 'bi-shield-lock' };
+const prettyName = (n: string) => n.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+/** Phone-looking lines in the paste box (a name may sit on the same line). */
+const countPasted = (s: string) => new Set(s.split(/\r?\n/).map((l) => l.replace(/\D/g, '')).filter((d) => d.length >= 7).map((d) => d.slice(-10))).size;
+
+/** One numbered step of the Send form. */
+const Step: React.FC<{ n: number; title: string; sub?: React.ReactNode; children: React.ReactNode }> = ({ n, title, sub, children }) => (
+  <section className="wsend-step">
+    <h4><span className="wsend-num">{n}</span>{title}{sub && <small> — {sub}</small>}</h4>
+    {children}
+  </section>
+);
+
+/**
+ * Send one approved template: a test to one number, or to many (CRM leads, a batch, pasted numbers,
+ * or a module's people list). Redesigned 2026-12-03 as numbered steps with a live count, the
+ * placeholders you can use and a WhatsApp preview; the sending itself is unchanged.
+ */
+const SendModal: React.FC<{ t: WaTemplate; templates: WaTemplate[]; onClose: () => void; onDone: (msg: string) => void }> = ({ t: initialT, templates, onClose, onDone }) => {
+  const [t, setT] = useState<WaTemplate>(initialT);
   const [mode, setMode] = useState<'test' | 'broadcast'>('test');
   const [phone, setPhone] = useState('');
-  const [values, setValues] = useState<string[]>(() => Array.from({ length: t.shape.bodyVarCount }, (_, i) => t.bodyExamples?.[i] || ''));
+  const [values, setValues] = useState<string[]>(() => Array.from({ length: initialT.shape.bodyVarCount }, (_, i) => initialT.bodyExamples?.[i] || ''));
   const [buttonParam, setButtonParam] = useState('');
+  const lastValue = useRef<number>(0);
   // 'paste' | 'batch' | 'leads', or the key of a module's people list (hackathons, battles...).
-  const [audience, setAudience] = useState<string>('paste');
+  const [audience, setAudience] = useState<string>('leads');
   const [sources, setSources] = useState<WaAudienceSource[]>([]);
   const [srcFilters, setSrcFilters] = useState<WaAudienceFilter[] | null>(null);
   const [pick, setPick] = useState<Record<string, string[]>>({});
@@ -480,6 +500,20 @@ const SendModal: React.FC<{ t: WaTemplate; onClose: () => void; onDone: (msg: st
   // CRM leads are sales unless said otherwise; every other list must say what it is for.
   const effPurpose: WaBroadcastPurpose | '' = purpose || (audience === 'leads' ? 'sales' : '');
   const hasBtn = t.shape.urlButtonIndex >= 0;
+  const approved = useMemo(() => templates.filter((x) => x.status === 'APPROVED'), [templates]);
+
+  // Another template: its own values and link, same audience.
+  const switchTemplate = (x: WaTemplate) => {
+    if (x._id === t._id) return;
+    setT(x); setErr('');
+    setValues(Array.from({ length: x.shape.bodyVarCount }, (_, i) => x.bodyExamples?.[i] || ''));
+    setButtonParam('');
+  };
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && !busy) onClose(); };
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, [busy, onClose]);
 
   useEffect(() => { if (mode === 'broadcast' && !batches.length) waTemplateApi.batches().then(setBatches).catch(() => {}); }, [mode, batches.length]);
   useEffect(() => { if (mode === 'broadcast' && !sources.length) waTemplateApi.audienceSources().then(setSources).catch(() => {}); }, [mode, sources.length]);
@@ -495,26 +529,26 @@ const SendModal: React.FC<{ t: WaTemplate; onClose: () => void; onDone: (msg: st
     return () => { live = false; };
   }, [audience, isSource]);
   useEffect(() => {
-    if (!isSource || !srcFilters) return;
+    if (mode !== 'broadcast' || !isSource || !srcFilters) return;
     let live = true;
     setSrcPreview(null);
     const h = setTimeout(() => waTemplateApi.audiencePreview(t._id, { source: audience, pick, skipAlreadySent: srcSkip })
       .then((p) => live && setSrcPreview(p)).catch((e) => live && setErr(errMsg(e))), 250);
     return () => { live = false; clearTimeout(h); };
-  }, [audience, isSource, srcFilters, pick, srcSkip, t._id]);
+  }, [mode, audience, isSource, srcFilters, pick, srcSkip, t._id]);
   const togglePick = (f: WaAudienceFilter, v: string) => setPick((p) => {
     const cur = p[f.key] || [];
     return { ...p, [f.key]: f.single ? [v] : cur.includes(v) ? cur.filter((x) => x !== v) : [...cur, v] };
   });
-  useEffect(() => { if (audience === 'leads' && !leadOpts) waTemplateApi.leadFilters().then(setLeadOpts).catch((e) => setErr(errMsg(e))); }, [audience, leadOpts]);
+  useEffect(() => { if (mode === 'broadcast' && audience === 'leads' && !leadOpts) waTemplateApi.leadFilters().then(setLeadOpts).catch((e) => setErr(errMsg(e))); }, [mode, audience, leadOpts]);
   // Re-count whenever the filter changes, so the number on the Send button is the number that goes out.
   useEffect(() => {
-    if (audience !== 'leads') return;
+    if (mode !== 'broadcast' || audience !== 'leads') return;
     let live = true;
     setLeadPreview(null);
     const h = setTimeout(() => waTemplateApi.leadAudience(t._id, leadFilter).then((p) => live && setLeadPreview(p)).catch((e) => live && setErr(errMsg(e))), 250);
     return () => { live = false; clearTimeout(h); };
-  }, [audience, leadFilter, t._id]);
+  }, [mode, audience, leadFilter, t._id]);
   const toggle = (key: 'stageIds' | 'sources' | 'passoutYears', v: string) =>
     setLeadFilter((f) => ({ ...f, [key]: f[key].includes(v) ? f[key].filter((x) => x !== v) : [...f[key], v] }));
   // Un-picking a stage drops its sub-stage picks too.
@@ -527,6 +561,35 @@ const SendModal: React.FC<{ t: WaTemplate; onClose: () => void; onDone: (msg: st
     const cur = f.subStageIds || [];
     return { ...f, subStageIds: cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id] };
   });
+  /** Put {name} into the value box last typed in. */
+  const insertName = () => {
+    const i = Math.min(lastValue.current, values.length - 1);
+    if (i < 0) return;
+    setValues(values.map((x, k) => (k === i ? `${x}${x && !x.endsWith(' ') ? ' ' : ''}{name}` : x)));
+  };
+
+  // How many people this goes to, as far as we can tell before sending.
+  const pasted = countPasted(phones);
+  const batchName = batches.find((b) => b._id === batchId)?.name;
+  const count: number | null = mode === 'test' ? (phone.replace(/\D/g, '').length >= 7 ? 1 : 0)
+    : audience === 'leads' ? (leadPreview ? leadPreview.total : null)
+      : isSource ? (srcPreview ? srcPreview.total : null)
+        : audience === 'paste' ? pasted : null;
+  const noun = audience === 'leads' && mode === 'broadcast' ? 'lead' : mode === 'test' ? 'number' : 'person';
+  const plural = (n: number) => (noun === 'person' ? (n === 1 ? 'person' : 'people') : `${noun}${n === 1 ? '' : 's'}`);
+  const skipped = audience === 'leads' ? leadPreview?.alreadySent || 0 : isSource ? srcPreview?.alreadySent || 0 : 0;
+  const sample = audience === 'leads' ? leadPreview?.sample || [] : isSource ? srcPreview?.sample || [] : [];
+
+  const blocked = busy
+    || (mode === 'test' && !count)
+    || (mode === 'broadcast' && !effPurpose)
+    || (mode === 'broadcast' && audience === 'leads' && !leadPreview?.total)
+    || (mode === 'broadcast' && isSource && !srcPreview?.total)
+    || (mode === 'broadcast' && audience === 'paste' && !pasted)
+    || (mode === 'broadcast' && audience === 'batch' && !batchId);
+  const sendLabel = busy ? 'Sending…' : mode === 'test' ? 'Send test'
+    : audience === 'batch' ? (batchName ? `Send to ${batchName}` : 'Send to batch')
+      : count != null ? `Send to ${count} ${plural(count)}` : 'Send now';
 
   const go = async () => {
     setBusy(true); setErr('');
@@ -554,180 +617,256 @@ const SendModal: React.FC<{ t: WaTemplate; onClose: () => void; onDone: (msg: st
     setBusy(false);
   };
 
-  return (
-    <Modal title={`Send ${t.name}`} onClose={onClose}>
-      <div style={{ display: 'flex', gap: 6, margin: '10px 0' }}>
-        {(['test', 'broadcast'] as const).map((m) => (
-          <button key={m} style={{ ...btn(), background: mode === m ? C.text : '#fff', color: mode === m ? '#fff' : C.text }} onClick={() => setMode(m)}>
-            {m === 'test' ? 'Test to one number' : 'Send to many'}
-          </button>
-        ))}
-      </div>
+  const audienceCards: { key: string; icon: string; label: string; title?: string }[] = [
+    { key: 'leads', icon: 'bi-people', label: 'CRM leads' },
+    { key: 'batch', icon: 'bi-mortarboard', label: 'Students of a batch' },
+    { key: 'paste', icon: 'bi-list-ul', label: 'Paste numbers' },
+    ...sources.map((s) => ({ key: s.key, icon: 'bi-collection', label: s.label, title: s.description })),
+  ];
+  let n = 0;
+  const step = () => ++n;
 
-      {mode === 'test' ? (
-        <>
-          <label style={label}>WhatsApp number</label>
-          <input style={input} value={phone} placeholder="9876543210" onChange={(e) => setPhone(e.target.value)} />
-          {t.category === 'MARKETING' && (
-            <div style={hint}>
-              Marketing template: Meta limits how many marketing messages one person gets and may hold this back
-              (code 131049) — especially on repeated tests to the same number. For a reliable test, first send any
-              WhatsApp message from this number to your business number.
-            </div>
+  // On the page body: no parent layout can inset it, and it sits above the admin log button.
+  return createPortal(
+    <div className="wsend-backdrop" onMouseDown={() => { if (!busy) onClose(); }}>
+      <div className="wsend" role="dialog" aria-modal="true" aria-labelledby="wsend-title" onMouseDown={(e) => e.stopPropagation()}>
+        <header className="wsend-head">
+          <span className="wsend-icon" aria-hidden="true"><i className="bi bi-whatsapp" /></span>
+          <div className="wsend-titles">
+            <h3 id="wsend-title">Send WhatsApp template</h3>
+            <p>Send <b>{prettyName(t.name)}</b> as a test to one number, or to many people at once.</p>
+          </div>
+          <button type="button" className="wsend-x" onClick={onClose} aria-label="Close" disabled={busy}><i className="bi bi-x-lg" /></button>
+        </header>
+
+        <div className="wsend-body">
+          <div className="wsend-mode" role="tablist" aria-label="How to send">
+            <button type="button" role="tab" aria-selected={mode === 'test'} className={mode === 'test' ? 'on' : ''} onClick={() => setMode('test')}>
+              <i className="bi bi-phone" /> Test to one number
+            </button>
+            <button type="button" role="tab" aria-selected={mode === 'broadcast'} className={mode === 'broadcast' ? 'on' : ''} onClick={() => setMode('broadcast')}>
+              <i className="bi bi-broadcast" /> Send to many
+            </button>
+          </div>
+
+          {approved.length > 1 && (
+            <Step n={step()} title="Choose a template" sub="only approved templates can be sent">
+              <div className="wsend-tpls" role="radiogroup" aria-label="Template">
+                {approved.map((x) => (
+                  <button key={x._id} type="button" role="radio" aria-checked={x._id === t._id} className={x._id === t._id ? 'on' : ''} onClick={() => switchTemplate(x)} title={x.name}>
+                    {x._id === t._id && <i className="bi bi-check-circle-fill wsend-check" aria-hidden="true" />}
+                    <i className={`bi ${CATEGORY_ICON[x.category] || 'bi-chat-text'} wsend-tpl-ic`} aria-hidden="true" />
+                    <span className="wsend-tpl-name">{prettyName(x.name)}</span>
+                    <span className="wsend-tpl-cat"><span className="wsend-cap">{x.category.toLowerCase()}</span> · {x.language}</span>
+                  </button>
+                ))}
+              </div>
+            </Step>
           )}
-        </>
-      ) : (
-        <>
-          <label style={label}>What is this message for?</label>
-          <div className="wat-purpose" role="radiogroup" aria-label="What is this message for?">
-            {(Object.keys(PURPOSE_LOOK) as WaBroadcastPurpose[]).map((k) => (
-              <button key={k} type="button" role="radio" aria-checked={effPurpose === k} className={effPurpose === k ? 'on' : ''} onClick={() => setPurpose(k)}>
-                <i className={`bi ${PURPOSE_LOOK[k].icon}`} /> {PURPOSE_LOOK[k].label}
-              </button>
-            ))}
-          </div>
-          <div style={{ ...hint, color: effPurpose && effPurpose !== 'sales' ? C.green : effPurpose ? C.amber : C.red }}>
-            {effPurpose ? PURPOSE_LOOK[effPurpose].reply : 'Choose one. Hiring, wishes and updates never start the bot or create leads when people reply.'}
-          </div>
-          <label style={label}>Recipients</label>
-          <div style={{ display: 'flex', gap: '6px 14px', fontSize: 13, flexWrap: 'wrap' }}>
-            <label><input type="radio" checked={audience === 'paste'} onChange={() => setAudience('paste')} /> Paste numbers</label>
-            <label><input type="radio" checked={audience === 'batch'} onChange={() => setAudience('batch')} /> Students of a batch</label>
-            <label><input type="radio" checked={audience === 'leads'} onChange={() => setAudience('leads')} /> CRM leads</label>
-            {sources.map((s) => (
-              <label key={s.key} title={s.description}><input type="radio" checked={audience === s.key} onChange={() => setAudience(s.key)} /> {s.label}</label>
-            ))}
-          </div>
-          {isSource ? (
-            <div style={{ marginTop: 6 }}>
-              {!srcFilters ? <div style={hint}>Loading...</div> : (
-                <>
-                  {srcFilters.map((f) => {
-                    const opts = f.single ? f.options : f.options.filter((o) => (o.count ?? 1) > 0 || (pick[f.key] || []).includes(o.value));
-                    if (!opts.length) return null;
-                    return (
-                      <div key={f.key}>
-                        <div style={{ ...hint, fontWeight: 600, color: C.text, marginTop: 8 }}>{f.label}</div>
-                        <div style={chipRow}>
-                          {opts.map((o) => (
-                            <Chip key={o.value} on={(pick[f.key] || []).includes(o.value)} onClick={() => togglePick(f, o.value)}>
-                              {o.label}{o.count != null ? ` · ${o.count}` : ''}
-                            </Chip>
+
+          {mode === 'test' ? (
+            <Step n={step()} title="Who gets the test" sub="one WhatsApp number">
+              <div className="wsend-panel">
+                <label className="wsend-label" htmlFor="wsend-phone">WhatsApp number</label>
+                <input id="wsend-phone" className="wsend-input" value={phone} inputMode="tel" placeholder="9876543210" onChange={(e) => setPhone(e.target.value)} />
+                {t.category === 'MARKETING' && (
+                  <div className="wsend-note amber">
+                    <i className="bi bi-info-circle" /> Marketing template: Meta limits how many marketing messages one person gets and may hold this back
+                    (code 131049), especially on repeated tests to the same number. For a reliable test, first send any WhatsApp message from this number to your business number.
+                  </div>
+                )}
+              </div>
+            </Step>
+          ) : (
+            <>
+              <Step n={step()} title="Audience" sub="who should receive this message?">
+                <div className="wsend-cards" role="radiogroup" aria-label="Audience">
+                  {audienceCards.map((a) => (
+                    <button key={a.key} type="button" role="radio" aria-checked={audience === a.key} className={audience === a.key ? 'on' : ''} onClick={() => setAudience(a.key)} title={a.title}>
+                      <span className="wsend-radio" aria-hidden="true" />
+                      <i className={`bi ${a.icon}`} aria-hidden="true" /> {a.label}
+                    </button>
+                  ))}
+                </div>
+              </Step>
+
+              <Step n={step()} title="What is this message for?" sub="decides what happens when people reply">
+                <div className="wsend-purpose" role="radiogroup" aria-label="What is this message for?">
+                  {(Object.keys(PURPOSE_LOOK) as WaBroadcastPurpose[]).map((k) => (
+                    <button key={k} type="button" role="radio" aria-checked={effPurpose === k} className={effPurpose === k ? 'on' : ''} onClick={() => setPurpose(k)}>
+                      {effPurpose === k && <i className="bi bi-check-circle-fill wsend-check" aria-hidden="true" />}
+                      <i className={`bi ${PURPOSE_LOOK[k].icon}`} aria-hidden="true" />
+                      <span>{PURPOSE_LOOK[k].label}</span>
+                    </button>
+                  ))}
+                </div>
+                <div className={`wsend-note ${effPurpose && effPurpose !== 'sales' ? 'green' : effPurpose ? 'amber' : 'red'}`}>
+                  <i className={`bi ${effPurpose ? 'bi-reply' : 'bi-exclamation-circle'}`} /> {effPurpose ? PURPOSE_LOOK[effPurpose].reply : 'Choose one. Hiring, wishes and updates never start the bot or create leads when people reply.'}
+                </div>
+              </Step>
+
+              <Step n={step()} title={audience === 'paste' ? 'Numbers' : audience === 'batch' ? 'Batch' : 'Recipient filters'} sub={audience === 'paste' ? 'one per line' : audience === 'batch' ? 'every student in it' : 'nothing picked in a row means everyone in it'}>
+                <div className="wsend-panel">
+                  {audience === 'leads' ? (
+                    !leadOpts ? <div className="wsend-muted">Loading lead stages…</div> : (
+                      <div className="wsend-filters">
+                        <div className="wsend-fgroup">
+                          <div className="wsend-flabel">Lead stage</div>
+                          <div className="wsend-chips">
+                            {leadOpts.stages.filter((s) => s.count > 0).map((s) => (
+                              <Chip key={s._id} on={leadFilter.stageIds.includes(s._id)} onClick={() => toggleStage(s._id)}>{s.name} · {s.count}</Chip>
+                            ))}
+                          </div>
+                          {leadOpts.stages.filter((s) => leadFilter.stageIds.includes(s._id) && (s.subStages || []).some((x) => x.count > 0)).map((s) => (
+                            <div key={s._id} className="wsend-sub">
+                              <div className="wsend-muted">Sub-stage in <b>{s.name}</b> (pick none for the whole stage)</div>
+                              <div className="wsend-chips">
+                                {(s.subStages || []).filter((x) => x.count > 0).map((x) => (
+                                  <Chip key={x._id} on={(leadFilter.subStageIds || []).includes(x._id)} onClick={() => toggleSub(x._id)}>{x.name} · {x.count}</Chip>
+                                ))}
+                              </div>
+                            </div>
                           ))}
                         </div>
+                        <div className="wsend-fgroup">
+                          <div className="wsend-flabel">Lead source</div>
+                          <div className="wsend-chips">
+                            {leadOpts.sources.map((s) => (
+                              <Chip key={s.source} on={leadFilter.sources.includes(s.source)} onClick={() => toggle('sources', s.source)}>{s.source} · {s.count}</Chip>
+                            ))}
+                          </div>
+                        </div>
+                        {leadPreview && Object.keys(leadPreview.years).length > 0 && (
+                          <div className="wsend-fgroup">
+                            <div className="wsend-flabel">Passout year <span>(from the lead form)</span></div>
+                            <div className="wsend-chips">
+                              {Array.from(new Set([...Object.keys(leadPreview.years), ...leadFilter.passoutYears])).sort().map((y) => (
+                                <Chip key={y} on={leadFilter.passoutYears.includes(y)} onClick={() => toggle('passoutYears', y)}>{y}{leadPreview.years[y] ? ` · ${leadPreview.years[y]}` : ''}</Chip>
+                              ))}
+                            </div>
+                          </div>
+                        )}
                       </div>
-                    );
-                  })}
-                  <label style={{ display: 'block', fontSize: 13, marginTop: 8 }}>
-                    <input type="checkbox" checked={srcSkip} onChange={(e) => setSrcSkip(e.target.checked)} /> Skip numbers this template already reached
+                    )
+                  ) : isSource ? (
+                    !srcFilters ? <div className="wsend-muted">Loading…</div> : (
+                      <div className="wsend-filters">
+                        {srcFilters.map((f) => {
+                          const opts = f.single ? f.options : f.options.filter((o) => (o.count ?? 1) > 0 || (pick[f.key] || []).includes(o.value));
+                          if (!opts.length) return null;
+                          return (
+                            <div key={f.key} className="wsend-fgroup">
+                              <div className="wsend-flabel">{f.label}</div>
+                              <div className="wsend-chips">
+                                {opts.map((o) => (
+                                  <Chip key={o.value} on={(pick[f.key] || []).includes(o.value)} onClick={() => togglePick(f, o.value)}>
+                                    {o.label}{o.count != null ? ` · ${o.count}` : ''}
+                                  </Chip>
+                                ))}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )
+                  ) : audience === 'paste' ? (
+                    <>
+                      <textarea className="wsend-input" rows={4} value={phones} placeholder={'Ravi Kumar, 9876543210\nPriya 9123456780\n9000000000'} onChange={(e) => setPhones(e.target.value)} aria-label="Numbers, one per line" />
+                      <div className="wsend-muted">A name on the line is used for <code>{'{name}'}</code>.</div>
+                    </>
+                  ) : (
+                    <select className="wsend-input" value={batchId} onChange={(e) => setBatchId(e.target.value)} aria-label="Batch">
+                      <option value="">Choose a batch…</option>
+                      {batches.map((b) => <option key={b._id} value={b._id}>{b.name}</option>)}
+                    </select>
+                  )}
+                </div>
+              </Step>
+
+              {(audience === 'leads' || isSource) && (
+                <Step n={step()} title="Additional filters" sub="optional">
+                  <label className="wsend-checkrow">
+                    <input type="checkbox" checked={audience === 'leads' ? leadFilter.skipAlreadySent : srcSkip}
+                      onChange={(e) => (audience === 'leads' ? setLeadFilter((f) => ({ ...f, skipAlreadySent: e.target.checked })) : setSrcSkip(e.target.checked))} />
+                    Skip numbers this template already reached
                   </label>
-                  <div style={{ ...hint, marginTop: 6 }}>
-                    {!srcPreview ? 'Counting...' : (
-                      <><b style={{ color: C.text }}>{srcPreview.total} {srcPreview.total === 1 ? 'person' : 'people'}</b> will get this
-                        {srcPreview.alreadySent > 0 && ` (${srcPreview.alreadySent} skipped, already sent)`}
-                        {srcPreview.sample.length > 0 && ` — e.g. ${srcPreview.sample.join(', ')}`}. Nothing picked in a row means everyone in it; one message per number.</>
-                    )}
-                  </div>
-                </>
+                </Step>
               )}
+            </>
+          )}
+
+          <Step n={step()} title="Recipient summary">
+            <div className="wsend-summary" aria-live="polite">
+              <i className="bi bi-people-fill" aria-hidden="true" />
+              <div>
+                {mode === 'broadcast' && audience === 'batch'
+                  ? (batchName ? <><b>Every student of {batchName}</b> will receive this message</> : 'Choose a batch to see who receives this.')
+                  : mode === 'test' && !count ? 'Type the WhatsApp number above.'
+                  : count == null ? 'Counting…'
+                    : <><b>{count} {plural(count)}</b> will receive this message{skipped > 0 && <span className="wsend-skip"> ({skipped} skipped, already sent)</span>}</>}
+                {sample.length > 0 && <div className="wsend-sample">e.g. {sample.join(', ')}</div>}
+                {mode === 'broadcast' && t.category === 'MARKETING' && <div className="wsend-sample amber">Only send marketing templates to people who agreed to hear from you on WhatsApp.</div>}
+              </div>
             </div>
-          ) : audience === 'leads' ? (
-            <div style={{ marginTop: 6 }}>
-              {!leadOpts ? <div style={hint}>Loading lead stages…</div> : (
-                <>
-                  <div style={{ ...hint, fontWeight: 600, color: C.text }}>Stage</div>
-                  <div style={chipRow}>
-                    {leadOpts.stages.filter((s) => s.count > 0).map((s) => (
-                      <Chip key={s._id} on={leadFilter.stageIds.includes(s._id)} onClick={() => toggleStage(s._id)}>{s.name} · {s.count}</Chip>
-                    ))}
-                  </div>
-                  {leadOpts.stages.filter((s) => leadFilter.stageIds.includes(s._id) && (s.subStages || []).some((x) => x.count > 0)).map((s) => (
-                    <div key={s._id} style={{ marginTop: 6 }}>
-                      <div style={hint}>Sub-stage in <b>{s.name}</b> — pick none to send to the whole stage</div>
-                      <div style={chipRow}>
-                        {(s.subStages || []).filter((x) => x.count > 0).map((x) => (
-                          <Chip key={x._id} on={(leadFilter.subStageIds || []).includes(x._id)} onClick={() => toggleSub(x._id)}>{x.name} · {x.count}</Chip>
-                        ))}
-                      </div>
+          </Step>
+
+          {(isAuth || values.length > 0 || hasBtn) && (
+            <Step n={step()} title="Message content" sub="fill the blanks in the template">
+              <div className="wsend-content">
+                <div className="wsend-values">
+                  {isAuth ? (
+                    <>
+                      <label className="wsend-label" htmlFor="wsend-code">Code to send</label>
+                      <input id="wsend-code" className="wsend-input" value={values[0] || ''} placeholder="123456" onChange={(e) => { setValues([e.target.value]); setButtonParam(e.target.value); }} />
+                    </>
+                  ) : values.map((v, i) => (
+                    <div key={`${t._id}-${i}`} className="wsend-value">
+                      <label className="wsend-label" htmlFor={`wsend-v${i}`}><code>{`{{${i + 1}}}`}</code> {t.bodyExamples?.[i] ? <span>e.g. {t.bodyExamples[i]}</span> : null}</label>
+                      <input id={`wsend-v${i}`} className="wsend-input" value={v} onFocus={() => { lastValue.current = i; }}
+                        onChange={(e) => setValues(values.map((x, k) => (k === i ? e.target.value : x)))} />
                     </div>
                   ))}
-                  <div style={{ ...hint, fontWeight: 600, color: C.text, marginTop: 8 }}>Source</div>
-                  <div style={chipRow}>
-                    {leadOpts.sources.map((s) => (
-                      <Chip key={s.source} on={leadFilter.sources.includes(s.source)} onClick={() => toggle('sources', s.source)}>{s.source} · {s.count}</Chip>
-                    ))}
-                  </div>
-                  {leadPreview && Object.keys(leadPreview.years).length > 0 && (
-                    <>
-                      <div style={{ ...hint, fontWeight: 600, color: C.text, marginTop: 8 }}>Passout year <span style={{ fontWeight: 400 }}>(from the lead form)</span></div>
-                      <div style={chipRow}>
-                        {Array.from(new Set([...Object.keys(leadPreview.years), ...leadFilter.passoutYears])).sort().map((y) => (
-                          <Chip key={y} on={leadFilter.passoutYears.includes(y)} onClick={() => toggle('passoutYears', y)}>{y}{leadPreview.years[y] ? ` · ${leadPreview.years[y]}` : ''}</Chip>
-                        ))}
-                      </div>
-                    </>
+                  {hasBtn && !isAuth && (
+                    <div className="wsend-value">
+                      <label className="wsend-label" htmlFor="wsend-btn">Button link ending <span>({'{{1}}'} of the button URL)</span></label>
+                      <input id="wsend-btn" className="wsend-input" value={buttonParam} placeholder="abc123" onChange={(e) => setButtonParam(e.target.value)} />
+                      <div className="wsend-muted wsend-url">{t.buttons[t.shape.urlButtonIndex]?.url}</div>
+                    </div>
                   )}
-                  <label style={{ display: 'block', fontSize: 13, marginTop: 8 }}>
-                    <input type="checkbox" checked={leadFilter.skipAlreadySent} onChange={(e) => setLeadFilter((f) => ({ ...f, skipAlreadySent: e.target.checked }))} /> Skip numbers this template already reached
-                  </label>
-                  <div style={{ ...hint, marginTop: 6 }}>
-                    {!leadPreview ? 'Counting…' : (
-                      <><b style={{ color: C.text }}>{leadPreview.total} lead{leadPreview.total === 1 ? '' : 's'}</b> will get this
-                        {leadPreview.alreadySent > 0 && ` (${leadPreview.alreadySent} skipped — already sent)`}
-                        {leadPreview.sample.length > 0 && ` — e.g. ${leadPreview.sample.join(', ')}`}. No stage or source picked means all of them.</>
-                    )}
-                  </div>
-                </>
-              )}
-            </div>
-          ) : audience === 'paste' ? (
-            <>
-              <textarea style={{ ...input, minHeight: 90, marginTop: 6 }} value={phones} placeholder={'Ravi Kumar, 9876543210\nPriya 9123456780\n9000000000'} onChange={(e) => setPhones(e.target.value)} />
-              <div style={hint}>One per line. A name on the line is used for {'{name}'}.</div>
-            </>
-          ) : (
-            <select style={{ ...input, marginTop: 6 }} value={batchId} onChange={(e) => setBatchId(e.target.value)}>
-              <option value="">Choose a batch…</option>
-              {batches.map((b) => <option key={b._id} value={b._id}>{b.name}</option>)}
-            </select>
+                </div>
+                {!isAuth && values.length > 0 && (
+                  <aside className="wsend-ph">
+                    <div className="wsend-ph-title"><i className="bi bi-info-circle" /> Available placeholders</div>
+                    {mode === 'broadcast' ? (
+                      <>
+                        <button type="button" className="wsend-ph-chip" onClick={insertName}>{'{name}'}</button>
+                        <p>Each person's first name. Click to add it to the box you last typed in.</p>
+                      </>
+                    ) : <p>For a test, type the exact words. In "Send to many", <code>{'{name}'}</code> becomes each person's first name.</p>}
+                  </aside>
+                )}
+              </div>
+            </Step>
           )}
-          {t.category === 'MARKETING' && <div style={{ ...hint, color: C.amber }}>Only send marketing templates to people who agreed to hear from you on WhatsApp.</div>}
-        </>
-      )}
 
-      {isAuth ? (
-        <>
-          <label style={label}>Code to send</label>
-          <input style={input} value={values[0] || ''} placeholder="123456" onChange={(e) => { setValues([e.target.value]); setButtonParam(e.target.value); }} />
-        </>
-      ) : values.length > 0 && (
-        <>
-          <label style={label}>Values {mode === 'broadcast' && <span style={{ fontWeight: 400, color: C.muted }}>— type {'{name}'} for each recipient's first name</span>}</label>
-          {values.map((v, i) => (
-            <div key={i} style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 5 }}>
-              <code style={{ width: 44, fontSize: 12 }}>{`{{${i + 1}}}`}</code>
-              <input style={{ ...input, padding: '6px 8px' }} value={v} onChange={(e) => setValues(values.map((x, k) => k === i ? e.target.value : x))} />
+          <div className="wsend-preview">
+            <div className="wsend-preview-title"><i className="bi bi-whatsapp" /> Message preview</div>
+            <div className="wsend-preview-wall">
+              <Preview t={{ ...t, header: t.header as any }} values={isAuth ? undefined : values.map((v) => v.replace(/\{name\}/gi, 'Ravi'))} />
             </div>
-          ))}
-        </>
-      )}
-      {hasBtn && !isAuth && (
-        <>
-          <label style={label}>Link ending ({'{{1}}'} of the button URL)</label>
-          <input style={input} value={buttonParam} placeholder="abc123" onChange={(e) => setButtonParam(e.target.value)} />
-          <div style={hint}>{t.buttons[t.shape.urlButtonIndex]?.url}</div>
-        </>
-      )}
+          </div>
+          {err && <div className="wsend-error" role="alert"><i className="bi bi-exclamation-triangle" /> {err}</div>}
+        </div>
 
-      <div style={{ marginTop: 14 }}><Preview t={{ ...t, header: t.header as any }} values={isAuth ? undefined : values.map((v) => v.replace(/\{name\}/gi, 'Ravi'))} /></div>
-      {err && <div style={{ background: C.redBg, color: C.red, borderRadius: 8, padding: '8px 12px', fontSize: 13, marginTop: 12 }}>{err}</div>}
-      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 14 }}>
-        <button style={btn()} onClick={onClose}>Cancel</button>
-        <button style={btn('primary')} disabled={busy || (mode === 'broadcast' && !effPurpose) || (mode === 'broadcast' && audience === 'leads' && !leadPreview?.total) || (mode === 'broadcast' && isSource && !srcPreview?.total)} onClick={go}>
-          {busy ? 'Sending…' : mode === 'test' ? 'Send test' : audience === 'leads' && leadPreview ? `Send to ${leadPreview.total} leads` : isSource && srcPreview ? `Send to ${srcPreview.total} ${srcPreview.total === 1 ? 'person' : 'people'}` : 'Send now'}
-        </button>
+        <footer className="wsend-foot">
+          <button type="button" className="wsend-btn ghost" onClick={onClose} disabled={busy}>Cancel</button>
+          <button type="button" className="wsend-btn send" disabled={blocked} onClick={go}>
+            <i className={`bi ${busy ? 'bi-hourglass-split' : 'bi-send-fill'}`} /> {sendLabel}
+          </button>
+        </footer>
       </div>
-    </Modal>
+    </div>,
+    document.body,
   );
 };
 
@@ -1452,7 +1591,7 @@ const WhatsAppTemplates: React.FC = () => {
       ) : null}
 
       {editor && <Editor initial={editor.initial} draft={editor.draft} onClose={() => setEditor(null)} onSaved={(m) => { setEditor(null); say('ok', m); loadAll(); }} />}
-      {sending && <SendModal t={sending} onClose={() => setSending(null)} onDone={(m) => { setSending(null); say('ok', m); if (m.startsWith('Broadcast')) setTab('history'); else if (m.startsWith('Accepted')) setTab('delivery'); }} />}
+      {sending && <SendModal t={sending} templates={templates} onClose={() => setSending(null)} onDone={(m) => { setSending(null); say('ok', m); if (m.startsWith('Broadcast')) setTab('history'); else if (m.startsWith('Accepted')) setTab('delivery'); }} />}
     </div>
   );
 };

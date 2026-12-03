@@ -51,6 +51,8 @@ jest.mock('../../api/whatsAppTemplateApi', () => ({
     replyLeads: async () => [{ _id: 'l1', name: 'Hire One', phone: '919000000011', createdAt: '2026-11-18T16:00:00Z' }],
     batches: async () => [],
     audienceSources: async () => [],
+    leadFilters: async () => ({ stages: [], sources: [] }),
+    leadAudience: async () => ({ total: 0, alreadySent: 0, years: {}, sample: [] }),
   },
 }));
 
@@ -121,9 +123,15 @@ it('Send to many: must say what the message is for before sending', async () => 
   await act(async () => { more.click(); });
   await act(async () => { (Array.from(el.querySelectorAll('[role=menuitem]')).find((b) => b.textContent?.includes('Send')) as HTMLElement).click(); });
   const dlg = () => document.querySelector('[role=dialog]') as HTMLElement || document.body;
-  await act(async () => { (Array.from(document.querySelectorAll('button')).find((b) => b.textContent === 'Send to many') as HTMLElement).click(); });
+  await act(async () => { (Array.from(document.querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Send to many') as HTMLElement).click(); });
   expect(dlg().textContent).toContain('What is this message for?');
-  const sendBtn = () => Array.from(document.querySelectorAll('button')).find((b) => b.textContent === 'Send now') as HTMLButtonElement;
+  // A pasted list (unlike CRM leads, which are sales) must say what it is for.
+  await act(async () => { (Array.from(document.querySelectorAll('[role=radio]')).find((b) => b.textContent?.includes('Paste numbers')) as HTMLElement).click(); });
+  const box = document.querySelector('textarea[aria-label="Numbers, one per line"]') as HTMLTextAreaElement;
+  const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value')!.set!;
+  await act(async () => { setter.call(box, 'Ravi 9876543210'); box.dispatchEvent(new Event('input', { bubbles: true })); });
+  const sendBtn = () => document.querySelector('.wsend-btn.send') as HTMLButtonElement;
+  expect(sendBtn().textContent).toContain('Send to 1 person');
   expect(sendBtn().disabled).toBe(true);
   await act(async () => { (Array.from(document.querySelectorAll('[role=radio]')).find((b) => b.textContent?.includes('Hiring')) as HTMLElement).click(); });
   expect(document.body.textContent).toContain('Replies go to the inbox only. No bot, no lead.');

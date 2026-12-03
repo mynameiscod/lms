@@ -45,6 +45,20 @@ const ACTIVITY_TYPES = [['call', 'Call'], ['note', 'Note'], ['whatsapp', 'WhatsA
 
 const initials = (n = '') => n.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?';
 const istIso = (d: Date) => new Date(d.getTime() + 330 * 60_000).toISOString().slice(0, 10);
+/** Gap between form time and arrival that counts as late (normal arrival is 0–5 min). */
+const LATE_ARRIVAL_MS = 10 * 60_000;
+/** When a record was created in the LMS, read from its Mongo id. */
+const reachedLmsAt = (id?: string): Date | null => {
+  if (!id || !/^[0-9a-f]{24}$/i.test(String(id))) return null;
+  return new Date(parseInt(String(id).slice(0, 8), 16) * 1000);
+};
+const duration = (ms: number) => {
+  const min = Math.round(ms / 60_000);
+  if (min < 60) return `${min} min`;
+  if (min < 24 * 60) return `${Math.floor(min / 60)} hr${min % 60 ? ` ${min % 60} min` : ''}`;
+  const days = Math.floor(min / (24 * 60));
+  return `${days} day${days === 1 ? '' : 's'}`;
+};
 const when = (iso?: string) => {
   if (!iso) return '—';
   const d = new Date(iso); const now = new Date();
@@ -225,6 +239,12 @@ const LeadDetailV3: React.FC = () => {
   const source = lead.source || 'other';
   const sd = lead.sourceDetails || {};
   const metaId = (lead.metaSubmissionIds || [])[0];
+  // A Meta lead's createdAt is when the form was FILLED (Meta's time). The record id carries when it
+  // actually REACHED the LMS. A gap means the lead was stuck between Meta and us, not with the team.
+  const isMeta = lead.source === 'meta_form' || sd.platform === 'meta';
+  const reachedAt = isMeta ? reachedLmsAt(lead._id) : null;
+  const lagMs = reachedAt && lead.createdAt ? reachedAt.getTime() - new Date(lead.createdAt).getTime() : 0;
+  const reachedLate = lagMs > LATE_ARRIVAL_MS;
   const lastContact = lead.lastContactedAt || lead.telecallerMetrics?.lastActionAt;
   const ageDays = Math.max(0, Math.floor((Date.now() - new Date(lead.createdAt).getTime()) / 86_400_000));
   const owner = lead.assignedTo ? `${lead.assignedTo.firstName || ''} ${lead.assignedTo.lastName || ''}`.trim() : '';
@@ -238,7 +258,8 @@ const LeadDetailV3: React.FC = () => {
     ['Budget', AFFORD[lead.interests?.affordability]],
     ['Joining', URGENCY[lead.interests?.urgency]],
     ['Language', lead.language ? prettyKey(lead.language) : ''],
-    ['Created', when(lead.createdAt)],
+    [isMeta ? 'Form filled' : 'Created', when(lead.createdAt)],
+    ...(reachedLate && reachedAt ? [['Reached LMS', `${when(reachedAt.toISOString())} (${duration(lagMs)} late)`] as [string, any]] : []),
     ...Object.entries(cf).filter(([, v]) => v !== null && v !== undefined && v !== '' && typeof v !== 'object').slice(0, 12).map(([k, v]) => [prettyKey(k), String(v)] as [string, any]),
   ].filter(([, v]) => v) as [string, any][];
   const communication = rows.filter(r => /bi-telephone|bi-whatsapp|bi-envelope/.test(r.icon));
@@ -438,6 +459,13 @@ const LeadDetailV3: React.FC = () => {
                 {sd.adSetName && <div><dt>Ad Set</dt><dd>{sd.adSetName}</dd></div>}
                 {(sd.adName || sd.adHeadline || sd.adId) && <div><dt>Ad</dt><dd>{sd.adName || sd.adHeadline || sd.adId}</dd></div>}
                 {sd.formId && <div><dt>Form</dt><dd>{sd.formId}</dd></div>}
+                {lead.createdAt && <div><dt>Form filled</dt><dd>{when(lead.createdAt)}</dd></div>}
+                {reachedAt && (
+                  <div><dt>Reached LMS</dt><dd>
+                    {when(reachedAt.toISOString())}
+                    {reachedLate && <span className="ldv-chip bad ms-2" style={{ textTransform: 'none' }} title="The lead was stuck between Meta and the LMS. The team could not see it before this time.">{duration(lagMs)} late</span>}
+                  </dd></div>
+                )}
               </dl>
             </section>
           )}

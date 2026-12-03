@@ -447,24 +447,50 @@ async function fetchAndCreateLead(
 
 // ===================== GRAPH API HELPER =====================
 
+/** Hard limit for one Graph call, start to finish (the socket timeout below only catches silence). */
+export const GRAPH_CALL_LIMIT_MS = 45000;
+
+/**
+ * One Graph GET. It ALWAYS settles: a reply, a Meta error, a dropped connection, or the hard time
+ * limit. Before 2026-12-03 a connection dropped mid-reply could leave the promise open forever,
+ * which froze the 5-minute recovery sync until a restart or a manual Sync (leads waited up to 10 h).
+ */
 export function graphGet(path: string, accessToken: string, extraParams: Record<string, string> = {}): Promise<any> {
   return new Promise((resolve, reject) => {
+    let settled = false;
+    let deadline: NodeJS.Timeout | undefined;
+    const finish = (err: Error | null, value?: any) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(deadline);
+      if (err) reject(err); else resolve(value);
+    };
     const params = new URLSearchParams({ access_token: accessToken, ...extraParams });
     const url = `https://graph.facebook.com/v19.0/${path}?${params.toString()}`;
     const request = https.get(url, (resp) => {
       let data = '';
+      let ended = false;
       resp.on('data', (chunk) => { data += chunk; });
+      resp.on('error', (e) => finish(new Error(`Meta connection failed: ${e.message}. Recovery will retry.`)));
+      resp.on('aborted', () => finish(new Error('Meta connection dropped. Recovery will retry.')));
+      resp.on('close', () => { if (!ended) finish(new Error('Meta connection closed early. Recovery will retry.')); });
       resp.on('end', () => {
+        ended = true;
         try {
           const parsed = JSON.parse(data);
-          if (parsed.error) reject(new Error(`Meta API: ${parsed.error.message} (code ${parsed.error.code})`));
-          else resolve(parsed);
-        } catch (e: any) {
-          reject(new Error(`Invalid Meta response; recovery will retry.`));
+          if (parsed.error) finish(new Error(`Meta API: ${parsed.error.message} (code ${parsed.error.code})`));
+          else finish(null, parsed);
+        } catch {
+          finish(new Error(`Invalid Meta response; recovery will retry.`));
         }
       });
-    }).on('error', reject);
+    });
+    request.on('error', (e) => finish(e));
     request.setTimeout(30000, () => request.destroy(new Error('Meta API timed out. Recovery will retry.')));
+    deadline = setTimeout(() => {
+      finish(new Error('Meta API took too long. Recovery will retry.'));
+      request.destroy();
+    }, GRAPH_CALL_LIMIT_MS);
   });
 }
 

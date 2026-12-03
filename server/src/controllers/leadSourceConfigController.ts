@@ -1,4 +1,5 @@
 import MetaSyncState from '../models/MetaSyncState';
+import { isMetaSyncStale } from '../utils/metaSyncStale';
 import { Response } from 'express';
 import crypto from 'crypto';
 import { AuthenticatedRequest } from '../types';
@@ -88,7 +89,9 @@ export const getConfig = async (req: AuthenticatedRequest, res: Response) => {
       sourceMap[s._id] = { count: s.count, lastLead: s.lastLead };
     }
 
-    const metaSync = await MetaSyncState.findOne({ tenantId }).select('status lastAttemptAt lastSuccessAt lastError webhookStatus webhookError webhookCheckedAt tokenExpiresAt created updated skipped').lean();
+    const metaSyncDoc: any = await MetaSyncState.findOne({ tenantId }).select('status lastAttemptAt lastSuccessAt lastError webhookStatus webhookError webhookCheckedAt tokenExpiresAt created updated skipped createdAt').lean();
+    // stale = automatic sync has not worked for 15+ min, so new leads may be waiting at Meta.
+    const metaSync = metaSyncDoc ? { ...metaSyncDoc, stale: isMetaSyncStale(metaSyncDoc) } : null;
     // Build response — mask all tokens
     const safeConfig = {
       _id: config._id,

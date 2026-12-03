@@ -22,6 +22,8 @@ interface SourceStats {
 interface MetaSyncStatus {
   status?: string; lastAttemptAt?: string; lastSuccessAt?: string; lastError?: string;
   webhookStatus?: string; webhookError?: string; tokenExpiresAt?: string;
+  /** Automatic sync has not worked for 15+ minutes: new leads may be waiting at Meta. */
+  stale?: boolean;
 }
 interface SourceCard {
   sync?: MetaSyncStatus | null;
@@ -749,6 +751,17 @@ const SourceCardComponent: React.FC<{
           {/* ── Sync Result (Meta only) ── */}
           {sourceKey === 'metaAds' && data.isConnected && (
             <div className="small rounded-2 p-2 mb-3" style={{ background: '#f8fafc', fontSize: '0.76rem' }}>
+              {data.sync?.stale && (
+                <div className="rounded-2 px-2 py-2 mb-2 d-flex gap-2 align-items-start" role="alert"
+                  style={{ background: '#fef2f2', border: '1px solid #fecaca', color: '#b91c1c' }}>
+                  <i className="fa-solid fa-triangle-exclamation flex-shrink-0 mt-1"></i>
+                  <span>
+                    <strong>Meta leads are not coming in automatically.</strong> The last successful sync was{' '}
+                    {data.sync?.lastSuccessAt ? new Date(data.sync.lastSuccessAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) : 'never'}.
+                    {' '}New leads may be waiting at Meta. Click <strong>Sync Now</strong> below to bring them in.
+                  </span>
+                </div>
+              )}
               <div className="fw-semibold">Automatic recovery every 5 minutes</div>
               <div>Status: {data.sync?.status === 'syncing' ? 'Syncing...' : data.sync?.status === 'healthy' ? 'Up to date' : data.sync?.status === 'needs_attention' ? 'Needs attention' : 'Waiting for first check'}</div>
               <div>Last successful sync: {data.sync?.lastSuccessAt ? new Date(data.sync.lastSuccessAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) : 'Not yet'}</div>

@@ -2,6 +2,17 @@ import crypto from 'crypto';
 import MetaSyncState from '../models/MetaSyncState';
 import LeadSourceConfig from '../models/LeadSourceConfig';
 import { getDecryptedTokens } from '../controllers/leadSourceConfigController';
+import { isMetaSyncStale } from '../utils/metaSyncStale';
+export { isMetaSyncStale, SYNC_STALE_MS } from '../utils/metaSyncStale';
+
+/**
+ * How long one sync run may hold the institute's sync lock without checking in. Each form and each
+ * lead renews it, and one Graph call is capped at 45 s, so a healthy run never gets near this. Was
+ * 15 min; a frozen run then blocked the next ones for 15 min after it stopped renewing.
+ */
+export const SYNC_LEASE_MS = 5 * 60000;
+/** While a problem lasts, remind admins this often. */
+const ALERT_REPEAT_MS = 3 * 3600000;
 
 export class MetaSyncBusy extends Error {}
 async function ensureState(tenantId: string) {
@@ -65,7 +76,7 @@ export async function recoverMetaLeads(tenantId: string) {
   await ensureState(tenantId);
   const token = crypto.randomBytes(16).toString('hex');
   const startedAt = new Date();
-  const state: any = await MetaSyncState.findOneAndUpdate({ tenantId, $or: [{ leaseUntil: { $exists: false } }, { leaseUntil: { $lt: startedAt } }] }, { $set: { leaseToken: token, leaseUntil: new Date(Date.now() + 900000), status: 'syncing', lastAttemptAt: startedAt } }, { new: true });
+  const state: any = await MetaSyncState.findOneAndUpdate({ tenantId, $or: [{ leaseUntil: { $exists: false } }, { leaseUntil: { $lt: startedAt } }] }, { $set: { leaseToken: token, leaseUntil: new Date(Date.now() + SYNC_LEASE_MS), status: 'syncing', lastAttemptAt: startedAt } }, { new: true });
   if (!state) throw new MetaSyncBusy('Meta sync is already running.');
   const counts = { created: 0, updated: 0, skipped: 0 };
   try {
@@ -75,7 +86,7 @@ export async function recoverMetaLeads(tenantId: string) {
     const key = JSON.stringify([config.pageId, [...(config.formIds || [])].sort()]);
     const since = state.connectionKey === key && state.checkpoint ? new Date(state.checkpoint.getTime() - 10 * 60000) : new Date(Date.now() - 30 * 86400000);
     const renew = async () => {
-      const result = await MetaSyncState.updateOne({ tenantId, leaseToken: token }, { $set: { leaseUntil: new Date(Date.now() + 900000) } });
+      const result = await MetaSyncState.updateOne({ tenantId, leaseToken: token }, { $set: { leaseUntil: new Date(Date.now() + SYNC_LEASE_MS) } });
       if (!result.matchedCount) throw new MetaSyncBusy('Meta sync ownership changed; checkpoint was not advanced.');
     };
     await checkWebhook(tenantId, config, graphGet);
@@ -111,4 +122,45 @@ export async function syncConnectedMetaSources() {
     try { await recoverMetaLeads(String(config.tenantId)); }
     catch (e: any) { if (!(e instanceof MetaSyncBusy)) console.error('[META-RECOVERY]', String(config.tenantId), e.message); }
   }
+}
+
+const istTime = (d: Date) => d.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+
+/**
+ * Runs on its OWN timer, separate from the sync, so it still fires when the sync itself is frozen.
+ * Tells the institute's admins (bell) when Meta leads stop arriving, reminds every 3 h while it
+ * lasts, and says so once when they arrive again. Never throws.
+ */
+export async function checkMetaSyncHealth(now = new Date()) {
+  const configs = await LeadSourceConfig.find({ 'metaAds.isConnected': true }).select('tenantId').lean();
+  for (const config of configs) {
+    const tenantId = String(config.tenantId);
+    try {
+      const state: any = await MetaSyncState.findOne({ tenantId }).select('lastSuccessAt createdAt alertSentAt').lean();
+      if (!state) continue;
+      const stale = isMetaSyncStale(state, now.getTime());
+      const alertedAt: Date | undefined = state.alertSentAt;
+      if (stale && (!alertedAt || now.getTime() - new Date(alertedAt).getTime() > ALERT_REPEAT_MS)) {
+        const since = state.lastSuccessAt ? `since ${istTime(new Date(state.lastSuccessAt))}` : 'yet';
+        await notifyAdmins(tenantId, 'Meta leads are not coming in',
+          `Automatic Meta sync has not worked ${since}. New leads may be waiting at Meta. Open Lead Sources and click Sync.`);
+        await MetaSyncState.updateOne({ tenantId }, { $set: { alertSentAt: now } });
+      } else if (!stale && alertedAt) {
+        await notifyAdmins(tenantId, 'Meta leads are coming in again', 'Automatic Meta sync is working again. Leads that were waiting have been imported.');
+        await MetaSyncState.updateOne({ tenantId }, { $unset: { alertSentAt: '' } });
+      }
+    } catch (e: any) {
+      console.error('[META-HEALTH]', tenantId, e?.message);
+    }
+  }
+}
+
+async function notifyAdmins(tenantId: string, title: string, body: string) {
+  const [{ default: User }, { createNotifications }] = await Promise.all([
+    import('../models/User'),
+    import('../notifications/notificationService'),
+  ]);
+  const admins = await User.find({ tenantId, role: { $in: ['SUPER_ADMIN', 'TENANT_ADMIN'] }, isActive: { $ne: false } }).select('_id').lean();
+  console.warn('[META-HEALTH]', tenantId, title);
+  await createNotifications(tenantId, admins.map((a: any) => String(a._id)), 'general', title, body, '/lead-sources');
 }

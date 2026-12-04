@@ -114,6 +114,7 @@ export function stepProblems(s: WfStep): string[] {
         if (opts.some((o: string) => o.length > LIST_TITLE)) p.push(`A list option can show at most ${LIST_TITLE} characters`);
       }
       if (new Set(opts.map((o: string) => o.toLowerCase())).size !== opts.length) p.push('Two options are the same');
+      if (c.keepOpenDays != null && c.keepOpenDays !== '' && !(Number(c.keepOpenDays) >= 0 && Number(c.keepOpenDays) <= 30)) p.push('Keep the list open for 1 to 30 days');
       break;
     }
     case 'ai_reply': if (str(c.knowledge).trim().length < 20) p.push('Add what the AI may answer from (courses, fees, timings…)'); break;
@@ -140,13 +141,14 @@ export function stepProblems(s: WfStep): string[] {
     case 'follow_up': if (!str(c.title).trim()) p.push('Give the follow-up a title'); break;
     case 'notify': if (!str(c.message).trim()) p.push('Type the notification'); break;
     case 'webhook': if (!/^https:\/\//i.test(str(c.url))) p.push('The webhook must be an https link'); break;
+    case 'run_workflow': if (!/^[a-f0-9]{24}$/i.test(str(c.workflowId))) p.push('Choose the workflow to run'); break;
     default: break;
   }
   return p;
 }
 
 /** Everything that must be fixed before the workflow may be switched on. */
-export function workflowProblems(w: { trigger: { type: string; config: any }; steps: WfStep[] }): Problem[] {
+export function workflowProblems(w: { _id?: any; trigger: { type: string; config: any }; steps: WfStep[] }): Problem[] {
   const out: Problem[] = [];
   const t = w.trigger?.config || {};
   if (w.trigger?.type === 'message_received' && t.match === 'keywords') {
@@ -160,6 +162,7 @@ export function workflowProblems(w: { trigger: { type: string; config: any }; st
   for (const [, e] of idx) {
     for (const m of stepProblems(e.step)) out.push({ stepId: e.step.id, message: `Step ${e.number}: ${m}` });
     if (e.step.type === 'wait_until' && !demoAnchored) out.push({ stepId: e.step.id, message: `Step ${e.number}: "Wait until demo time" only works when the trigger is "Demo booked"` });
+    if (e.step.type === 'run_workflow' && w._id && String(e.step.config?.workflowId || '') === String(w._id)) out.push({ stepId: e.step.id, message: `Step ${e.number}: a workflow cannot run itself` });
     if (e.step.type === 'goto') {
       const target = String(e.step.config?.targetId || '');
       if (!target) out.push({ stepId: e.step.id, message: `Step ${e.number}: choose the step to go back to` });

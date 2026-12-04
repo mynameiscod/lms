@@ -55,6 +55,26 @@ export function numberSteps(steps: Step[]): Record<string, string> {
 }
 
 /** A copy of a step with fresh ids (also inside its paths). */
+/**
+ * Copy another workflow's steps in: every step and path gets a new id, and "Go back to a step"
+ * targets inside the copy point at the copied steps (a target outside the copy is cleared).
+ */
+export function copySteps(steps: Step[], uid: () => string): Step[] {
+  const ids = new Map<string, string>();
+  const copy = (s: Step): Step => {
+    const id = uid();
+    ids.set(s.id, id);
+    return { ...s, id, config: JSON.parse(JSON.stringify(s.config || {})), paths: s.paths?.map(p => ({ ...p, id: uid(), conditions: JSON.parse(JSON.stringify(p.conditions)), steps: p.steps.map(copy) })) };
+  };
+  const out = steps.map(copy);
+  const fix = (list: Step[]) => list.forEach(s => {
+    if (s.type === 'goto') s.config.targetId = ids.get(String(s.config.targetId || '')) || '';
+    (s.paths || []).forEach(p => fix(p.steps));
+  });
+  fix(out);
+  return out;
+}
+
 export function cloneStep(s: Step, uid: () => string): Step {
   return { ...s, id: uid(), config: JSON.parse(JSON.stringify(s.config || {})), paths: s.paths?.map(p => ({ ...p, id: uid(), conditions: JSON.parse(JSON.stringify(p.conditions)), steps: p.steps.map(x => cloneStep(x, uid)) })) };
 }

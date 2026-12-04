@@ -32,6 +32,9 @@ import { createNotifications } from '../../notifications/notificationService';
 const oid = (id: any) => new mongoose.Types.ObjectId(String(id));
 const MAX_STEPS_PER_PASS = 60;
 const MIN = 60_000, HOUR = 60 * MIN;
+/** Test runs from the builder with "Shorten waits": every wait lasts this long instead. */
+const TEST_WAIT_MS = 5_000;
+const DAY = 24 * HOUR;
 const MESSAGING: string[] = ['send_message', 'send_template', 'send_media', 'ask_question', 'ai_reply'];
 const UNIT: Record<string, number> = { minutes: MIN, hours: HOUR, days: 24 * HOUR };
 const last10 = (p: string) => String(p || '').replace(/\D/g, '').slice(-10);
@@ -49,6 +52,8 @@ export interface TriggerEvent {
   test?: boolean;
   /** WhatsApp only: a person on our side has taken this chat over. */
   botPaused?: boolean;
+  /** Test run: waits last a few seconds instead of hours, so the whole flow can be watched. */
+  fastWaits?: boolean;
 }
 
 /* ── Office hours (cached briefly per institute) ─────────────────────────── */
@@ -153,11 +158,24 @@ async function buildCtx(run: IWorkflowRun, wf: IWorkflow, resumed?: Ctx['resumed
 type StepResult =
   | { kind: 'next'; note?: string; ok?: boolean }
   | { kind: 'goto'; stepId: string | null; note?: string }
-  | { kind: 'wait'; until: Date | null; waitingFor: 'time' | 'reply'; phase: string; note?: string }
+  | { kind: 'wait'; until: Date | null; waitingFor: 'time' | 'reply' | 'child'; phase: string; note?: string; afterSave?: () => Promise<void> }
   | { kind: 'stop'; note: string }
+  | { kind: 'complete'; note: string }
   | { kind: 'fail'; note: string };
 
 const next = (note?: string, ok = true): StepResult => ({ kind: 'next', note, ok });
+
+/** A timed wait — in a fast test run it lasts a few seconds (and says so). */
+function waitUntil(ctx: Ctx, until: Date, phase: string, note: string): StepResult {
+  if (ctx.run.vars?.fastWaits) return { kind: 'wait', until: new Date(Date.now() + TEST_WAIT_MS), waitingFor: 'time', phase, note: `${note} — test run: a few seconds instead` };
+  return { kind: 'wait', until, waitingFor: 'time', phase, note };
+}
+
+/** "Keep this list open": until when (from now), or null when the step does not keep it open. */
+function menuUntil(c: Record<string, any>, from: Date): Date | null {
+  const days = Math.min(30, Math.max(0, Number(c.keepOpenDays) || 0));
+  return c.answerType !== 'text' && days > 0 ? new Date(from.getTime() + days * DAY) : null;
+}
 
 async function systemActor(ctx: Ctx): Promise<{ id: string; role: string }> {
   const id = ctx.lead?.assignedTo || ctx.lead?.createdBy || ctx.wf.updatedBy || ctx.wf.createdBy;
@@ -188,7 +206,7 @@ async function runStep(ctx: Ctx, step: WfStep, nextId: string | null): Promise<S
   // Hold automated sends until the office opens (a person's own reply moments ago is answered anyway).
   if (MESSAGING.includes(step.type) && ctx.wf.settings?.sendWindow === 'office_hours' && !ctx.resumed?.text && !phase.startsWith('answer') && phase !== 'window' && !isOpen(ctx.now, ctx.oh)) {
     const at = nextOpening(ctx.now, ctx.oh);
-    if (at && phase !== `hold:${step.id}`) return { kind: 'wait', until: at, waitingFor: 'time', phase: `hold:${step.id}`, note: `Office closed — waiting until ${describeOpening(at, ctx.now, ctx.oh.timezone)}` };
+    if (at && phase !== `hold:${step.id}`) return waitUntil(ctx, at, `hold:${step.id}`, `Office closed — waiting until ${describeOpening(at, ctx.now, ctx.oh.timezone)}`);
   }
 
   switch (step.type) {
@@ -201,6 +219,7 @@ async function runStep(ctx: Ctx, step: WfStep, nextId: string | null): Promise<S
         s = await wa.sendTemplate(ctx.tenantId, ctx.phone, c.fallbackTemplateId, (c.fallbackValues || []).map((v: string) => r(v)));
         return next(s.ok ? 'Window closed — sent the fallback template' : `Fallback template failed: ${s.error}`, s.ok);
       }
+      if (s.skipped) return next('Not sent: they have not messaged you in the last 24 hours, so WhatsApp blocks free text. Add a fallback template to this step, or use "Send template".', false);
       return next(s.ok ? `Sent: "${text.slice(0, 80)}${text.length > 80 ? '…' : ''}"` : `Not sent: ${s.error}`, s.ok);
     }
     case 'send_template': {
@@ -227,6 +246,23 @@ async function runStep(ctx: Ctx, step: WfStep, nextId: string | null): Promise<S
         ctx.run.vars = { ...(ctx.run.vars || {}), answers: { ...(ctx.run.vars?.answers || {}), [c.key]: answer } };
         if (answer && c.saveTo && ctx.lead) await saveToLead(ctx, c.saveTo, answer);
       };
+
+      // "Keep this list open": the workflow ended and the list waits for another tap.
+      if (phase === 'menu_ask' || phase === 'menu') {
+        const until = ctx.run.vars?.menu?.until ? new Date(ctx.run.vars.menu.until) : ctx.now;
+        if (phase === 'menu_ask') {
+          const why = await canMessage(ctx);
+          const s = why ? { ok: false, error: why } : await ask();
+          return { kind: 'wait', until, waitingFor: 'reply', phase: 'menu', note: s.ok ? `Sent the list again — open until ${until.toLocaleString('en-IN', { timeZone: ctx.oh.timezone, day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}` : `List not sent again (${s.error}) — still open for a tap` };
+        }
+        if (ctx.resumed?.reason !== 'reply') return { kind: 'complete', note: 'The list closed (no more taps in time)' };
+        const picked = matchOption(String(ctx.resumed.text || ''), options);
+        if (!picked) return { kind: 'wait', until, waitingFor: 'reply', phase: 'menu' };
+        await save(picked);
+        const m = menuUntil(c, ctx.now);
+        if (m) await rememberMenu(ctx, step.id, m);
+        return next(`Tapped again: "${picked}"`);
+      }
 
       // First time here.
       if (!phase || phase.startsWith('hold:')) {
@@ -265,6 +301,8 @@ async function runStep(ctx: Ctx, step: WfStep, nextId: string | null): Promise<S
           return next(`Answer (not an option): "${text.slice(0, 60)}"`);
         }
         await save(picked);
+        const m = menuUntil(c, ctx.now);
+        if (m) await rememberMenu(ctx, step.id, m);
         return next(`Answer: "${picked}"`);
       }
       await save(text.slice(0, 1000));
@@ -304,7 +342,7 @@ async function runStep(ctx: Ctx, step: WfStep, nextId: string | null): Promise<S
       const ms = Math.max(1, Number(c.amount) || 1) * (UNIT[c.unit] || HOUR);
       let until = new Date(ctx.now.getTime() + ms);
       if (c.officeHoursOnly) until = nextOpening(until, ctx.oh) || until;
-      return { kind: 'wait', until, waitingFor: 'time', phase: `wait:${step.id}`, note: `Waiting ${c.amount} ${c.unit || 'hours'}` };
+      return waitUntil(ctx, until, `wait:${step.id}`, `Waiting ${c.amount} ${c.unit || 'hours'}`);
     }
     case 'wait_until': {
       if (phase === `until:${step.id}`) return next('Time reached');
@@ -312,7 +350,7 @@ async function runStep(ctx: Ctx, step: WfStep, nextId: string | null): Promise<S
       if (!demoAt) return next('No upcoming demo for this lead — skipped', false);
       const at = new Date(demoAt.getTime() + (Number(c.offsetMinutes) || 0) * MIN);
       if (at.getTime() <= ctx.now.getTime() + 30_000) return next('That time has already passed — skipped');
-      return { kind: 'wait', until: at, waitingFor: 'time', phase: `until:${step.id}`, note: `Waiting until ${at.toLocaleString('en-IN', { timeZone: ctx.oh.timezone, day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}` };
+      return waitUntil(ctx, at, `until:${step.id}`, `Waiting until ${at.toLocaleString('en-IN', { timeZone: ctx.oh.timezone, day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}`);
     }
     case 'goto': {
       // Back to an earlier step (a menu asked again). Counted per step, so it can never loop forever.
@@ -331,7 +369,7 @@ async function runStep(ctx: Ctx, step: WfStep, nextId: string | null): Promise<S
       const opens = nextOpening(ctx.now, ctx.oh);
       if (!opens) return next('No office opening in the next 60 days — continued', false);
       const until = new Date(opens.getTime() + Math.max(0, Number(c.afterMinutes) || 0) * MIN);
-      return { kind: 'wait', until, waitingFor: 'time', phase: `office:${step.id}`, note: `Waiting for the office to open (${describeOpening(opens, ctx.now, ctx.oh.timezone)})` };
+      return waitUntil(ctx, until, `office:${step.id}`, `Waiting for the office to open (${describeOpening(opens, ctx.now, ctx.oh.timezone)})`);
     }
     case 'paths': {
       const p = choosePath(step.paths || [], ctx.resolve);
@@ -422,9 +460,73 @@ async function runStep(ctx: Ctx, step: WfStep, nextId: string | null): Promise<S
         return next(`Webhook answered ${res.status}`, res.ok);
       } catch (e: any) { return next(`Webhook failed: ${e?.message}`, false); }
     }
+    case 'run_workflow': return runChildWorkflow(ctx, step);
     case 'stop': return { kind: 'stop', note: 'Stop step' };
     default: return next(`Unknown step "${step.type}" skipped`, false);
   }
+}
+
+/* ── Run another workflow ─────────────────────────────────────────────────── */
+/** How deep workflows may start workflows (A → B → C → D), and how long a parent waits at most. */
+const MAX_CHAIN = 4;
+const CHILD_WAIT_DAYS = 30;
+
+/**
+ * Start another workflow for the same person. It runs on its own (its trigger is not checked); this
+ * workflow either carries on straight away or waits until the other one is done. A workflow already
+ * in the chain is never started again, so A → B → A cannot loop.
+ */
+async function runChildWorkflow(ctx: Ctx, step: WfStep): Promise<StepResult> {
+  const c = step.config || {};
+  const phase = ctx.run.phase || '';
+  if (phase === `child:${step.id}`) {
+    return next(ctx.run.vars?.childDone?.[step.id] ? 'The other workflow finished — continuing' : 'Stopped waiting for the other workflow — continuing');
+  }
+  const targetId = String(c.workflowId || '');
+  if (!mongoose.isValidObjectId(targetId)) return next('No workflow chosen — skipped', false);
+  const chain: string[] = Array.isArray(ctx.run.vars?.chain) && ctx.run.vars.chain.length ? ctx.run.vars.chain.map(String) : [String(ctx.wf._id)];
+  if (chain.includes(targetId)) return next('That workflow is already running in this chain — skipped so it cannot loop', false);
+  if (chain.length >= MAX_CHAIN) return next(`Workflows started ${MAX_CHAIN} deep already — skipped`, false);
+  const target: any = await Workflow.findOne({ _id: targetId, tenantId: ctx.run.tenantId }).lean();
+  if (!target) return next('The workflow to run was deleted — skipped', false);
+  const test = !!ctx.run.vars?.test;
+  if (target.status !== 'active' && !test) return next(`"${target.name}" is not switched on — skipped`, false);
+  if (!target.steps?.length) return next(`"${target.name}" has no steps — skipped`, false);
+
+  const wait = c.mode !== 'continue';
+  const v = ctx.run.vars || {};
+  const child = await WorkflowRun.create({
+    tenantId: ctx.run.tenantId, workflowId: target._id, leadId: ctx.run.leadId || null, phone: ctx.run.phone, meetingId: ctx.run.meetingId || null,
+    dedupeKey: `sub:${ctx.run._id}:${step.id}:${Date.now()}`, status: 'running', lockedAt: new Date(),
+    vars: {
+      trigger: v.trigger || {}, answers: { ...(v.answers || {}) }, message: v.message || '', chain: [...chain, targetId],
+      ...(test ? { test: true } : {}), ...(v.fastWaits ? { fastWaits: true } : {}),
+      ...(wait ? { parent: { runId: String(ctx.run._id), stepId: step.id } } : {}),
+    },
+    log: [{ at: new Date(), ok: true, note: `Started by workflow "${ctx.wf.name}"` }],
+  });
+  await Workflow.updateOne({ _id: target._id }, { $inc: { 'stats.started': 1 }, $set: { 'stats.lastRunAt': new Date() } });
+  if (!wait) {
+    await execute(child._id);
+    return next(`Started "${target.name}" — carried on without waiting`);
+  }
+  // The child runs only after this run is saved as waiting, so a child that ends at once can wake it.
+  return {
+    kind: 'wait', until: new Date(ctx.now.getTime() + CHILD_WAIT_DAYS * DAY), waitingFor: 'child', phase: `child:${step.id}`,
+    note: `Started "${target.name}" — waiting until it finishes`, afterSave: () => execute(child._id),
+  };
+}
+
+/** A child workflow ended (or only keeps a list open): the parent waiting on it carries on, with its answers. */
+async function wakeParent(child: { vars?: any }): Promise<void> {
+  const p = child.vars?.parent;
+  if (!p?.runId || !mongoose.isValidObjectId(p.runId)) return;
+  const fresh: any = await WorkflowRun.findById((child as any)._id).select('vars.answers').lean();
+  const answers = fresh?.vars?.answers || child.vars?.answers || {};
+  const set: Record<string, any> = { status: 'running', lockedAt: new Date(), [`vars.childDone.${p.stepId}`]: true };
+  for (const [k, val] of Object.entries(answers)) if (/^[a-z][a-z0-9_]{0,30}$/.test(k)) set[`vars.answers.${k}`] = val;
+  const claimed = await WorkflowRun.findOneAndUpdate({ _id: p.runId, status: 'waiting', phase: `child:${p.stepId}` }, { $set: set });
+  if (claimed) await execute(claimed._id, { reason: 'time' });
 }
 
 async function demoTime(ctx: Ctx): Promise<Date | null> {
@@ -433,6 +535,13 @@ async function demoTime(ctx: Ctx): Promise<Date | null> {
     : ctx.lead ? await Meeting.findOne({ leadId: ctx.lead._id, tenantId: ctx.tenantId, status: { $in: ['scheduled', 'rescheduled'] }, scheduledAt: { $gte: ctx.now } }).sort({ scheduledAt: 1 }).select('scheduledAt status').lean() : null;
   if (!m || !['scheduled', 'rescheduled'].includes(m.status)) return null;
   return new Date(m.scheduledAt);
+}
+
+/** The list this person last tapped stays open until `until` — the run comes back to it when it ends. */
+async function rememberMenu(ctx: Ctx, stepId: string, until: Date) {
+  const menu = { stepId, until: until.toISOString() };
+  await WorkflowRun.updateOne({ _id: ctx.run._id }, { $set: { 'vars.menu': menu } });
+  ctx.run.vars = { ...(ctx.run.vars || {}), menu };
 }
 
 /** Write an answer onto the lead: email, name, course, or a custom field ("custom.city"). */
@@ -458,6 +567,7 @@ async function logTo(runId: any, e: { stepId?: string; type?: string; ok: boolea
 async function finish(run: IWorkflowRun, status: 'completed' | 'stopped' | 'failed', reason: string) {
   await WorkflowRun.updateOne({ _id: run._id }, { $set: { status, endedAt: new Date(), endReason: reason.slice(0, 300), waitingFor: null, resumeAt: null, lockedAt: null, phase: null } });
   await Workflow.updateOne({ _id: run.workflowId }, { $inc: { [`stats.${status}`]: 1 } });
+  await wakeParent(run).catch((e) => console.error('[workflow] could not continue the parent run', e?.message));
 }
 
 /** Run steps from where the (already claimed) run is until it waits or ends. */
@@ -477,7 +587,28 @@ export async function execute(runId: any, resumed?: Ctx['resumed']): Promise<voi
   let pass = resumed;
   try {
     for (let i = 0; i < MAX_STEPS_PER_PASS; i++) {
-      if (!stepId) return finish(run, 'completed', 'All steps done');
+      if (!stepId) {
+        // A list with "Keep this list open": wait on it again instead of ending.
+        const m = run.vars?.menu;
+        const mEntry = m?.stepId ? index.get(String(m.stepId)) : undefined;
+        if (mEntry && new Date(m.until).getTime() > Date.now()) {
+          const resend = !!mEntry.step.config?.resendMenu;
+          if (!resend) {
+            await logTo(run._id, { stepId: m.stepId, type: 'ask_question', ok: true, note: `All steps done — the list stays open for another tap until ${new Date(m.until).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}` });
+            await WorkflowRun.updateOne({ _id: run._id }, { $set: { status: 'waiting', stepId: m.stepId, waitingFor: 'reply', phase: 'menu', resumeAt: new Date(m.until), lockedAt: null } });
+            await wakeParent(run).catch(() => undefined); // its steps are done; only the list stays open
+            return;
+          }
+          stepId = String(m.stepId);
+          await WorkflowRun.updateOne({ _id: run._id }, { $set: { stepId, phase: 'menu_ask', waitingFor: null, resumeAt: null } });
+          const again = await WorkflowRun.findById(run._id);
+          if (!again || again.status !== 'running') return;
+          run = again;
+          pass = undefined;
+          continue;
+        }
+        return finish(run, 'completed', 'All steps done');
+      }
       const entry = index.get(stepId);
       if (!entry) return finish(run, 'stopped', 'The step it was waiting on was removed from the workflow');
       const ctx = await buildCtx(run, wf, pass);
@@ -494,8 +625,16 @@ export async function execute(runId: any, resumed?: Ctx['resumed']): Promise<voi
       if (res.kind === 'wait') {
         if (res.note) await logTo(run._id, { stepId, type, ok: true, note: res.note });
         await WorkflowRun.updateOne({ _id: run._id }, { $set: { status: 'waiting', stepId, waitingFor: res.waitingFor, phase: res.phase, resumeAt: res.until, lockedAt: null } });
+        if (res.phase === 'menu') await wakeParent(run).catch(() => undefined);
+        if (res.afterSave) await res.afterSave();
+        // A fast test run does not wait for the minute job.
+        if (run.vars?.fastWaits && res.waitingFor === 'time' && res.until && res.until.getTime() - Date.now() < MIN) {
+          const id = run._id;
+          setTimeout(() => { claimAndRun(id, { reason: 'time' }).catch(() => undefined); }, Math.max(0, res.until.getTime() - Date.now()) + 300).unref?.();
+        }
         return;
       }
+      if (res.kind === 'complete') { await logTo(run._id, { stepId, type, ok: true, note: res.note }); return finish(run, 'completed', res.note); }
       if (res.kind === 'stop') { await logTo(run._id, { stepId, type, ok: true, note: res.note }); return finish(run, 'stopped', res.note); }
       if (res.kind === 'fail') { await logTo(run._id, { stepId, type, ok: false, note: res.note }); return finish(run, 'failed', res.note); }
       if (res.note) await logTo(run._id, { stepId, type, ok: res.kind === 'next' ? res.ok !== false : true, note: res.note });
@@ -593,6 +732,8 @@ async function startRun(wf: any, ev: TriggerEvent, extra: Record<string, any> = 
       const recent = await WorkflowRun.exists({ workflowId: wf._id, $or: [{ leadId: leadId || undefined }, { phone }].filter((x: any) => Object.values(x)[0]), createdAt: { $gt: new Date(now - s.cooldownMinutes * MIN) } });
       if (recent) return null;
     }
+    // A list left open by an earlier run closes: this new run takes over.
+    await closeOpenMenus({ workflowId: wf._id, ...(leadId ? { leadId: oid(leadId) } : { phone }) }, 'Started again — the old list closed');
     // Never two live runs of the same workflow for one person.
     const live = await WorkflowRun.exists({ workflowId: wf._id, status: { $in: ['running', 'waiting'] }, ...(leadId ? { leadId: oid(leadId) } : { phone }) });
     if (live) return null;
@@ -605,7 +746,7 @@ async function startRun(wf: any, ev: TriggerEvent, extra: Record<string, any> = 
     const run = await WorkflowRun.create({
       tenantId: wf.tenantId, workflowId: wf._id, leadId: leadId ? oid(leadId) : null, phone, meetingId: ev.meetingId ? oid(ev.meetingId) : null,
       dedupeKey, status: 'running', lockedAt: new Date(),
-      vars: { trigger: { type: ev.type, ...(ev.data || {}), ...extra }, answers: {}, message: ev.data?.text || '', ...(ev.test ? { test: true } : {}) },
+      vars: { trigger: { type: ev.type, ...(ev.data || {}), ...extra }, answers: {}, message: ev.data?.text || '', ...(ev.test ? { test: true } : {}), ...(ev.test && ev.fastWaits ? { fastWaits: true } : {}) },
       log: [{ at: new Date(), ok: true, note: ev.test ? 'Test run started from the builder' : `Started: ${describeTrigger(ev, extra)}` }],
     });
     await Workflow.updateOne({ _id: wf._id }, { $inc: { 'stats.started': 1 }, $set: { 'stats.lastRunAt': new Date() } });
@@ -660,12 +801,23 @@ export async function fire(ev: TriggerEvent): Promise<number> {
 
 /** Stop live runs (e.g. a demo was cancelled). */
 export async function stopRuns(filter: Record<string, any>, reason: string): Promise<number> {
-  const runs = await WorkflowRun.find({ ...filter, status: { $in: ['running', 'waiting'] } }).select('_id workflowId').lean();
+  const runs = await WorkflowRun.find({ ...filter, status: { $in: ['running', 'waiting'] } }).select('_id workflowId vars.parent').lean();
   for (const r of runs as any[]) {
     const res = await WorkflowRun.updateOne({ _id: r._id, status: { $in: ['running', 'waiting'] } }, { $set: { status: 'stopped', endedAt: new Date(), endReason: reason, waitingFor: null, resumeAt: null, lockedAt: null }, $push: { log: { at: new Date(), ok: true, note: reason } } });
     if (res.modifiedCount) await Workflow.updateOne({ _id: r.workflowId }, { $inc: { 'stats.stopped': 1 } });
   }
+  // A parent waiting on a run stopped here goes on (unless it was stopped here too).
+  for (const r of runs as any[]) if (r.vars?.parent) await wakeParent(r).catch(() => undefined);
   return runs.length;
+}
+
+/** Runs that only keep a list open end as completed (not stopped — they did everything). */
+async function closeOpenMenus(filter: Record<string, any>, reason: string): Promise<void> {
+  const runs = await WorkflowRun.find({ ...filter, status: 'waiting', phase: 'menu' }).select('_id workflowId').lean();
+  for (const r of runs as any[]) {
+    const res = await WorkflowRun.updateOne({ _id: r._id, status: 'waiting', phase: 'menu' }, { $set: { status: 'completed', endedAt: new Date(), endReason: reason, waitingFor: null, resumeAt: null, lockedAt: null, phase: null }, $push: { log: { at: new Date(), ok: true, note: reason } } });
+    if (res.modifiedCount) await Workflow.updateOne({ _id: r.workflowId }, { $inc: { 'stats.completed': 1 } });
+  }
 }
 
 /**
@@ -675,7 +827,8 @@ export async function stopRuns(filter: Record<string, any>, reason: string): Pro
  */
 export async function stopForTakeover(tenantId: string, rawPhone: string, who: string): Promise<string[]> {
   const phone = normalizeTo(rawPhone);
-  const live = await WorkflowRun.find({ tenantId: oid(tenantId), phone, status: { $in: ['running', 'waiting'] } }).select('_id workflowId waitingFor').lean();
+  // A list kept open stays open: a tap on it later still sends what was picked.
+  const live = await WorkflowRun.find({ tenantId: oid(tenantId), phone, status: { $in: ['running', 'waiting'] }, phase: { $ne: 'menu' } }).select('_id workflowId waitingFor').lean();
   if (!live.length) return [];
   const wfs = await Workflow.find({ _id: { $in: live.map((r: any) => r.workflowId) } }).select('name trigger.type').lean();
   const byId = new Map(wfs.map((w: any) => [String(w._id), w]));
@@ -687,7 +840,8 @@ export async function stopForTakeover(tenantId: string, rawPhone: string, who: s
 
 /** Is a workflow talking to this number right now? (The old bot stays quiet if so.) */
 export async function hasLiveRun(tenantId: string, rawPhone: string): Promise<boolean> {
-  return !!(await WorkflowRun.exists({ tenantId: oid(tenantId), phone: normalizeTo(rawPhone), status: { $in: ['running', 'waiting'] } }));
+  // A list kept open is not a conversation: the person may talk about anything else meanwhile.
+  return !!(await WorkflowRun.exists({ tenantId: oid(tenantId), phone: normalizeTo(rawPhone), status: { $in: ['running', 'waiting'] }, phase: { $ne: 'menu' } }));
 }
 
 /** An active "New lead arrives" workflow that covers WhatsApp leads replaces the old bot's welcome. */
@@ -738,8 +892,12 @@ export async function onInbound(tenantId: string, rawPhone: string, name: string
     }
 
     // 1. Answers to a question a workflow asked (or the first message a question was waiting for).
-    const waiting = await WorkflowRun.find({ tenantId: oid(tenantId), phone, status: 'waiting', waitingFor: 'reply' }).select('_id').lean();
-    for (const r of waiting as any[]) if (await claimAndRun(r._id, { reason: 'reply', text: t })) out.answered++;
+    //    A list kept open only takes a tap on one of its options; anything else goes on to step 3.
+    const waiting = await WorkflowRun.find({ tenantId: oid(tenantId), phone, status: 'waiting', waitingFor: 'reply' }).select('_id phase stepId workflowId').lean();
+    for (const r of waiting as any[]) {
+      if (r.phase === 'menu' && !(await menuTakes(r, t))) continue;
+      if (await claimAndRun(r._id, { reason: 'reply', text: t })) out.answered++;
+    }
 
     // 2. Follow-up sequences that stop when the person replies.
     const timed = await WorkflowRun.find({ tenantId: oid(tenantId), phone, status: 'waiting', waitingFor: 'time' }).select('_id workflowId').lean();
@@ -759,6 +917,13 @@ export async function onInbound(tenantId: string, rawPhone: string, name: string
     console.error('[workflow] inbound failed', e?.message);
     return out;
   }
+}
+
+async function menuTakes(run: any, text: string): Promise<boolean> {
+  const wf: any = await Workflow.findById(run.workflowId).select('steps').lean();
+  const step = wf ? indexSteps(wf.steps || []).get(String(run.stepId || ''))?.step : undefined;
+  const options: string[] = (step?.config?.options || []).map((o: any) => String(o || '').trim()).filter(Boolean);
+  return !!matchOption(text, options);
 }
 
 /** A lead was just created for a WhatsApp number: link the runs that started with only the number. */

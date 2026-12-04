@@ -11,7 +11,7 @@ export const TRIGGERS: Record<TriggerType, { label: string; icon: string; app: s
   demo_booked: { label: 'Demo booked', icon: 'fa-calendar-check', app: 'Demos', what: 'A demo or campus visit is booked (or moved). Use "Wait until demo time" steps for reminders.' },
   demo_outcome: { label: 'Demo attended / no-show', icon: 'fa-user-check', app: 'Demos', what: 'A counsellor marks a demo Attended, No-show or Cancelled.' },
   call_result: { label: 'AI call result', icon: 'fa-phone-volume', app: 'Outpero', what: 'The AI call (Outpero) reports how the call went.' },
-  manual: { label: 'Only when tested', icon: 'fa-hand-pointer', app: 'Manual', what: 'Starts only from "Test run". Useful to try steps out.' },
+  manual: { label: 'Only when tested or started by another workflow', icon: 'fa-hand-pointer', app: 'Manual', what: 'Starts only from "Test run" or from a "Run another workflow" step. Use it for parts you reuse in several workflows.' },
 };
 
 export interface StepMeta { label: string; icon: string; app: string; tone: string; group: string; what: string }
@@ -26,6 +26,7 @@ export const STEPS: Record<StepType, StepMeta> = {
   wait_office: { label: 'Wait until office opens', icon: 'fa-business-time', app: 'Delay', tone: 'amber', group: 'Timing', what: 'Holds until your office hours start (skips Sundays and holidays). Goes straight on if the office is already open.' },
   paths: { label: 'Paths (if / else)', icon: 'fa-code-branch', app: 'Paths', tone: 'orange', group: 'Logic', what: 'Split into branches by answers, source, stage, course, office hours…' },
   goto: { label: 'Go back to a step', icon: 'fa-rotate-left', app: 'Logic', tone: 'orange', group: 'Logic', what: 'Jump back to an earlier step, e.g. show the brochure menu again after sending a PDF. Has a limit so it never loops forever.' },
+  run_workflow: { label: 'Run another workflow', icon: 'fa-diagram-project', app: 'Logic', tone: 'orange', group: 'Logic', what: 'Starts one of your other workflows for this person — wait until it finishes, or carry on straight away. Changes to that workflow apply here too.' },
   stop: { label: 'Stop', icon: 'fa-circle-stop', app: 'Logic', tone: 'grey', group: 'Logic', what: 'End the workflow here.' },
   update_lead: { label: 'Update lead', icon: 'fa-pen-to-square', app: 'Leads', tone: 'blue', group: 'Lead', what: 'Change stage or priority, set a field, add a note.' },
   assign: { label: 'Assign lead', icon: 'fa-user-check', app: 'Leads', tone: 'blue', group: 'Lead', what: 'Round robin / rules from Lead Assignment, or one person.' },
@@ -55,6 +56,7 @@ export function newStep(type: StepType): Step {
     case 'handoff': return { id, type, config: { to: 'owner', message: '' } };
     case 'webhook': return { id, type, config: { url: '' } };
     case 'goto': return { id, type, config: { targetId: '', maxTimes: 5 } };
+    case 'run_workflow': return { id, type, config: { workflowId: '', mode: 'wait' } };
     default: return { id, type, config: {} };
   }
 }
@@ -155,6 +157,7 @@ export function stepSummary(s: Step, o: Options | null, numbers: Record<string, 
     case 'handoff': return 'Pause bot · tell the counsellor';
     case 'webhook': return c.url ? cut(c.url, 50) : 'Add the https link';
     case 'goto': return c.targetId ? `Back to step ${numbers[c.targetId] || '?'} · up to ${c.maxTimes || 5} times` : 'Choose the step to go back to';
+    case 'run_workflow': return c.workflowId ? `${c.workflowName ? `“${cut(c.workflowName, 40)}”` : 'Another workflow'} · ${c.mode === 'continue' ? 'carry on straight away' : 'wait until it finishes'}` : 'Choose the workflow to run';
     case 'stop': return 'End of workflow';
     default: return '';
   }

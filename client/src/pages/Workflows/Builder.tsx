@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { workflowApi, Workflow, Options, Step, StepType, Problem, RunLog } from '../../api/workflowApi';
+import { workflowApi, Workflow, WorkflowRow, Options, Step, StepType, Problem, RunDetail, TestLead } from '../../api/workflowApi';
 import { TRIGGERS, STEPS, STEP_GROUPS, newStep, newPath, stepSummary, triggerSummary, uid, DEFAULT_SETTINGS } from './meta';
-import { insertStep, removeStep, updateStep, moveStep, updatePath, movePath, findStep, numberSteps, cloneStep } from './tree';
+import { insertStep, removeStep, updateStep, moveStep, updatePath, movePath, findStep, numberSteps, cloneStep, copySteps } from './tree';
 import { TriggerEditor, SettingsEditor, StepEditor, PathEditor } from './editors';
 import Runs from './Runs';
 import './workflows.css';
@@ -47,6 +47,8 @@ const Builder: React.FC = () => {
   const [problems, setProblems] = useState<Problem[]>([]);
   const [sel, setSel] = useState<Sel>({ kind: 'trigger' });
   const [picker, setPicker] = useState<Loc | null>(null);
+  /** The picker's second view: copy the steps of another workflow in here. */
+  const [copyFrom, setCopyFrom] = useState<WorkflowRow[] | null>(null);
   const [zoom, setZoom] = useState(1);
   const [showRuns, setShowRuns] = useState(false);
   const [showTest, setShowTest] = useState(false);
@@ -109,6 +111,21 @@ const Builder: React.FC = () => {
 
   if (err && !wf) return <div className="wf-page"><div className="wf-err">{err}</div><button className="wf-btn" onClick={() => navigate('/workflows')}>Back</button></div>;
   if (!wf) return <div className="wf-page wf-muted">Loading…</div>;
+
+  const closePicker = () => { setPicker(null); setCopyFrom(null); };
+  const openCopy = () => { setCopyFrom([]); workflowApi.list().then(l => setCopyFrom(l.filter(x => x._id !== wf._id))).catch(e => { setErr(e.message); setCopyFrom(null); }); };
+  const copyIn = async (src: WorkflowRow) => {
+    if (!picker) return;
+    try {
+      const full = await workflowApi.get(src._id);
+      const copied = copySteps(full.steps || [], uid);
+      if (!copied.length) { setErr(`“${src.name}” has no steps to copy`); return; }
+      setSteps(st => copied.reduce((acc, step, i) => insertStep(acc, picker.pathId, picker.index + i, step), st));
+      setSel({ kind: 'step', id: copied[0].id });
+      setOk(`Copied ${copied.length} step${copied.length === 1 ? '' : 's'} from “${src.name}” — they are yours to change now`);
+      closePicker();
+    } catch (e: any) { setErr(e.message); }
+  };
 
   const pick = (type: StepType) => {
     if (!picker) return;
@@ -306,16 +323,51 @@ const Builder: React.FC = () => {
         </div>
       </div>
 
-      {picker && (
-        <div className="wf-overlay" onClick={() => setPicker(null)}>
-          <div className="wf-modal" onClick={e => e.stopPropagation()}>
-            <div className="wf-modal-head"><h3>Add a step</h3><button className="wf-x" onClick={() => setPicker(null)}><i className="fa-solid fa-xmark" /></button></div>
+      {picker && copyFrom && (
+        <div className="wf-overlay" onClick={closePicker}>
+          <div className="wf-modal narrow" onClick={e => e.stopPropagation()}>
+            <div className="wf-modal-head">
+              <button className="wf-x" aria-label="Back" onClick={() => setCopyFrom(null)}><i className="fa-solid fa-arrow-left" /></button>
+              <h3 style={{ marginLeft: 6 }}>Copy steps from…</h3>
+              <button className="wf-x" style={{ marginLeft: 'auto' }} onClick={closePicker}><i className="fa-solid fa-xmark" /></button>
+            </div>
             <div className="wf-modal-body">
+              <div className="wf-info">All its steps are copied in here. After that they are separate — changing one workflow does not change the other. (To keep them linked, use the “Run another workflow” step instead.)</div>
+              {!copyFrom.length && <div className="wf-muted" style={{ padding: '10px 0' }}>Loading…</div>}
+              {copyFrom.map(w => (
+                <button key={w._id} className="wf-pick" style={{ width: '100%', marginTop: 8 }} onClick={() => copyIn(w)} disabled={!w.stepCount}>
+                  <span className="wf-ico indigo"><i className="fa-solid fa-diagram-project" /></span>
+                  <span><b>{w.name}</b><small>{w.stepCount} step{w.stepCount === 1 ? '' : 's'} · {w.status === 'active' ? 'On' : w.status === 'paused' ? 'Paused' : 'Draft'}</small></span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {picker && !copyFrom && (
+        <div className="wf-overlay" onClick={closePicker}>
+          <div className="wf-modal" onClick={e => e.stopPropagation()}>
+            <div className="wf-modal-head"><h3>Add a step</h3><button className="wf-x" onClick={closePicker}><i className="fa-solid fa-xmark" /></button></div>
+            <div className="wf-modal-body">
+              <div className="wf-picker-group">
+                <h4>From another workflow</h4>
+                <div className="wf-picker-grid">
+                  <button className="wf-pick" onClick={openCopy}>
+                    <span className="wf-ico indigo"><i className="fa-regular fa-copy" /></span>
+                    <span><b>Copy steps from another workflow</b><small>Paste all of its steps in here, then change them as you like.</small></span>
+                  </button>
+                  <button className="wf-pick" onClick={() => pick('run_workflow')}>
+                    <span className={`wf-ico ${STEPS.run_workflow.tone}`}><i className={`fa-solid ${STEPS.run_workflow.icon}`} /></span>
+                    <span><b>{STEPS.run_workflow.label}</b><small>Linked: it runs that workflow as it is, so later changes to it apply here too.</small></span>
+                  </button>
+                </div>
+              </div>
               {STEP_GROUPS.map(g => (
                 <div className="wf-picker-group" key={g}>
                   <h4>{g}</h4>
                   <div className="wf-picker-grid">
-                    {(Object.keys(STEPS) as StepType[]).filter(t => STEPS[t].group === g).map(t => (
+                    {(Object.keys(STEPS) as StepType[]).filter(t => STEPS[t].group === g && t !== 'run_workflow').map(t => (
                       <button key={t} className="wf-pick" onClick={() => pick(t)}>
                         <span className={`wf-ico ${STEPS[t].tone}`}><i className={`fa-solid ${STEPS[t].icon}`} /></span>
                         <span><b>{STEPS[t].label}</b><small>{STEPS[t].what}</small></span>
@@ -343,25 +395,66 @@ const Builder: React.FC = () => {
   );
 };
 
-/** Put one lead through the workflow now (real messages). */
+/** Put one lead through the workflow now (real messages), and follow it live. */
+const LIVE = ['running', 'waiting'];
 const TestRun: React.FC<{ wf: Workflow; onClose: () => void }> = ({ wf, onClose }) => {
   const [q, setQ] = useState('');
-  const [found, setFound] = useState<{ _id: string; name: string; phone: string }[]>([]);
-  const [lead, setLead] = useState<{ _id: string; name: string; phone: string } | null>(null);
+  const [found, setFound] = useState<TestLead[]>([]);
+  const [lead, setLead] = useState<TestLead | null>(null);
   const [message, setMessage] = useState('');
+  const [fastWaits, setFastWaits] = useState(true);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
-  const [log, setLog] = useState<RunLog[] | null>(null);
+  const [runId, setRunId] = useState('');
+  const [run, setRun] = useState<RunDetail | null>(null);
   useEffect(() => {
     if (q.trim().length < 2) { setFound([]); return undefined; }
     const t = setTimeout(() => workflowApi.findLeads(q.trim()).then(setFound).catch(() => setFound([])), 300);
     return () => clearTimeout(t);
   }, [q]);
-  const run = async () => {
+  // Follow the run while it is going (every 2 s); stop once it has ended.
+  useEffect(() => {
+    if (!runId) return undefined;
+    let alive = true;
+    let timer: ReturnType<typeof setTimeout>;
+    const tick = async () => {
+      try {
+        const r = await workflowApi.run(runId);
+        if (!alive) return;
+        setRun(r);
+        if (LIVE.includes(r.status)) timer = setTimeout(tick, 2000);
+      } catch { if (alive) timer = setTimeout(tick, 4000); }
+    };
+    tick();
+    return () => { alive = false; clearTimeout(timer); };
+  }, [runId]);
+  const start = async () => {
     if (!lead) return;
-    setBusy(true); setErr('');
-    try { const r = await workflowApi.test(wf._id, lead._id, message); setLog(r.log); } catch (e: any) { setErr(e.message); } finally { setBusy(false); }
+    setBusy(true); setErr(''); setRun(null); setRunId('');
+    try {
+      const r = await workflowApi.test(wf._id, lead._id, message, fastWaits);
+      setRun({ _id: r.runId, status: r.status as RunDetail['status'], log: r.log, answers: {}, currentStep: null });
+      setRunId(r.runId);
+    } catch (e: any) { setErr(e.message); } finally { setBusy(false); }
   };
+  const skipWait = async () => {
+    if (!runId) return;
+    try { await workflowApi.continueRun(runId); setRun(await workflowApi.run(runId)); } catch (e: any) { setErr(e.message); }
+  };
+  const stop = async () => {
+    if (!runId) return;
+    try { await workflowApi.stopRun(runId); setRun(await workflowApi.run(runId)); } catch (e: any) { setErr(e.message); }
+  };
+  const status = run ? (
+    run.status === 'waiting' && run.phase === 'menu' ? { text: 'List open — tap another option on WhatsApp', cls: '' }
+      : run.status === 'waiting' && run.waitingFor === 'child' ? { text: `Waiting for another workflow to finish${run.currentStep ? ` (step ${run.currentStep.number})` : ''}`, cls: '' }
+      : run.status === 'waiting' && run.waitingFor === 'reply' ? { text: `Waiting for a reply on WhatsApp${run.currentStep ? ` (step ${run.currentStep.number})` : ''}`, cls: '' }
+        : run.status === 'waiting' ? { text: `Waiting${run.currentStep ? ` at step ${run.currentStep.number}` : ''}`, cls: '' }
+          : run.status === 'running' ? { text: 'Running…', cls: '' }
+            : run.status === 'completed' ? { text: 'Finished', cls: 'done' }
+              : { text: run.status === 'failed' ? 'Failed' : 'Stopped', cls: 'bad' }
+  ) : null;
+  const usesFreeText = JSON.stringify(wf.steps).match(/"type":"(send_message|send_media|ask_question|ai_reply)"/);
   return (
     <div className="wf-overlay" onClick={onClose}>
       <div className="wf-modal narrow" onClick={e => e.stopPropagation()}>
@@ -375,23 +468,34 @@ const TestRun: React.FC<{ wf: Workflow; onClose: () => void }> = ({ wf, onClose 
               {found.map(l => <button key={l._id} className="wf-pick" style={{ width: '100%', marginTop: 6 }} onClick={() => setLead(l)}><span><b>{l.name}</b><small>{l.phone}</small></span></button>)}
             </div>
           ) : (
-            <div className="wf-row" style={{ marginBottom: 12 }}><b>{lead.name}</b><span className="wf-muted">{lead.phone}</span><button className="wf-btn sm" onClick={() => { setLead(null); setLog(null); }}>Change</button></div>
+            <div className="wf-row" style={{ marginBottom: 12 }}><b>{lead.name}</b><span className="wf-muted">{lead.phone}</span><button className="wf-btn sm" onClick={() => { setLead(null); setRun(null); setRunId(''); }}>Change</button></div>
+          )}
+          {lead && lead.windowOpen === false && usesFreeText && (
+            <div className="wf-warn">
+              <b>{lead.name} has not messaged you in the last 24 hours.</b> WhatsApp blocks normal messages, files and questions until they do, so the welcome would be skipped.
+              Send “hi” from {lead.phone} to your WhatsApp number first, or give the first message a fallback template.
+            </div>
           )}
           {wf.trigger.type === 'message_received' && (
             <div className="wf-field"><label>Pretend they sent</label><input className="wf-input" value={message} onChange={e => setMessage(e.target.value)} placeholder="What are the fees?" /></div>
           )}
+          <label className="wf-check-row"><input type="checkbox" checked={fastWaits} onChange={e => setFastWaits(e.target.checked)} /><span>Shorten waits<small>Every wait lasts a few seconds, so you can watch the whole flow now. Questions still wait for your reply.</small></span></label>
           {err && <div className="wf-err">{err}</div>}
-          {log && (
+          {run && status && (
             <>
-              <div className="wf-ok">Started. What happened so far:</div>
-              <ul className="wf-log">{log.map((l, i) => <li key={i} className={l.ok ? '' : 'bad'}>{l.note}</li>)}</ul>
-              <small className="wf-hint">Questions and waits continue by themselves — follow it in Runs.</small>
+              <div className="wf-test-status">
+                <span className={`pill ${status.cls}`}>{status.text}</span>
+                {run.status === 'waiting' && (run.waitingFor === 'time' || run.waitingFor === 'child') && <button className="wf-btn sm" onClick={skipWait}><i className="fa-solid fa-forward" /> Skip wait</button>}
+                {LIVE.includes(run.status) && <button className="wf-btn sm" onClick={stop}>Stop</button>}
+              </div>
+              <ul className="wf-log">{run.log.map((l, i) => <li key={i} className={l.ok ? '' : 'bad'}><time>{new Date(l.at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', second: '2-digit' })}</time>{l.note}</li>)}</ul>
+              {run.endReason && !LIVE.includes(run.status) && <small className="wf-hint">{run.endReason}</small>}
             </>
           )}
         </div>
         <div className="wf-modal-foot">
           <button className="wf-btn" onClick={onClose}>Close</button>
-          <button className="wf-btn primary" disabled={!lead || busy} onClick={run}>{busy ? 'Running…' : 'Run now'}</button>
+          <button className="wf-btn primary" disabled={!lead || busy} onClick={start}>{busy ? 'Starting…' : run ? 'Run again' : 'Run now'}</button>
         </div>
       </div>
     </div>

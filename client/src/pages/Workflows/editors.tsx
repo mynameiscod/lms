@@ -1,5 +1,5 @@
-import React, { useRef } from 'react';
-import { Step, Path, Condition, Options, Workflow, TriggerType, WfSettings } from '../../api/workflowApi';
+import React, { useEffect, useRef, useState } from 'react';
+import { Step, Path, Condition, Options, Workflow, TriggerType, WfSettings, WorkflowRow, workflowApi } from '../../api/workflowApi';
 import { waTemplateApi } from '../../api/whatsAppTemplateApi';
 import {
   TRIGGERS, STEPS, BASE_VARS, DEMO_VARS, answerKeys, conditionFields, OPS, opsFor, FieldDef,
@@ -431,6 +431,24 @@ export const StepEditor: React.FC<{ step: Step; wf: Workflow; onChange: (s: Step
             </div>
           </Field>
           {c.answerType !== 'text' && <Check checked={c.acceptOther !== false} onChange={v => set({ acceptOther: v })} label="Keep their own words if they type something else twice" hint="Off = save nothing and move on." />}
+          {c.answerType !== 'text' && (
+            <>
+              <Check checked={Number(c.keepOpenDays) > 0} onChange={v => set({ keepOpenDays: v ? 7 : 0 })}
+                label="Keep this list open after the workflow ends"
+                hint="They can tap another option later (or the same one again) and get what it sends — e.g. a menu of brochures." />
+              {Number(c.keepOpenDays) > 0 && (
+                <div className="wf-nested">
+                  <Field label="Keep it open for">
+                    <div className="wf-inline">
+                      <input className="wf-input" type="number" min={1} max={30} value={c.keepOpenDays} onChange={e => set({ keepOpenDays: Math.min(30, Math.max(1, Number(e.target.value) || 1)) })} />
+                      <span className="none wf-muted">days after their last tap</span>
+                    </div>
+                  </Field>
+                  <Check checked={!!c.resendMenu} onChange={v => set({ resendMenu: v })} label="Send the list again after each choice" hint="Off = the list they already have keeps working, nothing extra is sent." />
+                </div>
+              )}
+            </>
+          )}
           {firstContact && <div className="wf-info">If they have not messaged you in the last 24 hours, the workflow first waits for any message from them (e.g. a tap on a button in your welcome template), then asks.</div>}
         </>
       );
@@ -595,6 +613,7 @@ export const StepEditor: React.FC<{ step: Step; wf: Workflow; onChange: (s: Step
         </>
       );
     }
+    case 'run_workflow': return <RunWorkflowEditor wf={wf} config={c} set={set} />;
     case 'stop': return <div className="wf-info">The workflow ends here.</div>;
     case 'paths': return <div className="wf-info">Click a path's label on the canvas to set its conditions. Paths are checked left to right; the first match is taken. Use “+ Add path” under the branches for more.</div>;
     default: return null;
@@ -602,3 +621,32 @@ export const StepEditor: React.FC<{ step: Step; wf: Workflow; onChange: (s: Step
 };
 
 export const stepHelp = (s: Step) => STEPS[s.type]?.what || '';
+
+/** "Run another workflow": which one, and whether to wait for it. */
+const RunWorkflowEditor: React.FC<{ wf: Workflow; config: Record<string, any>; set: (p: Record<string, any>) => void }> = ({ wf, config: c, set }) => {
+  const [list, setList] = useState<WorkflowRow[] | null>(null);
+  useEffect(() => { workflowApi.list().then(setList).catch(() => setList([])); }, []);
+  const others = (list || []).filter(w => w._id !== wf._id);
+  const chosen = others.find(w => w._id === c.workflowId);
+  return (
+    <>
+      <Field label="Workflow to run" hint="Its own trigger is ignored — it starts here for this person. Tip: give reusable parts the trigger “Only when tested or started by another workflow”.">
+        <select className="wf-select" value={c.workflowId || ''} onChange={e => { const w = others.find(x => x._id === e.target.value); set({ workflowId: e.target.value, workflowName: w?.name || '' }); }}>
+          <option value="">{list ? 'Choose a workflow…' : 'Loading…'}</option>
+          {others.map(w => <option key={w._id} value={w._id}>{w.name}{w.status !== 'active' ? ` (${w.status === 'draft' ? 'draft' : 'paused'})` : ''}</option>)}
+        </select>
+      </Field>
+      {chosen && chosen.status !== 'active' && <div className="wf-warn">“{chosen.name}” is not switched on, so this step is skipped for real leads (a test run still runs it).</div>}
+      <Field label="Then">
+        <div className="wf-chips">
+          {[['wait', 'Wait until it finishes'], ['continue', 'Carry on straight away']].map(([v, l]) => (
+            <button type="button" key={v} className={`wf-chip ${(c.mode || 'wait') === v ? 'on' : ''}`} onClick={() => set({ mode: v })}>{l}</button>
+          ))}
+        </div>
+      </Field>
+      <small className="wf-hint">{(c.mode || 'wait') === 'wait'
+        ? 'This workflow pauses until the other one ends (or only keeps a list open), then continues — answers it collected can be used here as {{answer.…}}.'
+        : 'Both run at the same time from here.'} A workflow never starts one that is already running in the same chain, so they cannot loop.</small>
+    </>
+  );
+};

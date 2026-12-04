@@ -19,7 +19,7 @@ export type TriggerType = typeof TRIGGER_TYPES[number];
 export const STEP_TYPES = [
   'send_message', 'send_template', 'send_media', 'ask_question', 'ai_reply',
   'wait', 'wait_until', 'wait_office', 'paths', 'goto',
-  'update_lead', 'assign', 'follow_up', 'notify', 'handoff', 'webhook', 'stop',
+  'update_lead', 'assign', 'follow_up', 'notify', 'handoff', 'webhook', 'stop', 'run_workflow',
 ] as const;
 export type StepType = typeof STEP_TYPES[number];
 
@@ -107,7 +107,8 @@ export interface IWorkflowRun extends Document {
   status: RunStatus;
   /** The step to run (or the step waiting) next; empty = start from the top. */
   stepId?: string | null;
-  waitingFor?: 'time' | 'reply' | null;
+  /** time = a timer; reply = their WhatsApp message; child = another workflow this one started. */
+  waitingFor?: 'time' | 'reply' | 'child' | null;
   /** ask_question: 'window' = waiting for the person to message first; 'answer' = question sent. */
   phase?: string | null;
   resumeAt?: Date | null;
@@ -131,7 +132,7 @@ const RunSchema = new Schema<IWorkflowRun>({
   dedupeKey: { type: String, required: true },
   status: { type: String, enum: RUN_STATUSES, default: 'running' },
   stepId: { type: String, default: null },
-  waitingFor: { type: String, enum: ['time', 'reply', null], default: null },
+  waitingFor: { type: String, enum: ['time', 'reply', 'child', null], default: null },
   phase: { type: String, default: null },
   resumeAt: { type: Date, default: null },
   lockedAt: { type: Date, default: null },

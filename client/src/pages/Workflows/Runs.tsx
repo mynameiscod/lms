@@ -11,6 +11,7 @@ export function whereText(r: Run): string {
   if (r.status !== 'waiting' && r.status !== 'running') return r.endReason || STATUS_LABEL[r.status];
   const step = r.currentStep ? `Step ${r.currentStep.number} · ${STEPS[r.currentStep.type]?.label || r.currentStep.type}` : '';
   if (r.waitingFor === 'reply') return `${step} — waiting for their reply${r.resumeAt ? ` (until ${fmt(r.resumeAt)})` : ''}`;
+  if (r.waitingFor === 'child') return `${step} — waiting for another workflow to finish`;
   if (r.waitingFor === 'time') return `${step} — next at ${fmt(r.resumeAt)}`;
   return step || 'Running';
 }
@@ -108,7 +109,7 @@ const Runs: React.FC<{ workflowId?: string; compact?: boolean; onStart?: () => v
                     <td className="wf-small">{whereText(r)}</td>
                     {!compact && <td className="wf-small wf-muted">{fmt(r.createdAt)}</td>}
                     <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }} onClick={e => e.stopPropagation()}>
-                      {r.status === 'waiting' && r.waitingFor === 'time' && <button className="wf-btn sm ghost" title="Do the next step now" onClick={() => act(() => workflowApi.continueRun(r._id))}><i className="fa-solid fa-forward" /></button>}
+                      {r.status === 'waiting' && (r.waitingFor === 'time' || r.waitingFor === 'child') && <button className="wf-btn sm ghost" title="Do the next step now" onClick={() => act(() => workflowApi.continueRun(r._id))}><i className="fa-solid fa-forward" /></button>}
                       {(r.status === 'waiting' || r.status === 'running') && <button className="wf-btn sm ghost danger" onClick={() => { if (window.confirm('Stop this run? Nothing more will be sent to this person by this workflow.')) act(() => workflowApi.stopRun(r._id)); }}>Stop</button>}
                     </td>
                   </tr>

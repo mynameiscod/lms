@@ -256,7 +256,7 @@ const ConfigModal: React.FC<ConfigModalProps> = ({
                       <div className="col-md-6">
                         <TextField label="App ID" value={config.appId || ''}
                           onChange={v => setConfig(c => ({ ...c, appId: v }))}
-                          placeholder="1130584002527752"
+                          placeholder="Type your App ID, e.g. 123456789012345"
                           hint="Meta Developer Console → Your App → Settings → Basic" />
                       </div>
                       <div className="col-md-6">

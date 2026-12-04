@@ -2,6 +2,7 @@ import { recordReEnquiry } from '../services/leadReEnquiryService';
 import { waitsForOutpero } from '../services/outperoPolicyService';
 import { recoverMetaLeads, MetaSyncBusy, withMetaImportLock } from '../services/metaRecoveryService';
 import MetaSyncState from '../models/MetaSyncState';
+import { metaLeadVerifyToken } from '../utils/metaVerifyToken';
 import { Request, Response } from 'express';
 import * as settings from '../services/settingsService';
 import Lead from '../models/Lead';
@@ -201,7 +202,7 @@ export const verifyMetaLeadWebhook = async (req: Request, res: Response) => {
     const token = req.query['hub.verify_token'];
     const challenge = req.query['hub.challenge'];
 
-    const VERIFY_TOKEN = process.env.META_LEAD_VERIFY_TOKEN || process.env.WHATSAPP_VERIFY_TOKEN || 'codebegun_whatsapp_verify';
+    const VERIFY_TOKEN = metaLeadVerifyToken();
 
     debugLog('VERIFY', `Mode: ${mode}`);
     debugLog('VERIFY', `Token received: ${token}`);
@@ -536,7 +537,7 @@ export const setupMetaWebhook = async (req: AuthenticatedRequest, res: Response)
     const pageField = existingSubs.find(s => s.object === 'page');
 
     const webhookUrl = (process.env.API_PUBLIC_URL || 'https://platform.codebegun.com').replace(/\/$/, '') + '/api/v1/meta-leads/webhook';
-    const verifyToken = process.env.META_LEAD_VERIFY_TOKEN || 'codebegun_verify';
+    const verifyToken = metaLeadVerifyToken();
 
     // Step 3: Subscribe / re-subscribe
     const params = new URLSearchParams({

@@ -161,31 +161,65 @@ const ConfigModal: React.FC<ConfigModalProps> = ({
     notifyAdminOnNewLead: false,
   });
 
-  const handleSave = () => onSave(sourceKey, isConnected, config, autoActions);
+  const [showHelp, setShowHelp] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const isMeta = sourceKey === 'metaAds';
+  const sync = sourceData.sync;
+  const webhookOk = sync?.webhookStatus === 'verified';
 
-  // darken the brand color for the gradient
-  const headerGradient = `linear-gradient(135deg, ${meta.color} 0%, ${meta.color}cc 100%)`;
+  /** Meta's required fields, checked before saving (a blank App ID used to save silently). */
+  const validate = (): boolean => {
+    if (!isMeta) return true;
+    const errs: Record<string, string> = {};
+    const appId = String(config.appId || '').trim();
+    const pageId = String(config.pageId || '').trim();
+    if (!String(config.pageAccessToken || '').trim()) errs.pageAccessToken = 'Paste the Page access token.';
+    if (!appId) errs.appId = 'Type the App ID.';
+    else if (!/^\d{6,20}$/.test(appId)) errs.appId = 'The App ID is a number, like 1130584002527752.';
+    if (!String(config.appSecret || '').trim()) errs.appSecret = 'Paste the App Secret.';
+    if (!pageId) errs.pageId = 'Type the Facebook Page ID.';
+    else if (!/^\d{6,20}$/.test(pageId)) errs.pageId = 'The Page ID is a number.';
+    setFieldErrors(errs);
+    return Object.keys(errs).length === 0;
+  };
+  const handleSave = () => {
+    if (!validate()) return;
+    onSave(sourceKey, isConnected, { ...config, appId: String(config.appId || '').trim(), pageId: String(config.pageId || '').trim() }, autoActions);
+  };
+  const setField = (key: string, v: string) => {
+    setConfig(c => ({ ...c, [key]: v }));
+    if (fieldErrors[key]) setFieldErrors(e => { const n = { ...e }; delete n[key]; return n; });
+  };
+
+  const headerGradient = `linear-gradient(135deg, ${meta.color} 0%, ${meta.color}d9 100%)`;
 
   return (
     <div className="modal fade show d-block" style={{ background: 'rgba(0,0,0,0.55)', zIndex: 1055 }}>
       <div className="modal-dialog modal-lg modal-dialog-scrollable" style={{ maxWidth: 680 }}>
         <div className="modal-content border-0 shadow-lg" style={{ borderRadius: 14, overflow: 'hidden' }}>
 
-          {/* ── Gradient Header ── */}
+          {/* ── Header ── */}
           <div className="modal-header border-0 px-4 py-3" style={{ background: headerGradient }}>
-            <div className="d-flex align-items-center gap-3">
-              <div className="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
-                style={{ width: 46, height: 46, background: 'rgba(255,255,255,0.2)', backdropFilter: 'blur(4px)' }}>
-                <i className={`${meta.icon} fs-5 text-white`}></i>
+            <div className="d-flex align-items-center gap-3" style={{ minWidth: 0 }}>
+              <div className="d-flex align-items-center justify-content-center flex-shrink-0"
+                style={{ width: 46, height: 46, borderRadius: 12, background: 'rgba(255,255,255,0.2)', border: '1px solid rgba(255,255,255,0.3)' }}>
+                <i className={`${meta.icon} text-white`} style={{ fontSize: 22 }} aria-hidden="true"></i>
               </div>
-              <div>
-                <h5 className="mb-0 fw-bold text-white" style={{ fontSize: '1.05rem' }}>
-                  Configure {meta.label}
-                </h5>
-                <div className="text-white opacity-75" style={{ fontSize: '0.78rem' }}>{meta.description}</div>
+              <div style={{ minWidth: 0 }}>
+                <h5 className="mb-0 fw-bold text-white" style={{ fontSize: '1.08rem' }}>Configure {meta.label}</h5>
+                <div className="text-white" style={{ fontSize: '0.8rem', opacity: 0.85 }}>{meta.description}</div>
               </div>
             </div>
-            <button className="btn-close btn-close-white" onClick={onClose}></button>
+            <div className="d-flex align-items-center gap-2 flex-shrink-0">
+              {isMeta && (
+                <button type="button" className="btn btn-sm text-white d-flex align-items-center gap-1"
+                  aria-expanded={showHelp} onClick={() => setShowHelp(h => !h)}
+                  style={{ border: '1px solid rgba(255,255,255,0.55)', borderRadius: 8, background: showHelp ? 'rgba(255,255,255,0.18)' : 'transparent', fontSize: '0.8rem' }}>
+                  <i className="fa-regular fa-circle-question" aria-hidden="true"></i> Help
+                </button>
+              )}
+              <button className="btn-close btn-close-white ms-1" aria-label="Close" onClick={onClose}></button>
+            </div>
           </div>
 
           {/* ── Tab Navigation ── */}
@@ -220,73 +254,120 @@ const ConfigModal: React.FC<ConfigModalProps> = ({
             {/* ── CREDENTIALS TAB ── */}
             {activeTab === 'credentials' && (
               <>
-                {/* Connection Toggle — compact inline */}
+                {/* Connection toggle */}
                 {!meta.alwaysActive && (
-                  <div className="d-flex align-items-center justify-content-between px-3 py-2 rounded-3 mb-4"
+                  <div className="d-flex align-items-center justify-content-between px-3 py-3 mb-3"
                     style={{
+                      borderRadius: 12,
                       background: isConnected ? '#f0fdf4' : '#f8fafc',
                       border: `1px solid ${isConnected ? '#bbf7d0' : '#e2e8f0'}`,
                     }}>
-                    <div className="d-flex align-items-center gap-2">
-                      <span style={{ width: 8, height: 8, borderRadius: '50%', display: 'inline-block',
-                        background: isConnected ? '#16a34a' : '#94a3b8' }}></span>
-                      <span className="fw-semibold" style={{ fontSize: '0.88rem', color: '#1e293b' }}>
-                        {isConnected ? 'Source is Active' : 'Source is Inactive'}
+                    <div className="d-flex align-items-center gap-2 flex-wrap" style={{ minWidth: 0 }}>
+                      <i className={`fa-solid ${isConnected ? 'fa-circle-check' : 'fa-circle-pause'}`} aria-hidden="true"
+                        style={{ color: isConnected ? '#16a34a' : '#94a3b8', fontSize: 18 }}></i>
+                      <span className="fw-bold" style={{ fontSize: '0.92rem', color: '#0f172a' }}>
+                        {isConnected ? 'Source is Active' : 'Source is Off'}
                       </span>
-                      <span style={{ fontSize: '0.78rem', color: '#64748b' }}>
-                        — {isConnected ? 'leads are being captured' : 'toggle to enable'}
+                      <span className="d-none d-sm-inline" style={{ color: '#cbd5e1' }}>|</span>
+                      <span style={{ fontSize: '0.8rem', color: '#64748b' }}>
+                        {isConnected
+                          ? (isMeta ? 'Leads are being captured from Meta (Facebook & Instagram)' : 'Leads are being captured')
+                          : 'Switch on to start capturing leads'}
                       </span>
                     </div>
-                    <div className="form-check form-switch mb-0">
-                      <input className="form-check-input" type="checkbox" role="switch"
+                    <div className="form-check form-switch mb-0 ms-2">
+                      <input className="form-check-input" type="checkbox" role="switch" aria-label="Source active"
                         checked={isConnected} onChange={e => setIsConnected(e.target.checked)}
-                        style={{ width: '2.5rem', height: '1.3rem', cursor: 'pointer' }} />
+                        style={{ width: '2.6rem', height: '1.35rem', cursor: 'pointer' }} />
                     </div>
                   </div>
                 )}
 
                 {/* ── Source-specific fields ── */}
-                {sourceKey === 'metaAds' && (
-                  <FieldGroup title="Meta API Credentials" icon="fa-solid fa-key" color={meta.color}>
-                    <TextField label="Page Access Token" value={config.pageAccessToken || ''}
-                      onChange={v => setConfig(c => ({ ...c, pageAccessToken: v }))}
-                      type="password" placeholder="EAAxxxxxxxxxx..."
-                      hint="Get from Meta Business Suite → Apps → Your App → API Setup" />
-                    <div className="row g-3">
-                      <div className="col-md-6">
-                        <TextField label="App ID" value={config.appId || ''}
-                          onChange={v => setConfig(c => ({ ...c, appId: v }))}
-                          placeholder="1130584002527752"
-                          hint="Meta Developer Console → Your App → Settings → Basic" />
+                {isMeta && showHelp && (
+                  <div className="mb-3 p-3" style={{ borderRadius: 12, background: '#eff6ff', border: '1px solid #bfdbfe', fontSize: '0.82rem', color: '#1e3a8a' }}>
+                    <div className="fw-bold mb-2"><i className="fa-solid fa-list-check me-2" aria-hidden="true"></i>How to connect</div>
+                    <ol className="mb-0 ps-3" style={{ lineHeight: 1.7 }}>
+                      <li>Open <strong>developers.facebook.com → My Apps</strong> and pick the app your Page token came from.</li>
+                      <li>In <strong>App settings → Basic</strong>, copy the <strong>App ID</strong> and the <strong>App secret</strong> (click Show).</li>
+                      <li>Check the app is in <strong>Live</strong> mode. In Development mode Meta sends only test leads.</li>
+                      <li>Fill in the fields below and click <strong>Save Changes</strong>. The webhook is set up for you.</li>
+                    </ol>
+                  </div>
+                )}
+
+                {isMeta && (
+                  <>
+                    <FieldGroup title="Meta API Credentials" subtitle="Connect your Meta app to capture leads in real time" icon="fa-solid fa-key" color={meta.color}>
+                      <TextField label="Page Access Token" required secret icon="fa-solid fa-key"
+                        value={config.pageAccessToken || ''} onChange={v => setField('pageAccessToken', v)}
+                        placeholder="EAAxxxxxxxxxx..." error={fieldErrors.pageAccessToken}
+                        hint="Get from Meta Business Suite → Apps → Your App → API Setup" />
+                      <div className="row g-3">
+                        <div className="col-md-6">
+                          <TextField label="App ID" required icon="fa-solid fa-table-cells-large" inputMode="numeric"
+                            value={config.appId || ''} onChange={v => setField('appId', v)}
+                            placeholder="Type your App ID, e.g. 123456789012345" error={fieldErrors.appId}
+                            hint="Meta Developer Console → Your App → Settings → Basic" />
+                        </div>
+                        <div className="col-md-6">
+                          <TextField label="App Secret" required secret icon="fa-solid fa-lock"
+                            value={config.appSecret || ''} onChange={v => setField('appSecret', v)}
+                            placeholder="Your App Secret" error={fieldErrors.appSecret}
+                            hint="Meta Developer Console → Your App → Settings → Basic" />
+                        </div>
                       </div>
-                      <div className="col-md-6">
-                        <TextField label="App Secret" value={config.appSecret || ''}
-                          onChange={v => setConfig(c => ({ ...c, appSecret: v }))}
-                          type="password" placeholder="Your App Secret"
-                          hint="Meta Developer Console → Your App → Settings → Basic" />
+                      <div className="row g-3">
+                        <div className="col-md-6">
+                          <TextField label="Facebook Page ID" required icon="fa-brands fa-facebook" inputMode="numeric"
+                            value={config.pageId || ''} onChange={v => setField('pageId', v)}
+                            placeholder="123456789012345" error={fieldErrors.pageId}
+                            hint="Found in Facebook Page Settings → About" />
+                        </div>
+                        <div className="col-md-6">
+                          <TextField label="Ad Account ID (Optional)" icon="fa-solid fa-bullhorn"
+                            value={config.adAccountId || ''} onChange={v => setField('adAccountId', v)}
+                            placeholder="act_123456789" hint="Used to pull campaign cost data" />
+                        </div>
                       </div>
-                    </div>
-                    <div className="row g-3">
-                      <div className="col-md-6">
-                        <TextField label="Facebook Page ID" value={config.pageId || ''}
-                          onChange={v => setConfig(c => ({ ...c, pageId: v }))}
-                          placeholder="123456789012345"
-                          hint="Found in Facebook Page Settings → About" />
-                      </div>
-                      <div className="col-md-6">
-                        <TextField label="Ad Account ID (Optional)" value={config.adAccountId || ''}
-                          onChange={v => setConfig(c => ({ ...c, adAccountId: v }))}
-                          placeholder="act_123456789"
-                          hint="Used to pull campaign cost data" />
-                      </div>
-                    </div>
-                    <ReadonlyField label="Webhook URL" hint="Paste this URL in Meta Developer Console → Your App → Webhooks → Callback URL"
-                      value={config.webhookUrl || 'Save settings to generate URL'}
-                      field="metaWebhook" copied={copied} setCopied={setCopied} />
-                    <ReadonlyField label="Verify Token" hint="Enter this token in Meta Developer Console → Webhooks → Verify Token field"
-                      value={config.verifyToken || 'codebegun_verify'}
-                      field="metaVerify" copied={copied} setCopied={setCopied} />
-                  </FieldGroup>
+                    </FieldGroup>
+
+                    <FieldGroup title="Webhooks" icon="fa-solid fa-link" color={meta.color}
+                      subtitle={webhookOk ? 'Meta sends each new lead here within seconds' : 'Without the webhook, leads arrive through the 5-minute backup sync'}
+                      aside={
+                        <span className="badge rounded-pill d-inline-flex align-items-center gap-1" role="status"
+                          style={{ fontSize: '0.72rem', fontWeight: 700, padding: '5px 10px', background: webhookOk ? '#dcfce7' : '#fef3c7', color: webhookOk ? '#15803d' : '#b45309' }}>
+                          <i className={`fa-solid ${webhookOk ? 'fa-bolt' : 'fa-triangle-exclamation'}`} aria-hidden="true"></i>
+                          {webhookOk ? 'Instant delivery on' : 'Instant delivery off'}
+                        </span>
+                      }>
+                      {!webhookOk && (
+                        <div className="d-flex align-items-start justify-content-between gap-3 mb-3 p-3 flex-wrap"
+                          style={{ borderRadius: 10, background: '#fffbeb', border: '1px solid #fde68a' }}>
+                          <div style={{ fontSize: '0.8rem', color: '#92400e', minWidth: 0, flex: '1 1 260px' }}>
+                            {sync?.webhookError || 'The webhook is not set up yet.'}
+                            <div className="mt-1" style={{ color: '#a16207' }}>Fill in the App ID and App Secret, click <strong>Save Changes</strong>, then use this button if it still shows off.</div>
+                          </div>
+                          {onSetupWebhook && (
+                            <button type="button" className="btn btn-sm fw-semibold flex-shrink-0" onClick={onSetupWebhook} disabled={settingUpWebhook}
+                              style={{ background: meta.color, color: '#fff', borderRadius: 8, fontSize: '0.8rem' }}>
+                              {settingUpWebhook
+                                ? <><span className="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Setting up…</>
+                                : <><i className="fa-solid fa-satellite-dish me-2" aria-hidden="true"></i>Set up webhook</>}
+                            </button>
+                          )}
+                        </div>
+                      )}
+                      <ReadonlyField label="Webhook URL" icon="fa-solid fa-link" badge="For manual setup"
+                        hint="Only if you set the webhook up by hand: Meta Developer Console → Your App → Webhooks → Callback URL"
+                        value={config.webhookUrl || 'Save settings to generate URL'}
+                        field="metaWebhook" copied={copied} setCopied={setCopied} />
+                      <ReadonlyField label="Verify Token" icon="fa-solid fa-shield-halved" badge="For manual setup"
+                        hint="Only if you set the webhook up by hand: Meta Developer Console → Webhooks → Verify Token"
+                        value={config.verifyToken || ''}
+                        field="metaVerify" copied={copied} setCopied={setCopied} />
+                    </FieldGroup>
+                  </>
                 )}
 
                 {sourceKey === 'whatsApp' && (
@@ -601,24 +682,17 @@ const ConfigModal: React.FC<ConfigModalProps> = ({
 
           {/* ── Footer ── */}
           <div className="modal-footer border-0 px-4 py-3" style={{ background: '#fff', borderTop: '1px solid #e9ecef' }}>
-            <button className="btn btn-outline-secondary btn-sm px-3" onClick={() => onTest(sourceKey, config)} disabled={testing}>
+            <button className="btn btn-sm px-3 fw-semibold" onClick={() => onTest(sourceKey, config)} disabled={testing}
+              style={{ border: '1px solid #cbd5e1', borderRadius: 8, color: '#1e293b', background: '#fff', fontSize: '0.84rem' }}>
               {testing
-                ? <><span className="spinner-border spinner-border-sm me-2"></span>Testing...</>
-                : <><i className="fa-solid fa-plug me-2"></i>Test Connection</>}
+                ? <><span className="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Testing...</>
+                : <><i className="fa-solid fa-flask me-2" aria-hidden="true"></i>Test Connection</>}
             </button>
-            {sourceKey === 'metaAds' && onSetupWebhook && (
-              <button className="btn btn-sm px-3 ms-2" onClick={onSetupWebhook} disabled={settingUpWebhook}
-                title="Uses App ID + App Secret to automatically configure Meta App webhook subscription"
-                style={{ background: '#1877f2', color: '#fff', border: 'none', borderRadius: 6, fontSize: '0.83rem' }}>
-                {settingUpWebhook
-                  ? <><span className="spinner-border spinner-border-sm me-2"></span>Setting up...</>
-                  : <><i className="fa-solid fa-satellite-dish me-2"></i>Auto-Setup Webhook</>}
-              </button>
-            )}
             <div className="ms-auto d-flex gap-2">
-              <button className="btn btn-light btn-sm px-3" onClick={onClose}>Cancel</button>
+              <button className="btn btn-sm px-3 fw-semibold" onClick={onClose}
+                style={{ border: '1px solid #e2e8f0', borderRadius: 8, background: '#fff', color: '#334155', fontSize: '0.84rem' }}>Cancel</button>
               <button className="btn btn-primary btn-sm px-4 fw-semibold" onClick={handleSave} disabled={saving}
-                style={{ background: meta.color, borderColor: meta.color }}>
+                style={{ background: meta.color, borderColor: meta.color, borderRadius: 8, fontSize: '0.84rem' }}>
                 {saving
                   ? <><span className="spinner-border spinner-border-sm me-2"></span>Saving...</>
                   : <><i className="fa-solid fa-floppy-disk me-2"></i>Save Changes</>}
@@ -633,65 +707,92 @@ const ConfigModal: React.FC<ConfigModalProps> = ({
 
 // ─── Small reusable sub-components ───────────────────────────────────────────
 
-const FieldGroup: React.FC<{ title: string; icon: string; color: string; children: React.ReactNode }> = ({ title, icon, color, children }) => (
-  <div className="mb-4">
-    <div className="d-flex align-items-center gap-2 mb-3 pb-2" style={{ borderBottom: `2px solid ${color}30` }}>
-      <i className={`${icon}`} style={{ color, fontSize: 15 }}></i>
-      <span className="fw-bold" style={{ fontSize: '0.9rem', color: '#1e293b' }}>
-        {title}
-      </span>
+const FieldGroup: React.FC<{
+  title: string; icon: string; color: string; children: React.ReactNode;
+  subtitle?: string; aside?: React.ReactNode;
+}> = ({ title, icon, color, children, subtitle, aside }) => (
+  <section className="mb-3" style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 12, overflow: 'hidden' }}>
+    <div className="d-flex align-items-start justify-content-between gap-2 px-3 py-3" style={{ borderBottom: '1px solid #f1f5f9', background: '#fbfdff' }}>
+      <div className="d-flex align-items-start gap-2" style={{ minWidth: 0 }}>
+        <i className={icon} aria-hidden="true" style={{ color, fontSize: 17, marginTop: 3 }}></i>
+        <div style={{ minWidth: 0 }}>
+          <h6 className="fw-bold mb-0" style={{ fontSize: '0.95rem', color: '#0f172a' }}>{title}</h6>
+          {subtitle && <div style={{ fontSize: '0.78rem', color: '#64748b' }}>{subtitle}</div>}
+        </div>
+      </div>
+      {aside && <div className="flex-shrink-0">{aside}</div>}
     </div>
-    {children}
-  </div>
+    <div className="px-3 pt-3 pb-1">{children}</div>
+  </section>
 );
 
 const TextField: React.FC<{
   label: string; field?: string; value: string; onChange: (v: string) => void;
   type?: string; placeholder?: string; hint?: string;
-}> = ({ label, value, onChange, type = 'text', placeholder, hint }) => (
-  <div className="mb-3">
-    <label className="form-label fw-semibold mb-1" style={{ fontSize: '0.88rem', color: '#1e293b' }}>{label}</label>
-    <input className="form-control" type={type} value={value} placeholder={placeholder}
-      style={{ fontSize: '0.9rem', borderColor: '#cbd5e1', color: '#1e293b' }}
-      onChange={e => onChange(e.target.value)} />
-    {hint && <div className="form-text" style={{ fontSize: '0.78rem', color: '#64748b' }}>{hint}</div>}
-  </div>
-);
+  /** Shows a red asterisk. */
+  required?: boolean;
+  /** Masked input with a show/hide button. */
+  secret?: boolean;
+  icon?: string; error?: string; inputMode?: 'text' | 'numeric';
+}> = ({ label, value, onChange, type = 'text', placeholder, hint, required, secret, icon, error, inputMode }) => {
+  const [shown, setShown] = useState(false);
+  const id = React.useId();
+  const inputType = secret ? (shown ? 'text' : 'password') : type;
+  return (
+    <div className="mb-3">
+      <label htmlFor={id} className="form-label fw-semibold mb-1 d-flex align-items-center gap-2" style={{ fontSize: '0.86rem', color: '#1e293b' }}>
+        {icon && <i className={icon} aria-hidden="true" style={{ color: '#2563eb', fontSize: 13 }}></i>}
+        <span>{label}{required && <span style={{ color: '#dc2626' }} aria-hidden="true"> *</span>}</span>
+      </label>
+      <div className="position-relative">
+        <input id={id} className={`form-control${error ? ' is-invalid' : ''}`} type={inputType} value={value} placeholder={placeholder}
+          inputMode={inputMode} required={required} aria-invalid={!!error} autoComplete="off" spellCheck={false}
+          style={{ fontSize: '0.9rem', borderColor: error ? undefined : '#cbd5e1', color: '#0f172a', borderRadius: 8, paddingRight: secret ? 42 : undefined }}
+          onChange={e => onChange(e.target.value)} />
+        {secret && (
+          <button type="button" className="btn btn-sm position-absolute top-50 translate-middle-y border-0"
+            style={{ right: 4, color: '#64748b', background: 'transparent' }}
+            aria-label={shown ? `Hide ${label}` : `Show ${label}`} onClick={() => setShown(s => !s)}>
+            <i className={`fa-regular ${shown ? 'fa-eye' : 'fa-eye-slash'}`} aria-hidden="true"></i>
+          </button>
+        )}
+      </div>
+      {error
+        ? <div className="mt-1" role="alert" style={{ fontSize: '0.78rem', color: '#dc2626' }}>{error}</div>
+        : hint && <div className="form-text mt-1" style={{ fontSize: '0.76rem', color: '#64748b' }}>{hint}</div>}
+    </div>
+  );
+};
 
 const ReadonlyField: React.FC<{
   label: string; value: string; field: string; hint?: string;
   copied: string; setCopied: (v: string) => void;
-}> = ({ label, value, field, hint, copied, setCopied }) => (
+  icon?: string;
+  /** Small pill next to the label. Defaults to "Copy Required". */
+  badge?: string;
+}> = ({ label, value, field, hint, copied, setCopied, icon, badge = 'Copy Required' }) => (
   <div className="mb-3">
-    <div className="d-flex align-items-center gap-2 mb-1">
-      <span className="fw-semibold" style={{ fontSize: '0.88rem', color: '#1e293b' }}>{label}</span>
-      <span className="badge rounded-pill" style={{ fontSize: '0.7rem', background: '#dbeafe', color: '#1d4ed8', fontWeight: 600 }}>
-        <i className="fa-solid fa-copy me-1"></i>Copy Required
+    <div className="d-flex align-items-center gap-2 mb-1 flex-wrap">
+      {icon && <i className={icon} aria-hidden="true" style={{ color: '#2563eb', fontSize: 13 }}></i>}
+      <span className="fw-semibold" style={{ fontSize: '0.86rem', color: '#1e293b' }}>{label}</span>
+      <span className="badge rounded-pill" style={{ fontSize: '0.68rem', background: '#dbeafe', color: '#1d4ed8', fontWeight: 600 }}>
+        <i className="fa-regular fa-copy me-1" aria-hidden="true"></i>{badge}
       </span>
     </div>
-    {hint && (
-      <div className="d-flex align-items-start gap-1 mb-2">
-        <i className="fa-solid fa-arrow-right-long mt-1 flex-shrink-0" style={{ fontSize: 10, color: '#94a3b8' }}></i>
-        <span style={{ fontSize: '0.78rem', color: '#64748b' }}>{hint}</span>
-      </div>
-    )}
-    <div className="rounded-3 overflow-hidden" style={{ border: '1px solid #334155' }}>
-      <div className="d-flex align-items-center justify-content-between px-3 py-2"
-        style={{ background: '#1e293b' }}>
-        <code className="text-break me-3" style={{ fontSize: '0.78rem', color: '#7dd3fc', wordBreak: 'break-all', lineHeight: 1.6 }}>
-          {value}
-        </code>
-        <button className="btn btn-sm flex-shrink-0 fw-semibold"
-          style={{
-            background: copied === field ? '#16a34a' : '#334155',
-            color: '#fff', border: 'none',
-            fontSize: '0.78rem', whiteSpace: 'nowrap', minWidth: 72,
-          }}
-          onClick={() => copyToClipboard(value, setCopied, field)}>
-          <i className={`fa-solid ${copied === field ? 'fa-check' : 'fa-copy'} me-1`}></i>
-          {copied === field ? 'Copied!' : 'Copy'}
-        </button>
-      </div>
+    {hint && <div className="mb-2" style={{ fontSize: '0.76rem', color: '#64748b' }}>{hint}</div>}
+    <div className="d-flex align-items-center justify-content-between gap-3 px-3 py-2" style={{ background: '#0f172a', borderRadius: 10 }}>
+      <code className="me-2" style={{ fontSize: '0.8rem', color: '#e2e8f0', wordBreak: 'break-all', lineHeight: 1.6 }}>{value}</code>
+      <button type="button" className="btn btn-sm flex-shrink-0 fw-semibold d-flex align-items-center gap-1"
+        style={{
+          background: copied === field ? '#16a34a' : 'transparent',
+          color: '#fff', border: `1px solid ${copied === field ? '#16a34a' : '#475569'}`, borderRadius: 8,
+          fontSize: '0.78rem', whiteSpace: 'nowrap', minWidth: 80, justifyContent: 'center',
+        }}
+        aria-label={`Copy ${label}`}
+        onClick={() => copyToClipboard(value, setCopied, field)}>
+        <i className={`fa-${copied === field ? 'solid fa-check' : 'regular fa-copy'}`} aria-hidden="true"></i>
+        {copied === field ? 'Copied!' : 'Copy'}
+      </button>
     </div>
   </div>
 );
@@ -974,6 +1075,7 @@ const LeadSourcesPage: React.FC = () => {
     try {
       const result = await metaLeadsApi.setupWebhook();
       setTestResult({ success: result.success, message: result.message });
+      if (result.success) await load(); // so the Webhooks card shows "Instant delivery on" straight away
     } catch (e: any) {
       setTestResult({ success: false, message: e.message || 'Webhook setup failed' });
     } finally {

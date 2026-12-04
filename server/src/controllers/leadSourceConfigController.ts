@@ -1,5 +1,6 @@
 import MetaSyncState from '../models/MetaSyncState';
 import { isMetaSyncStale } from '../utils/metaSyncStale';
+import { metaLeadVerifyToken } from '../utils/metaVerifyToken';
 import { Response } from 'express';
 import crypto from 'crypto';
 import { AuthenticatedRequest } from '../types';
@@ -104,7 +105,8 @@ export const getConfig = async (req: AuthenticatedRequest, res: Response) => {
           appSecret: maskToken(config.metaAds.config.appSecret || ''),
           pageId: config.metaAds.config.pageId,
       formIds: config.metaAds.config.formIds || [],
-          verifyToken: config.metaAds.config.verifyToken,
+          // The token Meta's check really uses (the stored field was never read by the webhook).
+          verifyToken: metaLeadVerifyToken(),
           adAccountId: config.metaAds.config.adAccountId,
           webhookUrl: buildWebhookUrl(req, 'meta-leads/webhook'),
         },

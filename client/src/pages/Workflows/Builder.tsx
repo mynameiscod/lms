@@ -72,7 +72,9 @@ const Builder: React.FC = () => {
     if (!wf) return false;
     setSaving(true); setErr('');
     try {
-      const r = await workflowApi.save(wf._id, { name: wf.name, description: wf.description, trigger: wf.trigger, steps: wf.steps, settings: wf.settings });
+      // A canvas (graph) workflow keeps its boxes and arrows: this view edits only name, trigger and settings.
+      const shape = wf.format === 'graph' && wf.graph ? { graph: wf.graph } : { steps: wf.steps };
+      const r = await workflowApi.save(wf._id, { name: wf.name, description: wf.description, trigger: wf.trigger, ...shape, settings: wf.settings });
       setWf(w => (w ? { ...w, ...r, settings: { ...DEFAULT_SETTINGS, ...r.settings } } : w));
       setProblems(r.problems || []);
       setDirty(false);

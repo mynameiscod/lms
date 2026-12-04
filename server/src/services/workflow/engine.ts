@@ -8,7 +8,7 @@ import Meeting from '../../models/Meeting';
 import FollowUpReminder from '../../models/FollowUpReminder';
 import WhatsAppThread from '../../models/WhatsAppThread';
 import { Workflow, WorkflowRun, WorkflowSettings, IWorkflow, IWorkflowRun, WfStep, TriggerType } from '../../models/Workflow';
-import { indexSteps } from './shape';
+import { flowOf, Flow, GNode } from './graph';
 import { choosePath, render, matchKeyword, matchOption, OPT_IN_WORDS, OPT_OUT_WORDS, Resolve } from './logic';
 import { DEFAULT_OFFICE_HOURS, OfficeHours, isOpen, nextOpening, describeOpening } from './officeHours';
 import { forgetSavedOfficeHours } from './officeHoursStore';
@@ -31,6 +31,8 @@ import { createNotifications } from '../../notifications/notificationService';
 
 const oid = (id: any) => new mongoose.Types.ObjectId(String(id));
 const MAX_STEPS_PER_PASS = 60;
+/** How often one step may be entered in one run (loops drawn on the canvas, menus tapped again…). */
+const MAX_VISITS = 100;
 const MIN = 60_000, HOUR = 60 * MIN;
 /** Test runs from the builder with "Shorten waits": every wait lasts this long instead. */
 const TEST_WAIT_MS = 5_000;
@@ -86,11 +88,11 @@ interface Ctx {
   resolve: Resolve;
   /** Why this pass started: a reply (with its text) or a timer. */
   resumed?: { reason: 'reply' | 'time'; text?: string };
-  /** Every step by id, with its number — for "Go back to a step". */
-  index: ReturnType<typeof indexSteps>;
+  /** Every step by id, with its number and its arrows — for "Go back to a step" and the outputs. */
+  index: Flow['index'];
 }
 
-async function buildCtx(run: IWorkflowRun, wf: IWorkflow, resumed?: Ctx['resumed']): Promise<Ctx> {
+async function buildCtx(run: IWorkflowRun, wf: IWorkflow, resumed: Ctx['resumed'] | undefined, flow: Flow): Promise<Ctx> {
   const tenantId = String(run.tenantId);
   const lead: any = run.leadId ? await Lead.findOne({ _id: run.leadId, tenantId: run.tenantId }).lean() : null;
   const phone = normalizeTo(run.phone || lead?.phone || '');
@@ -151,7 +153,7 @@ async function buildCtx(run: IWorkflowRun, wf: IWorkflow, resumed?: Ctx['resumed
       default: return vars[f] ?? '';
     }
   };
-  return { run, wf, tenantId, lead, phone, oh, now, resolve, resumed, index: indexSteps(wf.steps || []) };
+  return { run, wf, tenantId, lead, phone, oh, now, resolve, resumed, index: flow.index };
 }
 
 /* ── Step results ─────────────────────────────────────────────────────────── */
@@ -198,7 +200,13 @@ async function staffToNotify(ctx: Ctx, to: string, userIds?: string[]): Promise<
   return admins.map((a: any) => String(a._id));
 }
 
-async function runStep(ctx: Ctx, step: WfStep, nextId: string | null): Promise<StepResult> {
+/** A question's option with its own arrow (canvas): go there; otherwise on to the normal next step. */
+function afterAnswer(step: GNode, picked: string, note: string): StepResult {
+  const to = step.optionNext?.[picked];
+  return to ? { kind: 'goto', stepId: String(to), note } : next(note);
+}
+
+async function runStep(ctx: Ctx, step: GNode, nextId: string | null): Promise<StepResult> {
   const c = step.config || {};
   const phase = ctx.run.phase || '';
   const r = (t: string) => render(t, ctx.resolve);
@@ -261,7 +269,7 @@ async function runStep(ctx: Ctx, step: WfStep, nextId: string | null): Promise<S
         await save(picked);
         const m = menuUntil(c, ctx.now);
         if (m) await rememberMenu(ctx, step.id, m);
-        return next(`Tapped again: "${picked}"`);
+        return afterAnswer(step, picked, `Tapped again: "${picked}"`);
       }
 
       // First time here.
@@ -303,7 +311,7 @@ async function runStep(ctx: Ctx, step: WfStep, nextId: string | null): Promise<S
         await save(picked);
         const m = menuUntil(c, ctx.now);
         if (m) await rememberMenu(ctx, step.id, m);
-        return next(`Answer: "${picked}"`);
+        return afterAnswer(step, picked, `Answer: "${picked}"`);
       }
       await save(text.slice(0, 1000));
       return next(`Answer: "${text.slice(0, 60)}"`);
@@ -372,9 +380,10 @@ async function runStep(ctx: Ctx, step: WfStep, nextId: string | null): Promise<S
       return waitUntil(ctx, until, `office:${step.id}`, `Waiting for the office to open (${describeOpening(opens, ctx.now, ctx.oh.timezone)})`);
     }
     case 'paths': {
-      const p = choosePath(step.paths || [], ctx.resolve);
-      if (!p) return { kind: 'goto', stepId: nextId, note: 'No path matched — continued' };
-      return { kind: 'goto', stepId: p.steps?.[0]?.id || nextId, note: `Took "${p.name}"` };
+      // Each path's arrow (graph.ts); "no path matched" takes the step's own next (the Else arrow).
+      const p: any = choosePath((step.paths || []) as any, ctx.resolve);
+      if (!p) return { kind: 'goto', stepId: nextId, note: 'No path matched — took Else' };
+      return { kind: 'goto', stepId: p.next ?? null, note: `Took "${p.name}"` };
     }
     case 'update_lead': {
       if (!ctx.lead) return next('No lead to update', false);
@@ -476,7 +485,7 @@ const CHILD_WAIT_DAYS = 30;
  * workflow either carries on straight away or waits until the other one is done. A workflow already
  * in the chain is never started again, so A → B → A cannot loop.
  */
-async function runChildWorkflow(ctx: Ctx, step: WfStep): Promise<StepResult> {
+async function runChildWorkflow(ctx: Ctx, step: GNode): Promise<StepResult> {
   const c = step.config || {};
   const phase = ctx.run.phase || '';
   if (phase === `child:${step.id}`) {
@@ -491,7 +500,7 @@ async function runChildWorkflow(ctx: Ctx, step: WfStep): Promise<StepResult> {
   if (!target) return next('The workflow to run was deleted — skipped', false);
   const test = !!ctx.run.vars?.test;
   if (target.status !== 'active' && !test) return next(`"${target.name}" is not switched on — skipped`, false);
-  if (!target.steps?.length) return next(`"${target.name}" has no steps — skipped`, false);
+  if (!flowOf(target).start) return next(`"${target.name}" has no steps — skipped`, false);
 
   const wait = c.mode !== 'continue';
   const v = ctx.run.vars || {};
@@ -582,8 +591,9 @@ export async function execute(runId: any, resumed?: Ctx['resumed']): Promise<voi
   }
   if (wf.status === 'draft' && !run.vars?.test) return finish(run, 'stopped', 'The workflow was switched off');
 
-  const index = indexSteps(wf.steps || []);
-  let stepId: string | null = run.stepId || wf.steps?.[0]?.id || null;
+  const flow = flowOf(wf);
+  const index = flow.index;
+  let stepId: string | null = run.stepId || flow.start;
   let pass = resumed;
   try {
     for (let i = 0; i < MAX_STEPS_PER_PASS; i++) {
@@ -611,7 +621,17 @@ export async function execute(runId: any, resumed?: Ctx['resumed']): Promise<voi
       }
       const entry = index.get(stepId);
       if (!entry) return finish(run, 'stopped', 'The step it was waiting on was removed from the workflow');
-      const ctx = await buildCtx(run, wf, pass);
+      // A step entered afresh is counted: a loop that keeps coming back (even with waits) ends at the limit.
+      if (!run.phase) {
+        const seen = Number(run.vars?.visits?.[stepId] || 0) + 1;
+        if (seen > MAX_VISITS) {
+          await logTo(run._id, { stepId, type: entry.step.type, ok: false, note: `Step ${entry.number} ran ${MAX_VISITS} times — stopped so it cannot loop forever` });
+          return finish(run, 'stopped', `Step ${entry.number} looped ${MAX_VISITS} times`);
+        }
+        await WorkflowRun.updateOne({ _id: run._id }, { $set: { [`vars.visits.${stepId}`]: seen } });
+        run.vars = { ...(run.vars || {}), visits: { ...(run.vars?.visits || {}), [stepId]: seen } };
+      }
+      const ctx = await buildCtx(run, wf, pass, flow);
       if (ctx.lead && (wf.settings?.stopStageIds || []).includes(String(ctx.lead.stageId))) {
         await logTo(run._id, { ok: true, note: `Lead is in "${ctx.resolve('stage_name')}" — stopped` });
         return finish(run, 'stopped', `Lead reached "${ctx.resolve('stage_name')}"`);
@@ -920,8 +940,8 @@ export async function onInbound(tenantId: string, rawPhone: string, name: string
 }
 
 async function menuTakes(run: any, text: string): Promise<boolean> {
-  const wf: any = await Workflow.findById(run.workflowId).select('steps').lean();
-  const step = wf ? indexSteps(wf.steps || []).get(String(run.stepId || ''))?.step : undefined;
+  const wf: any = await Workflow.findById(run.workflowId).select('steps graph').lean();
+  const step = wf ? flowOf(wf).index.get(String(run.stepId || ''))?.step : undefined;
   const options: string[] = (step?.config?.options || []).map((o: any) => String(o || '').trim()).filter(Boolean);
   return !!matchOption(text, options);
 }

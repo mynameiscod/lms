@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import { STEP_TYPES, TRIGGER_TYPES, WfStep, WfPath, WfCondition, StepType, TriggerType } from '../../models/Workflow';
+import { flowOf, graphProblems, cleanGraph, WfGraph } from './graph';
 
 /**
  * The step tree: cleaning what the builder sends, finding the next step, and the checks that must
@@ -12,7 +13,7 @@ const str = (v: any, max = LIMITS.text) => (v == null ? '' : String(v)).slice(0,
 const isObj = (v: any) => !!v && typeof v === 'object' && !Array.isArray(v);
 
 /** Keep only plain JSON values (no functions, no $-keys that Mongo would refuse). */
-function cleanConfig(c: any, depth = 0): Record<string, any> {
+export function cleanConfig(c: any, depth = 0): Record<string, any> {
   if (!isObj(c) || depth > 4) return {};
   const out: Record<string, any> = {};
   for (const [k, v] of Object.entries(c)) {
@@ -59,6 +60,9 @@ export function cleanSteps(raw: any, depth = 0, seen = new Set<string>(), count 
   return out;
 }
 
+/** The canvas's boxes and arrows, cleaned (see graph.ts). */
+export const cleanWorkflowGraph = (raw: any): WfGraph => cleanGraph(raw, (c) => cleanConfig(c));
+
 export function cleanTrigger(raw: any): { type: TriggerType; config: Record<string, any> } {
   const type = TRIGGER_TYPES.includes(raw?.type) ? raw.type : 'lead_created';
   return { type, config: cleanConfig(raw?.config) };
@@ -89,7 +93,7 @@ export interface Problem { stepId?: string; message: string }
 
 const BUTTON_MAX = 3, BUTTON_TITLE = 20, LIST_TITLE = 24;
 
-export function stepProblems(s: WfStep): string[] {
+export function stepProblems(s: Pick<WfStep, 'type' | 'config'> & { paths?: { name: string; conditions: WfCondition[] }[] }): string[] {
   const c = s.config || {};
   const p: string[] = [];
   switch (s.type) {
@@ -148,7 +152,7 @@ export function stepProblems(s: WfStep): string[] {
 }
 
 /** Everything that must be fixed before the workflow may be switched on. */
-export function workflowProblems(w: { _id?: any; trigger: { type: string; config: any }; steps: WfStep[] }): Problem[] {
+export function workflowProblems(w: { _id?: any; trigger: { type: string; config: any }; steps: WfStep[]; graph?: WfGraph | null }): Problem[] {
   const out: Problem[] = [];
   const t = w.trigger?.config || {};
   if (w.trigger?.type === 'message_received' && t.match === 'keywords') {
@@ -156,9 +160,12 @@ export function workflowProblems(w: { _id?: any; trigger: { type: string; config
     if (!kws.length) out.push({ message: 'Add at least one keyword to the trigger' });
   }
   if (w.trigger?.type === 'stage_changed' && !(Array.isArray(t.stageIds) && t.stageIds.length)) out.push({ message: 'Choose the stage(s) or sub-stage(s) that start this workflow' });
-  if (!w.steps?.length) out.push({ message: 'Add at least one step' });
+  const flow = flowOf(w);
+  const isGraph = !!w.graph?.nodes?.length;
+  if (!flow.index.size) out.push({ message: 'Add at least one step' });
   const demoAnchored = ['demo_booked'].includes(w.trigger?.type);
-  const idx = indexSteps(w.steps || []);
+  const idx = flow.index;
+  if (isGraph) out.push(...graphProblems(flow));
   for (const [, e] of idx) {
     for (const m of stepProblems(e.step)) out.push({ stepId: e.step.id, message: `Step ${e.number}: ${m}` });
     if (e.step.type === 'wait_until' && !demoAnchored) out.push({ stepId: e.step.id, message: `Step ${e.number}: "Wait until demo time" only works when the trigger is "Demo booked"` });

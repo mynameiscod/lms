@@ -6,6 +6,7 @@
   "dependencies": {
     "@100mslive/react-sdk": "^0.12.5",
     "@monaco-editor/react": "^4.6.0",
+    "@xyflow/react": "^13.0.3",
     "axios": "^1.5.0",
     "bootstrap": "^5.3.8",
     "chart.js": "^4.5.1",

@@ -10,12 +10,14 @@ import LeadSubStage from '../models/LeadSubStage';
 import Lead from '../models/Lead';
 import User from '../models/User';
 import WhatsAppTemplate from '../models/WhatsAppTemplate';
-import { cleanSteps, cleanTrigger, workflowProblems, indexSteps } from '../services/workflow/shape';
+import { cleanSteps, cleanTrigger, workflowProblems, cleanWorkflowGraph } from '../services/workflow/shape';
+import { flowOf } from '../services/workflow/graph';
 import { fire, stopRuns, execute, forgetOfficeHours, officeHoursFor } from '../services/workflow/engine';
 import { isOpen, nextOpening, describeOpening, validTimezone } from '../services/workflow/officeHours';
 import { leadFilterOptions } from '../services/whatsAppTemplateService';
 import { templateShape } from '../services/whatsAppTemplateShape';
 import { getOldBots, setOldBots, SOURCE_LABELS } from '../services/workflow/oldBots';
+import { windowOpen } from '../services/workflow/whatsapp';
 
 /** Workflow Builder — mounted at /workflows. Admin only (manage_leads). */
 const router = express.Router();
@@ -39,7 +41,7 @@ function cleanSettings(raw: any) {
 
 const summary = (w: any, live: Record<string, number>) => ({
   _id: String(w._id), name: w.name, description: w.description, status: w.status, trigger: w.trigger,
-  stepCount: indexSteps(w.steps || []).size, stats: w.stats, liveRuns: live[String(w._id)] || 0,
+  stepCount: flowOf(w).index.size, stats: w.stats, liveRuns: live[String(w._id)] || 0,
   updatedAt: w.updatedAt, activatedAt: w.activatedAt,
 });
 
@@ -149,9 +151,9 @@ router.get('/runs', ...guard, async (req: AuthenticatedRequest, res: Response) =
     if (since && st !== 'live') q.createdAt = { $gte: since };
     const limit = Math.min(200, Math.max(1, Number(req.query.limit) || 50));
     const rows = await WorkflowRun.find(q).sort({ createdAt: -1 }).limit(limit)
-      .populate('leadId', 'name phone').populate('workflowId', 'name steps').lean();
+      .populate('leadId', 'name phone').populate('workflowId', 'name steps graph').lean();
     res.json({ success: true, data: rows.map((r: any) => {
-      const idx = r.workflowId?.steps ? indexSteps(r.workflowId.steps) : new Map();
+      const idx = r.workflowId?._id ? flowOf(r.workflowId).index : new Map();
       const at = r.stepId ? idx.get(r.stepId) : null;
       return {
         _id: String(r._id), workflowId: String(r.workflowId?._id || r.workflowId), workflowName: r.workflowId?.name || '(deleted)',
@@ -195,7 +197,14 @@ router.get('/:id', ...guard, async (req: AuthenticatedRequest, res: Response) =>
     const w: any = await Workflow.findOne({ _id: req.params.id, tenantId: tid(req) }).lean();
     if (!w) throw bad('Workflow not found', 404);
     const live = await WorkflowRun.countDocuments({ workflowId: w._id, status: { $in: ['running', 'waiting'] } });
-    res.json({ success: true, data: { ...w, _id: String(w._id), liveRuns: live, problems: workflowProblems(w) } });
+    // The canvas always gets boxes and arrows: an older (tree) workflow is turned into them here, with
+    // the same step ids; saving from the canvas then stores the graph.
+    const flow = flowOf(w);
+    res.json({ success: true, data: {
+      ...w, _id: String(w._id), liveRuns: live, problems: workflowProblems(w),
+      format: w.graph?.nodes?.length ? 'graph' : 'tree', canvas: flow.graph,
+      numbers: Object.fromEntries(Array.from(flow.index).map(([id, e]) => [id, e.number])),
+    } });
   } catch (e) { fail(res, e); }
 });
 
@@ -203,9 +212,12 @@ async function save(req: AuthenticatedRequest, id: string | null) {
   const b = req.body || {};
   const name = String(b.name || '').trim().slice(0, 120);
   if (!name) throw bad('Give the workflow a name');
+  // The canvas sends boxes and arrows (graph); the list builder sends a tree (steps). One or the other runs.
+  const asGraph = b.graph && Array.isArray(b.graph.nodes);
   const doc = {
     name, description: String(b.description || '').trim().slice(0, 500),
-    trigger: cleanTrigger(b.trigger), steps: cleanSteps(b.steps), settings: cleanSettings(b.settings),
+    trigger: cleanTrigger(b.trigger), settings: cleanSettings(b.settings),
+    ...(asGraph ? { graph: cleanWorkflowGraph(b.graph), steps: [] } : { steps: cleanSteps(b.steps), graph: null }),
     updatedBy: req.user!.id,
   };
   if (!id) {
@@ -216,7 +228,7 @@ async function save(req: AuthenticatedRequest, id: string | null) {
   if (!existing) throw bad('Workflow not found', 404);
   // A live workflow must stay valid: an edit that breaks it is refused, not half-applied.
   if (existing.status === 'active') {
-    const problems = workflowProblems(doc as any);
+    const problems = workflowProblems({ ...doc, _id: existing._id } as any);
     if (problems.length) throw bad(`This workflow is switched on, so it must stay complete. ${problems[0].message}`);
   }
   return Workflow.findOneAndUpdate({ _id: id, tenantId: tid(req) }, { $set: doc }, { new: true }).lean();
@@ -267,7 +279,7 @@ router.post('/:id/duplicate', ...guard, async (req: AuthenticatedRequest, res: R
     if (!w) throw bad('Workflow not found', 404);
     const copy = await Workflow.create({
       tenantId: w.tenantId, name: `${w.name} (copy)`.slice(0, 120), description: w.description, status: 'draft',
-      trigger: w.trigger, steps: cleanSteps(w.steps), settings: w.settings, createdBy: req.user!.id, updatedBy: req.user!.id,
+      trigger: w.trigger, steps: cleanSteps(w.steps), graph: w.graph?.nodes?.length ? cleanWorkflowGraph(w.graph) : null, settings: w.settings, createdBy: req.user!.id, updatedBy: req.user!.id,
     });
     res.status(201).json({ success: true, data: { _id: String(copy._id) } });
   } catch (e) { fail(res, e); }
@@ -292,15 +304,50 @@ router.post('/:id/test', ...guard, async (req: AuthenticatedRequest, res: Respon
     if (!mongoose.isValidObjectId(req.params.id)) throw bad('Workflow not found', 404);
     const w: any = await Workflow.findOne({ _id: req.params.id, tenantId: tid(req) }).lean();
     if (!w) throw bad('Workflow not found', 404);
-    if (!w.steps?.length) throw bad('Add a step first');
+    if (!flowOf(w).start) throw bad('Add a step first');
     const leadId = String(req.body?.leadId || '');
     if (!mongoose.isValidObjectId(leadId)) throw bad('Choose a lead to test with');
-    const lead: any = await Lead.findOne({ _id: leadId, tenantId: tid(req) }).select('phone name').lean();
+    const lead: any = await Lead.findOne({ _id: leadId, tenantId: tid(req) }).select('phone name source stageId subStageId').lean();
     if (!lead) throw bad('Lead not found', 404);
-    const n = await fire({ tenantId: String(req.tenantId), type: w.trigger.type, workflowId: String(w._id), test: true, leadId, phone: lead.phone, data: { text: String(req.body?.message || '').slice(0, 500), name: lead.name } });
+    // An older test still waiting would also take this tester's replies (double messages) — end it.
+    await stopRuns({ tenantId: tid(req), leadId: lead._id, 'vars.test': true }, 'A new test run was started');
+    const n = await fire({
+      tenantId: String(req.tenantId), type: w.trigger.type, workflowId: String(w._id), test: true, fastWaits: req.body?.fastWaits !== false,
+      leadId, phone: lead.phone, data: await testTriggerData(w, lead, String(req.body?.message || '').slice(0, 500)),
+    });
     if (!n) throw bad('Could not start the test run');
     const run: any = await WorkflowRun.findOne({ workflowId: w._id, leadId: lead._id }).sort({ createdAt: -1 }).lean();
     res.json({ success: true, data: { runId: String(run?._id || ''), status: run?.status, log: run?.log || [] } });
+  } catch (e) { fail(res, e); }
+});
+
+/**
+ * What the trigger would have said, so a test takes the same paths as the real thing: the lead's
+ * source, stage and sub-stage, the first outcome the trigger listens for, the pretend message.
+ */
+async function testTriggerData(w: any, lead: any, text: string): Promise<Record<string, any>> {
+  const c = w.trigger?.config || {};
+  const first = (v: any) => (Array.isArray(v) && v.length ? String(v[0]) : undefined);
+  const stage: any = lead.stageId ? await LeadStage.findById(lead.stageId).select('name').lean() : null;
+  return {
+    name: lead.name, text, source: lead.source || '',
+    stageId: lead.stageId ? String(lead.stageId) : undefined, stageName: stage?.name, subStageId: lead.subStageId ? String(lead.subStageId) : undefined,
+    outcome: first(c.outcomes), meetingType: first(c.meetingTypes),
+  };
+}
+
+/** One run, for the test panel to follow live. */
+router.get('/runs/:runId', ...guard, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.runId)) throw bad('Run not found', 404);
+    const r: any = await WorkflowRun.findOne({ _id: req.params.runId, tenantId: tid(req) }).populate('workflowId', 'steps graph').lean();
+    if (!r) throw bad('Run not found', 404);
+    const at = r.stepId && r.workflowId?._id ? flowOf(r.workflowId).index.get(r.stepId) : null;
+    res.json({ success: true, data: {
+      _id: String(r._id), status: r.status, waitingFor: r.waitingFor, phase: r.phase, resumeAt: r.resumeAt,
+      currentStep: at ? { id: r.stepId, number: at.number, type: at.step.type } : null,
+      answers: r.vars?.answers || {}, log: r.log || [], endReason: r.endReason,
+    } });
   } catch (e) { fail(res, e); }
 });
 
@@ -312,7 +359,9 @@ router.get('/lookup/leads', ...guard, async (req: AuthenticatedRequest, res: Res
     const esc = s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const rows = await Lead.find({ tenantId: tid(req), archivedAt: null, $or: [{ name: new RegExp(esc, 'i') }, { phone: new RegExp(esc.replace(/\D/g, '') || esc) }, { email: new RegExp(esc, 'i') }] })
       .select('name phone email').sort({ createdAt: -1 }).limit(10).lean();
-    res.json({ success: true, data: rows.map((l: any) => ({ _id: String(l._id), name: l.name, phone: l.phone, email: l.email })) });
+    // Free text only reaches someone who messaged in the last 24 hours — the test panel warns before it runs.
+    const open = await Promise.all(rows.map((l: any) => (l.phone ? windowOpen(String(req.tenantId), l.phone).catch(() => false) : false)));
+    res.json({ success: true, data: rows.map((l: any, i) => ({ _id: String(l._id), name: l.name, phone: l.phone, email: l.email, windowOpen: open[i] })) });
   } catch (e) { fail(res, e); }
 });
 
@@ -320,8 +369,8 @@ router.get('/lookup/leads', ...guard, async (req: AuthenticatedRequest, res: Res
 router.post('/runs/:runId/continue', ...guard, async (req: AuthenticatedRequest, res: Response) => {
   try {
     if (!mongoose.isValidObjectId(req.params.runId)) throw bad('Run not found', 404);
-    const claimed = await WorkflowRun.findOneAndUpdate({ _id: req.params.runId, tenantId: tid(req), status: 'waiting', waitingFor: 'time' }, { $set: { status: 'running', lockedAt: new Date() } });
-    if (!claimed) throw bad('Only a run that is waiting on a timer can be continued now', 409);
+    const claimed = await WorkflowRun.findOneAndUpdate({ _id: req.params.runId, tenantId: tid(req), status: 'waiting', waitingFor: { $in: ['time', 'child'] } }, { $set: { status: 'running', lockedAt: new Date() } });
+    if (!claimed) throw bad('Only a run that is waiting on a timer (or on another workflow) can be continued now', 409);
     await execute(claimed._id, { reason: 'time' });
     res.json({ success: true });
   } catch (e) { fail(res, e); }

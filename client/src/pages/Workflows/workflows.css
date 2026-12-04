@@ -191,3 +191,44 @@
   .wf-builder{margin:-14px -16px}
   .wf-table th:nth-child(n+4),.wf-table td:nth-child(n+4){display:none}
 }
+
+/* Settings that belong to the tick box above them */
+.wf-nested{margin:4px 0 10px 26px;padding-left:12px;border-left:2px solid #E2E8F0}
+/* Test run: live status */
+.wf-test-status{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0 6px;font-size:13.5px}
+.wf-test-status .pill{padding:2px 10px;border-radius:999px;font-weight:600;font-size:12.5px;background:#E0F2FE;color:#075985}
+.wf-test-status .pill.done{background:#DCFCE7;color:#166534}
+.wf-test-status .pill.bad{background:#FEE2E2;color:#991B1B}
+.wf-log li.bad{color:#92400E}
+
+/* Canvas / List switch */
+.wf-seg{display:inline-flex;border:1px solid #E2E8F0;border-radius:10px;overflow:hidden;background:#fff}
+.wf-seg button{border:0;background:none;padding:7px 12px;font-size:13px;font-weight:600;color:#475569;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.wf-seg button+button{border-left:1px solid #E2E8F0}
+.wf-seg button.on{background:#EEF2FF;color:#4338CA}
+/* The canvas fills the space beside the panel */
+.wf-canvas.flow{overflow:hidden;background:#F8FAFC;background-image:none}
+.wf-flow-tools{position:absolute;top:12px;left:12px;display:flex;gap:8px;z-index:5}
+.wf-flow-note{position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:5;background:#EEF2FF;color:#3730A3;border:1px solid #C7D2FE;border-radius:10px;padding:6px 12px;font-size:12.5px;max-width:min(560px,calc(100% - 260px));text-align:center;line-height:1.4}
+/* Test run docked beside the canvas, so the step it is on can be watched */
+.wf-dock{position:fixed;right:16px;top:150px;bottom:16px;width:400px;max-width:calc(100vw - 32px);z-index:950;pointer-events:none;display:flex;align-items:flex-start}
+.wf-dock .wf-modal{pointer-events:auto;width:100%;max-height:100%;overflow:auto;box-shadow:0 12px 40px rgba(15,23,42,.22)}
+/* List view of a graph workflow */
+.wfl{display:flex;flex-direction:column;align-items:center;gap:12px;padding:24px 16px 120px}
+.wfl-card{width:min(560px,100%)}
+.wfl-card.faded{opacity:.6;border-style:dashed}
+.wfl-outs{display:flex;flex-direction:column;gap:6px;margin-top:10px;padding-top:8px;border-top:1px dashed #E2E8F0}
+.wfl-out{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.wfl-out>span{flex:0 0 38%;font-size:12.5px;font-weight:600;color:#475569;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wfl-out.option>span{color:#047857}
+.wfl-out.path>span{color:#C2410C}
+.wfl-target.wf-select{flex:1;min-width:0;padding-top:5px;padding-bottom:5px;font-size:13px}
+.wfl-add{margin-top:4px}
+.wf-path-btn{flex:1;justify-content:flex-start;gap:8px;text-align:left}
+.wf-path-btn small{color:#64748B;font-weight:400}
+.wf-path-btn i{margin-left:auto;color:#94A3B8}
+@media (max-width: 700px){
+  .wf-dock{left:8px;right:8px;top:auto;bottom:8px;width:auto;max-height:60vh}
+  .wf-flow-note{max-width:calc(100% - 24px);top:auto;bottom:12px}
+  .wf-seg button{padding:7px 9px}
+}

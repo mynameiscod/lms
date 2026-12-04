@@ -1,0 +1,56 @@
+/* Workflow canvas (Canvas.tsx).
+ * #root is zoomed to .75 on laptops (index.css, --app-zoom). React Flow measures the mouse in screen
+ * pixels, so inside a zoomed box drags and arrows drift. The canvas undoes the zoom so its pixels
+ * are screen pixels again (inset:0 still fills the parent); React Flow's own zoom sets the size. */
+.wfc-wrap{zoom:calc(1 / var(--app-zoom, 1));position:absolute;inset:0}
+.wfc-wrap .react-flow{background:#F8FAFC;font-family:inherit}
+
+.wfc-node{background:#fff;border:1.5px solid #E2E8F0;border-radius:14px;padding:10px 12px 12px;box-shadow:0 1px 2px rgba(15,23,42,.06);font-size:13px;color:#0F172A;cursor:pointer;transition:box-shadow .15s,border-color .15s;box-sizing:border-box}
+.wfc-node:hover{box-shadow:0 4px 14px rgba(15,23,42,.10)}
+.wfc-node.sel{border-color:#6366F1;box-shadow:0 0 0 3px rgba(99,102,241,.18)}
+.wfc-node.bad{border-color:#F59E0B}
+.wfc-node.faded{opacity:.55;border-style:dashed}
+.wfc-node.running{border-color:#16A34A;box-shadow:0 0 0 4px rgba(22,163,74,.22)}
+.wfc-node.done{border-color:#86EFAC}
+.wfc-node.trigger{border-color:#FDBA74;background:#FFFBF5}
+.wfc-top{display:flex;align-items:center;gap:6px;margin-bottom:6px}
+.wfc-check{color:#16A34A;font-size:13px}
+.wfc-bang{color:#F59E0B;font-size:13px}
+.wfc-when{margin-left:auto;font-size:11px;font-weight:700;letter-spacing:.06em;color:#94A3B8}
+.wfc-live{margin-left:auto;font-size:11px;font-weight:700;color:#16A34A}
+.wfc-title{font-weight:700;font-size:14px;line-height:1.3}
+.wfc-sum{color:#64748B;font-size:12.5px;line-height:1.35;margin-top:2px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+
+/* Outputs: one chip per option / path, each with its own dot underneath */
+.wfc-outs{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;padding-top:8px;border-top:1px dashed #E2E8F0}
+.wfc-out{position:relative;flex:1 1 0;min-width:0;text-align:center;font-size:11.5px;font-weight:600;color:#475569;background:#F1F5F9;border-radius:8px;padding:4px 6px 8px}
+.wfc-out span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wfc-out.option{background:#ECFDF5;color:#047857}
+.wfc-out.path{background:#FFF7ED;color:#C2410C}
+.wfc-out.next{background:#F1F5F9;color:#475569}
+.wfc-dot.react-flow__handle{width:12px;height:12px;background:#fff;border:2.5px solid #6366F1;bottom:-7px}
+.wfc-out.option .wfc-dot.react-flow__handle{border-color:#10B981}
+.wfc-out.path .wfc-dot.react-flow__handle{border-color:#F97316}
+.wfc-out.on .wfc-dot.react-flow__handle,.wfc-dot.single.react-flow__handle{background:#6366F1}
+.wfc-out.option.on .wfc-dot.react-flow__handle{background:#10B981}
+.wfc-out.path.on .wfc-dot.react-flow__handle{background:#F97316}
+.wfc-dot.single.react-flow__handle{bottom:-7px}
+.wfc-in.react-flow__handle{width:14px;height:8px;border-radius:4px;background:#CBD5E1;border:0;top:-5px}
+.react-flow__handle.connectingto,.react-flow__handle.valid{background:#22C55E}
+
+/* Arrows */
+.wfc-edge .react-flow__edge-path{stroke:#94A3B8;stroke-width:2}
+.wfc-edge.option .react-flow__edge-path{stroke:#34D399}
+.wfc-edge.path .react-flow__edge-path{stroke:#FB923C}
+.wfc-edge.start .react-flow__edge-path{stroke:#FDBA74}
+.wfc-edge.goto .react-flow__edge-path{stroke:#A5B4FC;stroke-dasharray:6 5}
+.wfc-edge.walked .react-flow__edge-path{stroke:#16A34A;stroke-width:3}
+.react-flow__edge.selected .react-flow__edge-path,.wfc-edge:hover .react-flow__edge-path{stroke:#6366F1;stroke-width:3}
+.react-flow__edge-textbg{fill:#EEF2FF}
+.react-flow__edge-text{font-size:11px;fill:#4338CA}
+
+.wfc-wrap .react-flow__controls{box-shadow:0 2px 8px rgba(15,23,42,.12);border-radius:10px;overflow:hidden}
+.wfc-wrap .react-flow__minimap{border-radius:10px;box-shadow:0 2px 8px rgba(15,23,42,.12)}
+@media (max-width: 700px){
+  .wfc-wrap .react-flow__minimap{display:none}
+}

@@ -190,6 +190,12 @@ export const SettingsEditor: React.FC<{ wf: Workflow; onChange: (patch: Partial<
       )}
       <Check checked={s.stopOnReply} onChange={v => set({ stopOnReply: v })} label="Stop when they reply" hint="For follow-up sequences: a message from them ends the sequence." />
       <Check checked={s.runWhenHumanTakenOver} onChange={v => set({ runWhenHumanTakenOver: v })} label="Also run when a counsellor has taken over the chat" hint="Normally a workflow stays quiet once someone replies by hand. Turn on for out-of-office replies." />
+      <Field label="Most automatic messages per person from this workflow" hint="0 = no limit of its own. Applies when Conversation control is on (Workflows → Conversations), where the limit for all workflows together is set too.">
+        <div className="wf-inline">
+          <input className="wf-input" type="number" min={0} max={100} value={s.maxMessages || 0} onChange={e => set({ maxMessages: Math.min(100, Math.max(0, Number(e.target.value) || 0)) })} />
+          <span className="none wf-muted">messages</span>
+        </div>
+      </Field>
       <Field label="Stop when the lead reaches these stages">
         <MultiChips options={(options?.stages || []).map(x => ({ value: x._id, label: x.name }))} value={s.stopStageIds || []} onChange={v => set({ stopStageIds: v })} empty="e.g. Enrolled, Lost." />
       </Field>

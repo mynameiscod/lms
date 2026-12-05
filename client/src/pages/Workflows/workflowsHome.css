@@ -253,3 +253,41 @@
   .wf-oldbots .wf-card-head .wf-spacer{display:none}
   .wf-oldbots .wf-card-head > .wf-btn{width:100%;justify-content:center}
 }
+
+/* Conversations tab (Conversations.tsx) */
+.wf-conv{display:flex;flex-direction:column;gap:18px}
+.wf-conv-control{padding:20px 22px}
+.wf-conv-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:6px}
+.wf-conv-field label{display:block;font-size:13px;font-weight:700;color:#0F172A;margin-bottom:6px}
+.wf-conv-field .wf-inline{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.wf-conv-field .wf-input[type=number]{width:84px}
+.wf-conv-field .wf-inline .wf-muted{font-size:12.5px}
+.wf-conv-head{display:flex;align-items:flex-start;gap:12px;padding:16px 18px 10px}
+.wf-conv-head>div{flex:1;min-width:0}
+.wf-conv-head h3{margin:0;font-size:17px;font-weight:800;color:#0B1033}
+.wf-conv-head p{margin:2px 0 0;color:#64748B;font-size:13px}
+.wf-conv-table td{vertical-align:top}
+.wf-conv-preview{color:#475569;font-size:12.5px;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wf-conv-actions{text-align:right;white-space:nowrap}
+.wf-conv-actions .wf-btn{margin-left:6px;margin-bottom:4px}
+.wf-meter{width:110px;height:7px;border-radius:999px;background:#EEF2F7;overflow:hidden;margin:4px 0}
+.wf-meter span{display:block;height:100%;background:#5B3DF5;border-radius:999px}
+.wf-meter span.full{background:#DC2626}
+@media (max-width: 1100px){
+  .wf-conv-grid{grid-template-columns:1fr 1fr}
+  .wf-conv-table th:nth-child(4),.wf-conv-table td:nth-child(4){display:none}
+  .wf-conv-actions{white-space:normal;width:150px}
+  .wf-conv-actions .wf-btn{display:flex;width:100%;justify-content:center;margin:0 0 6px}
+}
+@media (max-width: 700px){
+  .wf-conv-grid{grid-template-columns:1fr}
+  .wf-conv-control .wf-card-head{flex-wrap:wrap}
+  /* Phones: each chat is a card (name, who holds it, count, actions) */
+  .wf-conv-table thead{display:none}
+  .wf-conv-table tr{display:block;border-bottom:1px solid #F1F5F9;padding:10px 0}
+  .wf-conv-table td{display:block !important;border:0 !important;padding:3px 16px !important}
+  .wf-conv-table td:nth-child(4){display:none !important}
+  .wf-conv-table .wf-table-empty{padding:24px 16px !important}
+  .wf-conv-actions{text-align:left;white-space:normal;padding-top:8px !important}
+  .wf-conv-actions .wf-btn{margin:0 6px 6px 0}
+}

@@ -50,6 +50,11 @@ jest.mock('../../api/workflowApi', () => ({
     runs: async () => [mockRun],
     oldBots: async () => ({ qualification: true, welcomeSources: ['websiteForm'], drip: false, dripStages: [], sourceLabels: { websiteForm: 'Website form' } }),
     runsSummary: async () => ({ live: 2, completed: 5, stopped: 1, failed: 0, total: 8 }),
+    control: async () => ({ enabled: true, paused: false, maxPerEnquiry: 8, enquiryResetDays: 7 }),
+    conversations: async () => [
+      { phone: '919000000001', name: 'Ravi', leadId: 'l1', owner: 'WORKFLOW', workflowName: 'Admission bot', sent: 3, limit: 8, stoppedReason: '', lastMessageAt: '2026-12-05T10:00:00Z', lastPreview: 'What are the fees?' },
+      { phone: '919000000002', name: 'Meena', leadId: null, owner: 'BOT_STOPPED', workflowName: '', sent: 8, limit: 8, stoppedReason: 'reached 8 automatic messages', lastMessageAt: '2026-12-05T09:00:00Z', lastPreview: 'ok' },
+    ],
     settings: async () => ({ timezone: 'Asia/Kolkata', days: Object.fromEntries(['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'].map(d => [d, { open: d !== 'sun', start: '09:30', end: '18:30' }])), holidays: [{ date: '2026-12-25', name: 'Christmas' }], openNow: false, nextOpening: 'tomorrow at 9:30 AM' }),
   },
 }));
@@ -153,6 +158,18 @@ it('draws every step type, recipe and branch, and opens each editor', async () =
   expect(el.textContent).not.toContain('Canvas');
   done();
 }, 20000); // opens every card's editor one by one — slow on a busy machine
+
+it('the Conversations tab shows conversation control and who holds each chat', async () => {
+  const r = await render('/workflows?tab=conversations');
+  expect(r.el.textContent).toContain('Conversation control');
+  expect(r.el.textContent).toContain('Automatic messages per enquiry');
+  expect(r.el.textContent).toContain('Pause everything');
+  expect(r.el.textContent).toContain('Admission bot');
+  expect(r.el.textContent).toContain('3 of 8');
+  expect(r.el.textContent).toContain('reached 8 automatic messages');
+  expect(r.el.textContent).toContain('Resume bot');
+  r.done();
+});
 
 it('a workflow made on the old canvas opens as steps, says so, and can be saved', async () => {
   mockCurrent.wf = { ...mockWf, _id: 'w2', name: 'Arrow flow', converted: { dropped: [{ id: 'x', type: 'notify' }], added: { gotos: 2, answerPaths: 1, stops: 0 } } };

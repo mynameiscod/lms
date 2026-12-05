@@ -28,6 +28,8 @@ export interface Step { id: string; type: StepType; config: Record<string, any>;
 export interface WfSettings {
   sendWindow: 'any' | 'office_hours'; allowReentry: boolean; cooldownMinutes: number;
   stopOnReply: boolean; runWhenHumanTakenOver: boolean; stopStageIds: string[]; stopSubStageIds?: string[];
+  /** At most this many automatic WhatsApp messages per person from this workflow (0 = no limit). */
+  maxMessages?: number;
 }
 export interface Problem { stepId?: string; message: string }
 export interface Workflow {
@@ -87,7 +89,20 @@ export interface OldBots {
   sourceLabels: Record<string, string>;
 }
 
+/** Conversation control — server/src/services/workflow/control.ts. */
+export interface ControlSettings { enabled: boolean; paused: boolean; maxPerEnquiry: number; enquiryResetDays: number }
+export type OwnerState = 'OPTED_OUT' | 'HUMAN_COUNSELLOR' | 'BOT_PAUSED' | 'BOT_STOPPED' | 'WORKFLOW' | 'FREE';
+export interface Conversation {
+  phone: string; name: string; leadId: string | null; owner: OwnerState; workflowName: string;
+  sent: number; limit: number; stoppedReason: string; lastMessageAt?: string; lastPreview: string;
+}
+
 export const workflowApi = {
+  control: () => data<ControlSettings>(api.get('/control')),
+  saveControl: (c: Partial<ControlSettings>) => data<ControlSettings>(api.put('/control', c)),
+  conversations: () => data<Conversation[]>(api.get('/conversations')),
+  handOver: (phone: string) => data<{ stopped: string[] }>(api.post(`/conversations/${encodeURIComponent(phone)}/handover`)),
+  resumeChat: (phone: string) => data<void>(api.post(`/conversations/${encodeURIComponent(phone)}/resume`)),
   list: () => data<WorkflowRow[]>(api.get('/')),
   get: (id: string) => data<Workflow>(api.get(`/${id}`)),
   create: (w: Partial<Workflow>) => data<Workflow>(api.post('/', w)),

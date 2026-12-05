@@ -24,6 +24,12 @@ export interface IWhatsAppChatMessage extends Document {
   error?: string;
   sentBy?: mongoose.Types.ObjectId;
   source: 'chat' | 'broadcast' | 'system' | 'bot' | 'test' | 'person' | 'automation';
+  /**
+   * Incoming message waiting for the bots / workflows (services/workflow/inboundQueue.ts). Saved
+   * first, handled after, one at a time per number — a restart never loses one, and it waits while
+   * another workflow is still sending (e.g. the welcome brochures).
+   */
+  bot?: { status: 'pending' | 'processing' | 'done' | 'expired'; text: string; name?: string; from: string; phoneNumberId: string; referral?: boolean; tries?: number; at?: Date };
   createdAt: Date;
 }
 
@@ -43,9 +49,11 @@ const WhatsAppChatMessageSchema = new Schema<IWhatsAppChatMessage>({
   error: String,
   sentBy: { type: Schema.Types.ObjectId, ref: 'User' },
   source: { type: String, default: 'person' },
+  bot: { status: String, text: String, name: String, from: String, phoneNumberId: String, referral: Boolean, tries: Number, at: Date },
 }, { timestamps: { createdAt: true, updatedAt: false } });
 
 WhatsAppChatMessageSchema.index({ tenantId: 1, phone: 1, createdAt: -1 });
+WhatsAppChatMessageSchema.index({ 'bot.status': 1, createdAt: 1 }, { partialFilterExpression: { 'bot.status': { $in: ['pending', 'processing'] } } });
 WhatsAppChatMessageSchema.index({ createdAt: 1 }, { expireAfterSeconds: CHAT_RETENTION_SECONDS });
 
 export default mongoose.model<IWhatsAppChatMessage>('WhatsAppChatMessage', WhatsAppChatMessageSchema, 'whatsappmessages');

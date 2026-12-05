@@ -12,12 +12,15 @@ import User from '../models/User';
 import WhatsAppTemplate from '../models/WhatsAppTemplate';
 import { cleanSteps, cleanTrigger, workflowProblems, treeOf } from '../services/workflow/shape';
 import { flowOf } from '../services/workflow/graph';
-import { fire, stopRuns, execute, forgetOfficeHours, officeHoursFor } from '../services/workflow/engine';
+import { fire, stopRuns, execute, forgetOfficeHours, officeHoursFor, stopForTakeover } from '../services/workflow/engine';
 import { isOpen, nextOpening, describeOpening, validTimezone } from '../services/workflow/officeHours';
 import { leadFilterOptions } from '../services/whatsAppTemplateService';
 import { templateShape } from '../services/whatsAppTemplateShape';
 import { getOldBots, setOldBots, SOURCE_LABELS } from '../services/workflow/oldBots';
 import { windowOpen } from '../services/workflow/whatsapp';
+import { controlFor, forgetControl, ownerOf, resumeChat } from '../services/workflow/control';
+import WhatsAppThread from '../models/WhatsAppThread';
+import { normalizeTo } from '../services/assessmentOtpService';
 
 /** Workflow Builder — mounted at /workflows. Admin only (manage_leads). */
 const router = express.Router();
@@ -36,6 +39,7 @@ function cleanSettings(raw: any) {
     runWhenHumanTakenOver: !!s.runWhenHumanTakenOver,
     stopStageIds: (Array.isArray(s.stopStageIds) ? s.stopStageIds : []).filter((x: any) => mongoose.isValidObjectId(x)).map(String).slice(0, 30),
     stopSubStageIds: (Array.isArray(s.stopSubStageIds) ? s.stopSubStageIds : []).filter((x: any) => mongoose.isValidObjectId(x)).map(String).slice(0, 60),
+    maxMessages: Math.min(100, Math.max(0, Math.round(Number(s.maxMessages) || 0))),
   };
 }
 
@@ -115,6 +119,78 @@ router.put('/settings', ...guard, async (req: AuthenticatedRequest, res: Respons
     const oh = await officeHoursFor(String(req.tenantId));
     const now = new Date();
     res.json({ success: true, data: { ...oh, openNow: isOpen(now, oh), nextOpening: describeOpening(nextOpening(now, oh), now, oh.timezone) } });
+  } catch (e) { fail(res, e); }
+});
+
+/* ── Conversation control (services/workflow/control.ts) ───────────────── */
+router.get('/control', ...guard, async (req: AuthenticatedRequest, res: Response) => {
+  try { res.json({ success: true, data: await controlFor(String(req.tenantId)) }); } catch (e) { fail(res, e); }
+});
+
+router.put('/control', ...guard, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const b = req.body || {};
+    const cur = await controlFor(String(req.tenantId));
+    const control = {
+      enabled: typeof b.enabled === 'boolean' ? b.enabled : cur.enabled,
+      paused: typeof b.paused === 'boolean' ? b.paused : cur.paused,
+      maxPerEnquiry: b.maxPerEnquiry != null ? Math.min(100, Math.max(1, Math.round(Number(b.maxPerEnquiry) || 8))) : cur.maxPerEnquiry,
+      enquiryResetDays: b.enquiryResetDays != null ? Math.min(90, Math.max(1, Math.round(Number(b.enquiryResetDays) || 7))) : cur.enquiryResetDays,
+    };
+    await WorkflowSettings.updateOne({ tenantId: tid(req) }, { $set: { control, updatedBy: req.user!.id } }, { upsert: true });
+    forgetControl(String(req.tenantId));
+    res.json({ success: true, data: control });
+  } catch (e) { fail(res, e); }
+});
+
+/**
+ * Chats automation touched lately (or that a person holds / that are stopped), each with its
+ * owner: the workflow talking to them, a counsellor, stopped (limit reached), opted out…
+ */
+router.get('/conversations', ...guard, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const t = tid(req);
+    const control = await controlFor(String(req.tenantId));
+    const since = new Date(Date.now() - 14 * 86400000);
+    const rows: any[] = await WhatsAppThread.find({
+      tenantId: t,
+      $or: [{ 'automation.lastSentAt': { $gte: since } }, { 'automation.stoppedAt': { $ne: null } }, { 'automation.runId': { $ne: null } }, { botPaused: true, lastMessageAt: { $gte: since } }],
+    }).sort({ lastMessageAt: -1 }).limit(Math.min(200, Number(req.query.limit) || 100))
+      .select('phone contactName links lastMessageAt lastPreview botPaused automationOptOutAt automation').lean();
+    const data = [];
+    for (const r of rows) {
+      const o = await ownerOf(r, control);
+      const fresh = !r.automation?.lastSentAt || Date.now() - new Date(r.automation.lastSentAt).getTime() > control.enquiryResetDays * 86400000;
+      data.push({
+        phone: r.phone, name: r.links?.leadName || r.contactName || '', leadId: r.links?.leadId ? String(r.links.leadId) : null,
+        owner: o.state, workflowName: o.workflowName || r.automation?.workflowName || '',
+        sent: fresh ? 0 : Number(r.automation?.sent || 0), limit: control.maxPerEnquiry,
+        stoppedReason: r.automation?.stoppedAt ? r.automation.stoppedReason || '' : '',
+        lastMessageAt: r.lastMessageAt, lastPreview: r.lastPreview || '',
+      });
+    }
+    res.json({ success: true, data });
+  } catch (e) { fail(res, e); }
+});
+
+router.post('/conversations/:phone/handover', ...guard, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const phone = String(req.params.phone || '');
+    if (phone.replace(/\D/g, '').length < 10) throw bad('Unknown number');
+    const me: any = await User.findById(req.user!.id).select('firstName lastName').lean();
+    const who = [me?.firstName, me?.lastName].filter(Boolean).join(' ') || 'An admin';
+    await WhatsAppThread.updateOne({ tenantId: tid(req), phone: normalizeTo(phone) }, { $set: { botPaused: true } }, { upsert: true });
+    const stopped = await stopForTakeover(String(req.tenantId), phone, who);
+    res.json({ success: true, data: { stopped } });
+  } catch (e) { fail(res, e); }
+});
+
+router.post('/conversations/:phone/resume', ...guard, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const phone = String(req.params.phone || '');
+    if (phone.replace(/\D/g, '').length < 10) throw bad('Unknown number');
+    await resumeChat(String(req.tenantId), phone);
+    res.json({ success: true });
   } catch (e) { fail(res, e); }
 });
 

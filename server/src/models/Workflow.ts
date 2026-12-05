@@ -56,6 +56,8 @@ export interface IWorkflow extends Document {
     stopStageIds: string[];
     /** Stop when the lead reaches one of these sub-stages. */
     stopSubStageIds?: string[];
+    /** At most this many automatic WhatsApp messages per person from this workflow (0 = no limit). */
+    maxMessages?: number;
   };
   stats: { started: number; completed: number; stopped: number; failed: number; lastRunAt?: Date };
   createdBy?: mongoose.Types.ObjectId;
@@ -86,6 +88,7 @@ const WorkflowSchema = new Schema<IWorkflow>({
     runWhenHumanTakenOver: { type: Boolean, default: false },
     stopStageIds: { type: [String], default: [] },
     stopSubStageIds: { type: [String], default: [] },
+    maxMessages: { type: Number, default: 0, min: 0, max: 100 },
   },
   stats: {
     started: { type: Number, default: 0 },
@@ -167,6 +170,8 @@ export interface IWorkflowSettings extends Document {
   holidays: { date: string; name?: string }[];
   /** Off = office hours are not used: always open, no out-of-office replies. */
   enabled: boolean;
+  /** Conversation control (services/workflow/control.ts): one automated responder per chat, message limits. */
+  control?: { enabled: boolean; paused: boolean; maxPerEnquiry: number; enquiryResetDays: number };
   updatedBy?: mongoose.Types.ObjectId;
 }
 const day = (open: boolean) => ({ open: { type: Boolean, default: open }, start: { type: String, default: '09:30' }, end: { type: String, default: '18:30' } });
@@ -178,6 +183,12 @@ const SettingsSchema = new Schema<IWorkflowSettings>({
   },
   holidays: { type: [{ date: String, name: String, _id: false }], default: [] },
   enabled: { type: Boolean, default: true },
+  control: {
+    enabled: { type: Boolean, default: false },
+    paused: { type: Boolean, default: false },
+    maxPerEnquiry: { type: Number, default: 8, min: 1, max: 100 },
+    enquiryResetDays: { type: Number, default: 7, min: 1, max: 90 },
+  },
   updatedBy: { type: Schema.Types.ObjectId, ref: 'User' },
 }, { timestamps: true });
 export const WorkflowSettings = mongoose.model<IWorkflowSettings>('WorkflowSettings', SettingsSchema);

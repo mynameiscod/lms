@@ -16,6 +16,7 @@ import * as wa from './whatsapp';
 import { normalizeTo } from '../assessmentOtpService';
 import { passoutYearOf } from '../whatsAppTemplateService';
 import { createNotifications } from '../../notifications/notificationService';
+import { gate, afterSend, releaseChat, resetForTest, chatClosed, GateInput, GateResult } from './control';
 
 /**
  * The workflow engine.
@@ -192,6 +193,42 @@ async function canMessage(ctx: Ctx): Promise<string | null> {
   return null;
 }
 
+/**
+ * Every automatic WhatsApp message of a run goes out through here: conversation control (control.ts)
+ * decides whether it may (owner, limits, counsellor, pause) and makes a retried run never send twice.
+ */
+async function deliver(ctx: Ctx, stepId: string, send: () => Promise<wa.SendResult>, opts: { final?: boolean } = {}): Promise<wa.SendResult> {
+  const g: GateInput = {
+    tenantId: ctx.tenantId, phone: ctx.phone, runId: ctx.run._id, stepId, workflowId: ctx.wf._id, workflowName: ctx.wf.name || 'Workflow',
+    triggerType: ctx.wf.trigger?.type, runWhenHumanTakenOver: !!ctx.wf.settings?.runWhenHumanTakenOver,
+    maxPerRun: Number(ctx.wf.settings?.maxMessages) || 0, runSent: Number(ctx.run.vars?.sent || 0), final: opts.final,
+  };
+  const result = await gate(g);
+  if (!result.ok) {
+    const pass = result as Extract<GateResult, { ok: false }>;
+    if (pass.duplicate) {
+      // Sent before a restart: count it now so the run's next message gets a new key.
+      await afterSend(g, `${g.runId}:${g.runSent + 1}`, true);
+      ctx.run.vars = { ...(ctx.run.vars || {}), sent: g.runSent + 1 };
+      return { ok: true };
+    }
+    if (pass.limitReached) await limitReached(ctx);
+    return { ok: false, held: true, error: pass.reason };
+  }
+  const pass = result as Extract<GateResult, { ok: true }>;
+  const s = await send();
+  await afterSend(g, pass.key, !!s.ok);
+  if (s.ok && pass.key) ctx.run.vars = { ...(ctx.run.vars || {}), sent: g.runSent + 1 };
+  return s;
+}
+
+/** The enquiry used up its automatic messages: automation stops for the chat and the counsellor is told. */
+async function limitReached(ctx: Ctx) {
+  const ids = await staffToNotify(ctx, 'owner');
+  await createNotifications(ctx.tenantId, ids, 'general', `🙋 ${ctx.resolve('name') || ctx.phone} needs a person`,
+    'The automatic messages for this enquiry are used up — please continue the chat.', `/whatsapp-inbox?phone=${ctx.phone}`).catch(() => undefined);
+}
+
 async function staffToNotify(ctx: Ctx, to: string, userIds?: string[]): Promise<string[]> {
   const owner = ctx.lead?.assignedTo || ctx.lead?.assignment?.assignedTo;
   if (to === 'users' && userIds?.length) return userIds.filter((u) => mongoose.isValidObjectId(u));
@@ -210,6 +247,7 @@ async function runStep(ctx: Ctx, step: GNode, nextId: string | null): Promise<St
   const c = step.config || {};
   const phase = ctx.run.phase || '';
   const r = (t: string) => render(t, ctx.resolve);
+  const send = (fn: () => Promise<wa.SendResult>, final = false) => deliver(ctx, step.id, fn, { final });
 
   // Hold automated sends until the office opens (a person's own reply moments ago is answered anyway).
   if (MESSAGING.includes(step.type) && ctx.wf.settings?.sendWindow === 'office_hours' && !ctx.resumed?.text && !phase.startsWith('answer') && phase !== 'window' && !isOpen(ctx.now, ctx.oh)) {
@@ -222,9 +260,10 @@ async function runStep(ctx: Ctx, step: GNode, nextId: string | null): Promise<St
       const why = await canMessage(ctx);
       if (why) return next(`Not sent: ${why}`, false);
       const text = r(c.text || '');
-      let s = await wa.sendText(ctx.tenantId, ctx.phone, text);
+      let s = await send(() => wa.sendText(ctx.tenantId, ctx.phone, text));
+      if (s.held) return next(`Held back: ${s.error}`, false);
       if (s.skipped && c.fallbackTemplateId) {
-        s = await wa.sendTemplate(ctx.tenantId, ctx.phone, c.fallbackTemplateId, (c.fallbackValues || []).map((v: string) => r(v)));
+        s = await send(() => wa.sendTemplate(ctx.tenantId, ctx.phone, c.fallbackTemplateId, (c.fallbackValues || []).map((v: string) => r(v))));
         return next(s.ok ? 'Window closed — sent the fallback template' : `Fallback template failed: ${s.error}`, s.ok);
       }
       if (s.skipped) return next('Not sent: they have not messaged you in the last 24 hours, so WhatsApp blocks free text. Add a fallback template to this step, or use "Send template".', false);
@@ -233,15 +272,17 @@ async function runStep(ctx: Ctx, step: GNode, nextId: string | null): Promise<St
     case 'send_template': {
       const why = await canMessage(ctx);
       if (why) return next(`Not sent: ${why}`, false);
-      const s = await wa.sendTemplate(ctx.tenantId, ctx.phone, c.templateId, (c.values || []).map((v: string) => r(v)), c.buttonParam ? r(c.buttonParam) : undefined,
-        c.documentUrl ? { documentUrl: String(c.documentUrl), fileName: c.fileName ? r(String(c.fileName)) : undefined } : undefined);
+      const s = await send(() => wa.sendTemplate(ctx.tenantId, ctx.phone, c.templateId, (c.values || []).map((v: string) => r(v)), c.buttonParam ? r(c.buttonParam) : undefined,
+        c.documentUrl ? { documentUrl: String(c.documentUrl), fileName: c.fileName ? r(String(c.fileName)) : undefined } : undefined));
+      if (s.held) return next(`Held back: ${s.error}`, false);
       const name = await wa.templateName(ctx.tenantId, c.templateId);
       return next(s.ok ? `Sent template "${name}"` : `Template "${name}" not sent: ${s.error}`, s.ok);
     }
     case 'send_media': {
       const why = await canMessage(ctx);
       if (why) return next(`Not sent: ${why}`, false);
-      const s = await wa.sendMediaLink(ctx.tenantId, ctx.phone, c.kind === 'image' ? 'image' : 'document', String(c.url || ''), c.caption ? r(c.caption) : undefined, c.fileName);
+      const s = await send(() => wa.sendMediaLink(ctx.tenantId, ctx.phone, c.kind === 'image' ? 'image' : 'document', String(c.url || ''), c.caption ? r(c.caption) : undefined, c.fileName));
+      if (s.held) return next(`Held back: ${s.error}`, false);
       return next(s.ok ? `Sent ${c.kind === 'image' ? 'image' : 'file'}` : `File not sent: ${s.error}`, s.ok);
     }
     case 'ask_question': {
@@ -250,7 +291,7 @@ async function runStep(ctx: Ctx, step: GNode, nextId: string | null): Promise<St
       const options: string[] = rows.map((x: { label: string }) => x.label);
       const type: 'buttons' | 'list' | 'numbered' | 'text' = ['buttons', 'list', 'numbered'].includes(c.answerType) ? c.answerType : 'text';
       const timeoutAt = new Date(ctx.now.getTime() + Math.max(1, Number(c.timeoutHours) || 24) * HOUR);
-      const ask = async () => {
+      const ask = () => send(async () => {
         const q = r(c.question);
         if (type === 'text') return wa.sendText(ctx.tenantId, ctx.phone, q);
         if (type === 'numbered') return wa.sendText(ctx.tenantId, ctx.phone, `${q}\n\n${rows.map((x: { label: string }, i: number) => `${i + 1}. ${r(x.label)}`).join('\n')}\n\nReply with the number.`);
@@ -259,7 +300,7 @@ async function runStep(ctx: Ctx, step: GNode, nextId: string | null): Promise<St
           return wa.sendChoices(ctx.tenantId, ctx.phone, more.length ? `${q}\n\n${more.join('\n')}` : q, options, 'buttons');
         }
         return wa.sendChoices(ctx.tenantId, ctx.phone, q, options, 'list', c.listButton, rows.map((x: { detail: string }) => r(x.detail)));
-      };
+      });
       const save = async (answer: string) => {
         await WorkflowRun.updateOne({ _id: ctx.run._id }, { $set: { [`vars.answers.${c.key}`]: answer } });
         ctx.run.vars = { ...(ctx.run.vars || {}), answers: { ...(ctx.run.vars?.answers || {}), [c.key]: answer } };
@@ -311,7 +352,7 @@ async function runStep(ctx: Ctx, step: GNode, nextId: string | null): Promise<St
         const picked = matchOption(text, options);
         if (!picked) {
           if (phase === 'answer') {
-            await wa.sendText(ctx.tenantId, ctx.phone, c.invalidMessage ? r(c.invalidMessage) : 'Please choose one of the options below 👇');
+            await send(() => wa.sendText(ctx.tenantId, ctx.phone, c.invalidMessage ? r(c.invalidMessage) : 'Please choose one of the options below 👇'));
             await ask();
             return { kind: 'wait', until: timeoutAt, waitingFor: 'reply', phase: 'answer_retry', note: `"${text.slice(0, 40)}" is not an option — asked again` };
           }
@@ -347,13 +388,13 @@ async function runStep(ctx: Ctx, step: GNode, nextId: string | null): Promise<St
         answer = (await aiComplete({ tenantId: ctx.tenantId, module: 'workflow_ai_reply', system, user: `Their message: """${question.slice(0, 1500)}"""\nName: ${ctx.resolve('first_name')}`, maxTokens: 300 })).trim();
       } catch (e: any) { answer = 'HANDOFF'; }
       if (!answer || /^handoff\b/i.test(answer)) {
-        if (c.handoffMessage) await wa.sendText(ctx.tenantId, ctx.phone, r(c.handoffMessage));
+        if (c.handoffMessage) await send(() => wa.sendText(ctx.tenantId, ctx.phone, r(c.handoffMessage)), true);
         const ids = await staffToNotify(ctx, 'owner');
         await createNotifications(ctx.tenantId, ids, 'general', `🙋 ${ctx.resolve('name') || ctx.phone} needs a person`, `AI could not answer: "${question.slice(0, 120)}"`, `/whatsapp-inbox?phone=${ctx.phone}`).catch(() => undefined);
         if (c.pauseBot !== false) await WhatsAppThread.updateOne({ tenantId: ctx.run.tenantId, phone: ctx.phone }, { $set: { botPaused: true } }, { upsert: true });
         return next('AI could not answer — handed to a person');
       }
-      const s = await wa.sendText(ctx.tenantId, ctx.phone, answer);
+      const s = await send(() => wa.sendText(ctx.tenantId, ctx.phone, answer));
       return next(s.ok ? `AI replied: "${answer.slice(0, 80)}${answer.length > 80 ? '…' : ''}"` : `AI reply not sent: ${s.error}`, s.ok);
     }
     case 'wait': {
@@ -461,7 +502,7 @@ async function runStep(ctx: Ctx, step: GNode, nextId: string | null): Promise<St
       return next(`Notified ${ids.length} ${ids.length === 1 ? 'person' : 'people'}`);
     }
     case 'handoff': {
-      if (c.message && !(await canMessage(ctx))) await wa.sendText(ctx.tenantId, ctx.phone, r(c.message));
+      if (c.message && !(await canMessage(ctx))) await send(() => wa.sendText(ctx.tenantId, ctx.phone, r(c.message)), true);
       if (ctx.phone) await WhatsAppThread.updateOne({ tenantId: ctx.run.tenantId, phone: ctx.phone }, { $set: { botPaused: true } }, { upsert: true });
       const ids = await staffToNotify(ctx, c.to || 'owner', c.userIds);
       await createNotifications(ctx.tenantId, ids, 'general', `🙋 ${ctx.resolve('name') || ctx.phone} — over to you`, c.note ? r(c.note) : `Workflow "${ctx.wf.name}" handed this chat to a person.`, ctx.phone ? `/whatsapp-inbox?phone=${ctx.phone}` : undefined).catch(() => undefined);
@@ -587,6 +628,7 @@ async function logTo(runId: any, e: { stepId?: string; type?: string; ok: boolea
 async function finish(run: IWorkflowRun, status: 'completed' | 'stopped' | 'failed', reason: string) {
   await WorkflowRun.updateOne({ _id: run._id }, { $set: { status, endedAt: new Date(), endReason: reason.slice(0, 300), waitingFor: null, resumeAt: null, lockedAt: null, phase: null } });
   await Workflow.updateOne({ _id: run.workflowId }, { $inc: { [`stats.${status}`]: 1 } });
+  await releaseChat(run._id).catch(() => undefined);
   await wakeParent(run).catch((e) => console.error('[workflow] could not continue the parent run', e?.message));
 }
 
@@ -817,8 +859,17 @@ export async function fire(ev: TriggerEvent): Promise<number> {
     if (ev.type === 'message_received' && candidates.some((x) => x.wf.trigger?.config?.match === 'keywords')) {
       candidates = candidates.filter((x) => x.wf.trigger?.config?.match === 'keywords' || x.wf.trigger?.config?.officeHours === 'outside');
     }
+    // Automation stopped or paused for this chat: nothing new starts talking to them.
+    if (ev.type === 'message_received' && !ev.test && ev.phone && await chatClosed(ev.tenantId, ev.phone)) {
+      candidates = candidates.filter((x) => !!x.wf.settings?.runWhenHumanTakenOver);
+    }
     const ids: string[] = [];
     for (const { wf, m } of candidates) {
+      if (ev.test) {
+        // A test run starts fresh: earlier tests' message count and stop are cleared for this lead.
+        const l: any = ev.leadId ? await Lead.findById(ev.leadId).select('phone').lean() : null;
+        await resetForTest(ev.tenantId, ev.phone || l?.phone || '').catch(() => undefined);
+      }
       const id = await startRun(wf, ev, m.keyword ? { keyword: m.keyword } : {});
       if (id) ids.push(id);
     }
@@ -836,6 +887,7 @@ export async function stopRuns(filter: Record<string, any>, reason: string): Pro
   for (const r of runs as any[]) {
     const res = await WorkflowRun.updateOne({ _id: r._id, status: { $in: ['running', 'waiting'] } }, { $set: { status: 'stopped', endedAt: new Date(), endReason: reason, waitingFor: null, resumeAt: null, lockedAt: null }, $push: { log: { at: new Date(), ok: true, note: reason } } });
     if (res.modifiedCount) await Workflow.updateOne({ _id: r.workflowId }, { $inc: { 'stats.stopped': 1 } });
+    await releaseChat(r._id).catch(() => undefined);
   }
   // A parent waiting on a run stopped here goes on (unless it was stopped here too).
   for (const r of runs as any[]) if (r.vars?.parent) await wakeParent(r).catch(() => undefined);

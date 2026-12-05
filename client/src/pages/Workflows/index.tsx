@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { workflowApi, WorkflowRow, OfficeHours as Hours, Options, OldBots } from '../../api/workflowApi';
 import { RECIPES, RECIPE_LOOK, TRIGGERS, triggerSummary, DEFAULT_SETTINGS, suggestRecipe } from './meta';
 import Runs, { StatCard } from './Runs';
+import ConversationsTab from './Conversations';
 import './workflows.css';
 import './workflowsHome.css';
 
@@ -528,7 +529,7 @@ const OfficeHoursTab: React.FC = () => {
 
 /* ── Page ────────────────────────────────────────────────────────────────── */
 
-const TABS: [string, string][] = [['workflows', 'Workflows'], ['runs', 'Runs & Logs'], ['hours', 'Office Hours']];
+const TABS: [string, string][] = [['workflows', 'Workflows'], ['runs', 'Runs & Logs'], ['conversations', 'Conversations'], ['hours', 'Office Hours']];
 
 const WorkflowsPage: React.FC = () => {
   const navigate = useNavigate();
@@ -570,6 +571,7 @@ const WorkflowsPage: React.FC = () => {
       <div className="wf-home-body">
         {tab === 'workflows' && <WorkflowList onNew={() => setShowNew(true)} onPick={create} busy={busy} />}
         {tab === 'runs' && <Runs onStart={() => setShowNew(true)} onGoWorkflows={() => setParams({ tab: 'workflows' })} />}
+        {tab === 'conversations' && <ConversationsTab />}
         {tab === 'hours' && <OfficeHoursTab />}
       </div>
       {showNew && <NewWorkflowModal busy={busy} onPick={create} onClose={() => setShowNew(false)} />}

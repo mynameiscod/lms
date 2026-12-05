@@ -11,7 +11,8 @@ import { windowOf } from '../whatsAppChatService';
  * Every WhatsApp message a workflow sends goes through here: the delivery log, the person's
  * conversation (shown as "automation" in the Chat tab) and Meta's 24-hour rule.
  */
-export type SendResult = { ok: boolean; error?: string; skipped?: boolean };
+/** skipped = WhatsApp's 24-hour window is closed; held = conversation control kept it back (control.ts). */
+export type SendResult = { ok: boolean; error?: string; skipped?: boolean; held?: boolean };
 const oid = (id: string) => new mongoose.Types.ObjectId(id);
 
 export async function threadOf(tenantId: string, phone: string) {

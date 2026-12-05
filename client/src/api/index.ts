@@ -3680,6 +3680,20 @@ export interface WcOffer {
   college: string; degree: string; year: number | null; placedOn: string; status: string; hasCard: boolean;
 }
 export type WcList = 'stats' | 'companies' | 'students';
+/** Website visitor tracking: dashboard, live now, most popular clicks (permission view_website_analytics). */
+const waQuery = (q: Record<string, string | undefined>) => {
+  const p = new URLSearchParams();
+  Object.entries(q).forEach(([k, v]) => { if (v) p.set(k, v); });
+  const s = p.toString();
+  return s ? `?${s}` : '';
+};
+export const websiteAnalyticsApi = {
+  dashboard: (q: { from?: string; to?: string; source?: string; device?: string; city?: string }) => authenticatedFetch(`${API_BASE_URL}/website-analytics/dashboard${waQuery(q)}`),
+  live: () => authenticatedFetch(`${API_BASE_URL}/website-analytics/live`),
+  clicks: (q: { from?: string; to?: string; path?: string }) => authenticatedFetch(`${API_BASE_URL}/website-analytics/clicks${waQuery(q)}`),
+  filters: () => authenticatedFetch(`${API_BASE_URL}/website-analytics/filters`),
+};
+
 export const websiteContentApi = {
   placements: async () => (await wbJson(await fetch(`${API_BASE_URL}/website-content/placements`, { headers: getAuthHeaders() }))).data as {
     apiUrl: string;

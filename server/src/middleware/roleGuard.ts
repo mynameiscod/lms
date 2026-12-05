@@ -140,6 +140,7 @@ export const PERMISSION_GROUPS: Record<string, { label: string; permissions: { k
       { key: 'manage_sales_teams', label: "Sales Teams: set up teams and managers, and see every team's daily reports" },
       { key: 'manage_lead_alerts', label: 'Lead Alerts: switch alerts on/off (app, push, email, WhatsApp), escalation times, quiet hours, delivery log' },
       { key: 'manage_demo_slots', label: 'Book a Demo: set up demo slots, see bookings and mark attendance' },
+      { key: 'view_website_analytics', label: 'Website analytics: website dashboard (visitors, sources, funnel, live now) and most popular clicks' },
     ]
   },
   // What the public website shows, given to roles on its own (2026-12-01; was inside Lead Management).
@@ -500,7 +501,7 @@ export const ROLE_PERMISSIONS: Record<string, string[]> = {
     'manage_billing',
     // Leads (full access)
     'manage_leads', 'view_leads', 'create_leads', 'edit_leads', 'delete_leads',
-    'assign_leads', 'export_leads', 'view_lead_analytics', 'manage_lead_stages', 'convert_leads', 'archive_leads', 'manage_sales_teams', 'manage_lead_alerts', 'manage_demo_slots', 'manage_website_batches', 'manage_website_content', 'view_job_applications', 'view_hiring_requests',
+    'assign_leads', 'export_leads', 'view_lead_analytics', 'manage_lead_stages', 'convert_leads', 'archive_leads', 'manage_sales_teams', 'manage_lead_alerts', 'manage_demo_slots', 'view_website_analytics', 'manage_website_batches', 'manage_website_content', 'view_job_applications', 'view_hiring_requests',
     // Marketing
     'manage_marketing',
     // Coding Snippets

@@ -112,6 +112,7 @@ import lmsDemoRoutes, { publicLmsDemoRoutes } from './lmsDemoRoutes';
 import referralRoutes, { publicReferralRoutes } from './referralRoutes';
 import salesTeamRoutes from './salesTeamRoutes';
 import demoBookingRoutes, { publicDemoRoutes } from './demoBookingRoutes';
+import websiteAnalyticsRoutes from './websiteAnalyticsRoutes';
 import conceptLessonRoutes from './conceptLessonRoutes';
 import interactiveLessonRoutes from './interactiveLessonRoutes';
 import adminLogsRoute from './adminLogsRoute';
@@ -416,6 +417,7 @@ router.use('/adaptive', adaptiveCurriculumRoutes);
 router.use('/enrollment-plans', careerPilotMemberActivity, enrollmentPlanRoutes);
 router.use('/lms-demo', lmsDemoRoutes); // LMS demo students + the LMS Demo admin screen
 router.use('/referrals', referralRoutes); // LMS Refer & Earn: student page + admin Referrals screen
+router.use('/website-analytics', websiteAnalyticsRoutes); // Website visitor tracking: dashboard + popular clicks
 router.use('/demo-slots', demoBookingRoutes); // CRM: Book a demo — slots, attendees, settings
 router.use('/sales-teams', salesTeamRoutes); // Leads add-on: sales teams, daily member reports, manager review
 router.use('/projects', projectRoutes);

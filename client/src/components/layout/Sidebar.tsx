@@ -297,6 +297,7 @@ const Sidebar: React.FC<{ mobileOpen?: boolean; onMobileClose?: () => void }> = 
     // What the public website shows (its own WEBSITE heading and its own permission group, 2026-12-01).
     { label: 'Website Batches', path: '/website-batches', roles: ['SUPER_ADMIN', 'TENANT_ADMIN', 'STAFF', 'INSTRUCTOR'], icon: 'fa-solid fa-calendar-plus', permissions: ['manage_website_batches'] },
     { label: 'Website Requests', path: '/website-requests', roles: ['SUPER_ADMIN', 'TENANT_ADMIN', 'STAFF', 'INSTRUCTOR'], icon: 'fa-solid fa-inbox', permissions: ['view_job_applications', 'view_hiring_requests'] },
+    { label: 'Website Analytics', path: '/website-analytics', roles: ['SUPER_ADMIN', 'TENANT_ADMIN', 'STAFF', 'INSTRUCTOR'], icon: 'fa-solid fa-chart-line', permissions: ['view_website_analytics'] },
     { label: 'Website Content', path: '/website-content', roles: ['SUPER_ADMIN', 'TENANT_ADMIN', 'STAFF', 'INSTRUCTOR'], icon: 'fa-solid fa-globe', permissions: ['manage_website_content'] },
     // ── CareerPilot (separate product) ──
     { label: 'CareerPilot Config', path: '/admin/passport/config', roles: ['SUPER_ADMIN', 'TENANT_ADMIN'], icon: 'fa-solid fa-sliders', permissions: ['manage_passport', 'manage_passport_setup'] },
@@ -657,7 +658,7 @@ const Sidebar: React.FC<{ mobileOpen?: boolean; onMobileClose?: () => void }> = 
     { title: 'ASSESSMENTS & INTERVIEWS',labels: ['Skill Assessment', 'Assessment Candidates', 'AI Interviews', 'Scheduled Interviews', 'Interview Q&A Bank'] },
     { title: 'CAREER',                  labels: ['Resume Builder', 'Career Profiles', 'Project Builder', 'Job Tracker', 'AI Mentor'] },
     { title: 'CRM & GROWTH',            labels: ['Leads'] },
-    { title: 'WEBSITE',                 labels: ['Website Requests', 'Website Batches', 'Website Content'] },
+    { title: 'WEBSITE',                 labels: ['Website Analytics', 'Website Requests', 'Website Batches', 'Website Content'] },
     { title: 'DRIVES & INTERVIEWS',     labels: ['Placement Desk', 'Drives', 'Question Books'] },
     { title: 'BILLING',                 labels: ['Fees', 'Referrals'] },
     { title: 'EMPLOYEES',               labels: ['Employee Portal', 'Employees', 'HR Letters', 'Employee Activity', 'Expenses'] },

@@ -64,6 +64,7 @@ export const PERMISSION_MODULE: Record<string, ModuleKey> = {
   view_lead_analytics: 'crmReports' as ModuleKey,
   manage_event_apis: 'crmSources' as ModuleKey,
   manage_demo_slots: 'crmDemoBooking' as ModuleKey,
+  view_website_analytics: 'crmWebsiteAnalytics' as ModuleKey,
   // Practice & Coding: one tool each
   manage_practice_pass: 'practicePass',
   manage_problem_bank: 'problemBank',

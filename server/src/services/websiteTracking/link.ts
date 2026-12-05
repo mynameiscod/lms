@@ -10,7 +10,8 @@
 import mongoose from 'mongoose';
 import Lead from '../../models/Lead';
 import { WebVisitor, WebSession, WebEvent } from '../../models/WebTracking';
-import { sourceOf } from './ingest';
+import { sourceLabel } from './sources';
+export { sourceLabel };
 
 const oid = (v: any) => new mongoose.Types.ObjectId(String(v));
 /** The tracker's ids: 1–64 safe characters. Anything else is ignored (the lead still saves). */
@@ -82,31 +83,6 @@ export async function deleteLeadVisitorData(tenantId: any, leadId: any, leadVisi
 }
 
 /* ── The lead page's panel ─────────────────────────────────────────────────── */
-const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-const NAMED: [RegExp, string][] = [
-  [/(^|\.)google\./, 'Google'], [/(^|\.)bing\./, 'Bing'], [/instagram/, 'Instagram'], [/(^|\.)(facebook|fb)\./, 'Facebook'],
-  [/youtube|youtu\.be/, 'YouTube'], [/linkedin|lnkd\.in/, 'LinkedIn'], [/(^|\.)t\.co$|twitter|x\.com/, 'X (Twitter)'],
-  [/whatsapp|wa\.me/, 'WhatsApp'], [/chatgpt|openai/, 'ChatGPT'], [/duckduckgo/, 'DuckDuckGo'],
-];
-const PAID = /^(cpc|ppc|paid|paid[_-]?social|ads?|display|cpm|sponsored)$/i;
-
-/** "Instagram ad", "Google", "Direct" — what a counsellor reads in the timeline. */
-export function sourceLabel(s: { utmSource?: string; utmMedium?: string; gclid?: string; fbclid?: string; referrer?: string }): string {
-  const utm = String(s.utmSource || '').trim().toLowerCase();
-  if (utm) {
-    const named = NAMED.find(([re]) => re.test(`${utm}.`) || re.test(utm));
-    const base = named ? named[1] : cap(utm.replace(/[_-]+/g, ' '));
-    const short = { ig: 'Instagram', fb: 'Facebook', yt: 'YouTube' }[utm];
-    return `${short || base}${PAID.test(String(s.utmMedium || '')) ? ' ad' : ''}`;
-  }
-  if (s.gclid) return 'Google ad';
-  if (s.fbclid) return 'Facebook';
-  const src = sourceOf({ referrer: s.referrer || '' });
-  if (src === 'direct') return 'Direct';
-  const named = NAMED.find(([re]) => re.test(src));
-  return named ? named[1] : src;
-}
-
 const COURSE_PAGE = /(^|\/)(courses?|programs?|fees?)(\/|$)|full-stack|data-(science|analytics)|genai|java|python/i;
 const CLICK_TYPES = ['click', 'whatsapp_click', 'call_click', 'download'];
 const MAX_SESSIONS = 50;

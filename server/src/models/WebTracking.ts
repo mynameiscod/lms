@@ -52,6 +52,8 @@ export interface IWebSession extends Document {
   leadId?: mongoose.Types.ObjectId | null;
   startedAt: Date; endedAt: Date;
   landingPage?: string; exitPage?: string;
+  /** Readable source, set from session_start ('Instagram ad', 'Google', 'Direct'). */
+  source?: string;
   referrer?: string; utmSource?: string; utmMedium?: string; utmCampaign?: string; utmTerm?: string; utmContent?: string; gclid?: string; fbclid?: string;
   deviceType?: string; os?: string; browser?: string; screen?: string; lang?: string; city?: string; region?: string; country?: string;
   pageViews: number; clicks: number; activeSeconds: number; events: number;
@@ -65,7 +67,7 @@ const WebSessionSchema = new Schema<IWebSession>({
   visitorId: { type: String, required: true, maxlength: 64 },
   leadId: { type: Schema.Types.ObjectId, ref: 'Lead', default: null },
   startedAt: Date, endedAt: Date,
-  landingPage: String, exitPage: String,
+  landingPage: String, exitPage: String, source: String,
   referrer: String, utmSource: String, utmMedium: String, utmCampaign: String, utmTerm: String, utmContent: String, gclid: String, fbclid: String,
   deviceType: String, os: String, browser: String, screen: String, lang: String, city: String, region: String, country: String,
   pageViews: { type: Number, default: 0 }, clicks: { type: Number, default: 0 }, activeSeconds: { type: Number, default: 0 }, events: { type: Number, default: 0 },
@@ -117,3 +119,29 @@ WebEventSchema.index({ tenantId: 1, type: 1, ts: -1 });
 WebEventSchema.index({ tenantId: 1, path: 1, ts: -1 });
 WebEventSchema.index({ expireAt: 1 }, { expireAfterSeconds: 0 });
 export const WebEvent = mongoose.model<IWebEvent>('WebEvent', WebEventSchema);
+
+/**
+ * web_clicks_daily: the popular-clicks roll-up (spec). One row per IST day, page and button.
+ * Rebuilt every 15 minutes for today and yesterday from web_events (services/websiteTracking/rollup.ts);
+ * test-key data never counts. `element` is the button's elementId, else its text, else the click kind.
+ */
+export interface IWebClickDaily extends Document {
+  tenantId: mongoose.Types.ObjectId;
+  day: string; path: string; element: string; kind: string;
+  label: string; clicks: number; uniqueVisitors: number; leadsAfter: number;
+  updatedAt: Date;
+}
+const WebClickDailySchema = new Schema<IWebClickDaily>({
+  tenantId: { type: Schema.Types.ObjectId, ref: 'Tenant', required: true },
+  day: { type: String, required: true },
+  path: { type: String, required: true, maxlength: 300 },
+  element: { type: String, required: true, maxlength: 120 },
+  kind: { type: String, default: 'click' },
+  label: { type: String, default: '', maxlength: 80 },
+  clicks: { type: Number, default: 0 },
+  uniqueVisitors: { type: Number, default: 0 },
+  leadsAfter: { type: Number, default: 0 },
+}, { timestamps: true, collection: 'web_clicks_daily' });
+WebClickDailySchema.index({ tenantId: 1, day: 1, path: 1, element: 1 }, { unique: true });
+WebClickDailySchema.index({ tenantId: 1, path: 1, day: 1 });
+export const WebClickDaily = mongoose.model<IWebClickDaily>('WebClickDaily', WebClickDailySchema);

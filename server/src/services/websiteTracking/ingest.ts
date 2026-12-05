@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import mongoose from 'mongoose';
+import { sourceOf, sourceLabel } from './sources';
 import { WebVisitor, WebSession, WebEvent, WEB_EVENT_TYPES, WebEventType } from '../../models/WebTracking';
 
 /**
@@ -128,16 +129,7 @@ export function checkBatch(body: any): Checked {
 
 /* ── Storing it ────────────────────────────────────────────────────────────── */
 const hourOf = (d: Date) => d.toISOString().slice(0, 13);
-const hostOf = (url: string) => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return ''; } };
-/** Where a visit came from: utm_source, else the referring site, else direct. */
-export function sourceOf(p: Record<string, any>): string {
-  const utm = str(p.utm_source ?? p.utmSource, 80);
-  if (utm) return utm.toLowerCase();
-  if (p.gclid) return 'google ads';
-  if (p.fbclid) return 'facebook';
-  const ref = hostOf(str(p.referrer, 300));
-  return ref && !/codebegun\.com$/.test(ref) ? ref : 'direct';
-}
+export { sourceOf, sourceLabel };
 
 export interface IngestResult { status: number; body: Record<string, any> }
 
@@ -200,6 +192,8 @@ export async function ingestBatch(tenantId: string, body: any, o: { test?: boole
       ...(byType('form_submit').length ? { converted: true } : {}),
       ...(start ? {
         landingPage: cleanPath(sp.landingPage, true) || start.path, referrer: str(sp.referrer, 300),
+        // The readable source ("Instagram ad", "Google", "Direct"): the dashboard groups and filters by it.
+        source: sourceLabel({ utmSource: str(sp.utm_source ?? sp.utmSource, 120), utmMedium: str(sp.utm_medium ?? sp.utmMedium, 120), gclid: str(sp.gclid, 200), fbclid: str(sp.fbclid, 200), referrer: str(sp.referrer, 300) }),
         utmSource: str(sp.utm_source ?? sp.utmSource, 120), utmMedium: str(sp.utm_medium ?? sp.utmMedium, 120), utmCampaign: str(sp.utm_campaign ?? sp.utmCampaign, 200),
         utmTerm: str(sp.utm_term ?? sp.utmTerm, 200), utmContent: str(sp.utm_content ?? sp.utmContent, 200), gclid: str(sp.gclid, 200), fbclid: str(sp.fbclid, 200),
       } : {}),

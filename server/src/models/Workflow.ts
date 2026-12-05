@@ -20,6 +20,7 @@ export const STEP_TYPES = [
   'send_message', 'send_template', 'send_media', 'ask_question', 'ai_reply',
   'wait', 'wait_until', 'wait_office', 'paths', 'goto',
   'update_lead', 'assign', 'follow_up', 'notify', 'handoff', 'webhook', 'stop', 'run_workflow',
+  'welcome_check', 'wait_reply',
 ] as const;
 export type StepType = typeof STEP_TYPES[number];
 

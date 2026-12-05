@@ -57,6 +57,8 @@ export interface TriggerEvent {
   botPaused?: boolean;
   /** Test run: waits last a few seconds instead of hours, so the whole flow can be watched. */
   fastWaits?: boolean;
+  /** An admin runs it once more for this lead (a real run, past "once per person"). */
+  again?: boolean;
 }
 
 /* ── Office hours (cached briefly per institute) ─────────────────────────── */
@@ -222,6 +224,47 @@ async function deliver(ctx: Ctx, stepId: string, send: () => Promise<wa.SendResu
   return s;
 }
 
+/* ── Welcome & brochures (2026-12-05) ─────────────────────────────────────── */
+/** Why this lead must not get the welcome (or null: go ahead). */
+async function welcomeBlocker(ctx: Ctx, c: Record<string, any>): Promise<string | null> {
+  const digits = String(ctx.phone || '').replace(/\D/g, '');
+  if (digits.length < 10 || digits.length > 15) return 'no valid WhatsApp number';
+  const t: any = await wa.threadOf(ctx.tenantId, ctx.phone);
+  if (t?.automationOptOutAt) return 'they sent STOP (no automatic messages)';
+  if (ctx.lead?.aiFeedback?.doNotContact) return 'the lead is marked do-not-contact';
+  if (t?.botPaused) return 'a counsellor is already handling this chat';
+  if (!ctx.run.vars?.test && ctx.lead?.welcome?.status && String(ctx.lead.welcome.runId || '') !== String(ctx.run._id)) return 'this lead was already welcomed';
+  if (c.skipDuplicates !== false && ctx.lead && !ctx.run.vars?.test) {
+    const ten = last10(ctx.phone);
+    const older = await Lead.exists({ tenantId: ctx.run.tenantId, _id: { $ne: ctx.lead._id }, phone: new RegExp(`${ten}$`), archivedAt: null, createdAt: { $lt: ctx.lead.createdAt || new Date() } });
+    if (older) return 'a duplicate — an earlier lead already has this number';
+  }
+  return null;
+}
+
+/** Record progress on the lead's welcome — only for the run that started it. */
+async function noteWelcome(ctx: Ctx, update: Record<string, any>) {
+  if (!ctx.lead) return;
+  await Lead.updateOne({ _id: ctx.lead._id, 'welcome.runId': ctx.run._id }, update).catch(() => undefined);
+}
+
+/** The files a "Send file / brochure" step sends: its link, or course brochures from Website Content. */
+async function mediaFiles(ctx: Ctx, c: Record<string, any>): Promise<{ url: string; fileName?: string; caption?: string; label?: string }[]> {
+  if (c.source !== 'course' && c.source !== 'all_courses') return c.url ? [{ url: String(c.url), fileName: c.fileName, caption: c.caption }] : [];
+  const { WebsiteCourse } = await import('../../models/WebsiteBatch');
+  const q: any = { tenantId: ctx.run.tenantId, 'site.brochureUrl': { $nin: ['', null] } };
+  if (c.source === 'course') q.key = String(c.courseKey || '');
+  else q['site.published'] = true;
+  const courses: any[] = await WebsiteCourse.find(q).sort({ order: 1, name: 1 }).select('key name site.brochureUrl site.title').lean();
+  const base = String(c.siteBase || '').replace(/\/+$/, '');
+  return courses.map((x) => {
+    const raw = String(x.site?.brochureUrl || '');
+    const url = /^https:\/\//i.test(raw) ? raw : raw.startsWith('/') && /^https:\/\//i.test(base) ? `${base}${raw}` : '';
+    const name = x.site?.title || x.name || x.key;
+    return { url, label: name, fileName: `${String(name).replace(/[^\w\s()-]/g, '').trim() || 'Brochure'}.pdf`, caption: c.caption ? String(c.caption).replace(/\{\{course\}\}/g, name) : name };
+  }).filter((f) => f.url);
+}
+
 /** The enquiry used up its automatic messages: automation stops for the chat and the counsellor is told. */
 async function limitReached(ctx: Ctx) {
   const ids = await staffToNotify(ctx, 'owner');
@@ -275,15 +318,26 @@ async function runStep(ctx: Ctx, step: GNode, nextId: string | null): Promise<St
       const s = await send(() => wa.sendTemplate(ctx.tenantId, ctx.phone, c.templateId, (c.values || []).map((v: string) => r(v)), c.buttonParam ? r(c.buttonParam) : undefined,
         c.documentUrl ? { documentUrl: String(c.documentUrl), fileName: c.fileName ? r(String(c.fileName)) : undefined } : undefined));
       if (s.held) return next(`Held back: ${s.error}`, false);
+      if (s.ok) await noteWelcome(ctx, { $set: { 'welcome.templateSent': true } });
       const name = await wa.templateName(ctx.tenantId, c.templateId);
       return next(s.ok ? `Sent template "${name}"` : `Template "${name}" not sent: ${s.error}`, s.ok);
     }
     case 'send_media': {
       const why = await canMessage(ctx);
       if (why) return next(`Not sent: ${why}`, false);
-      const s = await send(() => wa.sendMediaLink(ctx.tenantId, ctx.phone, c.kind === 'image' ? 'image' : 'document', String(c.url || ''), c.caption ? r(c.caption) : undefined, c.fileName));
-      if (s.held) return next(`Held back: ${s.error}`, false);
-      return next(s.ok ? `Sent ${c.kind === 'image' ? 'image' : 'file'}` : `File not sent: ${s.error}`, s.ok);
+      // A link, one course's brochure, or every published course's brochure (Website Content → Courses).
+      const files = await mediaFiles(ctx, c);
+      if (!files.length) return next(c.source === 'all_courses' ? 'No course has a brochure link yet (Website Content → Courses) — nothing sent' : c.source === 'course' ? 'That course has no brochure link yet (Website Content → Courses) — nothing sent' : 'No file link — nothing sent', false);
+      let sent = 0;
+      let lastErr = '';
+      for (const f of files) {
+        const s = await send(() => wa.sendMediaLink(ctx.tenantId, ctx.phone, c.kind === 'image' ? 'image' : 'document', f.url, f.caption ? r(f.caption) : undefined, f.fileName));
+        if (s.held) return next(`Held back${sent ? ` after ${sent} file${sent === 1 ? '' : 's'}` : ''}: ${s.error}`, false);
+        if (s.ok) sent++; else lastErr = s.error || 'not sent';
+      }
+      if (sent && c.kind !== 'image') await noteWelcome(ctx, { $inc: { 'welcome.brochures': sent } });
+      if (files.length === 1) return next(sent ? `Sent ${c.kind === 'image' ? 'image' : 'file'}${files[0].label ? ` (${files[0].label})` : ''}` : `File not sent: ${lastErr}`, !!sent);
+      return next(`Sent ${sent} of ${files.length} brochures${lastErr ? ` — ${lastErr}` : ''}`, sent === files.length);
     }
     case 'ask_question': {
       // Each option may carry more text than WhatsApp shows on a button / list row ("More about it").
@@ -396,6 +450,37 @@ async function runStep(ctx: Ctx, step: GNode, nextId: string | null): Promise<St
       }
       const s = await send(() => wa.sendText(ctx.tenantId, ctx.phone, answer));
       return next(s.ok ? `AI replied: "${answer.slice(0, 80)}${answer.length > 80 ? '…' : ''}"` : `AI reply not sent: ${s.error}`, s.ok);
+    }
+    case 'welcome_check': {
+      // Once per lead: only an eligible lead gets the welcome, and never twice (lead.welcome).
+      const why = await welcomeBlocker(ctx, c);
+      if (why) {
+        if (ctx.lead && !ctx.run.vars?.test) await Lead.updateOne({ _id: ctx.lead._id, 'welcome.status': { $exists: false } }, { $set: { 'welcome.note': why.slice(0, 200) } }).catch(() => undefined);
+        return { kind: 'stop', note: `Not welcomed: ${why}` };
+      }
+      if (ctx.lead) {
+        await Lead.updateOne({ _id: ctx.lead._id }, { $set: { welcome: { status: 'started', runId: ctx.run._id, workflowId: ctx.wf._id, startedAt: new Date(), source: ctx.lead.source || '', templateSent: false, brochures: 0 } } });
+      }
+      return next('Eligible — welcome starts (it is recorded on the lead, so it never goes twice)');
+    }
+    case 'wait_reply': {
+      // Wait for their reply — any message, or a tap on one of the template's buttons.
+      const buttons: string[] = (Array.isArray(c.buttons) ? c.buttons : []).map((b: any) => String(b || '').trim()).filter(Boolean);
+      if (phase !== `reply:${step.id}`) {
+        const hours = Math.min(720, Math.max(1, Number(c.timeoutHours) || 72));
+        return { kind: 'wait', until: new Date(ctx.now.getTime() + hours * HOUR), waitingFor: 'reply', phase: `reply:${step.id}`, note: buttons.length ? `Waiting for a tap on ${buttons.map((b) => `“${b}”`).join(' or ')} (up to ${hours} h)` : `Waiting for their reply (up to ${hours} h)` };
+      }
+      if (ctx.resumed?.reason !== 'reply') {
+        if (c.onTimeout === 'stop') return { kind: 'stop', note: 'No reply in time — stopped' };
+        return next('No reply in time — moved on', false);
+      }
+      const text = String(ctx.resumed.text || '').trim();
+      const picked = buttons.length ? matchOption(text, buttons) || text : text;
+      if (c.key) {
+        await WorkflowRun.updateOne({ _id: ctx.run._id }, { $set: { [`vars.answers.${c.key}`]: picked.slice(0, 500) } });
+        ctx.run.vars = { ...(ctx.run.vars || {}), answers: { ...(ctx.run.vars?.answers || {}), [c.key]: picked.slice(0, 500) } };
+      }
+      return next(`They replied: "${picked.slice(0, 60)}"`);
     }
     case 'wait': {
       if (phase === `wait:${step.id}`) return next('Wait over');
@@ -629,6 +714,8 @@ async function finish(run: IWorkflowRun, status: 'completed' | 'stopped' | 'fail
   await WorkflowRun.updateOne({ _id: run._id }, { $set: { status, endedAt: new Date(), endReason: reason.slice(0, 300), waitingFor: null, resumeAt: null, lockedAt: null, phase: null } });
   await Workflow.updateOne({ _id: run.workflowId }, { $inc: { [`stats.${status}`]: 1 } });
   await releaseChat(run._id).catch(() => undefined);
+  // The welcome it started is done (or stopped part-way).
+  await Lead.updateOne({ 'welcome.runId': run._id, 'welcome.status': 'started' }, { $set: { 'welcome.status': status === 'completed' ? 'completed' : 'stopped', 'welcome.completedAt': new Date(), ...(status !== 'completed' ? { 'welcome.note': reason.slice(0, 200) } : {}) } }).catch(() => undefined);
   await wakeParent(run).catch((e) => console.error('[workflow] could not continue the parent run', e?.message));
 }
 
@@ -797,6 +884,7 @@ async function startRun(wf: any, ev: TriggerEvent, extra: Record<string, any> = 
   const now = Date.now();
   let dedupeKey: string;
   if (ev.test) dedupeKey = `test:${person}:${now}`;
+  else if (ev.again) dedupeKey = `again:${person}:${now}`; // an admin's "Run again for this lead"
   else if (ev.type === 'demo_booked') dedupeKey = `demo:${ev.meetingId}:${new Date(ev.data?.scheduledAt || 0).getTime()}`;
   else if (ev.type === 'demo_outcome') dedupeKey = `demo:${ev.meetingId}:${ev.data?.outcome}`;
   else if (!s.allowReentry) dedupeKey = `p:${person}`;
@@ -820,7 +908,7 @@ async function startRun(wf: any, ev: TriggerEvent, extra: Record<string, any> = 
       tenantId: wf.tenantId, workflowId: wf._id, leadId: leadId ? oid(leadId) : null, phone, meetingId: ev.meetingId ? oid(ev.meetingId) : null,
       dedupeKey, status: 'running', lockedAt: new Date(),
       vars: { trigger: { type: ev.type, ...(ev.data || {}), ...extra }, answers: {}, message: ev.data?.text || '', ...(ev.test ? { test: true } : {}), ...(ev.test && ev.fastWaits ? { fastWaits: true } : {}) },
-      log: [{ at: new Date(), ok: true, note: ev.test ? 'Test run started from the builder' : `Started: ${describeTrigger(ev, extra)}` }],
+      log: [{ at: new Date(), ok: true, note: ev.test ? 'Test run started from the builder' : ev.again ? 'Run again for this lead by an admin' : `Started: ${describeTrigger(ev, extra)}` }],
     });
     await Workflow.updateOne({ _id: wf._id }, { $inc: { 'stats.started': 1 }, $set: { 'stats.lastRunAt': new Date() } });
     return String(run._id);
@@ -854,7 +942,7 @@ export async function fire(ev: TriggerEvent): Promise<number> {
     const wfs: any[] = await Workflow.find(q).lean();
     if (!wfs.length) return 0;
     const oh = await officeHoursFor(ev.tenantId);
-    let candidates = wfs.map((wf) => ({ wf, m: ev.test ? { ok: true } : triggerMatches(wf, ev, oh) })).filter((x) => x.m.ok);
+    let candidates = wfs.map((wf) => ({ wf, m: ev.test || ev.again ? { ok: true } : triggerMatches(wf, ev, oh) })).filter((x) => x.m.ok);
     // Keyword replies win over catch-all replies (an out-of-office reply still goes out).
     if (ev.type === 'message_received' && candidates.some((x) => x.wf.trigger?.config?.match === 'keywords')) {
       candidates = candidates.filter((x) => x.wf.trigger?.config?.match === 'keywords' || x.wf.trigger?.config?.officeHours === 'outside');
@@ -888,6 +976,7 @@ export async function stopRuns(filter: Record<string, any>, reason: string): Pro
     const res = await WorkflowRun.updateOne({ _id: r._id, status: { $in: ['running', 'waiting'] } }, { $set: { status: 'stopped', endedAt: new Date(), endReason: reason, waitingFor: null, resumeAt: null, lockedAt: null }, $push: { log: { at: new Date(), ok: true, note: reason } } });
     if (res.modifiedCount) await Workflow.updateOne({ _id: r.workflowId }, { $inc: { 'stats.stopped': 1 } });
     await releaseChat(r._id).catch(() => undefined);
+    await Lead.updateOne({ 'welcome.runId': r._id, 'welcome.status': 'started' }, { $set: { 'welcome.status': 'stopped', 'welcome.completedAt': new Date(), 'welcome.note': reason.slice(0, 200) } }).catch(() => undefined);
   }
   // A parent waiting on a run stopped here goes on (unless it was stopped here too).
   for (const r of runs as any[]) if (r.vars?.parent) await wakeParent(r).catch(() => undefined);
@@ -924,7 +1013,8 @@ export async function stopForTakeover(tenantId: string, rawPhone: string, who: s
 /** Is a workflow talking to this number right now? (The old bot stays quiet if so.) */
 export async function hasLiveRun(tenantId: string, rawPhone: string): Promise<boolean> {
   // A list kept open is not a conversation: the person may talk about anything else meanwhile.
-  return !!(await WorkflowRun.exists({ tenantId: oid(tenantId), phone: normalizeTo(rawPhone), status: { $in: ['running', 'waiting'] }, phase: { $ne: 'menu' } }));
+  // Nor is a welcome waiting for a tap on its template's button ("Wait for their reply" with buttons).
+  return !!(await WorkflowRun.exists({ tenantId: oid(tenantId), phone: normalizeTo(rawPhone), status: { $in: ['running', 'waiting'] }, phase: { $ne: 'menu', $not: /^reply:/ } }));
 }
 
 /** An active "New lead arrives" workflow that covers WhatsApp leads replaces the old bot's welcome. */
@@ -979,6 +1069,7 @@ export async function onInbound(tenantId: string, rawPhone: string, name: string
     const waiting = await WorkflowRun.find({ tenantId: oid(tenantId), phone, status: 'waiting', waitingFor: 'reply' }).select('_id phase stepId workflowId').lean();
     for (const r of waiting as any[]) {
       if (r.phase === 'menu' && !(await menuTakes(r, t))) continue;
+      if (String(r.phase || '').startsWith('reply:') && !(await replyTakes(r, t))) continue;
       if (await claimAndRun(r._id, { reason: 'reply', text: t })) out.answered++;
     }
 
@@ -1000,6 +1091,14 @@ export async function onInbound(tenantId: string, rawPhone: string, name: string
     console.error('[workflow] inbound failed', e?.message);
     return out;
   }
+}
+
+/** "Wait for their reply" set to buttons takes only a tap on one of them; anything else goes to the other bots. */
+async function replyTakes(run: any, text: string): Promise<boolean> {
+  const wf: any = await Workflow.findById(run.workflowId).select('steps graph').lean();
+  const step = wf ? flowOf(wf).index.get(String(run.stepId || ''))?.step : undefined;
+  const buttons: string[] = (step?.config?.buttons || []).map((o: any) => String(o || '').trim()).filter(Boolean);
+  return !buttons.length || !!matchOption(text, buttons);
 }
 
 async function menuTakes(run: any, text: string): Promise<boolean> {

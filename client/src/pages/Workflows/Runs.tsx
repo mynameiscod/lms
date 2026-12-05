@@ -111,6 +111,12 @@ const Runs: React.FC<{ workflowId?: string; compact?: boolean; onStart?: () => v
                     <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }} onClick={e => e.stopPropagation()}>
                       {r.status === 'waiting' && (r.waitingFor === 'time' || r.waitingFor === 'child') && <button className="wf-btn sm ghost" title="Do the next step now" onClick={() => act(() => workflowApi.continueRun(r._id))}><i className="fa-solid fa-forward" /></button>}
                       {(r.status === 'waiting' || r.status === 'running') && <button className="wf-btn sm ghost danger" onClick={() => { if (window.confirm('Stop this run? Nothing more will be sent to this person by this workflow.')) act(() => workflowApi.stopRun(r._id)); }}>Stop</button>}
+                      {!r.test && r.lead && ['completed', 'stopped', 'failed'].includes(r.status) && (
+                        <button className="wf-btn sm ghost" title="Run this workflow once more for this lead (e.g. send the welcome again)"
+                          onClick={() => { if (window.confirm(`Run “${r.workflowName}” again for ${r.lead!.name}? They get its messages again.`)) act(() => workflowApi.runAgain(r.workflowId, r.lead!._id)); }}>
+                          <i className="fa-solid fa-rotate-right" /> Run again
+                        </button>
+                      )}
                     </td>
                   </tr>
                   {open === r._id && (

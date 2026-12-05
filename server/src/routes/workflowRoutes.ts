@@ -20,6 +20,7 @@ import { getOldBots, setOldBots, SOURCE_LABELS } from '../services/workflow/oldB
 import { windowOpen } from '../services/workflow/whatsapp';
 import { controlFor, forgetControl, ownerOf, resumeChat } from '../services/workflow/control';
 import WhatsAppThread from '../models/WhatsAppThread';
+import { WebsiteCourse } from '../models/WebsiteBatch';
 import { normalizeTo } from '../services/assessmentOtpService';
 
 /** Workflow Builder — mounted at /workflows. Admin only (manage_leads). */
@@ -53,11 +54,12 @@ const summary = (w: any, live: Record<string, number>) => ({
 router.get('/options', ...guard, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const t = tid(req);
-    const [filters, templates, users, courses] = await Promise.all([
+    const [filters, templates, users, courses, siteCourses] = await Promise.all([
       leadFilterOptions(String(t)),
       WhatsAppTemplate.find({ tenantId: t }).select('name language category status body header buttons').sort({ name: 1 }).lean(),
       User.find({ tenantId: t, role: { $in: ['SUPER_ADMIN', 'TENANT_ADMIN', 'STAFF', 'MANAGER', 'INSTRUCTOR'] }, isActive: { $ne: false } }).select('firstName lastName email role').sort({ firstName: 1 }).limit(300).lean(),
       Lead.distinct('courseInterest', { tenantId: t }),
+      WebsiteCourse.find({ tenantId: t }).sort({ order: 1, name: 1 }).select('key name site.title site.published site.brochureUrl').lean(),
     ]);
     const allStages = await LeadStage.find({ tenantId: t }).select('name order isActive').sort({ order: 1 }).lean();
     const allSubStages = await LeadSubStage.find({ tenantId: t }).select('name stageId order isActive').sort({ order: 1 }).lean();
@@ -71,6 +73,8 @@ router.get('/options', ...guard, async (req: AuthenticatedRequest, res: Response
       }),
       users: users.map((u: any) => ({ _id: String(u._id), name: [u.firstName, u.lastName].filter(Boolean).join(' ') || u.email, role: u.role })),
       courses: (courses as any[]).filter(Boolean).map(String).slice(0, 100),
+      // Website Content → Courses, for "Send file / brochure": which have a brochure link.
+      brochures: (siteCourses as any[]).map((x) => ({ key: x.key, name: x.site?.title || x.name, published: !!x.site?.published, url: x.site?.brochureUrl || '' })),
     } });
   } catch (e) { fail(res, e); }
 });
@@ -375,6 +379,28 @@ router.delete('/:id', ...guard, async (req: AuthenticatedRequest, res: Response)
  * Test run: put one lead through this workflow now (also a draft). Real messages are sent, so the
  * builder suggests a test lead with your own number.
  */
+/**
+ * Run a switched-on workflow once more for one lead — e.g. "Send the welcome again" after a wrong
+ * number was fixed. Past "once per person"; the lead's welcome record from this workflow is cleared.
+ */
+router.post('/:id/run-again', ...guard, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id) || !mongoose.isValidObjectId(req.body?.leadId)) throw bad('Workflow or lead not found', 404);
+    const w: any = await Workflow.findOne({ _id: req.params.id, tenantId: tid(req) }).lean();
+    if (!w) throw bad('Workflow not found', 404);
+    if (w.status !== 'active') throw bad('Switch the workflow on first (or use Test run)');
+    const lead: any = await Lead.findOne({ _id: req.body.leadId, tenantId: tid(req) }).select('_id phone welcome').lean();
+    if (!lead) throw bad('Lead not found', 404);
+    const live = await WorkflowRun.exists({ workflowId: w._id, leadId: lead._id, status: { $in: ['running', 'waiting'] }, phase: { $ne: 'menu' } });
+    if (live) throw bad('This lead is still inside the workflow — stop that run first', 409);
+    if (lead.welcome && String(lead.welcome.workflowId || '') === String(w._id)) await Lead.updateOne({ _id: lead._id }, { $unset: { welcome: 1 } });
+    const n = await fire({ tenantId: String(req.tenantId), type: w.trigger.type, workflowId: String(w._id), leadId: lead._id, again: true });
+    if (!n) throw bad('It could not start for this lead (check the lead has a phone number)');
+    const run: any = await WorkflowRun.findOne({ workflowId: w._id, leadId: lead._id }).sort({ createdAt: -1 }).select('_id status').lean();
+    res.json({ success: true, data: { runId: String(run?._id || ''), status: run?.status } });
+  } catch (e) { fail(res, e); }
+});
+
 router.post('/:id/test', ...guard, async (req: AuthenticatedRequest, res: Response) => {
   try {
     if (!mongoose.isValidObjectId(req.params.id)) throw bad('Workflow not found', 404);

@@ -301,6 +301,16 @@ export interface ILead extends Document {
   reEnquiryUnseen?: boolean;
   reEnquiries?: Array<{ at: Date; channel: string; adId?: string; adName?: string; campaignName?: string; formId?: string; note?: string }>;
   aiFeedback?: { callId?: string; outcome?: string; receivedAt?: Date; callAt?: Date; state?: string; doNotContact?: boolean };
+  /**
+   * The welcome sequence (Workflow Builder "Welcome check" step, 2026-12-05): sent once per lead.
+   * status started → completed (or stopped); brochures = how many brochure files went out.
+   */
+  welcome?: {
+    status?: 'started' | 'completed' | 'stopped';
+    runId?: mongoose.Types.ObjectId; workflowId?: mongoose.Types.ObjectId;
+    startedAt?: Date; completedAt?: Date; source?: string;
+    templateSent?: boolean; brochures?: number; note?: string;
+  };
   outpero?: {
     status?: 'pending' | 'sent' | 'failed';
     via?: 'auto' | 'bulk';
@@ -762,6 +772,12 @@ const LeadSchema: Schema = new Schema(
 
     aiFeedbackLock: { token: String, until: Date },
     aiFeedback: { callId: String, outcome: String, receivedAt: Date, callAt: Date, state: String, doNotContact: Boolean },
+    welcome: {
+      status: { type: String, enum: ['started', 'completed', 'stopped'] },
+      runId: { type: Schema.Types.ObjectId }, workflowId: { type: Schema.Types.ObjectId },
+      startedAt: Date, completedAt: Date, source: String,
+      templateSent: Boolean, brochures: Number, note: String,
+    },
     outpero: {
       status: { type: String, enum: ['pending', 'sent', 'failed'] },
       via: { type: String, enum: ['auto', 'bulk'] },

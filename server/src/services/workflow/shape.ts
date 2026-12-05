@@ -114,7 +114,13 @@ export function stepProblems(s: Pick<WfStep, 'type' | 'config'> & { paths?: { na
       if (c.documentUrl && !/^https:\/\//i.test(str(c.documentUrl))) p.push('The PDF link must start with https://');
       break;
     case 'send_media':
-      if (!/^https:\/\//i.test(str(c.url))) p.push('Give a public https link to the file');
+      if (c.source === 'course') { if (!str(c.courseKey).trim()) p.push('Choose the course whose brochure to send'); }
+      else if (c.source !== 'all_courses' && !/^https:\/\//i.test(str(c.url))) p.push('Give a public https link to the file');
+      if (c.siteBase && !/^https:\/\//i.test(str(c.siteBase))) p.push('The website address must start with https://');
+      break;
+    case 'wait_reply':
+      if (c.timeoutHours != null && c.timeoutHours !== '' && !(Number(c.timeoutHours) >= 1 && Number(c.timeoutHours) <= 720)) p.push('Wait 1 to 720 hours for the reply');
+      if (c.key && !/^[a-z][a-z0-9_]{0,30}$/.test(str(c.key))) p.push('Give the reply a short name (letters, numbers, _)');
       break;
     case 'ask_question': {
       if (!str(c.question).trim()) p.push('Type the question');

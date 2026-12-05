@@ -68,7 +68,8 @@ export type GateResult =
  */
 const isLive = async (runId: any) => !!runId && !!(await WorkflowRun.exists({
   _id: runId,
-  $or: [{ status: 'running' }, { status: 'waiting', waitingFor: { $in: ['reply', 'child'] }, phase: { $ne: 'menu' } }],
+  // A welcome waiting for a tap on its template's button does not hold it either: the bot answers meanwhile.
+  $or: [{ status: 'running' }, { status: 'waiting', waitingFor: { $in: ['reply', 'child'] }, phase: { $ne: 'menu', $not: /^reply:/ } }],
 }));
 
 export async function gate(g: GateInput): Promise<GateResult> {

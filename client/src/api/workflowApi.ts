@@ -20,7 +20,8 @@ export type TriggerType = 'lead_created' | 'stage_changed' | 'message_received' 
 export type StepType =
   | 'send_message' | 'send_template' | 'send_media' | 'ask_question' | 'ai_reply'
   | 'wait' | 'wait_until' | 'wait_office' | 'paths'
-  | 'update_lead' | 'assign' | 'follow_up' | 'notify' | 'handoff' | 'webhook' | 'goto' | 'stop' | 'run_workflow';
+  | 'update_lead' | 'assign' | 'follow_up' | 'notify' | 'handoff' | 'webhook' | 'goto' | 'stop' | 'run_workflow'
+  | 'welcome_check' | 'wait_reply';
 
 export interface Condition { field: string; op: string; value?: any }
 export interface Path { id: string; name: string; match: 'all' | 'any'; conditions: Condition[]; steps: Step[] }
@@ -56,6 +57,8 @@ export interface Options {
   templates: { _id: string; name: string; language: string; category: string; status: string; body: string; variables: number; hasUrlButton: boolean; headerFormat?: string; fileName?: string; hasDocument?: boolean }[];
   users: { _id: string; name: string; role: string }[];
   courses: string[];
+  /** Website Content → Courses with their brochure link (for "Send file / brochure"). */
+  brochures?: { key: string; name: string; published: boolean; url: string }[];
 }
 export interface RunLog { at: string; stepId?: string; type?: string; ok: boolean; note: string }
 export interface Run {
@@ -110,6 +113,7 @@ export const workflowApi = {
   setStatus: (id: string, status: Workflow['status']) => data<{ status: string }>(api.post(`/${id}/status`, { status })),
   duplicate: (id: string) => data<{ _id: string }>(api.post(`/${id}/duplicate`)),
   remove: (id: string) => data<void>(api.delete(`/${id}`)),
+  runAgain: (id: string, leadId: string) => data<{ runId: string; status: string }>(api.post(`/${id}/run-again`, { leadId })),
   test: (id: string, leadId: string, message?: string, fastWaits = true) => data<{ runId: string; status: string; log: RunLog[] }>(api.post(`/${id}/test`, { leadId, message, fastWaits })),
   run: (runId: string) => data<RunDetail>(api.get(`/runs/${runId}`)),
   options: () => data<Options>(api.get('/options')),

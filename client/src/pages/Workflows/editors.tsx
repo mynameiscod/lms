@@ -406,19 +406,97 @@ export const StepEditor: React.FC<{ step: Step; wf: Workflow; onChange: (s: Step
     case 'send_template': return (
       <Field label="Template"><TemplatePicker templateId={c.templateId} values={c.values || []} buttonParam={c.buttonParam} pdf={{ documentUrl: c.documentUrl, fileName: c.fileName }} options={options} vars={vars} onChange={p => set(p)} /></Field>
     );
-    case 'send_media': return (
+    case 'send_media': {
+      const source = c.kind === 'image' ? 'link' : (c.source || 'link');
+      const brochures = options?.brochures || [];
+      const ready = brochures.filter(b => b.url && (source !== 'all_courses' || b.published));
+      const relative = ready.some(b => !/^https:\/\//i.test(b.url));
+      return (
+        <>
+          <Field label="Type">
+            <select className="wf-select" value={c.kind || 'document'} onChange={e => set({ kind: e.target.value, ...(e.target.value === 'image' ? { source: 'link' } : {}) })}><option value="document">PDF / document</option><option value="image">Image</option></select>
+          </Field>
+          {c.kind !== 'image' && (
+            <Field label="Which file">
+              <div className="wf-chips">
+                {[['link', 'A link'], ['course', 'One course’s brochure'], ['all_courses', 'Every course’s brochure']].map(([v, l]) => (
+                  <button type="button" key={v} className={`wf-chip ${source === v ? 'on' : ''}`} onClick={() => set({ source: v })}>{l}</button>
+                ))}
+              </div>
+            </Field>
+          )}
+          {source === 'link' && (
+            <>
+              <Field label="Public link (https)" hint="Upload the brochure somewhere public (Google Drive “anyone with the link” does NOT work — use your website or storage link that opens the file directly).">
+                <input className="wf-input" value={c.url || ''} placeholder="https://…/brochure.pdf" onChange={e => set({ url: e.target.value.trim() })} />
+              </Field>
+              {c.kind !== 'image' && <Field label="File name they see"><input className="wf-input" value={c.fileName || ''} placeholder="Brochure.pdf" onChange={e => set({ fileName: e.target.value })} /></Field>}
+            </>
+          )}
+          {source === 'course' && (
+            <Field label="Course" hint="Its brochure link from Website Content → Courses — replace the PDF there and this sends the new one.">
+              <select className="wf-select" value={c.courseKey || ''} onChange={e => set({ courseKey: e.target.value })}>
+                <option value="">Choose…</option>
+                {brochures.map(b => <option key={b.key} value={b.key} disabled={!b.url}>{b.name}{b.url ? '' : ' — no brochure yet'}</option>)}
+              </select>
+            </Field>
+          )}
+          {source === 'all_courses' && (
+            <div className="wf-info">
+              <b>{ready.length} brochure{ready.length === 1 ? '' : 's'} will go, one message each:</b> {ready.map(b => b.name).join(', ') || 'none yet'}.
+              {' '}It sends every course that is published on the website and has a brochure (Website Content → Courses), so a new or replaced brochure is picked up by itself.
+            </div>
+          )}
+          {source !== 'link' && relative && (
+            <Field label="Your website address" hint="Some brochure links are short (like /brochures/java.pdf). WhatsApp needs the full link, so this is put in front of them.">
+              <input className="wf-input" value={c.siteBase || ''} placeholder="https://www.yourwebsite.com" onChange={e => set({ siteBase: e.target.value.trim() })} />
+            </Field>
+          )}
+          <Field label="Caption" hint={source !== 'link' ? '{{course}} becomes the course name.' : undefined}><VarText single value={c.caption || ''} vars={vars} onChange={v => set({ caption: v })} /></Field>
+          <div className="wf-warn">Files go only inside the 24-hour window (after they messaged you) — e.g. right after they tap your template’s button (“Wait for their reply”).</div>
+        </>
+      );
+    }
+    case 'welcome_check': return (
       <>
-        <Field label="Type">
-          <select className="wf-select" value={c.kind || 'document'} onChange={e => set({ kind: e.target.value })}><option value="document">PDF / document</option><option value="image">Image</option></select>
-        </Field>
-        <Field label="Public link (https)" hint="Upload the brochure somewhere public (Google Drive “anyone with the link” does NOT work — use your website or storage link that opens the file directly).">
-          <input className="wf-input" value={c.url || ''} placeholder="https://…/brochure.pdf" onChange={e => set({ url: e.target.value.trim() })} />
-        </Field>
-        {c.kind !== 'image' && <Field label="File name they see"><input className="wf-input" value={c.fileName || ''} placeholder="Brochure.pdf" onChange={e => set({ fileName: e.target.value })} /></Field>}
-        <Field label="Caption"><VarText single value={c.caption || ''} vars={vars} onChange={v => set({ caption: v })} /></Field>
-        <div className="wf-warn">Files go only inside the 24-hour window (after they messaged you).</div>
+        <div className="wf-info">
+          <b>The welcome goes on only when:</b> the number is a valid WhatsApp number, they have not sent STOP, the lead is not marked do-not-contact, no counsellor is handling the chat, and this lead has not had the welcome before.
+          It is recorded on the lead (started → completed, template sent, brochures sent), so a lead update or a reply never sends it again. To send it again on purpose, use <b>Run again</b> on the lead’s run (Runs).
+        </div>
+        <Check checked={c.skipDuplicates !== false} onChange={v => set({ skipDuplicates: v })} label="Skip duplicate leads" hint="When an earlier lead already has this number, this one gets no welcome." />
       </>
     );
+    case 'wait_reply': {
+      const btns: string[] = Array.isArray(c.buttons) ? c.buttons : [];
+      return (
+        <>
+          <Field label="Wait for" hint="Type your template’s button text exactly (e.g. Send me the brochures). Leave it empty to go on with any reply. Other messages meanwhile go to your other workflows (e.g. the admission bot).">
+            {btns.map((b, i) => (
+              <div className="wf-opt-row" key={i}>
+                <span className="n">{i + 1}.</span>
+                <input className="wf-input" value={b} maxLength={25} aria-label={`Button ${i + 1}`} onChange={e => set({ buttons: btns.map((x, j) => (j === i ? e.target.value : x)) })} />
+                <button type="button" className="wf-x" aria-label={`Remove button ${i + 1}`} onClick={() => set({ buttons: btns.filter((_, j) => j !== i) })}><i className="fa-solid fa-xmark" /></button>
+              </div>
+            ))}
+            {btns.length < 3 && <button type="button" className="wf-btn sm" onClick={() => set({ buttons: [...btns, ''] })}><i className="fa-solid fa-plus" /> Button text</button>}
+            {!btns.length && <small className="wf-hint">No button: any reply goes on.</small>}
+          </Field>
+          <Field label="If they don't reply within">
+            <div className="wf-inline">
+              <input className="wf-input" type="number" min={1} max={720} value={c.timeoutHours || 72} onChange={e => set({ timeoutHours: Number(e.target.value) })} />
+              <span className="none wf-muted">hours</span>
+              <select className="wf-select" value={c.onTimeout || 'continue'} onChange={e => set({ onTimeout: e.target.value })}>
+                <option value="continue">continue</option>
+                <option value="stop">stop the workflow</option>
+              </select>
+            </div>
+          </Field>
+          <Field label="Save the reply as (optional)" hint="Then {{answer.name}} works in messages and paths.">
+            <input className="wf-input" value={c.key || ''} placeholder="brochure_tap" onChange={e => set({ key: e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '_').replace(/^[^a-z]+/, '') })} />
+          </Field>
+        </>
+      );
+    }
     case 'ask_question': {
       const opts: string[] = Array.isArray(c.options) ? c.options : [];
       const details: string[] = Array.isArray(c.optionDetails) ? c.optionDetails : [];

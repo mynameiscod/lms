@@ -54,6 +54,55 @@ export function numberSteps(steps: Step[]): Record<string, string> {
   return out;
 }
 
+/** The Paths step right after a question that branches on its answer ("by answer"), if any. */
+export function answerPathsAfter(steps: Step[], questionId: string): Step | null {
+  let found: Step | null = null;
+  mapLists(steps, list => {
+    const i = list.findIndex(s => s.id === questionId);
+    const nx = i >= 0 ? list[i + 1] : undefined;
+    const key = i >= 0 ? String(list[i].config?.key || '') : '';
+    if (nx?.type === 'paths' && key && (nx.paths || []).some(p => p.conditions.some(c => c.field === `answer.${key}`))) found = nx;
+    return list;
+  });
+  return found;
+}
+
+/**
+ * "Make a path for each option": a Paths step right after the question with one path per option
+ * (answer is that option). Run again after adding options, it adds paths only for the new ones and
+ * leaves the paths already built alone. Returns the tree and the Paths step's id.
+ */
+export function branchByAnswer(steps: Step[], questionId: string, uid: () => string): { steps: Step[]; pathsId: string | null } {
+  const q = findStep(steps, questionId);
+  const key = String(q?.config?.key || '');
+  if (!q || q.type !== 'ask_question' || !key) return { steps, pathsId: null };
+  const options: string[] = (q.config.options || []).map((o: string) => String(o || '').trim()).filter(Boolean);
+  const pathFor = (o: string): Path => ({ id: uid(), name: o.slice(0, 80), match: 'all', conditions: [{ field: `answer.${key}`, op: 'is', value: o }], steps: [] });
+  const existing = answerPathsAfter(steps, questionId);
+  if (existing) {
+    const has = new Set((existing.paths || []).flatMap(p => p.conditions.filter(c => c.field === `answer.${key}` && c.op === 'is').map(c => String(c.value))));
+    const add = options.filter(o => !has.has(o)).map(pathFor);
+    if (!add.length) return { steps, pathsId: existing.id };
+    // New paths go before a trailing "everyone else" path, so it stays last.
+    return {
+      steps: updateStep(steps, existing.id, s => {
+        const ps = s.paths || [];
+        const lastIsElse = ps.length > 0 && !ps[ps.length - 1].conditions.length;
+        return { ...s, paths: lastIsElse ? [...ps.slice(0, -1), ...add, ps[ps.length - 1]] : [...ps, ...add] };
+      }),
+      pathsId: existing.id,
+    };
+  }
+  const paths: Step = { id: uid(), type: 'paths', config: {}, paths: options.map(pathFor) };
+  return {
+    steps: mapLists(steps, list => {
+      const i = list.findIndex(s => s.id === questionId);
+      return i < 0 ? list : [...list.slice(0, i + 1), paths, ...list.slice(i + 1)];
+    }),
+    pathsId: paths.id,
+  };
+}
+
 /** A copy of a step with fresh ids (also inside its paths). */
 /**
  * Copy another workflow's steps in: every step and path gets a new id, and "Go back to a step"

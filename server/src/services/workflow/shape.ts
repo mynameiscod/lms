@@ -102,7 +102,7 @@ export function indexSteps(steps: WfStep[]): Map<string, StepIndexEntry> {
 /* ── Checks before switching on ─────────────────────────────────────────── */
 export interface Problem { stepId?: string; message: string }
 
-const BUTTON_MAX = 3, BUTTON_TITLE = 20, LIST_TITLE = 24;
+const BUTTON_MAX = 3, BUTTON_TITLE = 20, LIST_TITLE = 24, NUMBERED_TITLE = 200;
 
 export function stepProblems(s: Pick<WfStep, 'type' | 'config'> & { paths?: { name: string; conditions: WfCondition[] }[] }): string[] {
   const c = s.config || {};
@@ -126,7 +126,16 @@ export function stepProblems(s: Pick<WfStep, 'type' | 'config'> & { paths?: { na
       }
       if (c.answerType === 'list') {
         if (!opts.length || opts.length > LIMITS.options) p.push(`A list needs 1 to ${LIMITS.options} options`);
-        if (opts.some((o: string) => o.length > LIST_TITLE)) p.push(`A list option can show at most ${LIST_TITLE} characters`);
+        if (opts.some((o: string) => o.length > LIST_TITLE)) p.push(`A list option can show at most ${LIST_TITLE} characters — put the rest in “More about it”`);
+      }
+      if (c.answerType === 'numbered') {
+        if (!opts.length || opts.length > LIMITS.options) p.push(`Numbered options need 1 to ${LIMITS.options} options`);
+        if (opts.some((o: string) => o.length > NUMBERED_TITLE)) p.push(`An option can be at most ${NUMBERED_TITLE} characters`);
+      }
+      // The question and the buttons' "More about it" lines share one message (WhatsApp: 1,024 characters).
+      if (c.answerType === 'buttons' || c.answerType === 'list') {
+        const more = c.answerType === 'buttons' ? (Array.isArray(c.optionDetails) ? c.optionDetails : []).reduce((n: number, d: any, i: number) => n + (str(d).trim() ? str(opts[i]).length + str(d).trim().length + 5 : 0), 0) : 0;
+        if (str(c.question).length + more > 1024) p.push('The question (with the options’ extra text) is longer than WhatsApp allows (1,024 characters)');
       }
       if (new Set(opts.map((o: string) => o.toLowerCase())).size !== opts.length) p.push('Two options are the same');
       if (c.keepOpenDays != null && c.keepOpenDays !== '' && !(Number(c.keepOpenDays) >= 0 && Number(c.keepOpenDays) <= 30)) p.push('Keep the list open for 1 to 30 days');

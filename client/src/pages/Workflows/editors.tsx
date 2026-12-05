@@ -349,7 +349,37 @@ const TemplatePicker: React.FC<{ templateId: string; values: string[]; buttonPar
   );
 };
 
-export const StepEditor: React.FC<{ step: Step; wf: Workflow; onChange: (s: Step) => void; options: Options | null }> = ({ step, wf, onChange, options }) => {
+/** WhatsApp's own limits for a question's options (Meta, not ours). */
+export const OPTION_LIMITS = { buttons: { max: 3, label: 20, detail: 200 }, list: { max: 10, label: 24, detail: 72 }, numbered: { max: 10, label: 200, detail: 0 } } as const;
+
+/** Roughly what the person sees on WhatsApp for a question. */
+const QuestionPreview: React.FC<{ c: Record<string, any> }> = ({ c }) => {
+  const opts: string[] = (c.options || []).map((o: string) => String(o || '').trim());
+  const details: string[] = c.optionDetails || [];
+  const rows = opts.map((label, i) => ({ label, detail: String(details[i] || '').trim() })).filter(r => r.label);
+  const q = String(c.question || '').trim() || 'Your question';
+  const withDetails = rows.filter(r => r.detail);
+  return (
+    <div className="wf-wa-preview" aria-label="WhatsApp preview">
+      <div className="wf-wa-bubble">
+        <div className="wf-wa-text">
+          {q}
+          {c.answerType === 'numbered' && rows.length > 0 && <>{'\n\n'}{rows.map((r, i) => `${i + 1}. ${r.label}`).join('\n')}{'\n\n'}Reply with the number.</>}
+          {c.answerType === 'buttons' && withDetails.length > 0 && <>{'\n\n'}{withDetails.map(r => `• ${r.label}: ${r.detail}`).join('\n')}</>}
+        </div>
+        {c.answerType === 'list' && <div className="wf-wa-btn"><i className="fa-solid fa-list-ul" /> {c.listButton || 'Choose'}</div>}
+      </div>
+      {c.answerType === 'buttons' && rows.map(r => <div key={r.label} className="wf-wa-btn solo">{r.label.slice(0, 20)}</div>)}
+      {c.answerType === 'list' && (
+        <div className="wf-wa-list">
+          {rows.map(r => <div key={r.label} className="wf-wa-row"><b>{r.label.slice(0, 24)}</b>{r.detail && <small>{r.detail.slice(0, 72)}</small>}</div>)}
+        </div>
+      )}
+    </div>
+  );
+};
+
+export const StepEditor: React.FC<{ step: Step; wf: Workflow; onChange: (s: Step) => void; options: Options | null; onBranchByAnswer?: () => void; branchedByAnswer?: boolean }> = ({ step, wf, onChange, options, onBranchByAnswer, branchedByAnswer }) => {
   const c = step.config || {};
   const set = (patch: Record<string, any>) => onChange({ ...step, config: { ...c, ...patch } });
   const isDemo = wf.trigger.type === 'demo_booked' || wf.trigger.type === 'demo_outcome';
@@ -385,8 +415,13 @@ export const StepEditor: React.FC<{ step: Step; wf: Workflow; onChange: (s: Step
     );
     case 'ask_question': {
       const opts: string[] = Array.isArray(c.options) ? c.options : [];
-      const max = c.answerType === 'buttons' ? 3 : 10;
-      const lim = c.answerType === 'buttons' ? 20 : 24;
+      const details: string[] = Array.isArray(c.optionDetails) ? c.optionDetails : [];
+      const kind = (c.answerType === 'buttons' || c.answerType === 'list' || c.answerType === 'numbered') ? c.answerType as keyof typeof OPTION_LIMITS : null;
+      const lim = kind ? OPTION_LIMITS[kind] : null;
+      const setOptions = (o: string[], d: string[]) => set({ options: o, optionDetails: d });
+      const hint = kind === 'buttons' ? 'A button shows at most 20 characters (WhatsApp limit). Need more? Write it in “More about it” — it is shown in the message above the buttons.'
+        : kind === 'list' ? 'A list option shows at most 24 characters (WhatsApp limit), with up to 72 more characters under it in “More about it”.'
+        : 'Sent as a numbered message — no short-text limit (up to 200 characters each). They reply with the number or the words.';
       return (
         <>
           <Field label="Question"><VarText value={c.question} vars={vars} rows={3} onChange={v => set({ question: v })} /></Field>
@@ -395,22 +430,39 @@ export const StepEditor: React.FC<{ step: Step; wf: Workflow; onChange: (s: Step
           </Field>
           <Field label="How they answer">
             <div className="wf-chips">
-              {[['buttons', 'Buttons (up to 3)'], ['list', 'List (up to 10)'], ['text', 'Typed answer']].map(([v, l]) => (
-                <button type="button" key={v} className={`wf-chip ${(c.answerType || 'text') === v ? 'on' : ''}`} onClick={() => set({ answerType: v, options: v === 'text' ? [] : opts.length ? opts.slice(0, v === 'buttons' ? 3 : 10) : ['', ''] })}>{l}</button>
+              {[['buttons', 'Buttons (up to 3)'], ['list', 'List (up to 10)'], ['numbered', 'Numbered options (long text)'], ['text', 'Typed answer']].map(([v, l]) => (
+                <button type="button" key={v} className={`wf-chip ${(c.answerType || 'text') === v ? 'on' : ''}`}
+                  onClick={() => { const n = v === 'buttons' ? 3 : 10; set({ answerType: v, options: v === 'text' ? [] : opts.length ? opts.slice(0, n) : ['', ''], optionDetails: v === 'text' ? [] : details.slice(0, n) }); }}>{l}</button>
               ))}
             </div>
           </Field>
-          {c.answerType !== 'text' && (
-            <Field label="Options" hint={`Each at most ${lim} characters (WhatsApp limit). They can also reply with the option's number.`}>
+          {kind && lim && (
+            <Field label="Options" hint={hint}>
               {opts.map((o, i) => (
-                <div className="wf-opt-row" key={i}>
-                  <span className="n">{i + 1}.</span>
-                  <input className="wf-input" value={o} maxLength={lim} onChange={e => set({ options: opts.map((x, j) => (j === i ? e.target.value : x)) })} />
-                  <button type="button" className="wf-x" onClick={() => set({ options: opts.filter((_, j) => j !== i) })}><i className="fa-solid fa-xmark" /></button>
+                <div className="wf-opt-block" key={i}>
+                  <div className="wf-opt-row">
+                    <span className="n">{i + 1}.</span>
+                    <input className="wf-input" value={o} maxLength={lim.label} aria-label={`Option ${i + 1}`}
+                      onChange={e => setOptions(opts.map((x, j) => (j === i ? e.target.value : x)), details)} />
+                    <span className={`wf-count ${o.length >= lim.label ? 'full' : ''}`}>{o.length}/{lim.label}</span>
+                    <button type="button" className="wf-x" aria-label={`Remove option ${i + 1}`} onClick={() => setOptions(opts.filter((_, j) => j !== i), details.filter((_, j) => j !== i))}><i className="fa-solid fa-xmark" /></button>
+                  </div>
+                  {lim.detail > 0 && (
+                    <input className="wf-input wf-opt-detail" value={details[i] || ''} maxLength={lim.detail} aria-label={`More about option ${i + 1}`}
+                      placeholder={kind === 'list' ? 'More about it (shown under the option, optional)' : 'More about it (shown in the message, optional)'}
+                      onChange={e => { const d = opts.map((_, j) => details[j] || ''); d[i] = e.target.value; setOptions(opts, d); }} />
+                  )}
                 </div>
               ))}
-              {opts.length < max && <button type="button" className="wf-btn sm" onClick={() => set({ options: [...opts, ''] })}><i className="fa-solid fa-plus" /> Option</button>}
-              {c.answerType === 'list' && <div className="wf-field" style={{ marginTop: 10 }}><label>List button text</label><input className="wf-input" maxLength={20} value={c.listButton || ''} placeholder="Choose" onChange={e => set({ listButton: e.target.value })} /></div>}
+              {opts.length < lim.max && <button type="button" className="wf-btn sm" onClick={() => setOptions([...opts, ''], [...opts.map((_, j) => details[j] || ''), ''])}><i className="fa-solid fa-plus" /> Option</button>}
+              {kind === 'list' && <div className="wf-field" style={{ marginTop: 10 }}><label>List button text</label><input className="wf-input" maxLength={20} value={c.listButton || ''} placeholder="Choose" onChange={e => set({ listButton: e.target.value })} /></div>}
+              <QuestionPreview c={c} />
+              {onBranchByAnswer && opts.some(o => o.trim()) && (
+                <button type="button" className="wf-btn sm wf-branch-btn" onClick={onBranchByAnswer}>
+                  <i className="fa-solid fa-code-branch" /> {branchedByAnswer ? 'Update the paths for each option' : 'Make a path for each option'}
+                </button>
+              )}
+              {onBranchByAnswer && opts.some(o => o.trim()) && <small className="wf-hint">{branchedByAnswer ? 'Adds a path for any new option; paths you already built stay as they are.' : 'Adds a Paths step right after this question, with one path per option — then add what each option should do.'}</small>}
             </Field>
           )}
           <Field label="Save the answer on the lead">

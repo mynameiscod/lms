@@ -2,10 +2,15 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom';
 import { workflowApi, Workflow, WorkflowRow, Options, Step, StepType, Problem, RunDetail, TestLead } from '../../api/workflowApi';
 import { TRIGGERS, STEPS, STEP_GROUPS, newStep, newPath, stepSummary, triggerSummary, uid, DEFAULT_SETTINGS } from './meta';
-import { insertStep, removeStep, updateStep, moveStep, updatePath, movePath, findStep, numberSteps, cloneStep, copySteps } from './tree';
+import { insertStep, removeStep, updateStep, moveStep, updatePath, movePath, findStep, numberSteps, cloneStep, copySteps, branchByAnswer, answerPathsAfter } from './tree';
 import { TriggerEditor, SettingsEditor, StepEditor, PathEditor } from './editors';
 import Runs from './Runs';
 import './workflows.css';
+
+/** Paths per Paths step (server LIMITS.paths): a question's 10 options + "everyone else" fit. */
+const MAX_PATHS = 12;
+/** Steps inside a Paths step, all branches (for "N steps hidden"). */
+const countInside = (s: Step): number => (s.paths || []).reduce((n, p) => n + p.steps.reduce((m, x) => m + 1 + countInside(x), 0), 0);
 
 /** Phones: the test run opens as a sheet instead of docking beside the steps. */
 function useNarrow(max = 768) {
@@ -61,6 +66,9 @@ const Builder: React.FC = () => {
   const [showTest, setShowTest] = useState(false);
   /** A test run being watched: its current step lights up in the tree. */
   const [runView, setRunView] = useState<RunDetail | null>(null);
+  /** Paths steps whose branches are folded away (to see the whole workflow at once). */
+  const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
+  const toggleFold = (id: string) => setCollapsed(cs => { const n = new Set(cs); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const narrow = useNarrow();
 
   useEffect(() => {
@@ -174,16 +182,32 @@ const Builder: React.FC = () => {
                 <span className={`wf-app ${meta.tone}`}><i className={`fa-solid ${meta.icon}`} /> {meta.app}</span>
                 {liveRun?.currentId === s.id && <span className="wf-live">● Now</span>}
                 <Menu items={[
+                  { label: 'Add a step above', icon: 'fa-arrow-turn-up', onClick: () => setPicker({ pathId, index: i }) },
+                  { label: 'Add a step below', icon: 'fa-arrow-turn-down', disabled: s.type === 'stop', onClick: () => setPicker({ pathId, index: i + 1 }) },
                   { label: 'Move up', icon: 'fa-arrow-up', disabled: i === 0, onClick: () => setSteps(st => moveStep(st, s.id, -1)) },
                   { label: 'Move down', icon: 'fa-arrow-down', disabled: i === list.length - 1, onClick: () => setSteps(st => moveStep(st, s.id, 1)) },
                   { label: 'Duplicate', icon: 'fa-copy', onClick: () => setSteps(st => insertStep(st, pathId, i + 1, cloneStep(s, uid))) },
+                  ...(s.type === 'paths' ? [{ label: collapsed.has(s.id) ? 'Show the paths' : 'Fold the paths', icon: collapsed.has(s.id) ? 'fa-chevron-down' : 'fa-chevron-up', onClick: () => toggleFold(s.id) }] : []),
                   { label: 'Delete', icon: 'fa-trash', danger: true, onClick: () => { if (s.type !== 'paths' || window.confirm('Delete this Paths step and every step inside its paths?')) { setSteps(st => removeStep(st, s.id)); setSel(null); } } },
                 ]} />
               </div>
               <div className="wf-node-title">{numbers[s.id]}. {meta.label}</div>
               <div className="wf-node-sum">{stepSummary(s, options, numbers)}</div>
+              {s.type === 'paths' && (
+                <button type="button" className="wf-fold" aria-expanded={!collapsed.has(s.id)} onClick={e => { e.stopPropagation(); toggleFold(s.id); }}>
+                  <i className={`fa-solid ${collapsed.has(s.id) ? 'fa-chevron-down' : 'fa-chevron-up'}`} />
+                  {collapsed.has(s.id)
+                    ? ` Show ${(s.paths || []).length} path${(s.paths || []).length === 1 ? '' : 's'}${countInside(s) ? ` (${countInside(s)} step${countInside(s) === 1 ? '' : 's'} inside)` : ''}`
+                    : ' Fold the paths'}
+                </button>
+              )}
             </div>
-            {s.type === 'paths' ? (
+            {s.type === 'paths' && collapsed.has(s.id) ? (
+              <>
+                <Plus loc={{ pathId, index: i + 1 }} />
+                {i === list.length - 1 && <span className="wf-end">{continues ? 'then continues after the paths' : 'End'}</span>}
+              </>
+            ) : s.type === 'paths' ? (
               <>
                 <div className="wf-conn" style={{ height: 22 }} />
                 <div className="wf-branches">
@@ -195,7 +219,7 @@ const Builder: React.FC = () => {
                       <div className="wf-branch" key={p.id}>
                         <div className="wf-branch-stem" />
                         <div className={`wf-path-head ${pathSel ? 'sel' : ''} ${pBad ? 'bad' : ''}`} onClick={() => setSel({ kind: 'path', stepId: s.id, pathId: p.id })}>
-                          <span>{String.fromCharCode(65 + pi)}. {p.name}</span><small>· {cond}</small>
+                          <span title={p.name}>{String.fromCharCode(65 + pi)}. {p.name}</span><small>{cond}</small>
                           <Menu items={[
                             { label: 'Move left', icon: 'fa-arrow-left', disabled: pi === 0, onClick: () => setSteps(st => movePath(st, s.id, p.id, -1)) },
                             { label: 'Move right', icon: 'fa-arrow-right', disabled: pi === (s.paths || []).length - 1, onClick: () => setSteps(st => movePath(st, s.id, p.id, 1)) },
@@ -206,7 +230,7 @@ const Builder: React.FC = () => {
                       </div>
                     );
                   })}
-                  {(s.paths || []).length < 8 && (
+                  {(s.paths || []).length < MAX_PATHS && (
                     <button className="wf-btn sm wf-addpath" onClick={() => {
                       const ps = s.paths || [];
                       const np = newPath(`Path ${String.fromCharCode(65 + ps.length)}`, true);
@@ -230,11 +254,19 @@ const Builder: React.FC = () => {
           </React.Fragment>
         );
       })}
-      {(!list.length || list[list.length - 1].type !== 'paths') && (
-        <span className={`wf-end ${pathId && !(list.length && list[list.length - 1].type === 'stop') ? 'joins' : ''}`}>
-          {list.length && list[list.length - 1].type === 'stop' ? 'Stops here' : pathId ? '↓ joins below' : continues ? 'then continues after the paths' : 'End'}
-        </span>
-      )}
+      {(!list.length || list[list.length - 1].type !== 'paths') && (() => {
+        const last = list[list.length - 1];
+        // "Go back to a step" jumps away, so this list does not run on (until its limit is used up).
+        if (last?.type === 'goto') {
+          const to = String(last.config?.targetId || '');
+          return <span className="wf-end back"><i className="fa-solid fa-rotate-left" /> {to && numbers[to] ? `back to step ${numbers[to]}` : 'goes back'}</span>;
+        }
+        return (
+          <span className={`wf-end ${pathId && last?.type !== 'stop' ? 'joins' : ''}`}>
+            {last?.type === 'stop' ? 'Stops here' : pathId ? '↓ joins below' : continues ? 'then continues after the paths' : 'End'}
+          </span>
+        );
+      })()}
     </>
   );
 
@@ -317,7 +349,17 @@ const Builder: React.FC = () => {
                 </div>
                 <div className="wf-panel-body">
                   {problemsByStep[selStep.id] && <div className="wf-err">{problemsByStep[selStep.id].map(m => <div key={m}>{m}</div>)}</div>}
-                  <StepEditor key={selStep.id} step={selStep} wf={wf} options={options} onChange={ns => setSteps(st => updateStep(st, selStep.id, () => ns))} />
+                  <StepEditor key={selStep.id} step={selStep} wf={wf} options={options} onChange={ns => setSteps(st => updateStep(st, selStep.id, () => ns))}
+                    branchedByAnswer={selStep.type === 'ask_question' && !!answerPathsAfter(wf.steps, selStep.id)}
+                    onBranchByAnswer={selStep.type === 'ask_question' ? () => {
+                      if (!String(selStep.config?.key || '')) { setErr('Give the answer a name first (e.g. course) — the paths check it.'); return; }
+                      const before = answerPathsAfter(wf.steps, selStep.id);
+                      const r = branchByAnswer(wf.steps, selStep.id, uid);
+                      if (r.steps === wf.steps) { setOk('Every option already has its path'); return; }
+                      setSteps(() => r.steps);
+                      if (r.pathsId) setCollapsed(cs => { const n = new Set(cs); n.delete(r.pathsId!); return n; });
+                      setOk(before ? 'Added paths for the new options' : 'Added a path for each option — now add what each one does');
+                    } : undefined} />
                   <hr style={{ border: 0, borderTop: '1px solid #F1F5F9', margin: '18px 0 12px' }} />
                   <button className="wf-btn sm danger" onClick={() => { setSteps(st => removeStep(st, selStep.id)); setSel(null); }}><i className="fa-solid fa-trash" /> Delete step</button>
                 </div>

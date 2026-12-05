@@ -245,10 +245,21 @@ async function runStep(ctx: Ctx, step: GNode, nextId: string | null): Promise<St
       return next(s.ok ? `Sent ${c.kind === 'image' ? 'image' : 'file'}` : `File not sent: ${s.error}`, s.ok);
     }
     case 'ask_question': {
-      const options: string[] = (c.options || []).map((o: any) => String(o || '').trim()).filter(Boolean);
-      const type = c.answerType === 'buttons' || c.answerType === 'list' ? c.answerType : 'text';
+      // Each option may carry more text than WhatsApp shows on a button / list row ("More about it").
+      const rows = (Array.isArray(c.options) ? c.options : []).map((o: any, i: number) => ({ label: String(o || '').trim(), detail: String(c.optionDetails?.[i] || '').trim() })).filter((x: { label: string }) => x.label);
+      const options: string[] = rows.map((x: { label: string }) => x.label);
+      const type: 'buttons' | 'list' | 'numbered' | 'text' = ['buttons', 'list', 'numbered'].includes(c.answerType) ? c.answerType : 'text';
       const timeoutAt = new Date(ctx.now.getTime() + Math.max(1, Number(c.timeoutHours) || 24) * HOUR);
-      const ask = async () => (type === 'text' ? wa.sendText(ctx.tenantId, ctx.phone, r(c.question)) : wa.sendChoices(ctx.tenantId, ctx.phone, r(c.question), options, type, c.listButton));
+      const ask = async () => {
+        const q = r(c.question);
+        if (type === 'text') return wa.sendText(ctx.tenantId, ctx.phone, q);
+        if (type === 'numbered') return wa.sendText(ctx.tenantId, ctx.phone, `${q}\n\n${rows.map((x: { label: string }, i: number) => `${i + 1}. ${r(x.label)}`).join('\n')}\n\nReply with the number.`);
+        if (type === 'buttons') {
+          const more = rows.filter((x: { detail: string }) => x.detail).map((x: { label: string; detail: string }) => `• ${x.label}: ${r(x.detail)}`);
+          return wa.sendChoices(ctx.tenantId, ctx.phone, more.length ? `${q}\n\n${more.join('\n')}` : q, options, 'buttons');
+        }
+        return wa.sendChoices(ctx.tenantId, ctx.phone, q, options, 'list', c.listButton, rows.map((x: { detail: string }) => r(x.detail)));
+      };
       const save = async (answer: string) => {
         await WorkflowRun.updateOne({ _id: ctx.run._id }, { $set: { [`vars.answers.${c.key}`]: answer } });
         ctx.run.vars = { ...(ctx.run.vars || {}), answers: { ...(ctx.run.vars?.answers || {}), [c.key]: answer } };

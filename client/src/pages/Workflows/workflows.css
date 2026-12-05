@@ -106,11 +106,12 @@
 .wf-branch:last-child::before{right:50%}
 .wf-branch:only-child::before{display:none}
 .wf-branch-stem{width:2px;height:22px;background:#A5B4FC}
-.wf-path-head{display:inline-flex;align-items:center;gap:6px;border:1.5px solid #A5B4FC;background:#fff;color:#4338CA;border-radius:999px;padding:5px 8px 5px 12px;font-size:12.5px;font-weight:600;cursor:pointer;max-width:290px;position:relative}
+.wf-path-head{display:grid;grid-template-columns:1fr auto;column-gap:4px;align-items:center;border:1.5px solid #A5B4FC;background:#fff;color:#4338CA;border-radius:12px;padding:5px 4px 5px 12px;font-size:12.5px;font-weight:600;cursor:pointer;min-width:150px;max-width:230px;position:relative;text-align:left}
 .wf-path-head.sel{background:#EEF2FF;border-color:#4F46E5}
 .wf-path-head.bad{border-color:#FCA5A5}
-.wf-path-head span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.wf-path-head small{font-weight:500;color:#6366F1}
+.wf-path-head span{grid-column:1;line-height:1.3;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-word}
+.wf-path-head small{grid-column:1;font-weight:500;color:#6366F1;font-size:11.5px}
+.wf-path-head>div{grid-column:2;grid-row:1 / span 2}
 .wf-addpath{align-self:flex-start;margin:14px 0 0 6px}
 
 /* Side panel */
@@ -213,3 +214,25 @@
 @media (max-width: 700px){
   .wf-dock{left:8px;right:8px;top:auto;bottom:8px;width:auto;max-height:60vh}
 }
+
+/* Question options: a short label (WhatsApp's limit) + "More about it", with a live count */
+.wf-opt-block{margin-bottom:8px}
+.wf-opt-block .wf-opt-row{margin-bottom:4px}
+.wf-opt-detail.wf-input{margin-left:26px;width:calc(100% - 26px);font-size:12.5px;padding-top:6px;padding-bottom:6px;background:#F8FAFC}
+.wf-count{flex:none;font-size:11px;color:#94A3B8;min-width:42px;text-align:right;font-variant-numeric:tabular-nums}
+.wf-count.full{color:#D97706;font-weight:600}
+.wf-branch-btn{margin-top:12px}
+/* What the question looks like on WhatsApp */
+.wf-wa-preview{margin-top:12px;background:#EFEAE2;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:4px;max-width:340px}
+.wf-wa-bubble{background:#fff;border-radius:8px;box-shadow:0 1px 1px rgba(0,0,0,.08);overflow:hidden}
+.wf-wa-text{padding:8px 10px;font-size:13px;line-height:1.4;color:#111B21;white-space:pre-wrap;word-break:break-word}
+.wf-wa-btn{border-top:1px solid #E9EDEF;color:#027EB5;text-align:center;font-size:13px;font-weight:600;padding:7px 8px}
+.wf-wa-btn.solo{background:#fff;border-radius:8px;border-top:0;box-shadow:0 1px 1px rgba(0,0,0,.08)}
+.wf-wa-list{background:#fff;border-radius:8px;box-shadow:0 1px 1px rgba(0,0,0,.08)}
+.wf-wa-row{padding:7px 10px;border-top:1px solid #F0F2F5;font-size:13px;color:#111B21}
+.wf-wa-row:first-child{border-top:0}
+.wf-wa-row small{display:block;color:#667781;font-size:12px;margin-top:1px}
+/* Fold a Paths step's branches */
+.wf-fold{margin-top:8px;border:0;background:#FFF7ED;color:#C2410C;font-size:12px;font-weight:600;border-radius:8px;padding:4px 10px;cursor:pointer}
+.wf-fold:hover{background:#FFEDD5}
+.wf-end.back{color:#4338CA;border-color:#C7D2FE;background:#EEF2FF;font-weight:600}

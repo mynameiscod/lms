@@ -3687,11 +3687,32 @@ const waQuery = (q: Record<string, string | undefined>) => {
   const s = p.toString();
   return s ? `?${s}` : '';
 };
+const waAuth = (): Record<string, string> => {
+  const token = localStorage.getItem('token'); const tenantId = localStorage.getItem('tenantId');
+  return { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(tenantId ? { 'X-Tenant-Id': tenantId } : {}) };
+};
 export const websiteAnalyticsApi = {
   dashboard: (q: { from?: string; to?: string; source?: string; device?: string; city?: string }) => authenticatedFetch(`${API_BASE_URL}/website-analytics/dashboard${waQuery(q)}`),
   live: () => authenticatedFetch(`${API_BASE_URL}/website-analytics/live`),
   clicks: (q: { from?: string; to?: string; path?: string }) => authenticatedFetch(`${API_BASE_URL}/website-analytics/clicks${waQuery(q)}`),
   filters: () => authenticatedFetch(`${API_BASE_URL}/website-analytics/filters`),
+  performance: (q: { from?: string; to?: string; device?: string; connection?: string }) => authenticatedFetch(`${API_BASE_URL}/website-analytics/performance${waQuery(q)}`),
+  heatmapPages: () => authenticatedFetch(`${API_BASE_URL}/website-analytics/heatmap/pages`),
+  heatmap: (q: { path: string; device: string; from?: string; to?: string }) => authenticatedFetch(`${API_BASE_URL}/website-analytics/heatmap${waQuery(q)}`),
+  deleteShot: (id: string) => authenticatedFetch(`${API_BASE_URL}/website-analytics/heatmap/shots/${id}`, { method: 'DELETE' }),
+  /** Multipart upload: the browser sets the boundary, so no JSON Content-Type here. */
+  uploadShot: async (path: string, device: string, file: File) => {
+    const fd = new FormData();
+    fd.append('path', path); fd.append('device', device); fd.append('image', file);
+    const r = await fetch(`${API_BASE_URL}/website-analytics/heatmap/shots`, { method: 'POST', body: fd, headers: waAuth() });
+    return r.json().catch(() => ({ success: false, message: `Upload failed (${r.status})` }));
+  },
+  /** The screenshot is private: fetched with the login, shown from a blob URL (revoke it when done). */
+  shotUrl: async (id: string) => {
+    const r = await fetch(`${API_BASE_URL}/website-analytics/heatmap/shots/${id}/image`, { headers: waAuth() });
+    if (!r.ok) throw new Error('Could not load the screenshot');
+    return URL.createObjectURL(await r.blob());
+  },
 };
 
 export const websiteContentApi = {

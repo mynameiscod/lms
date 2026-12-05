@@ -71,10 +71,15 @@ export async function rollupRecentClicks(now = new Date()): Promise<void> {
 }
 
 let timer: NodeJS.Timeout | null = null;
+let perfTimer: NodeJS.Timeout | null = null;
 export function startWebsiteRollups(): void {
   if (timer) return;
   const run = () => rollupRecentClicks().catch((e) => console.error('[website-rollup] clicks', e?.message));
   timer = setInterval(run, 15 * 60_000);
   setTimeout(run, 60_000);
-  console.log('📈 Website click roll-up scheduled every 15 minutes');
+  // Performance: web_perf_daily and its alerts, every hour (loaded lazily: it pulls in email + notifications).
+  const perf = () => import('./performance').then((m) => m.rollupRecentPerf()).catch((e) => console.error('[website-rollup] performance', e?.message));
+  perfTimer = setInterval(perf, 60 * 60_000);
+  setTimeout(perf, 90_000);
+  console.log('📈 Website roll-ups scheduled: clicks every 15 minutes, performance every hour');
 }

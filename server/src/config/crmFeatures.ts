@@ -45,7 +45,7 @@ export const CRM_FEATURES: CrmFeature[] = [
   { key: 'crmArchive', label: 'CRM: Archive & audit logs', desc: 'Archive and restore leads, lead audit logs',
     paths: ['/leads/archive', '/lead-audit-logs'], gate: [] },
   // Website visitor tracking (2026-12-05): dashboard and popular clicks. The lead page's "Website visits" card is core.
-  { key: 'crmWebsiteAnalytics', label: 'CRM: Website analytics', desc: 'Website dashboard (visitors, sources, funnel, live now) and most popular clicks',
+  { key: 'crmWebsiteAnalytics', label: 'CRM: Website analytics', desc: 'Website dashboard (visitors, sources, funnel, live now), most popular clicks, click heatmap, page speed and errors',
     paths: ['/website-analytics'], gate: ['/website-analytics'] },
   // Unlike the others this one starts OFF (tenantModules.effectiveModules): it opens a public booking page.
   { key: 'crmDemoBooking', label: 'CRM: Book a demo', desc: 'Demo slots, the public booking page for the website, join links, attendance (starts off)',

@@ -764,7 +764,7 @@ const AppRoutes: React.FC = () => {
       } />
       {/* Website Analytics (visitor tracking): dashboard, live now, most popular clicks. */}
       <Route path="/website-analytics" element={
-        <ProtectedRoute requiredRoles={['SUPER_ADMIN', 'TENANT_ADMIN']} requiredPermissions={['view_website_analytics']}><Layout><WebsiteAnalytics /></Layout></ProtectedRoute>
+        <ProtectedRoute requiredRoles={['SUPER_ADMIN', 'TENANT_ADMIN']} requiredPermissions={['view_website_analytics', 'view_website_performance']}><Layout><WebsiteAnalytics /></Layout></ProtectedRoute>
       } />
       {/* Website Batches: the next batch date + seats left the public website shows. */}
       <Route path="/website-batches" element={

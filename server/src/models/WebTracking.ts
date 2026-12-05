@@ -145,3 +145,57 @@ const WebClickDailySchema = new Schema<IWebClickDaily>({
 WebClickDailySchema.index({ tenantId: 1, day: 1, path: 1, element: 1 }, { unique: true });
 WebClickDailySchema.index({ tenantId: 1, path: 1, day: 1 });
 export const WebClickDaily = mongoose.model<IWebClickDaily>('WebClickDaily', WebClickDailySchema);
+
+/**
+ * web_perf_daily: the performance roll-up (spec). One row per IST day, page and device, rebuilt every
+ * hour for today and yesterday from web_vitals / js_error events (services/websiteTracking/performance.ts).
+ * path '*' = the whole site, deviceType '*' = every device. p75 = 75th percentile (nearest rank), ms
+ * except CLS. goodPct = page views whose LCP, INP and CLS (those measured) were all "good".
+ */
+export interface IWebPerfDaily extends Document {
+  tenantId: mongoose.Types.ObjectId;
+  day: string; path: string; deviceType: string;
+  samples: number; lcpP75?: number | null; inpP75?: number | null; clsP75?: number | null; fcpP75?: number | null; ttfbP75?: number | null; loadP75?: number | null;
+  goodPct: number; jsErrors: number;
+}
+const WebPerfDailySchema = new Schema<IWebPerfDaily>({
+  tenantId: { type: Schema.Types.ObjectId, ref: 'Tenant', required: true },
+  day: { type: String, required: true }, path: { type: String, required: true, maxlength: 300 }, deviceType: { type: String, required: true },
+  samples: { type: Number, default: 0 },
+  lcpP75: Number, inpP75: Number, clsP75: Number, fcpP75: Number, ttfbP75: Number, loadP75: Number,
+  goodPct: { type: Number, default: 0 }, jsErrors: { type: Number, default: 0 },
+}, { timestamps: true, collection: 'web_perf_daily' });
+WebPerfDailySchema.index({ tenantId: 1, day: 1, path: 1, deviceType: 1 }, { unique: true });
+export const WebPerfDaily = mongoose.model<IWebPerfDaily>('WebPerfDaily', WebPerfDailySchema);
+
+/** Performance alerts (spec): a page's LCP p75 over 4 s, or JS errors 3× the day before. One per day, kind and page. */
+export interface IWebPerfAlert extends Document {
+  tenantId: mongoose.Types.ObjectId;
+  day: string; kind: 'slow_lcp' | 'js_errors'; path: string; test: boolean;
+  value: number; previous?: number; samples?: number; message: string; notified: number;
+  createdAt: Date;
+}
+const WebPerfAlertSchema = new Schema<IWebPerfAlert>({
+  tenantId: { type: Schema.Types.ObjectId, ref: 'Tenant', required: true },
+  day: { type: String, required: true }, kind: { type: String, enum: ['slow_lcp', 'js_errors'], required: true },
+  path: { type: String, default: '*' }, test: { type: Boolean, default: false },
+  value: Number, previous: Number, samples: Number, message: String, notified: { type: Number, default: 0 },
+}, { timestamps: true, collection: 'web_perf_alerts' });
+WebPerfAlertSchema.index({ tenantId: 1, day: 1, kind: 1, path: 1, test: 1 }, { unique: true });
+WebPerfAlertSchema.index({ tenantId: 1, createdAt: -1 });
+export const WebPerfAlert = mongoose.model<IWebPerfAlert>('WebPerfAlert', WebPerfAlertSchema);
+
+/** Heatmap backgrounds: a full-page screenshot per page and device, uploaded by staff (no staging site to capture). */
+export interface IWebHeatmapShot extends Document {
+  tenantId: mongoose.Types.ObjectId;
+  path: string; deviceType: string; file: string; mime: string; size: number;
+  uploadedBy?: mongoose.Types.ObjectId; createdAt: Date; updatedAt: Date;
+}
+const WebHeatmapShotSchema = new Schema<IWebHeatmapShot>({
+  tenantId: { type: Schema.Types.ObjectId, ref: 'Tenant', required: true },
+  path: { type: String, required: true, maxlength: 300 }, deviceType: { type: String, required: true },
+  file: { type: String, required: true }, mime: String, size: Number,
+  uploadedBy: { type: Schema.Types.ObjectId, ref: 'User' },
+}, { timestamps: true, collection: 'web_heatmap_shots' });
+WebHeatmapShotSchema.index({ tenantId: 1, path: 1, deviceType: 1 }, { unique: true });
+export const WebHeatmapShot = mongoose.model<IWebHeatmapShot>('WebHeatmapShot', WebHeatmapShotSchema);

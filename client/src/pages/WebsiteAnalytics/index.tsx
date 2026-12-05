@@ -1,6 +1,9 @@
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { websiteAnalyticsApi } from '../../api';
+import { useAuth } from '../../contexts/AuthContext';
+import Heatmap from './Heatmap';
+import Performance from './Performance';
 import './websiteAnalytics.css';
 
 /**
@@ -9,39 +12,7 @@ import './websiteAnalytics.css';
  * never shows here. Clicks come from a roll-up refreshed every 15 minutes.
  */
 
-/* ── shared bits ───────────────────────────────────────────────────────────── */
-const DAY = 86_400_000;
-const istDay = (d: Date) => new Date(d.getTime() + 330 * 60_000).toISOString().slice(0, 10);
-const today = () => istDay(new Date());
-const daysAgo = (n: number) => istDay(new Date(Date.now() - n * DAY));
-const PRESETS: { key: string; label: string; range: () => [string, string] }[] = [
-  { key: 'today', label: 'Today', range: () => [today(), today()] },
-  { key: 'yesterday', label: 'Yesterday', range: () => [daysAgo(1), daysAgo(1)] },
-  { key: '7', label: '7 days', range: () => [daysAgo(6), today()] },
-  { key: '30', label: '30 days', range: () => [daysAgo(29), today()] },
-  { key: '90', label: '90 days', range: () => [daysAgo(89), today()] },
-];
-const num = (n: number) => (n >= 100_000 ? `${(n / 1000).toFixed(0)}K` : n >= 10_000 ? `${(n / 1000).toFixed(1)}K` : n.toLocaleString('en-IN'));
-const secs = (s: number) => (!s ? '—' : s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, '0')}s`);
-const shortDay = (d: string) => new Date(`${d}T12:00:00+05:30`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
-const ago = (iso: string) => { const s = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000)); return s < 60 ? `${s}s ago` : `${Math.floor(s / 60)} min ago`; };
-const DEVICE_ICON: Record<string, string> = { mobile: 'bi-phone', desktop: 'bi-laptop', tablet: 'bi-tablet' };
-const cap = (s: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
-
-function useApi<T>(load: () => Promise<any>, deps: any[]) {
-  const [data, setData] = useState<T | null>(null);
-  const [error, setError] = useState('');
-  const [loading, setLoading] = useState(true);
-  const reload = useCallback(() => {
-    setLoading(true);
-    load().then((r: any) => { if (r?.success === false) throw new Error(r.message); setData(r?.data ?? null); setError(''); })
-      .catch((e: any) => setError(e?.message || 'Could not load'))
-      .finally(() => setLoading(false));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, deps);
-  useEffect(() => { reload(); }, [reload]);
-  return { data, error, loading, reload };
-}
+import { today, PRESETS, num, secs, shortDay, ago, DEVICE_ICON, cap, useApi } from './shared';
 
 /* ── the daily chart: one measure at a time (no second axis) ─────────────── */
 interface DayRow { day: string; visitors: number; sessions: number; pageViews: number; enquiries: number; conversion: number }
@@ -336,20 +307,37 @@ const PopularClicks: React.FC<{ from: string; to: string }> = ({ from, to }) => 
   );
 };
 
+type Tab = 'dashboard' | 'clicks' | 'heatmap' | 'performance';
+const TABS: { key: Tab; label: string; icon: string }[] = [
+  { key: 'dashboard', label: 'Dashboard', icon: 'bi-speedometer2' }, { key: 'clicks', label: 'Popular clicks', icon: 'bi-hand-index' },
+  { key: 'heatmap', label: 'Heatmap', icon: 'bi-fire' }, { key: 'performance', label: 'Performance', icon: 'bi-lightning-charge' },
+];
+
 /* ── the page ──────────────────────────────────────────────────────────────── */
 const WebsiteAnalytics: React.FC = () => {
-  const params = new URLSearchParams(window.location.search);
-  const [tab, setTab] = useState<'dashboard' | 'clicks'>(params.get('tab') === 'clicks' ? 'clicks' : 'dashboard');
+  // Spec roles: dashboard, clicks and heatmap for admins and marketing; performance for admins and developers.
+  const { user } = useAuth();
+  const perms: string[] = (user as any)?.permissions || [];
+  const admin = user?.role === 'SUPER_ADMIN' || user?.role === 'TENANT_ADMIN';
+  const canAnalytics = admin || perms.includes('view_website_analytics');
+  const canPerformance = admin || perms.includes('view_website_performance');
+  const tabs = TABS.filter(t => (t.key === 'performance' ? canPerformance : canAnalytics));
+  const tabFromUrl = (): Tab => {
+    const want = new URLSearchParams(window.location.search).get('tab') as Tab | null;
+    return tabs.find(t => t.key === want)?.key || tabs[0]?.key || 'dashboard';
+  };
+  const [tab, setTab] = useState<Tab>(tabFromUrl);
   const [preset, setPreset] = useState('7');
   const [range, setRange] = useState<[string, string]>(PRESETS[2].range());
   const [filters, setFilters] = useState({ source: '', device: '', city: '' });
-  const opts = useApi<{ sources: string[]; cities: string[]; devices: string[] }>(() => websiteAnalyticsApi.filters(), []);
+  const opts = useApi<{ sources: string[]; cities: string[]; devices: string[] }>(() => (canAnalytics ? websiteAnalyticsApi.filters() : Promise.resolve({ data: null })), [canAnalytics]);
   const pick = (key: string) => { const p = PRESETS.find(x => x.key === key); setPreset(key); if (p) setRange(p.range()); };
-  const go = (t: 'dashboard' | 'clicks') => { setTab(t); window.history.replaceState(null, '', t === 'clicks' ? '?tab=clicks' : window.location.pathname); };
+  const go = (t: Tab) => { setTab(t); window.history.replaceState(null, '', t === 'dashboard' ? window.location.pathname : `?tab=${t}`); };
   useEffect(() => {
-    const onPop = () => setTab(new URLSearchParams(window.location.search).get('tab') === 'clicks' ? 'clicks' : 'dashboard');
+    const onPop = () => setTab(tabFromUrl());
     window.addEventListener('popstate', onPop); return () => window.removeEventListener('popstate', onPop);
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canAnalytics, canPerformance]);
   const anyFilter = useMemo(() => !!(filters.source || filters.device || filters.city), [filters]);
 
   return (
@@ -357,11 +345,10 @@ const WebsiteAnalytics: React.FC = () => {
       <header className="wa-head">
         <div>
           <h1>Website Analytics</h1>
-          <p className="wa-muted">Visitors, sources and clicks on your website, from the website's tracker. Test data is never counted.</p>
+          <p className="wa-muted">Visitors, clicks and page speed on your website, from the website's tracker. Test data is never counted.</p>
         </div>
         <div className="wa-tabs" role="tablist">
-          <button role="tab" aria-selected={tab === 'dashboard'} className={tab === 'dashboard' ? 'on' : ''} onClick={() => go('dashboard')}><i className="bi bi-speedometer2" aria-hidden="true" /> Dashboard</button>
-          <button role="tab" aria-selected={tab === 'clicks'} className={tab === 'clicks' ? 'on' : ''} onClick={() => go('clicks')}><i className="bi bi-hand-index" aria-hidden="true" /> Popular clicks</button>
+          {tabs.map(t => <button key={t.key} role="tab" aria-selected={tab === t.key} className={tab === t.key ? 'on' : ''} onClick={() => go(t.key)}><i className={`bi ${t.icon}`} aria-hidden="true" /> {t.label}</button>)}
         </div>
       </header>
 
@@ -387,7 +374,10 @@ const WebsiteAnalytics: React.FC = () => {
         )}
       </div>
 
-      {tab === 'dashboard' ? <Dashboard from={range[0]} to={range[1]} filters={filters} onAllClicks={() => go('clicks')} /> : <PopularClicks from={range[0]} to={range[1]} />}
+      {tab === 'dashboard' && <Dashboard from={range[0]} to={range[1]} filters={filters} onAllClicks={() => go('clicks')} />}
+      {tab === 'clicks' && <PopularClicks from={range[0]} to={range[1]} />}
+      {tab === 'heatmap' && <Heatmap from={range[0]} to={range[1]} />}
+      {tab === 'performance' && <Performance from={range[0]} to={range[1]} />}
     </div>
   );
 };

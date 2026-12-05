@@ -29,6 +29,8 @@ export interface IWhatsAppChatMessage extends Document {
    * first, handled after, one at a time per number — a restart never loses one, and it waits while
    * another workflow is still sending (e.g. the welcome brochures).
    */
+  /** From Meta's delivery report: whether this message is charged, and its price category. */
+  pricing?: { billable: boolean; category: string; model?: string };
   bot?: { status: 'pending' | 'processing' | 'done' | 'expired'; text: string; name?: string; from: string; phoneNumberId: string; referral?: boolean; tries?: number; at?: Date };
   createdAt: Date;
 }
@@ -49,6 +51,7 @@ const WhatsAppChatMessageSchema = new Schema<IWhatsAppChatMessage>({
   error: String,
   sentBy: { type: Schema.Types.ObjectId, ref: 'User' },
   source: { type: String, default: 'person' },
+  pricing: { billable: Boolean, category: String, model: String },
   bot: { status: String, text: String, name: String, from: String, phoneNumberId: String, referral: Boolean, tries: Number, at: Date },
 }, { timestamps: { createdAt: true, updatedAt: false } });
 

@@ -22,6 +22,7 @@ import { controlFor, forgetControl, ownerOf, resumeChat } from '../services/work
 import WhatsAppThread from '../models/WhatsAppThread';
 import { WebsiteCourse } from '../models/WebsiteBatch';
 import { HrEnquiry } from '../models/AdmissionBot';
+import { costReport, ratesFor } from '../services/workflow/costReport';
 import { botSettingsView, saveBotSettings, botConfigFor, resetBotConversation } from '../services/workflow/admissionBot';
 import { planTurn, freshMemory, detect } from '../services/workflow/admissionBotRules';
 import { normalizeTo } from '../services/assessmentOtpService';
@@ -225,6 +226,27 @@ router.post('/admission-bot/try', ...guard, async (req: AuthenticatedRequest, re
       if (r.outcome !== 'continue') break;
     }
     res.json({ success: true, data: out });
+  } catch (e) { fail(res, e); }
+});
+
+/* ── Costs & usage (services/workflow/costReport.ts) ───────────────────── */
+router.get('/costs', ...guard, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const days = Math.min(365, Math.max(1, Number(req.query.days) || 30));
+    const to = new Date();
+    const from = new Date(to.getTime() - days * 86400000);
+    res.json({ success: true, data: { days, ...(await costReport(String(req.tenantId), from, to)) } });
+  } catch (e) { fail(res, e); }
+});
+
+router.put('/costs/rates', ...guard, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const b = req.body || {};
+    const rate = (v: any, d: number) => { const n = Number(v); return Number.isFinite(n) && n >= 0 && n <= 100 ? Math.round(n * 10000) / 10000 : d; };
+    const cur = await ratesFor(String(req.tenantId));
+    const costRates = { marketing: rate(b.marketing, cur.marketing), utility: rate(b.utility, cur.utility), authentication: rate(b.authentication, cur.authentication), service: rate(b.service, cur.service) };
+    await WorkflowSettings.updateOne({ tenantId: tid(req) }, { $set: { costRates, updatedBy: req.user!.id } }, { upsert: true });
+    res.json({ success: true, data: costRates });
   } catch (e) { fail(res, e); }
 });
 

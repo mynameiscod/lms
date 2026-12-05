@@ -173,6 +173,8 @@ export interface IWorkflowSettings extends Document {
   enabled: boolean;
   /** Conversation control (services/workflow/control.ts): one automated responder per chat, message limits. */
   control?: { enabled: boolean; paused: boolean; maxPerEnquiry: number; enquiryResetDays: number };
+  /** What Meta charges per message, by category, in rupees (Workflows → Costs; the admin keeps it current). */
+  costRates?: { marketing: number; utility: number; authentication: number; service: number };
   updatedBy?: mongoose.Types.ObjectId;
 }
 const day = (open: boolean) => ({ open: { type: Boolean, default: open }, start: { type: String, default: '09:30' }, end: { type: String, default: '18:30' } });
@@ -189,6 +191,12 @@ const SettingsSchema = new Schema<IWorkflowSettings>({
     paused: { type: Boolean, default: false },
     maxPerEnquiry: { type: Number, default: 8, min: 1, max: 100 },
     enquiryResetDays: { type: Number, default: 7, min: 1, max: 90 },
+  },
+  costRates: {
+    marketing: { type: Number, default: 0.86, min: 0, max: 100 },
+    utility: { type: Number, default: 0.13, min: 0, max: 100 },
+    authentication: { type: Number, default: 0.13, min: 0, max: 100 },
+    service: { type: Number, default: 0, min: 0, max: 100 },
   },
   updatedBy: { type: Schema.Types.ObjectId, ref: 'User' },
 }, { timestamps: true });

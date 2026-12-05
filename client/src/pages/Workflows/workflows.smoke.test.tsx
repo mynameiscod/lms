@@ -59,6 +59,27 @@ jest.mock('../../api/workflowApi', () => ({
       courses: [{ key: 'java_full_stack', name: 'Java Full Stack with AI', fee: '₹35,000', duration: '145 Days', enabled: true, keywords: [], builtIn: ['java', 'jfs'] }],
       hrUserIds: [], defaults: { messages: {}, intents: [] },
     }),
+    costs: async () => ({
+      days: 30, rates: { marketing: 0.86, utility: 0.13, authentication: 0.13, service: 0 },
+      whatsapp: {
+        total: 861.5, messages: 2400, estimated: 12, conversations: 980, perLead: 0.86, perConversation: 0.88,
+        byCategory: [
+          { category: 'marketing', rate: 0.86, messages: 1000, billable: 1000, estimated: 12, cost: 860 },
+          { category: 'utility', rate: 0.13, messages: 50, billable: 10, estimated: 0, cost: 1.3 },
+          { category: 'authentication', rate: 0.13, messages: 0, billable: 0, estimated: 0, cost: 0 },
+          { category: 'service', rate: 0, messages: 1350, billable: 0, estimated: 0, cost: 0 },
+        ],
+        bySender: [{ sender: 'Workflows & bot', messages: 2200, cost: 861.3 }, { sender: 'Staff replies', messages: 200, cost: 0 }],
+        automation: { messages: 2200, cost: 861.3, perEnquiry: 5.4 },
+      },
+      infrastructure: { note: 'Workflows run on your existing server — no extra cost of their own.' },
+      enquiries: { whatsapp: 700, botConversations: 410, newLeads: 1000, hr: 6 },
+      handover: { total: 320, reasons: [{ reason: 'Details collected and questions answered', n: 200 }, { reason: 'Asked to talk to a counsellor', n: 120 }] },
+      welcome: { started: 1000, completed: 640, stopped: 300, waiting: 60, templates: 990, brochures: 3800 },
+      followUps: { total: 320, completed: 250, open: 50, overdue: 20, missed: 0, cancelled: 0 },
+      courses: { bot: [{ course: 'Java Full Stack with AI', n: 150 }, { course: 'Data Science with AI', n: 90 }], leads: [] },
+      conversions: { enrolled: 42, rate: 4.2, costPerEnrolment: 20.51 },
+    }),
     hrEnquiries: async () => [{ _id: 'h1', phone: '919000000009', name: 'Sunil', message: 'Are you hiring trainers?', status: 'new', note: '', createdAt: '2026-12-05T10:00:00Z', updatedAt: '2026-12-05T10:00:00Z' }],
     conversations: async () => [
       { phone: '919000000001', name: 'Ravi', leadId: 'l1', owner: 'WORKFLOW', workflowName: 'Admission bot', sent: 3, limit: 8, stoppedReason: '', lastMessageAt: '2026-12-05T10:00:00Z', lastPreview: 'What are the fees?' },
@@ -177,6 +198,12 @@ it('the Conversations tab shows conversation control and who holds each chat', a
   expect(r.el.textContent).toContain('3 of 8');
   expect(r.el.textContent).toContain('reached 8 automatic messages');
   expect(r.el.textContent).toContain('Resume bot');
+  r.done();
+});
+
+it('the Costs & usage tab', async () => {
+  const r = await render('/workflows?tab=costs');
+  for (const t of ['WhatsApp charges', '₹861.5', 'Cost per new lead', 'Marketing', '12 estimated', 'Who sent them', 'Tapped and got the brochures', 'Overdue', 'Why the bot handed over', 'Java Full Stack with AI', 'Infrastructure', '4.2% of new leads']) expect(r.el.textContent).toContain(t);
   r.done();
 });
 

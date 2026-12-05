@@ -6,6 +6,7 @@ import Runs, { StatCard } from './Runs';
 import ConversationsTab from './Conversations';
 import AdmissionBotTab from './AdmissionBot';
 import HrEnquiriesTab from './HrEnquiries';
+import CostsTab from './Costs';
 import './workflows.css';
 import './workflowsHome.css';
 
@@ -531,7 +532,7 @@ const OfficeHoursTab: React.FC = () => {
 
 /* ── Page ────────────────────────────────────────────────────────────────── */
 
-const TABS: [string, string][] = [['workflows', 'Workflows'], ['runs', 'Runs & Logs'], ['conversations', 'Conversations'], ['bot', 'Admission bot'], ['hr', 'HR enquiries'], ['hours', 'Office Hours']];
+const TABS: [string, string][] = [['workflows', 'Workflows'], ['runs', 'Runs & Logs'], ['conversations', 'Conversations'], ['bot', 'Admission bot'], ['hr', 'HR enquiries'], ['costs', 'Costs & usage'], ['hours', 'Office Hours']];
 
 const WorkflowsPage: React.FC = () => {
   const navigate = useNavigate();
@@ -576,6 +577,7 @@ const WorkflowsPage: React.FC = () => {
         {tab === 'conversations' && <ConversationsTab />}
         {tab === 'bot' && <AdmissionBotTab />}
         {tab === 'hr' && <HrEnquiriesTab />}
+        {tab === 'costs' && <CostsTab />}
         {tab === 'hours' && <OfficeHoursTab />}
       </div>
       {showNew && <NewWorkflowModal busy={busy} onPick={create} onClose={() => setShowNew(false)} />}

@@ -114,7 +114,28 @@ export interface BotSettings {
 export interface BotTryTurn { text: string; messages: { kind: string; text: string; options?: string[] }[]; outcome: string; reason: string; intents: string[]; learned: Record<string, any> }
 export interface HrEnquiryRow { _id: string; phone: string; name: string; message: string; status: 'new' | 'contacted' | 'closed'; note: string; createdAt: string; updatedAt: string }
 
+/** Workflows → Costs & usage — server/src/services/workflow/costReport.ts. */
+export interface CostRates { marketing: number; utility: number; authentication: number; service: number }
+export interface CostReport {
+  days: number; rates: CostRates;
+  whatsapp: {
+    total: number; messages: number; estimated: number; conversations: number; perLead: number | null; perConversation: number | null;
+    byCategory: { category: keyof CostRates; rate: number; messages: number; billable: number; estimated: number; cost: number }[];
+    bySender: { sender: string; messages: number; cost: number }[];
+    automation: { messages: number; cost: number; perEnquiry: number | null };
+  };
+  infrastructure: { note: string };
+  enquiries: { whatsapp: number; botConversations: number; newLeads: number; hr: number };
+  handover: { total: number; reasons: { reason: string; n: number }[] };
+  welcome: { started: number; completed: number; stopped: number; waiting: number; templates: number; brochures: number };
+  followUps: { total: number; completed: number; open: number; overdue: number; missed: number; cancelled: number };
+  courses: { bot: { course: string; n: number }[]; leads: { course: string; n: number }[] };
+  conversions: { enrolled: number; rate: number | null; costPerEnrolment: number | null };
+}
+
 export const workflowApi = {
+  costs: (days: number) => data<CostReport>(api.get('/costs', { params: { days } })),
+  saveCostRates: (r: CostRates) => data<CostRates>(api.put('/costs/rates', r)),
   botSettings: () => data<BotSettings>(api.get('/admission-bot')),
   saveBotSettings: (s: Partial<BotSettings>) => data<BotSettings>(api.put('/admission-bot', s)),
   tryBot: (messages: string[]) => data<BotTryTurn[]>(api.post('/admission-bot/try', { messages })),

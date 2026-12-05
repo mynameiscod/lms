@@ -35,10 +35,13 @@ export interface IWorkflow extends Document {
   trigger: { type: TriggerType; config: Record<string, any> };
   steps: WfStep[];
   /**
-   * Boxes and arrows from the canvas builder (services/workflow/graph.ts). When it has nodes it is
-   * what runs, and `steps` is empty; older workflows have only `steps` (a tree) and run as before.
+   * Boxes and arrows from the canvas builder, retired 2026-12-05 (services/workflow/graph.ts). A
+   * workflow still holding one runs from it until it is converted back to `steps`
+   * (scripts/convertGraphWorkflowsToTree.ts, or saving it in the builder).
    */
   graph?: { start: string | null; nodes: any[] } | null;
+  /** The boxes and arrows as they were before the conversion to steps (for the script's --restore). */
+  graphBackup?: { start: string | null; nodes: any[]; convertedAt?: Date } | null;
   settings: {
     /** 'any' time, or hold automated sends until the office is open. */
     sendWindow: 'any' | 'office_hours';
@@ -74,6 +77,7 @@ const WorkflowSchema = new Schema<IWorkflow>({
   // The step tree is validated in the service (workflowShape.ts) — Mixed keeps nested paths simple.
   steps: { type: Schema.Types.Mixed, default: [] },
   graph: { type: Schema.Types.Mixed, default: null },
+  graphBackup: { type: Schema.Types.Mixed, default: null },
   settings: {
     sendWindow: { type: String, enum: ['any', 'office_hours'], default: 'any' },
     allowReentry: { type: Boolean, default: false },

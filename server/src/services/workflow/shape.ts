@@ -1,13 +1,14 @@
 import crypto from 'crypto';
 import { STEP_TYPES, TRIGGER_TYPES, WfStep, WfPath, WfCondition, StepType, TriggerType } from '../../models/Workflow';
-import { flowOf, graphProblems, cleanGraph, WfGraph } from './graph';
+import { flowOf, graphProblems, cleanGraph, graphToTree, TreeConversion, WfGraph } from './graph';
 
 /**
  * The step tree: cleaning what the builder sends, finding the next step, and the checks that must
  * pass before a workflow can be switched on. Pure — no database.
  */
 
-export const LIMITS = { steps: 200, depth: 6, paths: 8, conditions: 12, text: 4096, options: 10 };
+// paths: a question's 10 options + "any other answer" fit one Paths step.
+export const LIMITS = { steps: 200, depth: 10, paths: 12, conditions: 12, text: 4096, options: 10 };
 const newId = () => crypto.randomBytes(5).toString('hex');
 const str = (v: any, max = LIMITS.text) => (v == null ? '' : String(v)).slice(0, max);
 const isObj = (v: any) => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -62,6 +63,16 @@ export function cleanSteps(raw: any, depth = 0, seen = new Set<string>(), count 
 
 /** The canvas's boxes and arrows, cleaned (see graph.ts). */
 export const cleanWorkflowGraph = (raw: any): WfGraph => cleanGraph(raw, (c) => cleanConfig(c));
+
+/**
+ * A workflow's steps as a tree. One still saved from the retired canvas is converted (same step
+ * ids); `conversion` then says what was added or left out.
+ */
+export function treeOf(w: { steps?: WfStep[]; graph?: WfGraph | null }): { steps: WfStep[]; conversion: TreeConversion | null } {
+  if (!w.graph?.nodes?.length) return { steps: w.steps || [], conversion: null };
+  const conversion = graphToTree(cleanWorkflowGraph(w.graph));
+  return { steps: cleanSteps(conversion.steps), conversion };
+}
 
 export function cleanTrigger(raw: any): { type: TriggerType; config: Record<string, any> } {
   const type = TRIGGER_TYPES.includes(raw?.type) ? raw.type : 'lead_created';

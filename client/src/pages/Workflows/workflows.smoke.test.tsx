@@ -10,18 +10,6 @@ import WorkflowsPage from './index';
 import Builder from './Builder';
 import { RECIPES, newStep, STEPS, suggestRecipe, triggerSummary } from './meta';
 import { StepType } from '../../api/workflowApi';
-import { numberSteps } from './tree';
-
-// React Flow is ESM-only (Jest cannot load it): a stand-in canvas lists the boxes as buttons.
-jest.mock('./Canvas', () => ({
-  __esModule: true,
-  default: (p: any) => (
-    <div data-testid="canvas">
-      <button data-node="__trigger" onClick={() => p.onSelect('__trigger')}>{p.trigger.label}</button>
-      {p.graph.nodes.map((n: any) => <button key={n.id} data-node={n.id} className={p.problems[n.id] ? 'bad' : ''} onClick={() => p.onSelect(n.id)}>{p.numbers[n.id]}</button>)}
-    </div>
-  ),
-}));
 
 jest.mock('axios', () => ({ __esModule: true, default: { create: () => ({ interceptors: { request: { use: () => 0 } } }) } }));
 
@@ -48,18 +36,6 @@ const mockWf = {
 };
 /** What GET /:id returns in the current test. */
 const mockCurrent: { wf: any } = { wf: mockWf };
-const mockGraphWf = {
-  ...mockWf, _id: 'w2', name: 'Arrow flow', steps: [], format: 'graph',
-  graph: {
-    start: 'q',
-    nodes: [
-      { id: 'q', type: 'ask_question', config: { question: 'Which brochure?', key: 'b', answerType: 'list', options: ['Java', 'Python'] }, optionNext: { Java: 'm1' }, next: null },
-      { id: 'm1', type: 'send_media', config: { kind: 'document', url: 'https://x.test/j.pdf' }, next: 'q' },
-      { id: 'p', type: 'paths', config: {}, paths: [{ id: 'pa', name: 'Hot', match: 'all', conditions: [], next: null }], next: null },
-    ],
-  },
-  problems: [],
-};
 const mockRun = {
   _id: 'r1', workflowId: 'w1', workflowName: 'Welcome flow', lead: { _id: 'l1', name: 'Ravi', phone: '919000000001' }, status: 'waiting', waitingFor: 'reply',
   resumeAt: '2030-01-01T00:00:00Z', currentStep: { id: 'x', number: '2', type: 'ask_question' }, answers: { year: '2025' }, test: false,
@@ -159,8 +135,7 @@ it('shows runs and office hours', async () => {
   r.done();
 });
 
-it('draws every step type, recipe and branch in the list view, and opens each editor', async () => {
-  localStorage.setItem('wf.builder.view', 'list');
+it('draws every step type, recipe and branch, and opens each editor', async () => {
   mockCurrent.wf = mockWf;
   const { el, done } = await render('/workflows/w1');
   expect(el.textContent).toContain('New lead arrives');
@@ -175,44 +150,19 @@ it('draws every step type, recipe and branch in the list view, and opens each ed
   expect(el.textContent).toContain('Go this way when');
   expect(el.textContent).toContain('All paths join here');
   expect(el.textContent).toContain("Don't continue after this path");
+  expect(el.textContent).not.toContain('Canvas');
   done();
 }, 20000); // opens every card's editor one by one — slow on a busy machine
 
-it('the canvas view shows every box of an older workflow and edits it as boxes and arrows', async () => {
-  localStorage.setItem('wf.builder.view', 'canvas');
-  mockCurrent.wf = mockWf;
-  const { el, done } = await render('/workflows/w1');
-  await act(async () => { await new Promise(r => setTimeout(r, 0)); });
-  const canvas = el.querySelector('[data-testid=canvas]') as HTMLElement;
-  expect(canvas).toBeTruthy();
-  const boxes = Array.from(canvas.querySelectorAll('button[data-node]')) as HTMLElement[];
-  // trigger + every step of the tree, inner path steps included
-  expect(boxes.length).toBe(1 + Object.keys(numberSteps(mockWf.steps as any)).length);
-  expect(canvas.querySelectorAll('button.bad').length).toBe(1);
-  expect(el.textContent).toContain('Made in the list view');
-  for (const b of boxes) await act(async () => { b.click(); });
-  // The Paths box lists its paths; a path opens its conditions.
-  const pathsBox = boxes.find(b => b.dataset.node === (mockWf.steps as any[]).find(x => x.type === 'paths').id)!;
-  await act(async () => { pathsBox.click(); });
-  expect(el.textContent).toContain('the Else arrow is taken');
-  await act(async () => { (el.querySelector('.wf-path-btn') as HTMLElement).click(); });
-  expect(el.textContent).toContain('Go this way when');
-  // A normal box shows where it goes.
-  await act(async () => { boxes[1].click(); });
-  expect(el.textContent).toContain('Where it goes');
-  done();
-}, 20000);
-
-it('the list view of an arrow workflow shows each step with where each output goes', async () => {
-  localStorage.setItem('wf.builder.view', 'list');
-  mockCurrent.wf = mockGraphWf;
+it('a workflow made on the old canvas opens as steps, says so, and can be saved', async () => {
+  mockCurrent.wf = { ...mockWf, _id: 'w2', name: 'Arrow flow', converted: { dropped: [{ id: 'x', type: 'notify' }], added: { gotos: 2, answerPaths: 1, stops: 0 } } };
   const { el, done } = await render('/workflows/w2');
-  expect(el.textContent).toContain('Starts at');
-  expect(el.textContent).toContain('1. Ask a question');
-  expect(el.textContent).toContain('Other / no answer');
-  expect(el.textContent).toContain('Else');
-  expect(el.textContent).toContain('not connected'); // the Paths box nothing leads to
-  const java = Array.from(el.querySelectorAll('select[aria-label]')).find(x => x.getAttribute('aria-label')!.endsWith(': Java')) as HTMLSelectElement;
-  expect(java.value).toBe('m1');
+  expect(el.textContent).toContain('made on the old canvas');
+  expect(el.textContent).toContain('“by answer” Paths step');
+  expect(el.textContent).toContain('1 step that nothing led to was left out');
+  expect(el.textContent).toContain('Unsaved changes');
+  const save = Array.from(el.querySelectorAll('button')).find(b => b.textContent === 'Save') as HTMLButtonElement;
+  expect(save.disabled).toBe(false);
   done();
 });
+

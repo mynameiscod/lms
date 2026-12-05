@@ -36,27 +36,12 @@ export interface Workflow {
   steps: Step[]; settings: WfSettings;
   stats?: { started: number; completed: number; stopped: number; failed: number; lastRunAt?: string };
   liveRuns?: number; problems?: Problem[]; updatedAt?: string;
-  /** Boxes and arrows (canvas). When it has nodes it is what runs and `steps` is empty. */
-  graph?: WfGraph | null;
-  /** From GET /:id: 'tree' = an older workflow, shown on the canvas via `canvas` (same step ids). */
-  format?: 'graph' | 'tree';
-  canvas?: WfGraph;
-  /** Step number by id, as the server logs them (2A.1 for trees, 1, 2, 3… for graphs). */
-  numbers?: Record<string, string>;
+  /**
+   * From GET /:id when the workflow was made on the retired canvas: it is shown as steps (same ids);
+   * saving keeps it that way. `dropped` = boxes nothing led to, left out.
+   */
+  converted?: { dropped: { id: string; type: string }[]; added: { gotos: number; answerPaths: number; stops: number } };
 }
-
-/* Boxes and arrows — server/src/services/workflow/graph.ts */
-export interface GPath { id: string; name: string; match: 'all' | 'any'; conditions: Condition[]; next?: string | null }
-export interface GNode {
-  id: string; type: StepType; config: Record<string, any>;
-  x?: number; y?: number;
-  /** The normal output; for Paths = Else (no path matched); for a question = any other answer / no answer. */
-  next?: string | null;
-  paths?: GPath[];
-  /** A question with buttons / a list: where each option goes. */
-  optionNext?: Record<string, string | null>;
-}
-export interface WfGraph { start: string | null; nodes: GNode[] }
 
 export interface WorkflowRow {
   _id: string; name: string; description?: string; status: Workflow['status']; trigger: Workflow['trigger'];

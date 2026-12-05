@@ -10,7 +10,7 @@ import LeadSubStage from '../models/LeadSubStage';
 import Lead from '../models/Lead';
 import User from '../models/User';
 import WhatsAppTemplate from '../models/WhatsAppTemplate';
-import { cleanSteps, cleanTrigger, workflowProblems, cleanWorkflowGraph } from '../services/workflow/shape';
+import { cleanSteps, cleanTrigger, workflowProblems, treeOf } from '../services/workflow/shape';
 import { flowOf } from '../services/workflow/graph';
 import { fire, stopRuns, execute, forgetOfficeHours, officeHoursFor } from '../services/workflow/engine';
 import { isOpen, nextOpening, describeOpening, validTimezone } from '../services/workflow/officeHours';
@@ -197,13 +197,13 @@ router.get('/:id', ...guard, async (req: AuthenticatedRequest, res: Response) =>
     const w: any = await Workflow.findOne({ _id: req.params.id, tenantId: tid(req) }).lean();
     if (!w) throw bad('Workflow not found', 404);
     const live = await WorkflowRun.countDocuments({ workflowId: w._id, status: { $in: ['running', 'waiting'] } });
-    // The canvas always gets boxes and arrows: an older (tree) workflow is turned into them here, with
-    // the same step ids; saving from the canvas then stores the graph.
-    const flow = flowOf(w);
+    // The builder edits steps (a tree). A workflow still saved from the retired canvas is shown as
+    // steps here (same ids); saving it stores them, and the boxes and arrows are kept as a backup.
+    const { steps, conversion } = treeOf(w);
+    const { graph, graphBackup, ...rest } = w;
     res.json({ success: true, data: {
-      ...w, _id: String(w._id), liveRuns: live, problems: workflowProblems(w),
-      format: w.graph?.nodes?.length ? 'graph' : 'tree', canvas: flow.graph,
-      numbers: Object.fromEntries(Array.from(flow.index).map(([id, e]) => [id, e.number])),
+      ...rest, steps, _id: String(w._id), liveRuns: live, problems: workflowProblems({ ...w, steps, graph: null }),
+      ...(conversion ? { converted: { dropped: conversion.dropped, added: conversion.added } } : {}),
     } });
   } catch (e) { fail(res, e); }
 });
@@ -212,12 +212,11 @@ async function save(req: AuthenticatedRequest, id: string | null) {
   const b = req.body || {};
   const name = String(b.name || '').trim().slice(0, 120);
   if (!name) throw bad('Give the workflow a name');
-  // The canvas sends boxes and arrows (graph); the list builder sends a tree (steps). One or the other runs.
-  const asGraph = b.graph && Array.isArray(b.graph.nodes);
-  const doc = {
+  // Steps only (the canvas is retired). Saving a workflow that still had boxes and arrows keeps them as a backup.
+  const doc: Record<string, any> = {
     name, description: String(b.description || '').trim().slice(0, 500),
     trigger: cleanTrigger(b.trigger), settings: cleanSettings(b.settings),
-    ...(asGraph ? { graph: cleanWorkflowGraph(b.graph), steps: [] } : { steps: cleanSteps(b.steps), graph: null }),
+    steps: cleanSteps(b.steps), graph: null,
     updatedBy: req.user!.id,
   };
   if (!id) {
@@ -226,6 +225,7 @@ async function save(req: AuthenticatedRequest, id: string | null) {
   }
   const existing: any = await Workflow.findOne({ _id: id, tenantId: tid(req) }).lean();
   if (!existing) throw bad('Workflow not found', 404);
+  if (existing.graph?.nodes?.length) doc.graphBackup = { ...existing.graph, convertedAt: new Date() };
   // A live workflow must stay valid: an edit that breaks it is refused, not half-applied.
   if (existing.status === 'active') {
     const problems = workflowProblems({ ...doc, _id: existing._id } as any);
@@ -279,7 +279,7 @@ router.post('/:id/duplicate', ...guard, async (req: AuthenticatedRequest, res: R
     if (!w) throw bad('Workflow not found', 404);
     const copy = await Workflow.create({
       tenantId: w.tenantId, name: `${w.name} (copy)`.slice(0, 120), description: w.description, status: 'draft',
-      trigger: w.trigger, steps: cleanSteps(w.steps), graph: w.graph?.nodes?.length ? cleanWorkflowGraph(w.graph) : null, settings: w.settings, createdBy: req.user!.id, updatedBy: req.user!.id,
+      trigger: w.trigger, steps: treeOf(w).steps, graph: null, settings: w.settings, createdBy: req.user!.id, updatedBy: req.user!.id,
     });
     res.status(201).json({ success: true, data: { _id: String(copy._id) } });
   } catch (e) { fail(res, e); }

@@ -1,0 +1,119 @@
+import mongoose, { Schema, Document } from 'mongoose';
+
+/**
+ * Website visitor tracking (spec "Website Visitor Tracking — LMS Spec", 5 Dec 2026).
+ *
+ *   web_visitors  one per browser (visitorId); leadId once that visitor enquires
+ *   web_sessions  one per visit (sessionId)
+ *   web_events    one per event (eventId, unique — a repeat is a duplicate, not an error)
+ *
+ * The spec's tables, in MongoDB: no monthly partitions; retention instead by `expireAt` and a TTL
+ * index — data not linked to a lead goes 13 months after it was last seen; linking a visitor to a
+ * lead removes `expireAt` from all of its data, so it stays as long as the lead. Data sent with the
+ * test key (no staging server) is marked `test` and goes after 7 days, never in a report.
+ */
+
+export interface IWebVisitor extends Document {
+  tenantId: mongoose.Types.ObjectId;
+  visitorId: string;
+  leadId?: mongoose.Types.ObjectId | null;
+  firstSeenAt: Date; lastSeenAt: Date;
+  firstSource?: string; firstUtmCampaign?: string;
+  sessionCount: number; pageViewCount: number; eventCount: number;
+  deviceType?: string; city?: string; region?: string; country?: string;
+  consentVersion?: string;
+  /** Events in the current clock hour (more than 500 → the visitor is treated as a bot). */
+  hourBucket?: string; hourEvents?: number;
+  test?: boolean;
+  expireAt?: Date | null;
+}
+const WebVisitorSchema = new Schema<IWebVisitor>({
+  tenantId: { type: Schema.Types.ObjectId, ref: 'Tenant', required: true },
+  visitorId: { type: String, required: true, maxlength: 64 },
+  leadId: { type: Schema.Types.ObjectId, ref: 'Lead', default: null },
+  firstSeenAt: Date, lastSeenAt: Date,
+  firstSource: String, firstUtmCampaign: String,
+  sessionCount: { type: Number, default: 0 }, pageViewCount: { type: Number, default: 0 }, eventCount: { type: Number, default: 0 },
+  deviceType: String, city: String, region: String, country: String,
+  consentVersion: String,
+  hourBucket: String, hourEvents: { type: Number, default: 0 },
+  test: { type: Boolean, default: false },
+  expireAt: { type: Date, default: null },
+}, { timestamps: true, collection: 'web_visitors' });
+WebVisitorSchema.index({ tenantId: 1, visitorId: 1 }, { unique: true });
+WebVisitorSchema.index({ tenantId: 1, leadId: 1 }, { partialFilterExpression: { leadId: { $type: 'objectId' } } });
+WebVisitorSchema.index({ tenantId: 1, lastSeenAt: -1 });
+WebVisitorSchema.index({ expireAt: 1 }, { expireAfterSeconds: 0 });
+export const WebVisitor = mongoose.model<IWebVisitor>('WebVisitor', WebVisitorSchema);
+
+export interface IWebSession extends Document {
+  tenantId: mongoose.Types.ObjectId;
+  sessionId: string; visitorId: string;
+  leadId?: mongoose.Types.ObjectId | null;
+  startedAt: Date; endedAt: Date;
+  landingPage?: string; exitPage?: string;
+  referrer?: string; utmSource?: string; utmMedium?: string; utmCampaign?: string; utmTerm?: string; utmContent?: string; gclid?: string; fbclid?: string;
+  deviceType?: string; os?: string; browser?: string; screen?: string; lang?: string; city?: string; region?: string; country?: string;
+  pageViews: number; clicks: number; activeSeconds: number; events: number;
+  converted: boolean;
+  test?: boolean;
+  expireAt?: Date | null;
+}
+const WebSessionSchema = new Schema<IWebSession>({
+  tenantId: { type: Schema.Types.ObjectId, ref: 'Tenant', required: true },
+  sessionId: { type: String, required: true, maxlength: 64 },
+  visitorId: { type: String, required: true, maxlength: 64 },
+  leadId: { type: Schema.Types.ObjectId, ref: 'Lead', default: null },
+  startedAt: Date, endedAt: Date,
+  landingPage: String, exitPage: String,
+  referrer: String, utmSource: String, utmMedium: String, utmCampaign: String, utmTerm: String, utmContent: String, gclid: String, fbclid: String,
+  deviceType: String, os: String, browser: String, screen: String, lang: String, city: String, region: String, country: String,
+  pageViews: { type: Number, default: 0 }, clicks: { type: Number, default: 0 }, activeSeconds: { type: Number, default: 0 }, events: { type: Number, default: 0 },
+  converted: { type: Boolean, default: false },
+  test: { type: Boolean, default: false },
+  expireAt: { type: Date, default: null },
+}, { timestamps: true, collection: 'web_sessions' });
+WebSessionSchema.index({ tenantId: 1, sessionId: 1 }, { unique: true });
+WebSessionSchema.index({ tenantId: 1, visitorId: 1, startedAt: -1 });
+WebSessionSchema.index({ tenantId: 1, startedAt: -1 });
+WebSessionSchema.index({ expireAt: 1 }, { expireAfterSeconds: 0 });
+export const WebSession = mongoose.model<IWebSession>('WebSession', WebSessionSchema);
+
+export const WEB_EVENT_TYPES = [
+  'session_start', 'page_view', 'click', 'scroll', 'page_leave', 'form_start', 'form_submit',
+  'whatsapp_click', 'call_click', 'download', 'web_vitals', 'js_error',
+] as const;
+export type WebEventType = typeof WEB_EVENT_TYPES[number];
+
+export interface IWebEvent extends Document {
+  tenantId: mongoose.Types.ObjectId;
+  eventId: string; sessionId: string; visitorId: string;
+  type: WebEventType;
+  path: string;
+  ts: Date; receivedAt: Date;
+  props: Record<string, any>;
+  deviceType?: string;
+  test?: boolean;
+  expireAt?: Date | null;
+}
+const WebEventSchema = new Schema<IWebEvent>({
+  tenantId: { type: Schema.Types.ObjectId, ref: 'Tenant', required: true },
+  eventId: { type: String, required: true, maxlength: 64 },
+  sessionId: { type: String, required: true, maxlength: 64 },
+  visitorId: { type: String, required: true, maxlength: 64 },
+  type: { type: String, enum: WEB_EVENT_TYPES, required: true },
+  path: { type: String, maxlength: 300, default: '/' },
+  ts: { type: Date, required: true },
+  receivedAt: { type: Date, required: true },
+  props: { type: Schema.Types.Mixed, default: {} },
+  deviceType: String,
+  test: { type: Boolean, default: false },
+  expireAt: { type: Date, default: null },
+}, { collection: 'web_events', minimize: false });
+WebEventSchema.index({ tenantId: 1, eventId: 1 }, { unique: true });
+WebEventSchema.index({ tenantId: 1, sessionId: 1, ts: 1 });
+WebEventSchema.index({ tenantId: 1, visitorId: 1, ts: 1 });
+WebEventSchema.index({ tenantId: 1, type: 1, ts: -1 });
+WebEventSchema.index({ tenantId: 1, path: 1, ts: -1 });
+WebEventSchema.index({ expireAt: 1 }, { expireAfterSeconds: 0 });
+export const WebEvent = mongoose.model<IWebEvent>('WebEvent', WebEventSchema);

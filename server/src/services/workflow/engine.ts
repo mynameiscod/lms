@@ -16,7 +16,7 @@ import * as wa from './whatsapp';
 import { normalizeTo } from '../assessmentOtpService';
 import { passoutYearOf } from '../whatsAppTemplateService';
 import { createNotifications } from '../../notifications/notificationService';
-import { gate, afterSend, releaseChat, resetForTest, chatClosed, GateInput, GateResult } from './control';
+import { gate, afterSend, releaseChat, resetForTest, chatClosed, controlFor, GateInput, GateResult } from './control';
 
 /**
  * The workflow engine.
@@ -973,6 +973,12 @@ export async function fire(ev: TriggerEvent): Promise<number> {
     // Keyword replies win over catch-all replies (an out-of-office reply still goes out).
     if (ev.type === 'message_received' && candidates.some((x) => x.wf.trigger?.config?.match === 'keywords')) {
       candidates = candidates.filter((x) => x.wf.trigger?.config?.match === 'keywords' || x.wf.trigger?.config?.officeHours === 'outside');
+    }
+    // Conversation control: one message gets one automated reply. Keyword workflows first, then the
+    // admission bot, then the first other one (they would otherwise answer one after the other).
+    if (ev.type === 'message_received' && !ev.test && candidates.length > 1 && (await controlFor(ev.tenantId)).enabled) {
+      const rank = (x: { wf: any }) => (x.wf.trigger?.config?.match === 'keywords' ? 0 : JSON.stringify(x.wf.steps || []).includes('"admission_bot"') ? 1 : 2);
+      candidates = [...candidates].sort((a, b) => rank(a) - rank(b) || String(a.wf._id).localeCompare(String(b.wf._id))).slice(0, 1);
     }
     // Automation stopped or paused for this chat: nothing new starts talking to them.
     if (ev.type === 'message_received' && !ev.test && ev.phone && await chatClosed(ev.tenantId, ev.phone)) {

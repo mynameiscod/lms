@@ -457,6 +457,17 @@ export const StepEditor: React.FC<{ step: Step; wf: Workflow; onChange: (s: Step
         </>
       );
     }
+    case 'admission_bot': return (
+      <>
+        <div className="wf-info">
+          <b>One turn per message.</b> The bot reads their message with your keywords (English, Telugu, Tanglish — no AI), answers what it can in one message, asks for the next detail you still need (course, graduation year, qualification, online/offline, name — never one the lead already has) and remembers the chat.
+          {' '}Keywords, answers, the placement cutoff year, limits and the HR team are in <a href="/workflows?tab=bot">Workflows → Admission bot</a>.
+        </div>
+        <Field label="What happens next" hint="Add a Paths step after this one: “Answer: bot_outcome” is handover (over to a counsellor), limit (message limit reached), hr (a job at your institute — already in HR enquiries), or continue.">
+          <div className="wf-chips">{['handover', 'limit', 'hr', 'continue'].map(x => <span key={x} className="wf-chip">{x}</span>)}</div>
+        </Field>
+      </>
+    );
     case 'welcome_check': return (
       <>
         <div className="wf-info">

@@ -4,6 +4,8 @@ import { workflowApi, WorkflowRow, OfficeHours as Hours, Options, OldBots } from
 import { RECIPES, RECIPE_LOOK, TRIGGERS, triggerSummary, DEFAULT_SETTINGS, suggestRecipe } from './meta';
 import Runs, { StatCard } from './Runs';
 import ConversationsTab from './Conversations';
+import AdmissionBotTab from './AdmissionBot';
+import HrEnquiriesTab from './HrEnquiries';
 import './workflows.css';
 import './workflowsHome.css';
 
@@ -529,7 +531,7 @@ const OfficeHoursTab: React.FC = () => {
 
 /* ── Page ────────────────────────────────────────────────────────────────── */
 
-const TABS: [string, string][] = [['workflows', 'Workflows'], ['runs', 'Runs & Logs'], ['conversations', 'Conversations'], ['hours', 'Office Hours']];
+const TABS: [string, string][] = [['workflows', 'Workflows'], ['runs', 'Runs & Logs'], ['conversations', 'Conversations'], ['bot', 'Admission bot'], ['hr', 'HR enquiries'], ['hours', 'Office Hours']];
 
 const WorkflowsPage: React.FC = () => {
   const navigate = useNavigate();
@@ -572,6 +574,8 @@ const WorkflowsPage: React.FC = () => {
         {tab === 'workflows' && <WorkflowList onNew={() => setShowNew(true)} onPick={create} busy={busy} />}
         {tab === 'runs' && <Runs onStart={() => setShowNew(true)} onGoWorkflows={() => setParams({ tab: 'workflows' })} />}
         {tab === 'conversations' && <ConversationsTab />}
+        {tab === 'bot' && <AdmissionBotTab />}
+        {tab === 'hr' && <HrEnquiriesTab />}
         {tab === 'hours' && <OfficeHoursTab />}
       </div>
       {showNew && <NewWorkflowModal busy={busy} onPick={create} onClose={() => setShowNew(false)} />}

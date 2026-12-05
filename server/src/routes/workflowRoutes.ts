@@ -21,6 +21,9 @@ import { windowOpen } from '../services/workflow/whatsapp';
 import { controlFor, forgetControl, ownerOf, resumeChat } from '../services/workflow/control';
 import WhatsAppThread from '../models/WhatsAppThread';
 import { WebsiteCourse } from '../models/WebsiteBatch';
+import { HrEnquiry } from '../models/AdmissionBot';
+import { botSettingsView, saveBotSettings, botConfigFor, resetBotConversation } from '../services/workflow/admissionBot';
+import { planTurn, freshMemory, detect } from '../services/workflow/admissionBotRules';
 import { normalizeTo } from '../services/assessmentOtpService';
 
 /** Workflow Builder — mounted at /workflows. Admin only (manage_leads). */
@@ -194,6 +197,55 @@ router.post('/conversations/:phone/resume', ...guard, async (req: AuthenticatedR
     const phone = String(req.params.phone || '');
     if (phone.replace(/\D/g, '').length < 10) throw bad('Unknown number');
     await resumeChat(String(req.tenantId), phone);
+    await resetBotConversation(String(req.tenantId), phone);
+    res.json({ success: true });
+  } catch (e) { fail(res, e); }
+});
+
+/* ── Admission bot (services/workflow/admissionBot.ts) ─────────────────── */
+router.get('/admission-bot', ...guard, async (req: AuthenticatedRequest, res: Response) => {
+  try { res.json({ success: true, data: await botSettingsView(String(req.tenantId)) }); } catch (e) { fail(res, e); }
+});
+
+router.put('/admission-bot', ...guard, async (req: AuthenticatedRequest, res: Response) => {
+  try { res.json({ success: true, data: await saveBotSettings(String(req.tenantId), req.user!.id, req.body || {}) }); } catch (e) { fail(res, e); }
+});
+
+/** Try a message against the bot's rules without sending anything (the settings page's "Try it"). */
+router.post('/admission-bot/try', ...guard, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { cfg, facts } = await botConfigFor(String(req.tenantId));
+    const turns = (Array.isArray(req.body?.messages) ? req.body.messages : [req.body?.text]).map((x: any) => String(x || '')).filter(Boolean).slice(0, 12);
+    let memory = freshMemory();
+    const out = [];
+    for (const text of turns) {
+      const r = planTurn({ text, memory, cfg, facts, known: {} });
+      out.push({ text, messages: r.messages, outcome: r.outcome, reason: r.reason, intents: Array.from(detect(text, cfg).intents), learned: r.learned });
+      memory = r.memory;
+      if (r.outcome !== 'continue') break;
+    }
+    res.json({ success: true, data: out });
+  } catch (e) { fail(res, e); }
+});
+
+/* ── HR enquiries: job enquiries for the institute, kept apart from admission leads ── */
+router.get('/hr-enquiries', ...guard, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const q: any = { tenantId: tid(req) };
+    if (['new', 'contacted', 'closed'].includes(String(req.query.status || ''))) q.status = String(req.query.status);
+    const rows: any[] = await HrEnquiry.find(q).sort({ createdAt: -1 }).limit(300).lean();
+    res.json({ success: true, data: rows.map((r) => ({ _id: String(r._id), phone: r.phone, name: r.name || '', message: r.message, status: r.status, note: r.note || '', createdAt: r.createdAt, updatedAt: r.updatedAt })) });
+  } catch (e) { fail(res, e); }
+});
+
+router.patch('/hr-enquiries/:id', ...guard, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) throw bad('Not found', 404);
+    const set: any = { updatedBy: req.user!.id };
+    if (['new', 'contacted', 'closed'].includes(String(req.body?.status || ''))) set.status = String(req.body.status);
+    if (typeof req.body?.note === 'string') set.note = req.body.note.slice(0, 1000);
+    const r = await HrEnquiry.findOneAndUpdate({ _id: req.params.id, tenantId: tid(req) }, { $set: set }, { new: true }).lean();
+    if (!r) throw bad('Not found', 404);
     res.json({ success: true });
   } catch (e) { fail(res, e); }
 });

@@ -21,7 +21,7 @@ export type StepType =
   | 'send_message' | 'send_template' | 'send_media' | 'ask_question' | 'ai_reply'
   | 'wait' | 'wait_until' | 'wait_office' | 'paths'
   | 'update_lead' | 'assign' | 'follow_up' | 'notify' | 'handoff' | 'webhook' | 'goto' | 'stop' | 'run_workflow'
-  | 'welcome_check' | 'wait_reply';
+  | 'welcome_check' | 'wait_reply' | 'admission_bot';
 
 export interface Condition { field: string; op: string; value?: any }
 export interface Path { id: string; name: string; match: 'all' | 'any'; conditions: Condition[]; steps: Step[] }
@@ -100,7 +100,26 @@ export interface Conversation {
   sent: number; limit: number; stoppedReason: string; lastMessageAt?: string; lastPreview: string;
 }
 
+/** The rule-based admission bot — server/src/services/workflow/admissionBot*.ts. */
+export interface BotSettings {
+  cutoffYear: number; maxQuestions: number; maxFaq: number;
+  collect: Record<string, boolean>;
+  menu: Record<string, string>;
+  messages: Record<string, string>;
+  intents: { key: string; label: string; keywords: string[]; response: string; answers: boolean }[];
+  courses: { key: string; name: string; fee?: string; duration?: string; enabled: boolean; keywords: string[]; builtIn: string[] }[];
+  hrUserIds: string[];
+  defaults: { messages: Record<string, string>; intents: { key: string; keywords: string[]; response: string }[] };
+}
+export interface BotTryTurn { text: string; messages: { kind: string; text: string; options?: string[] }[]; outcome: string; reason: string; intents: string[]; learned: Record<string, any> }
+export interface HrEnquiryRow { _id: string; phone: string; name: string; message: string; status: 'new' | 'contacted' | 'closed'; note: string; createdAt: string; updatedAt: string }
+
 export const workflowApi = {
+  botSettings: () => data<BotSettings>(api.get('/admission-bot')),
+  saveBotSettings: (s: Partial<BotSettings>) => data<BotSettings>(api.put('/admission-bot', s)),
+  tryBot: (messages: string[]) => data<BotTryTurn[]>(api.post('/admission-bot/try', { messages })),
+  hrEnquiries: (status?: string) => data<HrEnquiryRow[]>(api.get('/hr-enquiries', { params: { status } })),
+  updateHrEnquiry: (id: string, patch: { status?: string; note?: string }) => data<void>(api.patch(`/hr-enquiries/${id}`, patch)),
   control: () => data<ControlSettings>(api.get('/control')),
   saveControl: (c: Partial<ControlSettings>) => data<ControlSettings>(api.put('/control', c)),
   conversations: () => data<Conversation[]>(api.get('/conversations')),

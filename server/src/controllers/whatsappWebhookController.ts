@@ -21,6 +21,7 @@ import { quietReason } from '../services/whatsAppReplyContext';
 import WhatsAppChatMessage from '../models/WhatsAppChatMessage';
 import { queueInbound, drainInbound, QueuedInbound } from '../services/workflow/inboundQueue';
 import { controlFor, chatClosed } from '../services/workflow/control';
+import { isHrChat } from '../services/workflow/admissionBot';
 
 // ===================== TYPES =====================
 
@@ -351,6 +352,8 @@ async function routeInbound(tenantInfo: { tenantId: string; accessToken: string 
   const botPaused = await isBotPaused(tenantInfo.tenantId, phoneNumber);
   const wf = await onInbound(tenantInfo.tenantId, phoneNumber, senderName, messageText, { botPaused });
   if (wf.handled) {
+    // Someone asking for a job AT the institute is kept in the HR list, never made an admission lead.
+    if (await isHrChat(tenantInfo.tenantId, phoneNumber)) return;
     const lead = await ensureLeadExists(phoneNumber, senderName, tenantInfo.tenantId, 'warm');
     if (lead?._id) await attachLeadToRuns(tenantInfo.tenantId, phoneNumber, lead._id);
     await appendMessageToLead(phoneNumber, messageText, tenantInfo.tenantId);

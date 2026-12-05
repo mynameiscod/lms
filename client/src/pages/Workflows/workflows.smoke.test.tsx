@@ -51,6 +51,15 @@ jest.mock('../../api/workflowApi', () => ({
     oldBots: async () => ({ qualification: true, welcomeSources: ['websiteForm'], drip: false, dripStages: [], sourceLabels: { websiteForm: 'Website form' } }),
     runsSummary: async () => ({ live: 2, completed: 5, stopped: 1, failed: 0, total: 8 }),
     control: async () => ({ enabled: true, paused: false, maxPerEnquiry: 8, enquiryResetDays: 7 }),
+    botSettings: async () => ({
+      cutoffYear: 2026, maxQuestions: 4, maxFaq: 3, collect: { course: true, gradYear: true, qualification: true, mode: true, name: true },
+      menu: { courses: 'Courses & fees', placement: 'Placement support', hr: 'Job at CodeBegun', counsellor: 'Talk to a counsellor', training: 'Training + placement' },
+      messages: { greeting: 'Hi! Welcome to CodeBegun.', placementEligible: 'minimum of 5+ interviews' },
+      intents: [{ key: 'fees', label: 'Fees', keywords: ['fee', 'fees', 'ఫీజు'], response: 'The {{course}} fee is {{fee}}.', answers: true }, { key: 'hr_job', label: 'Job at CodeBegun', keywords: ['vacancy'], response: '', answers: false }],
+      courses: [{ key: 'java_full_stack', name: 'Java Full Stack with AI', fee: '₹35,000', duration: '145 Days', enabled: true, keywords: [], builtIn: ['java', 'jfs'] }],
+      hrUserIds: [], defaults: { messages: {}, intents: [] },
+    }),
+    hrEnquiries: async () => [{ _id: 'h1', phone: '919000000009', name: 'Sunil', message: 'Are you hiring trainers?', status: 'new', note: '', createdAt: '2026-12-05T10:00:00Z', updatedAt: '2026-12-05T10:00:00Z' }],
     conversations: async () => [
       { phone: '919000000001', name: 'Ravi', leadId: 'l1', owner: 'WORKFLOW', workflowName: 'Admission bot', sent: 3, limit: 8, stoppedReason: '', lastMessageAt: '2026-12-05T10:00:00Z', lastPreview: 'What are the fees?' },
       { phone: '919000000002', name: 'Meena', leadId: null, owner: 'BOT_STOPPED', workflowName: '', sent: 8, limit: 8, stoppedReason: 'reached 8 automatic messages', lastMessageAt: '2026-12-05T09:00:00Z', lastPreview: 'ok' },
@@ -168,6 +177,20 @@ it('the Conversations tab shows conversation control and who holds each chat', a
   expect(r.el.textContent).toContain('3 of 8');
   expect(r.el.textContent).toContain('reached 8 automatic messages');
   expect(r.el.textContent).toContain('Resume bot');
+  r.done();
+});
+
+it('the Admission bot and HR enquiries tabs', async () => {
+  let r = await render('/workflows?tab=bot');
+  expect(r.el.textContent).toContain('Placement cutoff year');
+  expect(r.el.textContent).toContain('What it understands and answers');
+  expect(r.el.textContent).toContain('fee, fees, ఫీజు');
+  expect(r.el.textContent).toContain('Java Full Stack with AI');
+  expect(r.el.textContent).toContain('Try it');
+  r.done();
+  r = await render('/workflows?tab=hr');
+  expect(r.el.textContent).toContain('HR enquiries');
+  expect(r.el.textContent).toContain('Are you hiring trainers?');
   r.done();
 });
 

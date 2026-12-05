@@ -38,7 +38,7 @@ const MIN = 60_000, HOUR = 60 * MIN;
 /** Test runs from the builder with "Shorten waits": every wait lasts this long instead. */
 const TEST_WAIT_MS = 5_000;
 const DAY = 24 * HOUR;
-const MESSAGING: string[] = ['send_message', 'send_template', 'send_media', 'ask_question', 'ai_reply'];
+const MESSAGING: string[] = ['send_message', 'send_template', 'send_media', 'ask_question', 'ai_reply', 'admission_bot'];
 const UNIT: Record<string, number> = { minutes: MIN, hours: HOUR, days: 24 * HOUR };
 const last10 = (p: string) => String(p || '').replace(/\D/g, '').slice(-10);
 
@@ -450,6 +450,33 @@ async function runStep(ctx: Ctx, step: GNode, nextId: string | null): Promise<St
       }
       const s = await send(() => wa.sendText(ctx.tenantId, ctx.phone, answer));
       return next(s.ok ? `AI replied: "${answer.slice(0, 80)}${answer.length > 80 ? '…' : ''}"` : `AI reply not sent: ${s.error}`, s.ok);
+    }
+    case 'admission_bot': {
+      // One turn of the rule-based admission bot: their message → answers / the next question, or over to a person.
+      const why = await canMessage(ctx);
+      if (why) return next(`Bot quiet: ${why}`, false);
+      const text = String(ctx.run.vars?.message || '').trim();
+      if (!text) return next('No message to answer', false);
+      const bot = await import('./admissionBot');
+      const turn = await bot.admissionTurn({ tenantId: ctx.tenantId, phone: ctx.phone, lead: ctx.lead, text, profileName: String(ctx.run.vars?.trigger?.name || '') });
+      let outcome: string = turn.outcome;
+      let sent = 0;
+      for (const m of turn.messages) {
+        const s = await send(() => (m.kind === 'text' ? wa.sendText(ctx.tenantId, ctx.phone, m.text) : wa.sendChoices(ctx.tenantId, ctx.phone, m.text, m.options || [], m.kind === 'buttons' ? 'buttons' : 'list', m.button)));
+        if (s.held) { outcome = /automatic messages/.test(s.error || '') ? 'limit' : outcome === 'continue' ? 'held' : outcome; break; }
+        if (s.ok) sent++;
+      }
+      await bot.countBotMessages(turn.conversationId, sent).catch(() => undefined);
+      await bot.saveLearned(ctx.tenantId, ctx.lead, turn.learned).catch((e: any) => console.warn('[admission bot] could not save on the lead', e?.message));
+      if (outcome === 'hr') {
+        const hr = await bot.recordHrEnquiry(ctx.tenantId, ctx.phone, ctx.resolve('name') || '', text);
+        const ids = hr.hrUserIds.length ? hr.hrUserIds : await staffToNotify(ctx, 'admins');
+        if (hr.created) await createNotifications(ctx.tenantId, ids, 'general', `💼 Job enquiry from ${ctx.resolve('name') || ctx.phone}`, `“${text.slice(0, 140)}” — in Workflows → HR enquiries.`, `/workflows?tab=hr`).catch(() => undefined);
+      }
+      await WorkflowRun.updateOne({ _id: ctx.run._id }, { $set: { 'vars.answers.bot_outcome': outcome, 'vars.answers.bot_reason': turn.reason } });
+      ctx.run.vars = { ...(ctx.run.vars || {}), answers: { ...(ctx.run.vars?.answers || {}), bot_outcome: outcome, bot_reason: turn.reason } };
+      const label: Record<string, string> = { continue: 'carry on', handover: 'over to a counsellor', hr: 'HR enquiry', limit: 'message limit reached — over to a counsellor', held: 'held back' };
+      return next(`Bot: ${turn.reason}${sent ? ` · sent ${sent}` : ''} → ${label[outcome] || outcome}`);
     }
     case 'welcome_check': {
       // Once per lead: only an eligible lead gets the welcome, and never twice (lead.welcome).
@@ -1083,7 +1110,9 @@ export async function onInbound(tenantId: string, rawPhone: string, name: string
 
     // 3. "Message received" workflows (keywords, out-of-office, AI assistant…), unless a question just took the message.
     if (!out.answered && usesWorkflows) {
-      out.started = await fire({ tenantId, type: 'message_received', phone, botPaused: !!opts.botPaused, data: { text: t.slice(0, 2000), name } });
+      // A person on our side holds the chat (handed over, or replied by hand): only workflows set to run anyway.
+      const botPaused = opts.botPaused ?? !!(await WhatsAppThread.exists({ tenantId: oid(tenantId), phone, botPaused: true }));
+      out.started = await fire({ tenantId, type: 'message_received', phone, botPaused, data: { text: t.slice(0, 2000), name } });
     }
     out.handled = out.answered > 0 || out.started > 0;
     return out;

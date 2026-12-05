@@ -10,6 +10,7 @@ import StageChangeDialog from '../../../components/leads/StageChangeDialog';
 import LeadMeetingsCard from '../../../components/leads/LeadMeetingsCard';
 import LeadFeeCard from '../../../components/leads/LeadFeeCard';
 import LeadMetaEventsCard from '../../../components/leads/LeadMetaEventsCard';
+import LeadWebsiteVisitsCard from '../../../components/leads/LeadWebsiteVisitsCard';
 import SalesCallRecordingCard from '../../../components/leads/SalesCallRecordingCard';
 import ChatPanel from '../../../components/WhatsAppChat/ChatPanel';
 import LeadAiCalls from '../LeadAiCalls';
@@ -445,6 +446,8 @@ const LeadDetailV3: React.FC = () => {
             {nextTask && <button className="ldv-link" onClick={() => markTaskDone(nextTask)}>Mark this follow-up done</button>}
             {openFollowUps.length > 1 && <p className="ldv-footnote">{openFollowUps.length - 1} more follow-up{openFollowUps.length > 2 ? 's' : ''} scheduled.</p>}
           </section>
+
+          <LeadWebsiteVisitsCard leadId={lead._id} canDelete={isAdmin || perms.includes('manage_leads')} onDeleted={m => notify('success', m)} onError={m => notify('danger', m)} />
 
           <QualificationChecklist leadId={lead._id} questions={questions} answers={answers} onSaved={m => { notify('success', m); load(); }} onError={m => notify('danger', m)} />
 

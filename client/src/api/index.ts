@@ -2157,6 +2157,10 @@ export const leadApi = {
       body: JSON.stringify(data)
     });
   },
+  /** Website visits linked to this lead (visitor tracking): summary, top interest, hot badge, timeline. */
+  websiteVisits: async (leadId: string) => authenticatedFetch(`${API_BASE_URL}/leads/${leadId}/website-visits`),
+  /** A delete request: everything tracked on the website for this lead (admin). */
+  deleteWebsiteVisits: async (leadId: string) => authenticatedFetch(`${API_BASE_URL}/leads/${leadId}/website-visits`, { method: 'DELETE' }),
   deleteLead: async (leadId: string) => {
     return authenticatedFetch(`${API_BASE_URL}/leads/${leadId}`, {
       method: 'DELETE'

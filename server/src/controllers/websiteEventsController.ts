@@ -1,6 +1,8 @@
 import { Request, Response, NextFunction } from 'express';
 import Tenant from '../models/Tenant';
 import { ingestBatch, trackingKeyKind, MAX_BODY_BYTES } from '../services/websiteTracking/ingest';
+import { cleanTrackingId, deleteVisitorData } from '../services/websiteTracking/link';
+import { WebVisitor } from '../models/WebTracking';
 
 /**
  * POST /api/v1/public/:tenantSlug/website-events (spec "Website Visitor Tracking — LMS Spec").
@@ -39,5 +41,28 @@ export async function receiveWebsiteEvents(req: Request, res: Response) {
   } catch (e: any) {
     console.error('[website-events]', e?.message);
     return res.status(500).json({ error: 'Could not store the events — retry later' });
+  }
+}
+
+/**
+ * DELETE /api/v1/public/:tenantSlug/website-visitors/:visitorId — a visitor's delete request,
+ * sent by the website's server (same key, no browser). Removes the visitor, sessions and events.
+ * The test key can only delete test data.
+ */
+export async function deleteWebsiteVisitor(req: Request, res: Response) {
+  try {
+    const tenantId = await tenantIdOf(String(req.params.tenantSlug || ''));
+    if (!tenantId) return res.status(404).json({ error: 'Unknown institute' });
+    const visitorId = cleanTrackingId(req.params.visitorId);
+    if (!visitorId) return res.status(400).json({ error: 'visitorId must be 1 to 64 letters, digits, _ . : or -' });
+    if ((req as any).trackingKind === 'test') {
+      const real = await WebVisitor.exists({ tenantId, visitorId, test: { $ne: true } });
+      if (real) return res.status(403).json({ error: 'The test key can only delete test data' });
+    }
+    const deleted = await deleteVisitorData(tenantId, [visitorId]);
+    return res.json({ deleted });
+  } catch (e: any) {
+    console.error('[website-visitors delete]', e?.message);
+    return res.status(500).json({ error: 'Could not delete — retry later' });
   }
 }

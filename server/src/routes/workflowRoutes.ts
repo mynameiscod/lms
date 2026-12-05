@@ -10,14 +10,22 @@ import LeadSubStage from '../models/LeadSubStage';
 import Lead from '../models/Lead';
 import User from '../models/User';
 import WhatsAppTemplate from '../models/WhatsAppTemplate';
-import { cleanSteps, cleanTrigger, workflowProblems, cleanWorkflowGraph } from '../services/workflow/shape';
+import { cleanSteps, cleanTrigger, workflowProblems, treeOf } from '../services/workflow/shape';
 import { flowOf } from '../services/workflow/graph';
-import { fire, stopRuns, execute, forgetOfficeHours, officeHoursFor } from '../services/workflow/engine';
+import { fire, stopRuns, execute, forgetOfficeHours, officeHoursFor, stopForTakeover } from '../services/workflow/engine';
 import { isOpen, nextOpening, describeOpening, validTimezone } from '../services/workflow/officeHours';
 import { leadFilterOptions } from '../services/whatsAppTemplateService';
 import { templateShape } from '../services/whatsAppTemplateShape';
 import { getOldBots, setOldBots, SOURCE_LABELS } from '../services/workflow/oldBots';
 import { windowOpen } from '../services/workflow/whatsapp';
+import { controlFor, forgetControl, ownerOf, resumeChat } from '../services/workflow/control';
+import WhatsAppThread from '../models/WhatsAppThread';
+import { WebsiteCourse } from '../models/WebsiteBatch';
+import { HrEnquiry } from '../models/AdmissionBot';
+import { costReport, ratesFor } from '../services/workflow/costReport';
+import { botSettingsView, saveBotSettings, botConfigFor, resetBotConversation } from '../services/workflow/admissionBot';
+import { planTurn, freshMemory, detect } from '../services/workflow/admissionBotRules';
+import { normalizeTo } from '../services/assessmentOtpService';
 
 /** Workflow Builder — mounted at /workflows. Admin only (manage_leads). */
 const router = express.Router();
@@ -36,6 +44,7 @@ function cleanSettings(raw: any) {
     runWhenHumanTakenOver: !!s.runWhenHumanTakenOver,
     stopStageIds: (Array.isArray(s.stopStageIds) ? s.stopStageIds : []).filter((x: any) => mongoose.isValidObjectId(x)).map(String).slice(0, 30),
     stopSubStageIds: (Array.isArray(s.stopSubStageIds) ? s.stopSubStageIds : []).filter((x: any) => mongoose.isValidObjectId(x)).map(String).slice(0, 60),
+    maxMessages: Math.min(100, Math.max(0, Math.round(Number(s.maxMessages) || 0))),
   };
 }
 
@@ -49,11 +58,12 @@ const summary = (w: any, live: Record<string, number>) => ({
 router.get('/options', ...guard, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const t = tid(req);
-    const [filters, templates, users, courses] = await Promise.all([
+    const [filters, templates, users, courses, siteCourses] = await Promise.all([
       leadFilterOptions(String(t)),
       WhatsAppTemplate.find({ tenantId: t }).select('name language category status body header buttons').sort({ name: 1 }).lean(),
       User.find({ tenantId: t, role: { $in: ['SUPER_ADMIN', 'TENANT_ADMIN', 'STAFF', 'MANAGER', 'INSTRUCTOR'] }, isActive: { $ne: false } }).select('firstName lastName email role').sort({ firstName: 1 }).limit(300).lean(),
       Lead.distinct('courseInterest', { tenantId: t }),
+      WebsiteCourse.find({ tenantId: t }).sort({ order: 1, name: 1 }).select('key name site.title site.published site.brochureUrl').lean(),
     ]);
     const allStages = await LeadStage.find({ tenantId: t }).select('name order isActive').sort({ order: 1 }).lean();
     const allSubStages = await LeadSubStage.find({ tenantId: t }).select('name stageId order isActive').sort({ order: 1 }).lean();
@@ -67,6 +77,8 @@ router.get('/options', ...guard, async (req: AuthenticatedRequest, res: Response
       }),
       users: users.map((u: any) => ({ _id: String(u._id), name: [u.firstName, u.lastName].filter(Boolean).join(' ') || u.email, role: u.role })),
       courses: (courses as any[]).filter(Boolean).map(String).slice(0, 100),
+      // Website Content → Courses, for "Send file / brochure": which have a brochure link.
+      brochures: (siteCourses as any[]).map((x) => ({ key: x.key, name: x.site?.title || x.name, published: !!x.site?.published, url: x.site?.brochureUrl || '' })),
     } });
   } catch (e) { fail(res, e); }
 });
@@ -115,6 +127,148 @@ router.put('/settings', ...guard, async (req: AuthenticatedRequest, res: Respons
     const oh = await officeHoursFor(String(req.tenantId));
     const now = new Date();
     res.json({ success: true, data: { ...oh, openNow: isOpen(now, oh), nextOpening: describeOpening(nextOpening(now, oh), now, oh.timezone) } });
+  } catch (e) { fail(res, e); }
+});
+
+/* ── Conversation control (services/workflow/control.ts) ───────────────── */
+router.get('/control', ...guard, async (req: AuthenticatedRequest, res: Response) => {
+  try { res.json({ success: true, data: await controlFor(String(req.tenantId)) }); } catch (e) { fail(res, e); }
+});
+
+router.put('/control', ...guard, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const b = req.body || {};
+    const cur = await controlFor(String(req.tenantId));
+    const control = {
+      enabled: typeof b.enabled === 'boolean' ? b.enabled : cur.enabled,
+      paused: typeof b.paused === 'boolean' ? b.paused : cur.paused,
+      maxPerEnquiry: b.maxPerEnquiry != null ? Math.min(100, Math.max(1, Math.round(Number(b.maxPerEnquiry) || 8))) : cur.maxPerEnquiry,
+      enquiryResetDays: b.enquiryResetDays != null ? Math.min(90, Math.max(1, Math.round(Number(b.enquiryResetDays) || 7))) : cur.enquiryResetDays,
+    };
+    await WorkflowSettings.updateOne({ tenantId: tid(req) }, { $set: { control, updatedBy: req.user!.id } }, { upsert: true });
+    forgetControl(String(req.tenantId));
+    res.json({ success: true, data: control });
+  } catch (e) { fail(res, e); }
+});
+
+/**
+ * Chats automation touched lately (or that a person holds / that are stopped), each with its
+ * owner: the workflow talking to them, a counsellor, stopped (limit reached), opted out…
+ */
+router.get('/conversations', ...guard, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const t = tid(req);
+    const control = await controlFor(String(req.tenantId));
+    const since = new Date(Date.now() - 14 * 86400000);
+    const rows: any[] = await WhatsAppThread.find({
+      tenantId: t,
+      $or: [{ 'automation.lastSentAt': { $gte: since } }, { 'automation.stoppedAt': { $ne: null } }, { 'automation.runId': { $ne: null } }, { botPaused: true, lastMessageAt: { $gte: since } }],
+    }).sort({ lastMessageAt: -1 }).limit(Math.min(200, Number(req.query.limit) || 100))
+      .select('phone contactName links lastMessageAt lastPreview botPaused automationOptOutAt automation').lean();
+    const data = [];
+    for (const r of rows) {
+      const o = await ownerOf(r, control);
+      const fresh = !r.automation?.lastSentAt || Date.now() - new Date(r.automation.lastSentAt).getTime() > control.enquiryResetDays * 86400000;
+      data.push({
+        phone: r.phone, name: r.links?.leadName || r.contactName || '', leadId: r.links?.leadId ? String(r.links.leadId) : null,
+        owner: o.state, workflowName: o.workflowName || r.automation?.workflowName || '',
+        sent: fresh ? 0 : Number(r.automation?.sent || 0), limit: control.maxPerEnquiry,
+        stoppedReason: r.automation?.stoppedAt ? r.automation.stoppedReason || '' : '',
+        lastMessageAt: r.lastMessageAt, lastPreview: r.lastPreview || '',
+      });
+    }
+    res.json({ success: true, data });
+  } catch (e) { fail(res, e); }
+});
+
+router.post('/conversations/:phone/handover', ...guard, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const phone = String(req.params.phone || '');
+    if (phone.replace(/\D/g, '').length < 10) throw bad('Unknown number');
+    const me: any = await User.findById(req.user!.id).select('firstName lastName').lean();
+    const who = [me?.firstName, me?.lastName].filter(Boolean).join(' ') || 'An admin';
+    await WhatsAppThread.updateOne({ tenantId: tid(req), phone: normalizeTo(phone) }, { $set: { botPaused: true } }, { upsert: true });
+    const stopped = await stopForTakeover(String(req.tenantId), phone, who);
+    res.json({ success: true, data: { stopped } });
+  } catch (e) { fail(res, e); }
+});
+
+router.post('/conversations/:phone/resume', ...guard, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const phone = String(req.params.phone || '');
+    if (phone.replace(/\D/g, '').length < 10) throw bad('Unknown number');
+    await resumeChat(String(req.tenantId), phone);
+    await resetBotConversation(String(req.tenantId), phone);
+    res.json({ success: true });
+  } catch (e) { fail(res, e); }
+});
+
+/* ── Admission bot (services/workflow/admissionBot.ts) ─────────────────── */
+router.get('/admission-bot', ...guard, async (req: AuthenticatedRequest, res: Response) => {
+  try { res.json({ success: true, data: await botSettingsView(String(req.tenantId)) }); } catch (e) { fail(res, e); }
+});
+
+router.put('/admission-bot', ...guard, async (req: AuthenticatedRequest, res: Response) => {
+  try { res.json({ success: true, data: await saveBotSettings(String(req.tenantId), req.user!.id, req.body || {}) }); } catch (e) { fail(res, e); }
+});
+
+/** Try a message against the bot's rules without sending anything (the settings page's "Try it"). */
+router.post('/admission-bot/try', ...guard, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { cfg, facts } = await botConfigFor(String(req.tenantId));
+    const turns = (Array.isArray(req.body?.messages) ? req.body.messages : [req.body?.text]).map((x: any) => String(x || '')).filter(Boolean).slice(0, 12);
+    let memory = freshMemory();
+    const out = [];
+    for (const text of turns) {
+      const r = planTurn({ text, memory, cfg, facts, known: {} });
+      out.push({ text, messages: r.messages, outcome: r.outcome, reason: r.reason, intents: Array.from(detect(text, cfg).intents), learned: r.learned });
+      memory = r.memory;
+      if (r.outcome !== 'continue') break;
+    }
+    res.json({ success: true, data: out });
+  } catch (e) { fail(res, e); }
+});
+
+/* ── Costs & usage (services/workflow/costReport.ts) ───────────────────── */
+router.get('/costs', ...guard, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const days = Math.min(365, Math.max(1, Number(req.query.days) || 30));
+    const to = new Date();
+    const from = new Date(to.getTime() - days * 86400000);
+    res.json({ success: true, data: { days, ...(await costReport(String(req.tenantId), from, to)) } });
+  } catch (e) { fail(res, e); }
+});
+
+router.put('/costs/rates', ...guard, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const b = req.body || {};
+    const rate = (v: any, d: number) => { const n = Number(v); return Number.isFinite(n) && n >= 0 && n <= 100 ? Math.round(n * 10000) / 10000 : d; };
+    const cur = await ratesFor(String(req.tenantId));
+    const costRates = { marketing: rate(b.marketing, cur.marketing), utility: rate(b.utility, cur.utility), authentication: rate(b.authentication, cur.authentication), service: rate(b.service, cur.service) };
+    await WorkflowSettings.updateOne({ tenantId: tid(req) }, { $set: { costRates, updatedBy: req.user!.id } }, { upsert: true });
+    res.json({ success: true, data: costRates });
+  } catch (e) { fail(res, e); }
+});
+
+/* ── HR enquiries: job enquiries for the institute, kept apart from admission leads ── */
+router.get('/hr-enquiries', ...guard, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const q: any = { tenantId: tid(req) };
+    if (['new', 'contacted', 'closed'].includes(String(req.query.status || ''))) q.status = String(req.query.status);
+    const rows: any[] = await HrEnquiry.find(q).sort({ createdAt: -1 }).limit(300).lean();
+    res.json({ success: true, data: rows.map((r) => ({ _id: String(r._id), phone: r.phone, name: r.name || '', message: r.message, status: r.status, note: r.note || '', createdAt: r.createdAt, updatedAt: r.updatedAt })) });
+  } catch (e) { fail(res, e); }
+});
+
+router.patch('/hr-enquiries/:id', ...guard, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) throw bad('Not found', 404);
+    const set: any = { updatedBy: req.user!.id };
+    if (['new', 'contacted', 'closed'].includes(String(req.body?.status || ''))) set.status = String(req.body.status);
+    if (typeof req.body?.note === 'string') set.note = req.body.note.slice(0, 1000);
+    const r = await HrEnquiry.findOneAndUpdate({ _id: req.params.id, tenantId: tid(req) }, { $set: set }, { new: true }).lean();
+    if (!r) throw bad('Not found', 404);
+    res.json({ success: true });
   } catch (e) { fail(res, e); }
 });
 
@@ -197,13 +351,13 @@ router.get('/:id', ...guard, async (req: AuthenticatedRequest, res: Response) =>
     const w: any = await Workflow.findOne({ _id: req.params.id, tenantId: tid(req) }).lean();
     if (!w) throw bad('Workflow not found', 404);
     const live = await WorkflowRun.countDocuments({ workflowId: w._id, status: { $in: ['running', 'waiting'] } });
-    // The canvas always gets boxes and arrows: an older (tree) workflow is turned into them here, with
-    // the same step ids; saving from the canvas then stores the graph.
-    const flow = flowOf(w);
+    // The builder edits steps (a tree). A workflow still saved from the retired canvas is shown as
+    // steps here (same ids); saving it stores them, and the boxes and arrows are kept as a backup.
+    const { steps, conversion } = treeOf(w);
+    const { graph, graphBackup, ...rest } = w;
     res.json({ success: true, data: {
-      ...w, _id: String(w._id), liveRuns: live, problems: workflowProblems(w),
-      format: w.graph?.nodes?.length ? 'graph' : 'tree', canvas: flow.graph,
-      numbers: Object.fromEntries(Array.from(flow.index).map(([id, e]) => [id, e.number])),
+      ...rest, steps, _id: String(w._id), liveRuns: live, problems: workflowProblems({ ...w, steps, graph: null }),
+      ...(conversion ? { converted: { dropped: conversion.dropped, added: conversion.added } } : {}),
     } });
   } catch (e) { fail(res, e); }
 });
@@ -212,12 +366,11 @@ async function save(req: AuthenticatedRequest, id: string | null) {
   const b = req.body || {};
   const name = String(b.name || '').trim().slice(0, 120);
   if (!name) throw bad('Give the workflow a name');
-  // The canvas sends boxes and arrows (graph); the list builder sends a tree (steps). One or the other runs.
-  const asGraph = b.graph && Array.isArray(b.graph.nodes);
-  const doc = {
+  // Steps only (the canvas is retired). Saving a workflow that still had boxes and arrows keeps them as a backup.
+  const doc: Record<string, any> = {
     name, description: String(b.description || '').trim().slice(0, 500),
     trigger: cleanTrigger(b.trigger), settings: cleanSettings(b.settings),
-    ...(asGraph ? { graph: cleanWorkflowGraph(b.graph), steps: [] } : { steps: cleanSteps(b.steps), graph: null }),
+    steps: cleanSteps(b.steps), graph: null,
     updatedBy: req.user!.id,
   };
   if (!id) {
@@ -226,6 +379,7 @@ async function save(req: AuthenticatedRequest, id: string | null) {
   }
   const existing: any = await Workflow.findOne({ _id: id, tenantId: tid(req) }).lean();
   if (!existing) throw bad('Workflow not found', 404);
+  if (existing.graph?.nodes?.length) doc.graphBackup = { ...existing.graph, convertedAt: new Date() };
   // A live workflow must stay valid: an edit that breaks it is refused, not half-applied.
   if (existing.status === 'active') {
     const problems = workflowProblems({ ...doc, _id: existing._id } as any);
@@ -279,7 +433,7 @@ router.post('/:id/duplicate', ...guard, async (req: AuthenticatedRequest, res: R
     if (!w) throw bad('Workflow not found', 404);
     const copy = await Workflow.create({
       tenantId: w.tenantId, name: `${w.name} (copy)`.slice(0, 120), description: w.description, status: 'draft',
-      trigger: w.trigger, steps: cleanSteps(w.steps), graph: w.graph?.nodes?.length ? cleanWorkflowGraph(w.graph) : null, settings: w.settings, createdBy: req.user!.id, updatedBy: req.user!.id,
+      trigger: w.trigger, steps: treeOf(w).steps, graph: null, settings: w.settings, createdBy: req.user!.id, updatedBy: req.user!.id,
     });
     res.status(201).json({ success: true, data: { _id: String(copy._id) } });
   } catch (e) { fail(res, e); }
@@ -299,6 +453,28 @@ router.delete('/:id', ...guard, async (req: AuthenticatedRequest, res: Response)
  * Test run: put one lead through this workflow now (also a draft). Real messages are sent, so the
  * builder suggests a test lead with your own number.
  */
+/**
+ * Run a switched-on workflow once more for one lead — e.g. "Send the welcome again" after a wrong
+ * number was fixed. Past "once per person"; the lead's welcome record from this workflow is cleared.
+ */
+router.post('/:id/run-again', ...guard, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id) || !mongoose.isValidObjectId(req.body?.leadId)) throw bad('Workflow or lead not found', 404);
+    const w: any = await Workflow.findOne({ _id: req.params.id, tenantId: tid(req) }).lean();
+    if (!w) throw bad('Workflow not found', 404);
+    if (w.status !== 'active') throw bad('Switch the workflow on first (or use Test run)');
+    const lead: any = await Lead.findOne({ _id: req.body.leadId, tenantId: tid(req) }).select('_id phone welcome').lean();
+    if (!lead) throw bad('Lead not found', 404);
+    const live = await WorkflowRun.exists({ workflowId: w._id, leadId: lead._id, status: { $in: ['running', 'waiting'] }, phase: { $ne: 'menu' } });
+    if (live) throw bad('This lead is still inside the workflow — stop that run first', 409);
+    if (lead.welcome && String(lead.welcome.workflowId || '') === String(w._id)) await Lead.updateOne({ _id: lead._id }, { $unset: { welcome: 1 } });
+    const n = await fire({ tenantId: String(req.tenantId), type: w.trigger.type, workflowId: String(w._id), leadId: lead._id, again: true });
+    if (!n) throw bad('It could not start for this lead (check the lead has a phone number)');
+    const run: any = await WorkflowRun.findOne({ workflowId: w._id, leadId: lead._id }).sort({ createdAt: -1 }).select('_id status').lean();
+    res.json({ success: true, data: { runId: String(run?._id || ''), status: run?.status } });
+  } catch (e) { fail(res, e); }
+});
+
 router.post('/:id/test', ...guard, async (req: AuthenticatedRequest, res: Response) => {
   try {
     if (!mongoose.isValidObjectId(req.params.id)) throw bad('Workflow not found', 404);

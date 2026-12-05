@@ -150,9 +150,13 @@ export async function recordNote(tenantId: string, rawPhone: string, text: strin
 const RANK: Record<string, number> = { accepted: 0, sent: 1, delivered: 2, read: 3 };
 
 /** Meta's delivery reports, applied to chat messages by wamid (ticks in the Chat tab). */
-export async function applyChatStatuses(statuses: { id?: string; status?: string; errors?: any[] }[]) {
+export async function applyChatStatuses(statuses: { id?: string; status?: string; errors?: any[]; pricing?: { billable?: boolean; category?: string; pricing_model?: string; type?: string } }[]) {
   for (const s of statuses || []) {
     if (!s.id || !['sent', 'delivered', 'read', 'failed'].includes(String(s.status))) continue;
+    // What Meta charges for this message (marketing / utility / authentication / service), for Workflows → Costs.
+    if (s.pricing?.category) {
+      await WhatsAppChatMessage.updateOne({ wamid: s.id }, { $set: { pricing: { billable: s.pricing.billable !== false && s.pricing.type !== 'free_customer_service' && s.pricing.type !== 'free_entry_point', category: String(s.pricing.category).toLowerCase().slice(0, 40), model: String(s.pricing.pricing_model || '').slice(0, 20) } } }).catch(() => undefined);
+    }
     const row = await WhatsAppChatMessage.findOne({ wamid: s.id }).select('status tenantId phone');
     if (!row || row.status === 'failed') continue;
     const before = row.status;

@@ -20,6 +20,7 @@ export const STEP_TYPES = [
   'send_message', 'send_template', 'send_media', 'ask_question', 'ai_reply',
   'wait', 'wait_until', 'wait_office', 'paths', 'goto',
   'update_lead', 'assign', 'follow_up', 'notify', 'handoff', 'webhook', 'stop', 'run_workflow',
+  'welcome_check', 'wait_reply', 'admission_bot',
 ] as const;
 export type StepType = typeof STEP_TYPES[number];
 
@@ -35,10 +36,13 @@ export interface IWorkflow extends Document {
   trigger: { type: TriggerType; config: Record<string, any> };
   steps: WfStep[];
   /**
-   * Boxes and arrows from the canvas builder (services/workflow/graph.ts). When it has nodes it is
-   * what runs, and `steps` is empty; older workflows have only `steps` (a tree) and run as before.
+   * Boxes and arrows from the canvas builder, retired 2026-12-05 (services/workflow/graph.ts). A
+   * workflow still holding one runs from it until it is converted back to `steps`
+   * (scripts/convertGraphWorkflowsToTree.ts, or saving it in the builder).
    */
   graph?: { start: string | null; nodes: any[] } | null;
+  /** The boxes and arrows as they were before the conversion to steps (for the script's --restore). */
+  graphBackup?: { start: string | null; nodes: any[]; convertedAt?: Date } | null;
   settings: {
     /** 'any' time, or hold automated sends until the office is open. */
     sendWindow: 'any' | 'office_hours';
@@ -53,6 +57,8 @@ export interface IWorkflow extends Document {
     stopStageIds: string[];
     /** Stop when the lead reaches one of these sub-stages. */
     stopSubStageIds?: string[];
+    /** At most this many automatic WhatsApp messages per person from this workflow (0 = no limit). */
+    maxMessages?: number;
   };
   stats: { started: number; completed: number; stopped: number; failed: number; lastRunAt?: Date };
   createdBy?: mongoose.Types.ObjectId;
@@ -74,6 +80,7 @@ const WorkflowSchema = new Schema<IWorkflow>({
   // The step tree is validated in the service (workflowShape.ts) — Mixed keeps nested paths simple.
   steps: { type: Schema.Types.Mixed, default: [] },
   graph: { type: Schema.Types.Mixed, default: null },
+  graphBackup: { type: Schema.Types.Mixed, default: null },
   settings: {
     sendWindow: { type: String, enum: ['any', 'office_hours'], default: 'any' },
     allowReentry: { type: Boolean, default: false },
@@ -82,6 +89,7 @@ const WorkflowSchema = new Schema<IWorkflow>({
     runWhenHumanTakenOver: { type: Boolean, default: false },
     stopStageIds: { type: [String], default: [] },
     stopSubStageIds: { type: [String], default: [] },
+    maxMessages: { type: Number, default: 0, min: 0, max: 100 },
   },
   stats: {
     started: { type: Number, default: 0 },
@@ -163,6 +171,10 @@ export interface IWorkflowSettings extends Document {
   holidays: { date: string; name?: string }[];
   /** Off = office hours are not used: always open, no out-of-office replies. */
   enabled: boolean;
+  /** Conversation control (services/workflow/control.ts): one automated responder per chat, message limits. */
+  control?: { enabled: boolean; paused: boolean; maxPerEnquiry: number; enquiryResetDays: number };
+  /** What Meta charges per message, by category, in rupees (Workflows → Costs; the admin keeps it current). */
+  costRates?: { marketing: number; utility: number; authentication: number; service: number };
   updatedBy?: mongoose.Types.ObjectId;
 }
 const day = (open: boolean) => ({ open: { type: Boolean, default: open }, start: { type: String, default: '09:30' }, end: { type: String, default: '18:30' } });
@@ -174,6 +186,18 @@ const SettingsSchema = new Schema<IWorkflowSettings>({
   },
   holidays: { type: [{ date: String, name: String, _id: false }], default: [] },
   enabled: { type: Boolean, default: true },
+  control: {
+    enabled: { type: Boolean, default: false },
+    paused: { type: Boolean, default: false },
+    maxPerEnquiry: { type: Number, default: 8, min: 1, max: 100 },
+    enquiryResetDays: { type: Number, default: 7, min: 1, max: 90 },
+  },
+  costRates: {
+    marketing: { type: Number, default: 0.86, min: 0, max: 100 },
+    utility: { type: Number, default: 0.13, min: 0, max: 100 },
+    authentication: { type: Number, default: 0.13, min: 0, max: 100 },
+    service: { type: Number, default: 0, min: 0, max: 100 },
+  },
   updatedBy: { type: Schema.Types.ObjectId, ref: 'User' },
 }, { timestamps: true });
 export const WorkflowSettings = mongoose.model<IWorkflowSettings>('WorkflowSettings', SettingsSchema);

@@ -344,6 +344,7 @@ const LiveGuestJoin = lazy(() => import('./pages/HmsClasses/GuestJoin'));
 const BookDemo = lazy(() => import('./pages/DemoBooking/BookDemo'));
 const MyDemoBooking = lazy(() => import('./pages/DemoBooking/MyDemoBooking'));
 const DemoSlots = lazy(() => import('./pages/DemoBooking/DemoSlots'));
+const WebsiteAnalytics = lazy(() => import('./pages/WebsiteAnalytics'));
 const WebsiteBatches = lazy(() => import('./pages/WebsiteBatches'));
 const WebsiteRequests = lazy(() => import('./pages/WebsiteRequests'));
 const WebsiteContent = lazy(() => import('./pages/WebsiteContent'));
@@ -760,6 +761,10 @@ const AppRoutes: React.FC = () => {
       {/* Sales Teams (Leads add-on). Who sees what is decided by the server: admin, the team's manager, the member. */}
       <Route path="/demo-slots" element={
         <ProtectedRoute requiredRoles={['SUPER_ADMIN', 'TENANT_ADMIN']} requiredPermissions={['manage_demo_slots']}><Layout><DemoSlots /></Layout></ProtectedRoute>
+      } />
+      {/* Website Analytics (visitor tracking): dashboard, live now, most popular clicks. */}
+      <Route path="/website-analytics" element={
+        <ProtectedRoute requiredRoles={['SUPER_ADMIN', 'TENANT_ADMIN']} requiredPermissions={['view_website_analytics', 'view_website_performance']}><Layout><WebsiteAnalytics /></Layout></ProtectedRoute>
       } />
       {/* Website Batches: the next batch date + seats left the public website shows. */}
       <Route path="/website-batches" element={

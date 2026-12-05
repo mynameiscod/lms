@@ -1,0 +1,24 @@
+/* Website visits card on the lead page (LeadDetailV3 tokens: --ldv-*). */
+.lwv .lwv-hot { display: inline-flex; gap: 4px; align-items: center; text-transform: none; }
+.lwv-summary { font-size: 0.88rem; color: var(--ldv-ink-2, #374151); margin: 0 0 12px; line-height: 1.45; overflow-wrap: anywhere; }
+.lwv-interest { margin-bottom: 12px; }
+.lwv-interest ul { list-style: none; margin: 0; padding: 0; }
+.lwv-interest li { display: flex; justify-content: space-between; gap: 10px; font-size: 0.85rem; padding: 3px 0; }
+.lwv-page { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: var(--ldv-ink, #111827); }
+.lwv-interest li .ldv-muted { flex: none; font-size: 0.8rem; }
+.lwv-timeline { list-style: none; margin: 0; padding: 0 0 0 14px; border-left: 2px solid var(--ldv-line, #e5e7eb); }
+.lwv-timeline li { position: relative; padding: 0 0 12px 4px; font-size: 0.82rem; min-width: 0; }
+.lwv-timeline li::before { content: ''; position: absolute; left: -21px; top: 4px; width: 10px; height: 10px; border-radius: 50%; background: var(--ldv-surface, #fff); border: 2px solid var(--ldv-muted, #6b7280); }
+.lwv-timeline li.converted::before { border-color: var(--ldv-good, #047857); background: var(--ldv-good, #047857); }
+.lwv-when { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-bottom: 2px; }
+.lwv-when strong { font-size: 0.84rem; color: var(--ldv-ink, #111827); }
+.lwv-when .ldv-chip { font-size: 0.68rem; padding: 0 8px; text-transform: none; }
+.lwv-meta { display: flex; flex-wrap: wrap; gap: 2px 12px; color: var(--ldv-muted, #6b7280); margin-bottom: 3px; }
+.lwv-meta i { margin-right: 2px; }
+.lwv-line { display: flex; gap: 6px; color: var(--ldv-ink-2, #374151); line-height: 1.4; min-width: 0; }
+.lwv-line > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.lwv-k { flex: none; width: 54px; color: var(--ldv-muted, #6b7280); font-weight: 600; }
+.lwv .lwv-delete { display: block; color: var(--ldv-bad, #b91c1c); margin-top: 12px; }
+.lwv-confirm { margin-top: 12px; padding: 10px; border-radius: 8px; background: var(--ldv-bad-soft, #fee2e2); font-size: 0.82rem; color: var(--ldv-bad, #b91c1c); }
+.lwv-confirm > div { display: flex; gap: 8px; justify-content: flex-end; margin-top: 8px; }
+.lwv-danger { background: var(--ldv-bad, #b91c1c) !important; color: #fff !important; border-color: var(--ldv-bad, #b91c1c) !important; }

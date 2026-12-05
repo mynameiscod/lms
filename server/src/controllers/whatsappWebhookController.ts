@@ -19,6 +19,9 @@ import { linkLeadToCampaign } from './adCampaignController';
 import { onInbound, attachLeadToRuns, hasLiveRun, workflowWelcomesNewLeads } from '../services/workflow/engine';
 import { quietReason } from '../services/whatsAppReplyContext';
 import WhatsAppChatMessage from '../models/WhatsAppChatMessage';
+import { queueInbound, drainInbound, QueuedInbound } from '../services/workflow/inboundQueue';
+import { controlFor, chatClosed } from '../services/workflow/control';
+import { isHrChat } from '../services/workflow/admissionBot';
 
 // ===================== TYPES =====================
 
@@ -309,38 +312,72 @@ async function processWhatsAppMessage(payload: WhatsAppWebhookPayload) {
         const messageText = stored?.botText ?? ((message.type === 'text' && message.text?.body) || message.interactive?.button_reply?.title || message.interactive?.list_reply?.title || '');
         if (!messageText) continue;
 
-        // A reply to a hiring / wishes / update message, or from a student or placement candidate who is
-        // not a lead: kept in the inbox for a person. No bot, no workflows, no new lead. (An ad click is sales.)
-        if (!referral) {
-          const quiet = await quietReason(tenantInfo.tenantId, phoneNumber).catch(() => null);
-          if (quiet) continue;
+        const q = { text: messageText, name: senderName, from: phoneNumber, phoneNumberId: value.metadata.phone_number_id, referral: !!referral };
+        if (stored?.doc?._id) {
+          // Saved first, answered after — one at a time per number (services/workflow/inboundQueue.ts).
+          await queueInbound(stored.doc._id, q);
+          await drainInbound(tenantInfo.tenantId, phoneNumber).catch((e) => console.error('[WA] inbound queue failed:', e?.message));
+        } else {
+          // The message could not be saved: still answer it now.
+          await routeInbound(tenantInfo, q);
         }
-
-        // Workflow Builder first: answers to a workflow's question, STOP/START, keyword and
-        // out-of-office replies. When a workflow took the message, the old qualification bot stays quiet.
-        const botPaused = await isBotPaused(tenantInfo.tenantId, phoneNumber);
-        const wf = await onInbound(tenantInfo.tenantId, phoneNumber, senderName, messageText, { botPaused });
-        if (wf.handled) {
-          const lead = await ensureLeadExists(phoneNumber, senderName, tenantInfo.tenantId, 'warm');
-          if (lead?._id) await attachLeadToRuns(tenantInfo.tenantId, phoneNumber, lead._id);
-          await appendMessageToLead(phoneNumber, messageText, tenantInfo.tenantId);
-          continue;
-        }
-
-        // A person on our side has taken over this chat, or a workflow is mid-conversation with them —
-        // the old bot stays quiet (one automation at a time), the lead still gets the note.
-        if (botPaused || await hasLiveRun(tenantInfo.tenantId, phoneNumber)) {
-          await appendMessageToLead(phoneNumber, messageText, tenantInfo.tenantId);
-          continue;
-        }
-
-        await handleConversation(phoneNumber, senderName, messageText, value.metadata.phone_number_id, tenantInfo);
       }
     }
   }
 }
 
 // ===================== DYNAMIC CONVERSATION HANDLER =====================
+
+/**
+ * One incoming text: workflows first (answers to a question, STOP/START, keyword and out-of-office
+ * replies), then the old qualification bot — unless a person or a workflow already has the chat.
+ */
+async function routeInbound(tenantInfo: { tenantId: string; accessToken: string }, q: QueuedInbound) {
+  const { text: messageText, name, from: phoneNumber, phoneNumberId, referral } = q;
+  const senderName = name || 'Unknown';
+  // A reply to a hiring / wishes / update message, or from a student or placement candidate who is
+  // not a lead: kept in the inbox for a person. No bot, no workflows, no new lead. (An ad click is sales.)
+  if (!referral) {
+    const quiet = await quietReason(tenantInfo.tenantId, phoneNumber).catch(() => null);
+    if (quiet) return;
+  }
+
+  // Conversation control: all automation paused for the institute — the lead still gets the note.
+  const control = await controlFor(tenantInfo.tenantId);
+  if (control.enabled && control.paused) {
+    await appendMessageToLead(phoneNumber, messageText, tenantInfo.tenantId);
+    return;
+  }
+
+  const botPaused = await isBotPaused(tenantInfo.tenantId, phoneNumber);
+  const wf = await onInbound(tenantInfo.tenantId, phoneNumber, senderName, messageText, { botPaused });
+  if (wf.handled) {
+    // Someone asking for a job AT the institute is kept in the HR list, never made an admission lead.
+    if (await isHrChat(tenantInfo.tenantId, phoneNumber)) return;
+    const lead = await ensureLeadExists(phoneNumber, senderName, tenantInfo.tenantId, 'warm');
+    if (lead?._id) await attachLeadToRuns(tenantInfo.tenantId, phoneNumber, lead._id);
+    await appendMessageToLead(phoneNumber, messageText, tenantInfo.tenantId);
+    return;
+  }
+
+  // A person on our side has taken over this chat, a workflow is mid-conversation with them, or
+  // automation is stopped for the chat — the old bot stays quiet, the lead still gets the note.
+  if (botPaused || await hasLiveRun(tenantInfo.tenantId, phoneNumber) || await chatClosed(tenantInfo.tenantId, phoneNumber)) {
+    await appendMessageToLead(phoneNumber, messageText, tenantInfo.tenantId);
+    return;
+  }
+
+  await handleConversation(phoneNumber, senderName, messageText, phoneNumberId, tenantInfo);
+}
+
+/** The inbound queue's routing (it stores what the webhook knew about the message). */
+export async function routeQueuedInbound(m: any): Promise<void> {
+  const b = m?.bot || {};
+  if (!b.text || !b.phoneNumberId) return;
+  const tenantInfo = await resolveTenantByPhoneNumberId(b.phoneNumberId);
+  if (!tenantInfo || String(tenantInfo.tenantId) !== String(m.tenantId)) return;
+  await routeInbound(tenantInfo, { text: b.text, name: b.name, from: b.from || m.phone, phoneNumberId: b.phoneNumberId, referral: !!b.referral });
+}
 
 async function handleConversation(
   phoneNumber: string,

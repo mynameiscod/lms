@@ -1,13 +1,14 @@
 import crypto from 'crypto';
 import { STEP_TYPES, TRIGGER_TYPES, WfStep, WfPath, WfCondition, StepType, TriggerType } from '../../models/Workflow';
-import { flowOf, graphProblems, cleanGraph, WfGraph } from './graph';
+import { flowOf, graphProblems, cleanGraph, graphToTree, TreeConversion, WfGraph } from './graph';
 
 /**
  * The step tree: cleaning what the builder sends, finding the next step, and the checks that must
  * pass before a workflow can be switched on. Pure — no database.
  */
 
-export const LIMITS = { steps: 200, depth: 6, paths: 8, conditions: 12, text: 4096, options: 10 };
+// paths: a question's 10 options + "any other answer" fit one Paths step.
+export const LIMITS = { steps: 200, depth: 10, paths: 12, conditions: 12, text: 4096, options: 10 };
 const newId = () => crypto.randomBytes(5).toString('hex');
 const str = (v: any, max = LIMITS.text) => (v == null ? '' : String(v)).slice(0, max);
 const isObj = (v: any) => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -63,6 +64,16 @@ export function cleanSteps(raw: any, depth = 0, seen = new Set<string>(), count 
 /** The canvas's boxes and arrows, cleaned (see graph.ts). */
 export const cleanWorkflowGraph = (raw: any): WfGraph => cleanGraph(raw, (c) => cleanConfig(c));
 
+/**
+ * A workflow's steps as a tree. One still saved from the retired canvas is converted (same step
+ * ids); `conversion` then says what was added or left out.
+ */
+export function treeOf(w: { steps?: WfStep[]; graph?: WfGraph | null }): { steps: WfStep[]; conversion: TreeConversion | null } {
+  if (!w.graph?.nodes?.length) return { steps: w.steps || [], conversion: null };
+  const conversion = graphToTree(cleanWorkflowGraph(w.graph));
+  return { steps: cleanSteps(conversion.steps), conversion };
+}
+
 export function cleanTrigger(raw: any): { type: TriggerType; config: Record<string, any> } {
   const type = TRIGGER_TYPES.includes(raw?.type) ? raw.type : 'lead_created';
   return { type, config: cleanConfig(raw?.config) };
@@ -91,7 +102,7 @@ export function indexSteps(steps: WfStep[]): Map<string, StepIndexEntry> {
 /* ── Checks before switching on ─────────────────────────────────────────── */
 export interface Problem { stepId?: string; message: string }
 
-const BUTTON_MAX = 3, BUTTON_TITLE = 20, LIST_TITLE = 24;
+const BUTTON_MAX = 3, BUTTON_TITLE = 20, LIST_TITLE = 24, NUMBERED_TITLE = 200;
 
 export function stepProblems(s: Pick<WfStep, 'type' | 'config'> & { paths?: { name: string; conditions: WfCondition[] }[] }): string[] {
   const c = s.config || {};
@@ -103,7 +114,13 @@ export function stepProblems(s: Pick<WfStep, 'type' | 'config'> & { paths?: { na
       if (c.documentUrl && !/^https:\/\//i.test(str(c.documentUrl))) p.push('The PDF link must start with https://');
       break;
     case 'send_media':
-      if (!/^https:\/\//i.test(str(c.url))) p.push('Give a public https link to the file');
+      if (c.source === 'course') { if (!str(c.courseKey).trim()) p.push('Choose the course whose brochure to send'); }
+      else if (c.source !== 'all_courses' && !/^https:\/\//i.test(str(c.url))) p.push('Give a public https link to the file');
+      if (c.siteBase && !/^https:\/\//i.test(str(c.siteBase))) p.push('The website address must start with https://');
+      break;
+    case 'wait_reply':
+      if (c.timeoutHours != null && c.timeoutHours !== '' && !(Number(c.timeoutHours) >= 1 && Number(c.timeoutHours) <= 720)) p.push('Wait 1 to 720 hours for the reply');
+      if (c.key && !/^[a-z][a-z0-9_]{0,30}$/.test(str(c.key))) p.push('Give the reply a short name (letters, numbers, _)');
       break;
     case 'ask_question': {
       if (!str(c.question).trim()) p.push('Type the question');
@@ -115,7 +132,16 @@ export function stepProblems(s: Pick<WfStep, 'type' | 'config'> & { paths?: { na
       }
       if (c.answerType === 'list') {
         if (!opts.length || opts.length > LIMITS.options) p.push(`A list needs 1 to ${LIMITS.options} options`);
-        if (opts.some((o: string) => o.length > LIST_TITLE)) p.push(`A list option can show at most ${LIST_TITLE} characters`);
+        if (opts.some((o: string) => o.length > LIST_TITLE)) p.push(`A list option can show at most ${LIST_TITLE} characters — put the rest in “More about it”`);
+      }
+      if (c.answerType === 'numbered') {
+        if (!opts.length || opts.length > LIMITS.options) p.push(`Numbered options need 1 to ${LIMITS.options} options`);
+        if (opts.some((o: string) => o.length > NUMBERED_TITLE)) p.push(`An option can be at most ${NUMBERED_TITLE} characters`);
+      }
+      // The question and the buttons' "More about it" lines share one message (WhatsApp: 1,024 characters).
+      if (c.answerType === 'buttons' || c.answerType === 'list') {
+        const more = c.answerType === 'buttons' ? (Array.isArray(c.optionDetails) ? c.optionDetails : []).reduce((n: number, d: any, i: number) => n + (str(d).trim() ? str(opts[i]).length + str(d).trim().length + 5 : 0), 0) : 0;
+        if (str(c.question).length + more > 1024) p.push('The question (with the options’ extra text) is longer than WhatsApp allows (1,024 characters)');
       }
       if (new Set(opts.map((o: string) => o.toLowerCase())).size !== opts.length) p.push('Two options are the same');
       if (c.keepOpenDays != null && c.keepOpenDays !== '' && !(Number(c.keepOpenDays) >= 0 && Number(c.keepOpenDays) <= 30)) p.push('Keep the list open for 1 to 30 days');

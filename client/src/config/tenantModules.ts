@@ -16,7 +16,7 @@ export const ORIGINAL_MODULE_KEYS = [
 export const CAREERPILOT_FEATURE_KEYS = ['cpMembers', 'cpSetup', 'cpPathways', 'cpCareerMap', 'cpAssessment', 'cpContent', 'cpRoadmap', 'cpPractice', 'cpRewards'] as const;
 
 /** The Leads / CRM features: parts of the CRM, never on while Leads / CRM itself is off. Mirrors server/src/config/crmFeatures.ts. */
-export const CRM_FEATURE_KEYS = ['crmPipeline', 'crmReports', 'crmSalesTeams', 'crmLeadReport', 'crmAutomation', 'crmSources', 'crmCalling', 'crmSalesContent', 'crmArchive', 'crmDemoBooking'] as const;
+export const CRM_FEATURE_KEYS = ['crmPipeline', 'crmReports', 'crmSalesTeams', 'crmLeadReport', 'crmAutomation', 'crmSources', 'crmCalling', 'crmSalesContent', 'crmArchive', 'crmDemoBooking', 'crmWebsiteAnalytics'] as const;
 
 export const MODULE_PARENT = {
   skillAssessment: 'leads',
@@ -53,6 +53,7 @@ export const MODULE_PARENT = {
   crmSalesContent: 'leads',
   crmArchive: 'leads',
   crmDemoBooking: 'leads',
+  crmWebsiteAnalytics: 'leads',
 } as const;
 
 /** The institute-admin menu. Unset reads as ON for institutes that existed before; new ones start with all off. */
@@ -141,6 +142,7 @@ export const MODULE_DEFS: ModuleDef[] = [
   { group: 'CRM features', key: 'crmSalesContent', label: 'CRM: Sales content', icon: 'fa-solid fa-file-invoice', desc: 'Brochures, fee sheets and other content counsellors share' },
   { group: 'CRM features', key: 'crmArchive', label: 'CRM: Archive & audit logs', icon: 'fa-solid fa-box-archive', desc: 'Archive and restore leads, lead audit logs' },
   { group: 'CRM features', key: 'crmDemoBooking', label: 'CRM: Book a demo', icon: 'fa-solid fa-calendar-check', desc: 'Demo slots, the public booking page for the website, join links, attendance (starts off)' },
+  { group: 'CRM features', key: 'crmWebsiteAnalytics', label: 'CRM: Website analytics', icon: 'fa-solid fa-chart-line', desc: 'Website dashboard (visitors, sources, funnel, live now) and most popular clicks' },
 
   { group: 'Institute admin', key: 'userManagement', label: 'Users', icon: 'fa-solid fa-users', desc: 'Add and manage students, instructors and staff' },
   { group: 'Institute admin', key: 'rolesManagement', label: 'Roles', icon: 'fa-solid fa-user-shield', desc: 'Custom roles and permissions' },
@@ -209,6 +211,7 @@ const PATH_MODULE: [string, ModuleKey][] = ([
   ['/sales-content', 'crmSalesContent'],
   ['/leads/archive', 'crmArchive'], ['/lead-audit-logs', 'crmArchive'],
   ['/demo-slots', 'crmDemoBooking'],
+  ['/website-analytics', 'crmWebsiteAnalytics'],
 ] as [string, ModuleKey][]).sort((a, b) => b[0].length - a[0].length);
 
 export function moduleForPath(path?: string): ModuleKey | null {

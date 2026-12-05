@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { Request, Response, NextFunction } from 'express';
 
 /**
@@ -127,6 +128,18 @@ export const POLICIES = {
   websiteHireRequest: {
     max: 5, windowMs: 60 * 60_000,
     message: 'Please try again in a few minutes.',
+  },
+  /**
+   * The website relay's visitor-event batches (website-events): 300 a minute, counted per
+   * tracking key (a fingerprint of it, never the key) — one server calls, so its address says nothing.
+   */
+  websiteEvents: {
+    max: 300, windowMs: 60_000,
+    keyBy: req => {
+      const k = String(req.headers['x-tracking-key'] || '').trim();
+      return k ? `key:${crypto.createHash('sha256').update(k).digest('hex').slice(0, 16)}` : null;
+    },
+    message: 'Too many event batches.',
   },
   websiteIp: {
     max: 60, windowMs: 60 * 60_000,

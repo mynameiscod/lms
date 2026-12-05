@@ -17,8 +17,8 @@
 .wf-hero-text{flex:1;min-width:0}
 .wf-hero h1{font-size:28px;font-weight:800;margin:0;color:#0B1033;letter-spacing:-.01em}
 .wf-hero-text p{margin:4px 0 0;color:#475569;font-size:14px}
-.wf-hero-tabs{position:relative;z-index:1;display:flex;gap:6px;padding:8px 24px 0}
-.wf-hero-tabs button{background:none;border:0;border-bottom:3px solid transparent;padding:10px 14px;font-size:15px;font-weight:600;color:#334155;cursor:pointer;border-radius:10px 10px 0 0;font-family:inherit}
+.wf-hero-tabs{position:relative;z-index:1;display:flex;gap:6px;padding:8px 24px 0;overflow-x:auto;scrollbar-width:none}
+.wf-hero-tabs button{white-space:nowrap;flex:none;background:none;border:0;border-bottom:3px solid transparent;padding:10px 14px;font-size:15px;font-weight:600;color:#334155;cursor:pointer;border-radius:10px 10px 0 0;font-family:inherit}
 .wf-hero-tabs button:hover{color:var(--wf-v)}
 .wf-hero-tabs button.on{color:var(--wf-v);border-bottom-color:var(--wf-v);background:rgba(255,255,255,.55)}
 .wf-home-body{padding:20px 24px 0}
@@ -252,4 +252,111 @@
   .wf-oldbots .wf-card-head > div{flex:1;min-width:0}
   .wf-oldbots .wf-card-head .wf-spacer{display:none}
   .wf-oldbots .wf-card-head > .wf-btn{width:100%;justify-content:center}
+}
+
+/* Conversations tab (Conversations.tsx) */
+.wf-conv{display:flex;flex-direction:column;gap:18px}
+.wf-conv-control{padding:20px 22px}
+.wf-conv-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:6px}
+.wf-conv-field label{display:block;font-size:13px;font-weight:700;color:#0F172A;margin-bottom:6px}
+.wf-conv-field .wf-inline{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.wf-conv-field .wf-input[type=number]{width:84px}
+.wf-conv-field .wf-inline .wf-muted{font-size:12.5px}
+.wf-conv-head{display:flex;align-items:flex-start;gap:12px;padding:16px 18px 10px}
+.wf-conv-head>div{flex:1;min-width:0}
+.wf-conv-head h3{margin:0;font-size:17px;font-weight:800;color:#0B1033}
+.wf-conv-head p{margin:2px 0 0;color:#64748B;font-size:13px}
+.wf-conv-table td{vertical-align:top}
+.wf-conv-preview{color:#475569;font-size:12.5px;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wf-conv-actions{text-align:right;white-space:nowrap}
+.wf-conv-actions .wf-btn{margin-left:6px;margin-bottom:4px}
+.wf-meter{width:110px;height:7px;border-radius:999px;background:#EEF2F7;overflow:hidden;margin:4px 0}
+.wf-meter span{display:block;height:100%;background:#5B3DF5;border-radius:999px}
+.wf-meter span.full{background:#DC2626}
+@media (max-width: 1100px){
+  .wf-conv-grid{grid-template-columns:1fr 1fr}
+  .wf-conv-table th:nth-child(4),.wf-conv-table td:nth-child(4){display:none}
+  .wf-conv-actions{white-space:normal;width:150px}
+  .wf-conv-actions .wf-btn{display:flex;width:100%;justify-content:center;margin:0 0 6px}
+}
+@media (max-width: 700px){
+  .wf-conv-grid{grid-template-columns:1fr}
+  .wf-conv-control .wf-card-head{flex-wrap:wrap}
+  /* Phones: each chat is a card (name, who holds it, count, actions) */
+  .wf-conv-table thead{display:none}
+  .wf-conv-table tr{display:block;border-bottom:1px solid #F1F5F9;padding:10px 0}
+  .wf-conv-table td{display:block !important;border:0 !important;padding:3px 16px !important}
+  .wf-conv-table td:nth-child(4){display:none !important}
+  .wf-conv-table .wf-table-empty{padding:24px 16px !important}
+  .wf-conv-actions{text-align:left;white-space:normal;padding-top:8px !important}
+  .wf-conv-actions .wf-btn{margin:0 6px 6px 0}
+}
+/* Admission bot tab (AdmissionBot.tsx) */
+.wf-bot{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:18px;align-items:start}
+.wf-bot-main{display:flex;flex-direction:column;gap:18px;min-width:0}
+.wf-bot-side{position:sticky;top:12px}
+.wf-bot-card{padding:20px 22px}
+.wf-bot-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.wf-bot-grid .wf-input[type=number]{width:110px}
+.wf-bot-intent{border:1px solid #E6E3F3;border-radius:10px;margin-bottom:8px;overflow:hidden}
+.wf-bot-intent.open{border-color:#C7D2FE}
+.wf-bot-intent-head{display:flex;align-items:center;gap:12px;width:100%;border:0;background:#fff;padding:10px 14px;cursor:pointer;text-align:left;font-size:13.5px}
+.wf-bot-intent-head b{flex:none;min-width:150px;color:#0F172A}
+.wf-bot-intent-head span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px}
+.wf-bot-intent-head i{color:#94A3B8}
+.wf-bot-intent-body{padding:4px 14px 12px;background:#FAFAFF}
+.wf-bot-course{border-top:1px solid #F1F5F9;padding:12px 0}
+.wf-bot-course:first-of-type{border-top:0}
+.wf-bot-save{display:flex;align-items:center;gap:12px;position:sticky;bottom:0;background:linear-gradient(transparent,#F8F7FD 30%);padding:12px 0}
+.wf-bot-chat{margin-top:14px;background:#EFEAE2;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:6px;max-height:560px;overflow:auto}
+.wf-bot-msg{max-width:88%;padding:7px 10px;border-radius:8px;font-size:13px;line-height:1.4;box-shadow:0 1px 1px rgba(0,0,0,.08)}
+.wf-bot-msg.them{align-self:flex-end;background:#D9FDD3}
+.wf-bot-msg.bot{align-self:flex-start;background:#fff}
+.wf-bot-opts{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.wf-bot-opts span{border:1px solid #CFE3F1;color:#027EB5;border-radius:999px;padding:2px 8px;font-size:12px;font-weight:600}
+.wf-bot-note{align-self:center;font-size:11.5px;color:#475569;background:#ffffffb3;border-radius:999px;padding:2px 10px;text-align:center}
+.wf-bot-note.handover,.wf-bot-note.limit{color:#B45309}
+.wf-bot-note.hr{color:#4338CA}
+@media (max-width: 1100px){
+  .wf-bot{grid-template-columns:1fr}
+  .wf-bot-side{position:static}
+}
+@media (max-width: 700px){
+  .wf-bot-grid{grid-template-columns:1fr}
+  .wf-bot-intent-head b{min-width:0}
+  .wf-bot-intent-head span{display:none}
+  .wf-bot-card{padding:16px}
+}
+/* Costs & usage tab (Costs.tsx) */
+.wf-costs{display:flex;flex-direction:column;gap:14px}
+.wf-stat-sub{font-size:12px;font-weight:600;color:#64748B}
+.wf-cost-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.wf-cost-wide{grid-column:1 / -1}
+.wf-cost-table td{vertical-align:top}
+.wf-cost-table .wf-rate{width:96px}
+.wf-cost-total td{background:#FAFAFF;border-top:1px solid #E6E3F3}
+.wf-cost-facts{display:flex;flex-direction:column}
+.wf-cost-facts>div{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid #F1F5F9;font-size:13.5px}
+.wf-cost-facts>div:first-child{border-top:0}
+.wf-cost-facts span{color:#475569}
+.wf-cost-facts b{color:#0F172A;white-space:nowrap}
+.wf-cost-facts .warn span,.wf-cost-facts .warn b{color:#B45309}
+.wf-bars{display:flex;flex-direction:column;gap:8px}
+.wf-bar-row{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto;align-items:center;gap:10px;font-size:13px}
+.wf-bar-label{color:#334155;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wf-bar-track{height:8px;border-radius:4px;background:#EEF2F7;overflow:hidden}
+.wf-bar-track span{display:block;height:100%;background:#5B3DF5;border-radius:0 4px 4px 0}
+.wf-bar-value{color:#0F172A;font-variant-numeric:tabular-nums;min-width:28px;text-align:right}
+@media (max-width: 1100px){
+  .wf-cost-grid{grid-template-columns:1fr}
+}
+@media (max-width: 700px){
+  /* The shared table rule hides columns 4+ on phones; here Rate and Cost matter most, Charged can go. */
+  .wf-costs .wf-cost-table th:nth-child(n+4),.wf-costs .wf-cost-table td:nth-child(n+4){display:table-cell}
+  .wf-costs .wf-cost-table th:nth-child(3),.wf-costs .wf-cost-table td:nth-child(3){display:none}
+  .wf-cost-table th,.wf-cost-table td{padding:10px 6px}
+  .wf-cost-table .wf-rate{width:64px;padding-left:6px;padding-right:4px}
+  .wf-cost-table td .wf-small{font-size:11.5px}
+  .wf-bar-row{grid-template-columns:minmax(0,1fr) auto;row-gap:4px}
+  .wf-bar-track{grid-column:1 / -1;grid-row:2}
 }

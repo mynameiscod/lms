@@ -1,4 +1,5 @@
 import { phoneTail } from '../utils/leadPhone';
+import { linkVisitorToLead } from '../services/websiteTracking/link';
 import { recordReEnquiry } from '../services/leadReEnquiryService';
 import { websiteTrackingFrom, browserEventId } from '../services/metaWebsiteTracking';
 import { recordWebsiteEnquiry } from '../services/metaCrmEventService';
@@ -44,7 +45,7 @@ export const submitWebsiteLead = async (req: Request, res: Response) => {
     }
 
     const { name, phone, mobile, email, courseInterest, course, message, notes,
-            utm_source, utm_medium, utm_campaign, utm_content, utm_term } = req.body;
+            utm_source, utm_medium, utm_campaign, utm_content, utm_term, visitorId, sessionId } = req.body;
 
     // The placements-2026 page posts here too, but those registrations belong to the Placement
     // Program only — no CRM lead. Same endpoint so the website needs no change.
@@ -97,6 +98,8 @@ export const submitWebsiteLead = async (req: Request, res: Response) => {
       // Timeline entry, hot priority, flag and a notification to the owner (see leadReEnquiryService).
       await recordReEnquiry(String(tenant._id), existing._id, { channel: 'website', note: noteText ? String(noteText).slice(0, 300) : undefined });
       await recordWebsiteEnquiry(String(tenant._id), existing._id, webTracking, { isNew: false });
+      // Website visits: this device's visits join the lead too (one lead, many devices).
+      await linkVisitorToLead(tenant._id, existing._id, visitorId, sessionId);
       return res.status(200).json({ success: true, message: 'Thank you! We will contact you shortly.', isExisting: true });
     }
 
@@ -133,6 +136,8 @@ export const submitWebsiteLead = async (req: Request, res: Response) => {
 
     await lead.save();
     await recordWebsiteEnquiry(String(tenant._id), lead._id, webTracking, { isNew: true, browserId: browserEventId(req.body) });
+    // Website visits (only sent when the visitor accepted tracking): earlier and later visits show on the lead.
+    await linkVisitorToLead(tenant._id, lead._id, visitorId, sessionId);
 
     return res.status(201).json({ success: true, message: 'Thank you! We will contact you shortly.', isExisting: false });
   } catch (error) {

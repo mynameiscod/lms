@@ -42,6 +42,24 @@ export interface IWhatsAppThread extends Document {
   replyContext?: { kind: string; templateName?: string; broadcastId?: mongoose.Types.ObjectId; until?: Date } | null;
   /** The person sent STOP: workflows never message them (START undoes it). */
   automationOptOutAt?: Date | null;
+  /**
+   * Conversation control (services/workflow/control.ts): which workflow run is the one automated
+   * responder here, how many automatic messages this enquiry has had, and whether automation was
+   * stopped for the chat (limit reached / handed over) until a person resumes it.
+   */
+  automation?: {
+    runId?: mongoose.Types.ObjectId | null;
+    workflowId?: mongoose.Types.ObjectId | null;
+    workflowName?: string;
+    since?: Date | null;
+    sent?: number;
+    enquiryAt?: Date | null;
+    lastSentAt?: Date | null;
+    stoppedAt?: Date | null;
+    stoppedReason?: string;
+  };
+  /** Incoming messages for this number are handled one at a time (inboundQueue.ts). */
+  inboundLockUntil?: Date | null;
 }
 
 const WhatsAppThreadSchema = new Schema<IWhatsAppThread>({
@@ -71,6 +89,18 @@ const WhatsAppThreadSchema = new Schema<IWhatsAppThread>({
   linkedAt: Date,
   lastNotifiedAt: Date,
   automationOptOutAt: { type: Date, default: null },
+  automation: {
+    runId: { type: Schema.Types.ObjectId, default: null },
+    workflowId: { type: Schema.Types.ObjectId, default: null },
+    workflowName: String,
+    since: Date,
+    sent: { type: Number, default: 0 },
+    enquiryAt: Date,
+    lastSentAt: Date,
+    stoppedAt: { type: Date, default: null },
+    stoppedReason: String,
+  },
+  inboundLockUntil: { type: Date, default: null },
   replyContext: { kind: String, templateName: String, broadcastId: { type: Schema.Types.ObjectId, ref: 'WhatsAppBroadcast' }, until: Date },
 }, { timestamps: true });
 

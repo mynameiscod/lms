@@ -11,7 +11,8 @@ import { windowOf } from '../whatsAppChatService';
  * Every WhatsApp message a workflow sends goes through here: the delivery log, the person's
  * conversation (shown as "automation" in the Chat tab) and Meta's 24-hour rule.
  */
-export type SendResult = { ok: boolean; error?: string; skipped?: boolean };
+/** skipped = WhatsApp's 24-hour window is closed; held = conversation control kept it back (control.ts). */
+export type SendResult = { ok: boolean; error?: string; skipped?: boolean; held?: boolean };
 const oid = (id: string) => new mongoose.Types.ObjectId(id);
 
 export async function threadOf(tenantId: string, phone: string) {
@@ -48,12 +49,14 @@ export async function sendText(tenantId: string, phone: string, text: string): P
 }
 
 /** A question with reply buttons (≤3) or a list (≤10). Inside the window only. */
-export async function sendChoices(tenantId: string, phone: string, question: string, options: string[], kind: 'buttons' | 'list', listButton = 'Choose'): Promise<SendResult> {
+export async function sendChoices(tenantId: string, phone: string, question: string, options: string[], kind: 'buttons' | 'list', listButton = 'Choose', descriptions: string[] = []): Promise<SendResult> {
   const to = normalizeTo(phone);
   if (!(await windowOpen(tenantId, to))) return { ok: false, skipped: true, error: 'the 24-hour window is closed' };
+  // A list row can carry up to 72 more characters under its title (Meta's limit).
+  const row = (o: string, i: number) => ({ id: `opt_${i + 1}`, title: o.slice(0, 24), ...(descriptions[i]?.trim() ? { description: descriptions[i].trim().slice(0, 72) } : {}) });
   const interactive = kind === 'buttons'
     ? { type: 'button', body: { text: question.slice(0, 1024) }, action: { buttons: options.slice(0, 3).map((o, i) => ({ type: 'reply', reply: { id: `opt_${i + 1}`, title: o.slice(0, 20) } })) } }
-    : { type: 'list', body: { text: question.slice(0, 1024) }, action: { button: listButton.slice(0, 20) || 'Choose', sections: [{ title: 'Options', rows: options.slice(0, 10).map((o, i) => ({ id: `opt_${i + 1}`, title: o.slice(0, 24) })) }] } };
+    : { type: 'list', body: { text: question.slice(0, 1024) }, action: { button: (listButton || 'Choose').slice(0, 20), sections: [{ title: 'Options', rows: options.slice(0, 10).map(row) }] } };
   return post(tenantId, to, { type: 'interactive', interactive }, '(workflow question)', `${question}\n${options.map((o, i) => `${i + 1}. ${o}`).join('\n')}`);
 }
 

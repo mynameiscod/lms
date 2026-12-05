@@ -9,6 +9,7 @@ import User from '../models/User';
 import FollowUpReminder from '../models/FollowUpReminder';
 import Role from '../models/Role';
 import AuditLog from '../models/AuditLog';
+import { deleteLeadVisitorData, moveVisitorsToLead } from '../services/websiteTracking/link';
 import bcryptjs from 'bcryptjs';
 import XLSX from 'xlsx';
 import { buildLeadScopeFilter, resolveLeadScope } from '../middleware/leadScope';
@@ -1101,6 +1102,8 @@ export const deleteLead = async (req: AuthenticatedRequest, res: Response<ApiRes
       return res.status(404).json({ success: false, message: 'Lead not found' });
     }
     const deletedLead = result as any;
+    // Tracked website visits are kept only as long as the lead.
+    await deleteLeadVisitorData(req.tenantId, deletedLead._id, deletedLead.visitorId).catch((e) => console.error('[deleteLead] website visits', e));
     await auditLog(req, 'DELETE', `Lead deleted: ${deletedLead.name}`, deletedLead._id);
     emitLeadEvent(req, 'lead_deleted', { _id: deletedLead._id });
     res.json({ success: true, message: 'Lead deleted' });
@@ -2253,6 +2256,8 @@ export const mergeDuplicateLeads = async (req: AuthenticatedRequest, res: Respon
     });
 
     await primary.save();
+    // Their website visits follow the lead that stays.
+    await moveVisitorsToLead(req.tenantId, duplicateLeadIds, primary._id);
     await Lead.deleteMany({ _id: { $in: duplicateLeadIds }, tenantId: req.tenantId });
     await auditLog(req, 'MERGE', `Merged ${duplicates.length} duplicate leads into ${primary.name}`, primary._id as any, { duplicateLeadIds });
 

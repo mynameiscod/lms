@@ -28,6 +28,9 @@ export const STEPS: Record<StepType, StepMeta> = {
   goto: { label: 'Go back to a step', icon: 'fa-rotate-left', app: 'Logic', tone: 'orange', group: 'Logic', what: 'Jump back to an earlier step, e.g. show the brochure menu again after sending a PDF. Has a limit so it never loops forever.' },
   run_workflow: { label: 'Run another workflow', icon: 'fa-diagram-project', app: 'Logic', tone: 'orange', group: 'Logic', what: 'Starts one of your other workflows for this person — wait until it finishes, or carry on straight away. Changes to that workflow apply here too.' },
   stop: { label: 'Stop', icon: 'fa-circle-stop', app: 'Logic', tone: 'grey', group: 'Logic', what: 'End the workflow here.' },
+  admission_bot: { label: 'Admission bot (rules)', icon: 'fa-robot', app: 'Bot', tone: 'violet', group: 'WhatsApp', what: 'Answers their message with your keywords and answers (English, Telugu, Tanglish — no AI), asks for the details you still need, and says when to hand over: “handover”, “hr” or “limit” in {{answer.bot_outcome}}.' },
+  welcome_check: { label: 'Welcome check (once per lead)', icon: 'fa-user-shield', app: 'Leads', tone: 'blue', group: 'Lead', what: 'Goes on only for a lead that should get the welcome: a valid number, not opted out, not a duplicate, not welcomed before, no counsellor on the chat. Records the welcome on the lead.' },
+  wait_reply: { label: 'Wait for their reply', icon: 'fa-reply', app: 'WhatsApp', tone: 'green', group: 'WhatsApp', what: 'Waits until they reply — any message, or a tap on your template’s button (e.g. “Send me the brochures”). Their reply opens WhatsApp’s 24-hour window, so files and free text can follow.' },
   update_lead: { label: 'Update lead', icon: 'fa-pen-to-square', app: 'Leads', tone: 'blue', group: 'Lead', what: 'Change stage or priority, set a field, add a note.' },
   assign: { label: 'Assign lead', icon: 'fa-user-check', app: 'Leads', tone: 'blue', group: 'Lead', what: 'Round robin / rules from Lead Assignment, or one person.' },
   follow_up: { label: 'Create follow-up', icon: 'fa-calendar-plus', app: 'Leads', tone: 'blue', group: 'Lead', what: 'A task in the counsellor\'s follow-up queue.' },
@@ -57,6 +60,9 @@ export function newStep(type: StepType): Step {
     case 'webhook': return { id, type, config: { url: '' } };
     case 'goto': return { id, type, config: { targetId: '', maxTimes: 5 } };
     case 'run_workflow': return { id, type, config: { workflowId: '', mode: 'wait' } };
+    case 'welcome_check': return { id, type, config: { skipDuplicates: true } };
+    case 'admission_bot': return { id, type, config: {} };
+    case 'wait_reply': return { id, type, config: { buttons: [], timeoutHours: 72, onTimeout: 'continue' } };
     default: return { id, type, config: {} };
   }
 }
@@ -79,7 +85,8 @@ export const DEMO_VARS = [
 export function answerKeys(steps: Step[]): string[] {
   const out: string[] = [];
   const walk = (list: Step[]) => list.forEach(s => {
-    if (s.type === 'ask_question' && s.config.key) out.push(String(s.config.key));
+    if ((s.type === 'ask_question' || s.type === 'wait_reply') && s.config.key) out.push(String(s.config.key));
+    if (s.type === 'admission_bot') out.push('bot_outcome', 'bot_reason');
     (s.paths || []).forEach(p => walk(p.steps));
   });
   walk(steps);
@@ -140,7 +147,16 @@ export function stepSummary(s: Step, o: Options | null, numbers: Record<string, 
   switch (s.type) {
     case 'send_message': return c.text ? `“${cut(c.text)}”` : 'Write the message';
     case 'send_template': return o?.templates.find(t => t._id === c.templateId)?.name || 'Choose a template';
-    case 'send_media': return c.url ? cut(c.fileName || c.url, 50) : 'Add the file link';
+    case 'send_media':
+      if (c.source === 'all_courses') return 'Every course’s brochure (Website Content)';
+      if (c.source === 'course') return c.courseKey ? `Brochure: ${o?.brochures?.find(b => b.key === c.courseKey)?.name || c.courseKey}` : 'Choose the course';
+      return c.url ? cut(c.fileName || c.url, 50) : 'Add the file link';
+    case 'welcome_check': return 'Only eligible leads, never twice';
+    case 'admission_bot': return 'Answers with your keywords; result in {{answer.bot_outcome}}';
+    case 'wait_reply': {
+      const btns: string[] = (c.buttons || []).filter(Boolean);
+      return btns.length ? `Until they tap ${btns.map(b => `“${b}”`).join(' or ')} · up to ${c.timeoutHours || 72} h` : `Until they reply · up to ${c.timeoutHours || 72} h`;
+    }
     case 'ask_question': return c.question ? `“${cut(c.question, 50)}”${c.key ? ` → ${c.key}` : ''}` : 'Write the question';
     case 'ai_reply': return c.knowledge ? 'Answers from your knowledge sheet' : 'Add the knowledge sheet';
     case 'wait': return `Wait ${c.amount || '?'} ${c.unit || 'hours'}${c.officeHoursOnly ? ' (office hours)' : ''}`;
@@ -198,6 +214,8 @@ export interface Recipe { key: string; icon: string; tone: string; title: string
 
 /** How the "Create New Workflow" window groups and labels the recipes, plus the short line on Quick Start tiles. */
 export const RECIPE_LOOK: Record<string, { tag: string; short: string; section: 'recommended' | 'engage' | 'advanced'; words: string[] }> = {
+  admission_bot: { tag: 'Bot', short: 'Rule-based admission bot: answers, collects details, hands over', section: 'recommended', words: ['bot', 'admission', 'enquiry', 'chatbot', 'keyword', 'telugu', 'tanglish', 'answer', 'fees', 'placement', 'no ai', 'rule'] },
+  welcome_brochures: { tag: 'Welcome', short: 'Welcome template → all course brochures, once per lead', section: 'recommended', words: ['welcome', 'brochure', 'brochures', 'new lead', 'all courses', 'catalogue', 'send me the brochures', 'once'] },
   afterhours: { tag: 'After Hours', short: 'New lead at night: reply, then call when we open', section: 'recommended', words: ['after hours', 'after office', 'night', 'late', 'counsellor not available', 'no counsellor', 'new lead at night', 'weekend lead', 'holiday lead'] },
   cna: { tag: 'Sub-stage', short: 'Call not answered → CNA template', section: 'recommended', words: ['cna', 'call not answered', 'not answered', 'no answer', 'not picked', 'did not pick', 'sub stage', 'substage', 'contacted', 'rnr', 'busy'] },
   menu: { tag: 'Brochures', short: 'Course menu → send the PDF they pick', section: 'engage', words: ['pdf', 'brochure menu', 'menu', 'pick a course', 'one at a time', 'go back', 'again', 'another pdf', 'syllabus pdf'] },
@@ -224,6 +242,52 @@ export function suggestRecipe(goal: string): string | null {
 const s = (type: StepType, config: Record<string, any>, extra: Partial<Step> = {}): Step => ({ ...newStep(type), config: { ...newStep(type).config, ...config }, ...extra });
 
 export const RECIPES: Recipe[] = [
+  {
+    key: 'admission_bot', icon: 'fa-robot', tone: 'violet', title: 'Admission bot (rule-based, no AI)',
+    what: 'Answers WhatsApp enquiries with your keywords (English, Telugu, Tanglish): courses, fees, syllabus, duration, timings, online/offline, placement (by graduation year), demo, location. Collects course, year, qualification and mode, then hands over to a counsellor with a follow-up. Job enquiries for your institute go to HR.',
+    build: () => {
+      const outcome = (v: string) => ({ field: 'answer.bot_outcome', op: 'is', value: v });
+      return {
+        name: 'Admission bot',
+        description: 'Rule-based admission enquiries: answers, collects details, then a counsellor takes over. Keywords and answers: Workflows → Admission bot.',
+        trigger: { type: 'message_received', config: { match: 'any' } },
+        settings: { ...DEFAULT_SETTINGS, allowReentry: true, cooldownMinutes: 0, maxMessages: 8 },
+        steps: [
+          s('admission_bot', {}),
+          s('paths', {}, {
+            paths: [
+              { id: uid(), name: 'Over to a counsellor', match: 'any', conditions: [outcome('handover'), outcome('limit')], steps: [
+                s('assign', { mode: 'auto' }),
+                s('follow_up', { title: 'Call {{first_name}} — {{answer.bot_reason}}', inHours: 1, type: 'call', priority: 'high' }),
+                s('handoff', { to: 'owner', message: 'Thank you for contacting CodeBegun!\n\nOur admission counsellor will call you shortly and explain the course details, fees, batch timings, placement support and admission process in detail.\n\nWe look forward to connecting with you!' }),
+              ] },
+              { id: uid(), name: 'HR enquiry', match: 'all', conditions: [outcome('hr')], steps: [s('stop', {})] },
+            ],
+          }),
+        ],
+      };
+    },
+  },
+  {
+    key: 'welcome_brochures', icon: 'fa-file-pdf', tone: 'green', title: 'New lead: welcome + course brochures',
+    what: 'Once per lead: the welcome template with a “Send me the brochures” button; when they tap it, every course brochure from Website Content goes out. Then their replies go to your admission bot.',
+    build: (o) => {
+      const tpl = (o?.templates || []).find(t => t.status === 'APPROVED' && /welcome/i.test(t.name));
+      return {
+        name: 'Welcome & course brochures',
+        description: 'Every eligible new lead gets the welcome template once; a tap on its button sends all course brochures.',
+        trigger: { type: 'lead_created', config: {} },
+        settings: { ...DEFAULT_SETTINGS, maxMessages: 8 },
+        steps: [
+          s('welcome_check', { skipDuplicates: true }),
+          s('send_template', tpl ? { templateId: tpl._id, values: Array.from({ length: tpl.variables }, () => '{{first_name}}') } : {}),
+          s('wait_reply', { buttons: ['Send me the brochures'], timeoutHours: 72, onTimeout: 'stop', key: 'brochure_tap' }),
+          s('send_media', { kind: 'document', source: 'all_courses', url: '', caption: '{{course}}' }),
+          s('send_message', { text: 'Here are our course brochures, {{first_name}} 👆 Our admission team will call you shortly. Any questions meanwhile? Just reply here.' }),
+        ],
+      };
+    },
+  },
   {
     key: 'afterhours', icon: 'fa-moon', tone: 'indigo', title: 'After-hours lead',
     what: 'A lead arrives when the office is closed: reply at once on WhatsApp, ask the best time to call, then at opening assign a counsellor, add a call task and tell them.',

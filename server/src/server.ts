@@ -55,6 +55,7 @@ import { startCallyzerScheduler } from './jobs/callyzerCron';
 import { startMetaCrmScheduler } from './jobs/metaCrmCron';
 import { startLeadAutomationScheduler } from './jobs/leadAutomationCron';
 import { startWorkflowScheduler } from './jobs/workflowCron';
+import { startWebsiteRollups } from './services/websiteTracking/rollup';
 import { startCompanyExpenseScheduler } from './jobs/companyExpenseCron';
 
 const PORT = process.env.PORT || 5000;
@@ -362,6 +363,7 @@ const startServer = async () => {
     startMetaRecoveryScheduler();
     startLeadAutomationScheduler(io);
     startWorkflowScheduler();
+    startWebsiteRollups(); // website visitor tracking: popular-clicks roll-up every 15 min
     // Leads whose course is only in a raw form answer get it as their course interest (idempotent).
     setTimeout(() => {
       import('./utils/leadCourse').then((m) => m.backfillCourseInterest())

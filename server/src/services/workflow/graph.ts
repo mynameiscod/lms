@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { STEP_TYPES, StepType, WfCondition, WfStep } from '../../models/Workflow';
+import { STEP_TYPES, StepType, WfCondition, WfPath, WfStep } from '../../models/Workflow';
 import { indexSteps, LIMITS } from './shape';
 
 /**
@@ -55,6 +55,134 @@ export function treeToGraph(steps: WfStep[]): WfGraph {
     nodes.push(node);
   }
   return { start: steps?.[0]?.id || null, nodes };
+}
+
+/* ── Graph → tree (the canvas was retired, 2026-12-05) ────────────────────── */
+export interface TreeConversion {
+  steps: WfStep[];
+  /** Boxes nothing led to: left out of the tree (the graph is kept as a backup). */
+  dropped: { id: string; type: string }[];
+  /** Steps the conversion had to add. */
+  added: { gotos: number; answerPaths: number; stops: number };
+}
+
+/**
+ * Boxes and arrows back into steps one under another, keeping every box's id (so people waiting
+ * inside a run carry on):
+ *   a chain of boxes               → steps in order
+ *   Paths whose branches meet again → a Paths step; the shared part goes after it
+ *   a question with option arrows  → the question, then a Paths step "by answer" (one path per option)
+ *   an arrow to a box placed already (back to the menu, or across to another branch) → "Go back to a step"
+ *   a branch that just ended while the others go on → it ends with Stop
+ */
+export function graphToTree(g: WfGraph): TreeConversion {
+  const byId = new Map((g?.nodes || []).map((n) => [n.id, n]));
+  const placed = new Set<string>();
+  const added = { gotos: 0, answerPaths: 0, stops: 0 };
+
+  // Order of meeting from the start (to pick the earliest place where branches meet).
+  const rank = new Map<string, number>();
+  const queue = g?.start && byId.has(g.start) ? [g.start] : [];
+  while (queue.length) {
+    const id = queue.shift()!;
+    if (rank.has(id)) continue;
+    rank.set(id, rank.size);
+    for (const t of outputsOf(byId.get(id)!, false)) if (t && byId.has(t) && !rank.has(t)) queue.push(t);
+  }
+  const reachMemo = new Map<string, Set<string>>();
+  const reach = (from: string): Set<string> => {
+    let s = reachMemo.get(from);
+    if (s) return s;
+    s = new Set<string>();
+    const stack = [from];
+    while (stack.length) {
+      const id = stack.pop()!;
+      if (s.has(id) || !byId.has(id)) continue;
+      s.add(id);
+      for (const t of outputsOf(byId.get(id)!, false)) if (t) stack.push(t);
+    }
+    reachMemo.set(from, s);
+    return s;
+  };
+
+  const goto = (targetId: string): WfStep => { added.gotos++; return { id: newId(), type: 'goto', config: { targetId, maxTimes: 20 } }; };
+  const stop = (): WfStep => { added.stops++; return { id: newId(), type: 'stop', config: {} }; };
+
+  type Branch = { id: string; name: string; match: 'all' | 'any'; conditions: WfCondition[]; target: string | null };
+  const branchesOf = (n: GNode): { list: Branch[]; elseTarget: string | null; elseName: string } | null => {
+    const tgt = (v: any) => (v && byId.has(v) ? String(v) : null);
+    if (n.type === 'paths') {
+      return { list: (n.paths || []).map((p) => ({ id: p.id, name: p.name, match: p.match, conditions: p.conditions || [], target: tgt(p.next) })), elseTarget: tgt(n.next), elseName: 'Everyone else' };
+    }
+    if (n.type === 'ask_question' && n.optionNext && Object.keys(n.optionNext).length) {
+      const key = String(n.config?.key || '');
+      const opts = (Array.isArray(n.config?.options) ? n.config.options : []).map((o: any) => String(o || '').trim()).filter(Boolean);
+      const list = opts.filter((o: string) => n.optionNext![o]).map((o: string) => ({ id: newId(), name: o.slice(0, 80), match: 'all' as const, conditions: [{ field: `answer.${key}`, op: 'is', value: o }], target: tgt(n.optionNext![o]) }));
+      return { list, elseTarget: tgt(n.next), elseName: 'Any other answer' };
+    }
+    return null;
+  };
+
+  /** The earliest box every branch reaches (where they meet again); none = they never meet. */
+  const joinOf = (targets: (string | null)[], from: string): string | null => {
+    const live = targets.filter((t): t is string => !!t);
+    if (!live.length) return null;
+    // A box that leads back to the branching box is inside a loop (e.g. a brochure that returns to
+    // the menu), not where the branches meet: only used if there is nothing better.
+    let best: string | null = null, loopy: string | null = null;
+    const earlier = (a: string, b: string | null) => b === null || (rank.get(a) ?? 1e9) < (rank.get(b) ?? 1e9);
+    for (const c of reach(live[0])) {
+      if (placed.has(c) || !live.every((t) => reach(t).has(c))) continue;
+      if (reach(c).has(from)) { if (earlier(c, loopy)) loopy = c; } else if (earlier(c, best)) best = c;
+    }
+    return best ?? loopy;
+  };
+
+  /** Steps from `id` until the join of the branch it is in (`stopAt`). `outer` = joins further out. */
+  const emit = (id: string | null, stopAt: string | null, outer: Set<string>): { steps: WfStep[]; ended: 'join' | 'end' | 'jump' | 'stop' } => {
+    const out: WfStep[] = [];
+    let cur = id;
+    while (cur) {
+      if (cur === stopAt) return { steps: out, ended: 'join' };
+      if (outer.has(cur) || placed.has(cur)) { out.push(goto(cur)); return { steps: out, ended: 'jump' }; }
+      const n = byId.get(cur);
+      if (!n) break;
+      placed.add(cur);
+      const step: WfStep = { id: n.id, type: n.type, config: { ...(n.config || {}) } };
+      if (ENDS.has(n.type)) { out.push(step); return { steps: out, ended: 'stop' }; }
+      const br = branchesOf(n);
+      if (!br) { out.push(step); cur = n.next && byId.has(n.next) ? n.next : null; continue; }
+
+      const targets = [...br.list.map((b) => b.target), br.elseTarget];
+      const same = new Set(targets).size === 1;
+      const join = same ? targets[0] : joinOf(targets, n.id);
+      const inner = new Set(outer);
+      if (stopAt) inner.add(stopAt);
+      const branchSteps = (t: string | null): WfStep[] => {
+        if (t === join) return [];
+        if (!t) return join ? [stop()] : [];
+        const r = emit(t, join, inner);
+        return r.ended === 'end' && join ? [...r.steps, stop()] : r.steps;
+      };
+      const paths: WfPath[] = br.list.map((b) => ({ id: b.id, name: b.name, match: b.match, conditions: b.conditions, steps: branchSteps(b.target) }));
+      if (br.elseTarget !== join) paths.push({ id: newId(), name: br.elseName, match: 'all', conditions: [], steps: branchSteps(br.elseTarget) });
+      if (n.type === 'paths') {
+        out.push({ ...step, paths });
+      } else {
+        out.push(step);
+        if (!same) {
+          added.answerPaths++;
+          out.push({ id: newId(), type: 'paths', config: {}, paths });
+        }
+      }
+      cur = join;
+    }
+    return { steps: out, ended: 'end' };
+  };
+
+  const steps = g?.start && byId.has(g.start) ? emit(g.start, null, new Set()).steps : [];
+  const dropped = (g?.nodes || []).filter((n) => !placed.has(n.id)).map((n) => ({ id: n.id, type: n.type }));
+  return { steps, dropped, added };
 }
 
 /* ── Cleaning what the canvas sends ───────────────────────────────────────── */

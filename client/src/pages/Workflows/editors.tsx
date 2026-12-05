@@ -190,6 +190,12 @@ export const SettingsEditor: React.FC<{ wf: Workflow; onChange: (patch: Partial<
       )}
       <Check checked={s.stopOnReply} onChange={v => set({ stopOnReply: v })} label="Stop when they reply" hint="For follow-up sequences: a message from them ends the sequence." />
       <Check checked={s.runWhenHumanTakenOver} onChange={v => set({ runWhenHumanTakenOver: v })} label="Also run when a counsellor has taken over the chat" hint="Normally a workflow stays quiet once someone replies by hand. Turn on for out-of-office replies." />
+      <Field label="Most automatic messages per person from this workflow" hint="0 = no limit of its own. Applies when Conversation control is on (Workflows → Conversations), where the limit for all workflows together is set too.">
+        <div className="wf-inline">
+          <input className="wf-input" type="number" min={0} max={100} value={s.maxMessages || 0} onChange={e => set({ maxMessages: Math.min(100, Math.max(0, Number(e.target.value) || 0)) })} />
+          <span className="none wf-muted">messages</span>
+        </div>
+      </Field>
       <Field label="Stop when the lead reaches these stages">
         <MultiChips options={(options?.stages || []).map(x => ({ value: x._id, label: x.name }))} value={s.stopStageIds || []} onChange={v => set({ stopStageIds: v })} empty="e.g. Enrolled, Lost." />
       </Field>
@@ -349,7 +355,37 @@ const TemplatePicker: React.FC<{ templateId: string; values: string[]; buttonPar
   );
 };
 
-export const StepEditor: React.FC<{ step: Step; wf: Workflow; onChange: (s: Step) => void; options: Options | null }> = ({ step, wf, onChange, options }) => {
+/** WhatsApp's own limits for a question's options (Meta, not ours). */
+export const OPTION_LIMITS = { buttons: { max: 3, label: 20, detail: 200 }, list: { max: 10, label: 24, detail: 72 }, numbered: { max: 10, label: 200, detail: 0 } } as const;
+
+/** Roughly what the person sees on WhatsApp for a question. */
+const QuestionPreview: React.FC<{ c: Record<string, any> }> = ({ c }) => {
+  const opts: string[] = (c.options || []).map((o: string) => String(o || '').trim());
+  const details: string[] = c.optionDetails || [];
+  const rows = opts.map((label, i) => ({ label, detail: String(details[i] || '').trim() })).filter(r => r.label);
+  const q = String(c.question || '').trim() || 'Your question';
+  const withDetails = rows.filter(r => r.detail);
+  return (
+    <div className="wf-wa-preview" aria-label="WhatsApp preview">
+      <div className="wf-wa-bubble">
+        <div className="wf-wa-text">
+          {q}
+          {c.answerType === 'numbered' && rows.length > 0 && <>{'\n\n'}{rows.map((r, i) => `${i + 1}. ${r.label}`).join('\n')}{'\n\n'}Reply with the number.</>}
+          {c.answerType === 'buttons' && withDetails.length > 0 && <>{'\n\n'}{withDetails.map(r => `• ${r.label}: ${r.detail}`).join('\n')}</>}
+        </div>
+        {c.answerType === 'list' && <div className="wf-wa-btn"><i className="fa-solid fa-list-ul" /> {c.listButton || 'Choose'}</div>}
+      </div>
+      {c.answerType === 'buttons' && rows.map(r => <div key={r.label} className="wf-wa-btn solo">{r.label.slice(0, 20)}</div>)}
+      {c.answerType === 'list' && (
+        <div className="wf-wa-list">
+          {rows.map(r => <div key={r.label} className="wf-wa-row"><b>{r.label.slice(0, 24)}</b>{r.detail && <small>{r.detail.slice(0, 72)}</small>}</div>)}
+        </div>
+      )}
+    </div>
+  );
+};
+
+export const StepEditor: React.FC<{ step: Step; wf: Workflow; onChange: (s: Step) => void; options: Options | null; onBranchByAnswer?: () => void; branchedByAnswer?: boolean }> = ({ step, wf, onChange, options, onBranchByAnswer, branchedByAnswer }) => {
   const c = step.config || {};
   const set = (patch: Record<string, any>) => onChange({ ...step, config: { ...c, ...patch } });
   const isDemo = wf.trigger.type === 'demo_booked' || wf.trigger.type === 'demo_outcome';
@@ -370,23 +406,117 @@ export const StepEditor: React.FC<{ step: Step; wf: Workflow; onChange: (s: Step
     case 'send_template': return (
       <Field label="Template"><TemplatePicker templateId={c.templateId} values={c.values || []} buttonParam={c.buttonParam} pdf={{ documentUrl: c.documentUrl, fileName: c.fileName }} options={options} vars={vars} onChange={p => set(p)} /></Field>
     );
-    case 'send_media': return (
+    case 'send_media': {
+      const source = c.kind === 'image' ? 'link' : (c.source || 'link');
+      const brochures = options?.brochures || [];
+      const ready = brochures.filter(b => b.url && (source !== 'all_courses' || b.published));
+      const relative = ready.some(b => !/^https:\/\//i.test(b.url));
+      return (
+        <>
+          <Field label="Type">
+            <select className="wf-select" value={c.kind || 'document'} onChange={e => set({ kind: e.target.value, ...(e.target.value === 'image' ? { source: 'link' } : {}) })}><option value="document">PDF / document</option><option value="image">Image</option></select>
+          </Field>
+          {c.kind !== 'image' && (
+            <Field label="Which file">
+              <div className="wf-chips">
+                {[['link', 'A link'], ['course', 'One course’s brochure'], ['all_courses', 'Every course’s brochure']].map(([v, l]) => (
+                  <button type="button" key={v} className={`wf-chip ${source === v ? 'on' : ''}`} onClick={() => set({ source: v })}>{l}</button>
+                ))}
+              </div>
+            </Field>
+          )}
+          {source === 'link' && (
+            <>
+              <Field label="Public link (https)" hint="Upload the brochure somewhere public (Google Drive “anyone with the link” does NOT work — use your website or storage link that opens the file directly).">
+                <input className="wf-input" value={c.url || ''} placeholder="https://…/brochure.pdf" onChange={e => set({ url: e.target.value.trim() })} />
+              </Field>
+              {c.kind !== 'image' && <Field label="File name they see"><input className="wf-input" value={c.fileName || ''} placeholder="Brochure.pdf" onChange={e => set({ fileName: e.target.value })} /></Field>}
+            </>
+          )}
+          {source === 'course' && (
+            <Field label="Course" hint="Its brochure link from Website Content → Courses — replace the PDF there and this sends the new one.">
+              <select className="wf-select" value={c.courseKey || ''} onChange={e => set({ courseKey: e.target.value })}>
+                <option value="">Choose…</option>
+                {brochures.map(b => <option key={b.key} value={b.key} disabled={!b.url}>{b.name}{b.url ? '' : ' — no brochure yet'}</option>)}
+              </select>
+            </Field>
+          )}
+          {source === 'all_courses' && (
+            <div className="wf-info">
+              <b>{ready.length} brochure{ready.length === 1 ? '' : 's'} will go, one message each:</b> {ready.map(b => b.name).join(', ') || 'none yet'}.
+              {' '}It sends every course that is published on the website and has a brochure (Website Content → Courses), so a new or replaced brochure is picked up by itself.
+            </div>
+          )}
+          {source !== 'link' && relative && (
+            <Field label="Your website address" hint="Some brochure links are short (like /brochures/java.pdf). WhatsApp needs the full link, so this is put in front of them.">
+              <input className="wf-input" value={c.siteBase || ''} placeholder="https://www.yourwebsite.com" onChange={e => set({ siteBase: e.target.value.trim() })} />
+            </Field>
+          )}
+          <Field label="Caption" hint={source !== 'link' ? '{{course}} becomes the course name.' : undefined}><VarText single value={c.caption || ''} vars={vars} onChange={v => set({ caption: v })} /></Field>
+          <div className="wf-warn">Files go only inside the 24-hour window (after they messaged you) — e.g. right after they tap your template’s button (“Wait for their reply”).</div>
+        </>
+      );
+    }
+    case 'admission_bot': return (
       <>
-        <Field label="Type">
-          <select className="wf-select" value={c.kind || 'document'} onChange={e => set({ kind: e.target.value })}><option value="document">PDF / document</option><option value="image">Image</option></select>
+        <div className="wf-info">
+          <b>One turn per message.</b> The bot reads their message with your keywords (English, Telugu, Tanglish — no AI), answers what it can in one message, asks for the next detail you still need (course, graduation year, qualification, online/offline, name — never one the lead already has) and remembers the chat.
+          {' '}Keywords, answers, the placement cutoff year, limits and the HR team are in <a href="/workflows?tab=bot">Workflows → Admission bot</a>.
+        </div>
+        <Field label="What happens next" hint="Add a Paths step after this one: “Answer: bot_outcome” is handover (over to a counsellor), limit (message limit reached), hr (a job at your institute — already in HR enquiries), or continue.">
+          <div className="wf-chips">{['handover', 'limit', 'hr', 'continue'].map(x => <span key={x} className="wf-chip">{x}</span>)}</div>
         </Field>
-        <Field label="Public link (https)" hint="Upload the brochure somewhere public (Google Drive “anyone with the link” does NOT work — use your website or storage link that opens the file directly).">
-          <input className="wf-input" value={c.url || ''} placeholder="https://…/brochure.pdf" onChange={e => set({ url: e.target.value.trim() })} />
-        </Field>
-        {c.kind !== 'image' && <Field label="File name they see"><input className="wf-input" value={c.fileName || ''} placeholder="Brochure.pdf" onChange={e => set({ fileName: e.target.value })} /></Field>}
-        <Field label="Caption"><VarText single value={c.caption || ''} vars={vars} onChange={v => set({ caption: v })} /></Field>
-        <div className="wf-warn">Files go only inside the 24-hour window (after they messaged you).</div>
       </>
     );
+    case 'welcome_check': return (
+      <>
+        <div className="wf-info">
+          <b>The welcome goes on only when:</b> the number is a valid WhatsApp number, they have not sent STOP, the lead is not marked do-not-contact, no counsellor is handling the chat, and this lead has not had the welcome before.
+          It is recorded on the lead (started → completed, template sent, brochures sent), so a lead update or a reply never sends it again. To send it again on purpose, use <b>Run again</b> on the lead’s run (Runs).
+        </div>
+        <Check checked={c.skipDuplicates !== false} onChange={v => set({ skipDuplicates: v })} label="Skip duplicate leads" hint="When an earlier lead already has this number, this one gets no welcome." />
+      </>
+    );
+    case 'wait_reply': {
+      const btns: string[] = Array.isArray(c.buttons) ? c.buttons : [];
+      return (
+        <>
+          <Field label="Wait for" hint="Type your template’s button text exactly (e.g. Send me the brochures). Leave it empty to go on with any reply. Other messages meanwhile go to your other workflows (e.g. the admission bot).">
+            {btns.map((b, i) => (
+              <div className="wf-opt-row" key={i}>
+                <span className="n">{i + 1}.</span>
+                <input className="wf-input" value={b} maxLength={25} aria-label={`Button ${i + 1}`} onChange={e => set({ buttons: btns.map((x, j) => (j === i ? e.target.value : x)) })} />
+                <button type="button" className="wf-x" aria-label={`Remove button ${i + 1}`} onClick={() => set({ buttons: btns.filter((_, j) => j !== i) })}><i className="fa-solid fa-xmark" /></button>
+              </div>
+            ))}
+            {btns.length < 3 && <button type="button" className="wf-btn sm" onClick={() => set({ buttons: [...btns, ''] })}><i className="fa-solid fa-plus" /> Button text</button>}
+            {!btns.length && <small className="wf-hint">No button: any reply goes on.</small>}
+          </Field>
+          <Field label="If they don't reply within">
+            <div className="wf-inline">
+              <input className="wf-input" type="number" min={1} max={720} value={c.timeoutHours || 72} onChange={e => set({ timeoutHours: Number(e.target.value) })} />
+              <span className="none wf-muted">hours</span>
+              <select className="wf-select" value={c.onTimeout || 'continue'} onChange={e => set({ onTimeout: e.target.value })}>
+                <option value="continue">continue</option>
+                <option value="stop">stop the workflow</option>
+              </select>
+            </div>
+          </Field>
+          <Field label="Save the reply as (optional)" hint="Then {{answer.name}} works in messages and paths.">
+            <input className="wf-input" value={c.key || ''} placeholder="brochure_tap" onChange={e => set({ key: e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '_').replace(/^[^a-z]+/, '') })} />
+          </Field>
+        </>
+      );
+    }
     case 'ask_question': {
       const opts: string[] = Array.isArray(c.options) ? c.options : [];
-      const max = c.answerType === 'buttons' ? 3 : 10;
-      const lim = c.answerType === 'buttons' ? 20 : 24;
+      const details: string[] = Array.isArray(c.optionDetails) ? c.optionDetails : [];
+      const kind = (c.answerType === 'buttons' || c.answerType === 'list' || c.answerType === 'numbered') ? c.answerType as keyof typeof OPTION_LIMITS : null;
+      const lim = kind ? OPTION_LIMITS[kind] : null;
+      const setOptions = (o: string[], d: string[]) => set({ options: o, optionDetails: d });
+      const hint = kind === 'buttons' ? 'A button shows at most 20 characters (WhatsApp limit). Need more? Write it in “More about it” — it is shown in the message above the buttons.'
+        : kind === 'list' ? 'A list option shows at most 24 characters (WhatsApp limit), with up to 72 more characters under it in “More about it”.'
+        : 'Sent as a numbered message — no short-text limit (up to 200 characters each). They reply with the number or the words.';
       return (
         <>
           <Field label="Question"><VarText value={c.question} vars={vars} rows={3} onChange={v => set({ question: v })} /></Field>
@@ -395,22 +525,39 @@ export const StepEditor: React.FC<{ step: Step; wf: Workflow; onChange: (s: Step
           </Field>
           <Field label="How they answer">
             <div className="wf-chips">
-              {[['buttons', 'Buttons (up to 3)'], ['list', 'List (up to 10)'], ['text', 'Typed answer']].map(([v, l]) => (
-                <button type="button" key={v} className={`wf-chip ${(c.answerType || 'text') === v ? 'on' : ''}`} onClick={() => set({ answerType: v, options: v === 'text' ? [] : opts.length ? opts.slice(0, v === 'buttons' ? 3 : 10) : ['', ''] })}>{l}</button>
+              {[['buttons', 'Buttons (up to 3)'], ['list', 'List (up to 10)'], ['numbered', 'Numbered options (long text)'], ['text', 'Typed answer']].map(([v, l]) => (
+                <button type="button" key={v} className={`wf-chip ${(c.answerType || 'text') === v ? 'on' : ''}`}
+                  onClick={() => { const n = v === 'buttons' ? 3 : 10; set({ answerType: v, options: v === 'text' ? [] : opts.length ? opts.slice(0, n) : ['', ''], optionDetails: v === 'text' ? [] : details.slice(0, n) }); }}>{l}</button>
               ))}
             </div>
           </Field>
-          {c.answerType !== 'text' && (
-            <Field label="Options" hint={`Each at most ${lim} characters (WhatsApp limit). They can also reply with the option's number.`}>
+          {kind && lim && (
+            <Field label="Options" hint={hint}>
               {opts.map((o, i) => (
-                <div className="wf-opt-row" key={i}>
-                  <span className="n">{i + 1}.</span>
-                  <input className="wf-input" value={o} maxLength={lim} onChange={e => set({ options: opts.map((x, j) => (j === i ? e.target.value : x)) })} />
-                  <button type="button" className="wf-x" onClick={() => set({ options: opts.filter((_, j) => j !== i) })}><i className="fa-solid fa-xmark" /></button>
+                <div className="wf-opt-block" key={i}>
+                  <div className="wf-opt-row">
+                    <span className="n">{i + 1}.</span>
+                    <input className="wf-input" value={o} maxLength={lim.label} aria-label={`Option ${i + 1}`}
+                      onChange={e => setOptions(opts.map((x, j) => (j === i ? e.target.value : x)), details)} />
+                    <span className={`wf-count ${o.length >= lim.label ? 'full' : ''}`}>{o.length}/{lim.label}</span>
+                    <button type="button" className="wf-x" aria-label={`Remove option ${i + 1}`} onClick={() => setOptions(opts.filter((_, j) => j !== i), details.filter((_, j) => j !== i))}><i className="fa-solid fa-xmark" /></button>
+                  </div>
+                  {lim.detail > 0 && (
+                    <input className="wf-input wf-opt-detail" value={details[i] || ''} maxLength={lim.detail} aria-label={`More about option ${i + 1}`}
+                      placeholder={kind === 'list' ? 'More about it (shown under the option, optional)' : 'More about it (shown in the message, optional)'}
+                      onChange={e => { const d = opts.map((_, j) => details[j] || ''); d[i] = e.target.value; setOptions(opts, d); }} />
+                  )}
                 </div>
               ))}
-              {opts.length < max && <button type="button" className="wf-btn sm" onClick={() => set({ options: [...opts, ''] })}><i className="fa-solid fa-plus" /> Option</button>}
-              {c.answerType === 'list' && <div className="wf-field" style={{ marginTop: 10 }}><label>List button text</label><input className="wf-input" maxLength={20} value={c.listButton || ''} placeholder="Choose" onChange={e => set({ listButton: e.target.value })} /></div>}
+              {opts.length < lim.max && <button type="button" className="wf-btn sm" onClick={() => setOptions([...opts, ''], [...opts.map((_, j) => details[j] || ''), ''])}><i className="fa-solid fa-plus" /> Option</button>}
+              {kind === 'list' && <div className="wf-field" style={{ marginTop: 10 }}><label>List button text</label><input className="wf-input" maxLength={20} value={c.listButton || ''} placeholder="Choose" onChange={e => set({ listButton: e.target.value })} /></div>}
+              <QuestionPreview c={c} />
+              {onBranchByAnswer && opts.some(o => o.trim()) && (
+                <button type="button" className="wf-btn sm wf-branch-btn" onClick={onBranchByAnswer}>
+                  <i className="fa-solid fa-code-branch" /> {branchedByAnswer ? 'Update the paths for each option' : 'Make a path for each option'}
+                </button>
+              )}
+              {onBranchByAnswer && opts.some(o => o.trim()) && <small className="wf-hint">{branchedByAnswer ? 'Adds a path for any new option; paths you already built stay as they are.' : 'Adds a Paths step right after this question, with one path per option — then add what each option should do.'}</small>}
             </Field>
           )}
           <Field label="Save the answer on the lead">

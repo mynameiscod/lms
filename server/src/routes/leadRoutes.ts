@@ -36,6 +36,7 @@ import {
   getStaleFollowupLeads,
 } from '../controllers/leadController';
 import { authMiddleware } from '../middleware/auth';
+import { getLeadWebsiteVisits, deleteLeadWebsiteVisits, deleteWebsiteVisitorById } from '../controllers/websiteVisitsController';
 import { tenantResolver } from '../middleware/tenantResolver';
 import { roleGuard } from '../middleware/roleGuard';
 
@@ -102,6 +103,11 @@ router.post('/bulk/stage', authMiddleware, tenantResolver, roleGuard(['manage_le
 router.post('/bulk/assign', authMiddleware, tenantResolver, roleGuard(['manage_leads', 'assign_leads']), bulkAssignLeads);
 
 // CRUD — granular permissions
+// Website visits (visitor tracking): the lead page's timeline; delete requests are admin-only.
+router.delete('/website-visitors/:visitorId', authMiddleware, tenantResolver, roleGuard(['manage_leads']), deleteWebsiteVisitorById);
+router.get('/:leadId/website-visits', authMiddleware, tenantResolver, roleGuard(['view_leads', 'manage_leads']), getLeadWebsiteVisits);
+router.delete('/:leadId/website-visits', authMiddleware, tenantResolver, roleGuard(['manage_leads']), deleteLeadWebsiteVisits);
+
 router.get('/', authMiddleware, tenantResolver, roleGuard(['view_leads', 'manage_leads']), getLeads);
 router.get('/:leadId', authMiddleware, tenantResolver, roleGuard(['view_leads', 'manage_leads']), getLeadById);
 router.get('/:leadId/ai-calls', authMiddleware, tenantResolver, roleGuard(['view_leads', 'manage_leads']), listLeadAiCalls);

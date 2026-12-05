@@ -53,6 +53,7 @@ export const MODULE_PARENT = {
   crmSalesContent: 'leads',
   crmArchive: 'leads',
   crmDemoBooking: 'leads',
+  crmWebsiteAnalytics: 'leads',
 } as const;
 
 /**

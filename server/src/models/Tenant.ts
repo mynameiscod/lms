@@ -96,6 +96,7 @@ export interface ITenantModules {
   crmSalesContent?: boolean;
   crmArchive?: boolean;
   crmDemoBooking?: boolean;
+  crmWebsiteAnalytics?: boolean;
   whatsapp?: boolean;
   learningPlans?: boolean;
   certificates?: boolean;
@@ -350,6 +351,7 @@ const TenantSchema: Schema = new Schema(
       crmSalesContent: { type: Boolean },
       crmArchive: { type: Boolean },
       crmDemoBooking: { type: Boolean },
+      crmWebsiteAnalytics: { type: Boolean },
       whatsapp: { type: Boolean },
       learningPlans: { type: Boolean },
       certificates: { type: Boolean },

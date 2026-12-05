@@ -10,18 +10,6 @@ import WorkflowsPage from './index';
 import Builder from './Builder';
 import { RECIPES, newStep, STEPS, suggestRecipe, triggerSummary } from './meta';
 import { StepType } from '../../api/workflowApi';
-import { numberSteps } from './tree';
-
-// React Flow is ESM-only (Jest cannot load it): a stand-in canvas lists the boxes as buttons.
-jest.mock('./Canvas', () => ({
-  __esModule: true,
-  default: (p: any) => (
-    <div data-testid="canvas">
-      <button data-node="__trigger" onClick={() => p.onSelect('__trigger')}>{p.trigger.label}</button>
-      {p.graph.nodes.map((n: any) => <button key={n.id} data-node={n.id} className={p.problems[n.id] ? 'bad' : ''} onClick={() => p.onSelect(n.id)}>{p.numbers[n.id]}</button>)}
-    </div>
-  ),
-}));
 
 jest.mock('axios', () => ({ __esModule: true, default: { create: () => ({ interceptors: { request: { use: () => 0 } } }) } }));
 
@@ -48,18 +36,6 @@ const mockWf = {
 };
 /** What GET /:id returns in the current test. */
 const mockCurrent: { wf: any } = { wf: mockWf };
-const mockGraphWf = {
-  ...mockWf, _id: 'w2', name: 'Arrow flow', steps: [], format: 'graph',
-  graph: {
-    start: 'q',
-    nodes: [
-      { id: 'q', type: 'ask_question', config: { question: 'Which brochure?', key: 'b', answerType: 'list', options: ['Java', 'Python'] }, optionNext: { Java: 'm1' }, next: null },
-      { id: 'm1', type: 'send_media', config: { kind: 'document', url: 'https://x.test/j.pdf' }, next: 'q' },
-      { id: 'p', type: 'paths', config: {}, paths: [{ id: 'pa', name: 'Hot', match: 'all', conditions: [], next: null }], next: null },
-    ],
-  },
-  problems: [],
-};
 const mockRun = {
   _id: 'r1', workflowId: 'w1', workflowName: 'Welcome flow', lead: { _id: 'l1', name: 'Ravi', phone: '919000000001' }, status: 'waiting', waitingFor: 'reply',
   resumeAt: '2030-01-01T00:00:00Z', currentStep: { id: 'x', number: '2', type: 'ask_question' }, answers: { year: '2025' }, test: false,
@@ -74,6 +50,41 @@ jest.mock('../../api/workflowApi', () => ({
     runs: async () => [mockRun],
     oldBots: async () => ({ qualification: true, welcomeSources: ['websiteForm'], drip: false, dripStages: [], sourceLabels: { websiteForm: 'Website form' } }),
     runsSummary: async () => ({ live: 2, completed: 5, stopped: 1, failed: 0, total: 8 }),
+    control: async () => ({ enabled: true, paused: false, maxPerEnquiry: 8, enquiryResetDays: 7 }),
+    botSettings: async () => ({
+      cutoffYear: 2026, maxQuestions: 4, maxFaq: 3, collect: { course: true, gradYear: true, qualification: true, mode: true, name: true },
+      menu: { courses: 'Courses & fees', placement: 'Placement support', hr: 'Job at CodeBegun', counsellor: 'Talk to a counsellor', training: 'Training + placement' },
+      messages: { greeting: 'Hi! Welcome to CodeBegun.', placementEligible: 'minimum of 5+ interviews' },
+      intents: [{ key: 'fees', label: 'Fees', keywords: ['fee', 'fees', 'ఫీజు'], response: 'The {{course}} fee is {{fee}}.', answers: true }, { key: 'hr_job', label: 'Job at CodeBegun', keywords: ['vacancy'], response: '', answers: false }],
+      courses: [{ key: 'java_full_stack', name: 'Java Full Stack with AI', fee: '₹35,000', duration: '145 Days', enabled: true, keywords: [], builtIn: ['java', 'jfs'] }],
+      hrUserIds: [], defaults: { messages: {}, intents: [] },
+    }),
+    costs: async () => ({
+      days: 30, rates: { marketing: 0.86, utility: 0.13, authentication: 0.13, service: 0 },
+      whatsapp: {
+        total: 861.5, messages: 2400, estimated: 12, conversations: 980, perLead: 0.86, perConversation: 0.88,
+        byCategory: [
+          { category: 'marketing', rate: 0.86, messages: 1000, billable: 1000, estimated: 12, cost: 860 },
+          { category: 'utility', rate: 0.13, messages: 50, billable: 10, estimated: 0, cost: 1.3 },
+          { category: 'authentication', rate: 0.13, messages: 0, billable: 0, estimated: 0, cost: 0 },
+          { category: 'service', rate: 0, messages: 1350, billable: 0, estimated: 0, cost: 0 },
+        ],
+        bySender: [{ sender: 'Workflows & bot', messages: 2200, cost: 861.3 }, { sender: 'Staff replies', messages: 200, cost: 0 }],
+        automation: { messages: 2200, cost: 861.3, perEnquiry: 5.4 },
+      },
+      infrastructure: { note: 'Workflows run on your existing server — no extra cost of their own.' },
+      enquiries: { whatsapp: 700, botConversations: 410, newLeads: 1000, hr: 6 },
+      handover: { total: 320, reasons: [{ reason: 'Details collected and questions answered', n: 200 }, { reason: 'Asked to talk to a counsellor', n: 120 }] },
+      welcome: { started: 1000, completed: 640, stopped: 300, waiting: 60, templates: 990, brochures: 3800 },
+      followUps: { total: 320, completed: 250, open: 50, overdue: 20, missed: 0, cancelled: 0 },
+      courses: { bot: [{ course: 'Java Full Stack with AI', n: 150 }, { course: 'Data Science with AI', n: 90 }], leads: [] },
+      conversions: { enrolled: 42, rate: 4.2, costPerEnrolment: 20.51 },
+    }),
+    hrEnquiries: async () => [{ _id: 'h1', phone: '919000000009', name: 'Sunil', message: 'Are you hiring trainers?', status: 'new', note: '', createdAt: '2026-12-05T10:00:00Z', updatedAt: '2026-12-05T10:00:00Z' }],
+    conversations: async () => [
+      { phone: '919000000001', name: 'Ravi', leadId: 'l1', owner: 'WORKFLOW', workflowName: 'Admission bot', sent: 3, limit: 8, stoppedReason: '', lastMessageAt: '2026-12-05T10:00:00Z', lastPreview: 'What are the fees?' },
+      { phone: '919000000002', name: 'Meena', leadId: null, owner: 'BOT_STOPPED', workflowName: '', sent: 8, limit: 8, stoppedReason: 'reached 8 automatic messages', lastMessageAt: '2026-12-05T09:00:00Z', lastPreview: 'ok' },
+    ],
     settings: async () => ({ timezone: 'Asia/Kolkata', days: Object.fromEntries(['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'].map(d => [d, { open: d !== 'sun', start: '09:30', end: '18:30' }])), holidays: [{ date: '2026-12-25', name: 'Christmas' }], openNow: false, nextOpening: 'tomorrow at 9:30 AM' }),
   },
 }));
@@ -159,8 +170,7 @@ it('shows runs and office hours', async () => {
   r.done();
 });
 
-it('draws every step type, recipe and branch in the list view, and opens each editor', async () => {
-  localStorage.setItem('wf.builder.view', 'list');
+it('draws every step type, recipe and branch, and opens each editor', async () => {
   mockCurrent.wf = mockWf;
   const { el, done } = await render('/workflows/w1');
   expect(el.textContent).toContain('New lead arrives');
@@ -175,44 +185,51 @@ it('draws every step type, recipe and branch in the list view, and opens each ed
   expect(el.textContent).toContain('Go this way when');
   expect(el.textContent).toContain('All paths join here');
   expect(el.textContent).toContain("Don't continue after this path");
+  expect(el.textContent).not.toContain('Canvas');
   done();
 }, 20000); // opens every card's editor one by one — slow on a busy machine
 
-it('the canvas view shows every box of an older workflow and edits it as boxes and arrows', async () => {
-  localStorage.setItem('wf.builder.view', 'canvas');
-  mockCurrent.wf = mockWf;
-  const { el, done } = await render('/workflows/w1');
-  await act(async () => { await new Promise(r => setTimeout(r, 0)); });
-  const canvas = el.querySelector('[data-testid=canvas]') as HTMLElement;
-  expect(canvas).toBeTruthy();
-  const boxes = Array.from(canvas.querySelectorAll('button[data-node]')) as HTMLElement[];
-  // trigger + every step of the tree, inner path steps included
-  expect(boxes.length).toBe(1 + Object.keys(numberSteps(mockWf.steps as any)).length);
-  expect(canvas.querySelectorAll('button.bad').length).toBe(1);
-  expect(el.textContent).toContain('Made in the list view');
-  for (const b of boxes) await act(async () => { b.click(); });
-  // The Paths box lists its paths; a path opens its conditions.
-  const pathsBox = boxes.find(b => b.dataset.node === (mockWf.steps as any[]).find(x => x.type === 'paths').id)!;
-  await act(async () => { pathsBox.click(); });
-  expect(el.textContent).toContain('the Else arrow is taken');
-  await act(async () => { (el.querySelector('.wf-path-btn') as HTMLElement).click(); });
-  expect(el.textContent).toContain('Go this way when');
-  // A normal box shows where it goes.
-  await act(async () => { boxes[1].click(); });
-  expect(el.textContent).toContain('Where it goes');
-  done();
-}, 20000);
+it('the Conversations tab shows conversation control and who holds each chat', async () => {
+  const r = await render('/workflows?tab=conversations');
+  expect(r.el.textContent).toContain('Conversation control');
+  expect(r.el.textContent).toContain('Automatic messages per enquiry');
+  expect(r.el.textContent).toContain('Pause everything');
+  expect(r.el.textContent).toContain('Admission bot');
+  expect(r.el.textContent).toContain('3 of 8');
+  expect(r.el.textContent).toContain('reached 8 automatic messages');
+  expect(r.el.textContent).toContain('Resume bot');
+  r.done();
+});
 
-it('the list view of an arrow workflow shows each step with where each output goes', async () => {
-  localStorage.setItem('wf.builder.view', 'list');
-  mockCurrent.wf = mockGraphWf;
+it('the Costs & usage tab', async () => {
+  const r = await render('/workflows?tab=costs');
+  for (const t of ['WhatsApp charges', '₹861.5', 'Cost per new lead', 'Marketing', '12 estimated', 'Who sent them', 'Tapped and got the brochures', 'Overdue', 'Why the bot handed over', 'Java Full Stack with AI', 'Infrastructure', '4.2% of new leads']) expect(r.el.textContent).toContain(t);
+  r.done();
+});
+
+it('the Admission bot and HR enquiries tabs', async () => {
+  let r = await render('/workflows?tab=bot');
+  expect(r.el.textContent).toContain('Placement cutoff year');
+  expect(r.el.textContent).toContain('What it understands and answers');
+  expect(r.el.textContent).toContain('fee, fees, ఫీజు');
+  expect(r.el.textContent).toContain('Java Full Stack with AI');
+  expect(r.el.textContent).toContain('Try it');
+  r.done();
+  r = await render('/workflows?tab=hr');
+  expect(r.el.textContent).toContain('HR enquiries');
+  expect(r.el.textContent).toContain('Are you hiring trainers?');
+  r.done();
+});
+
+it('a workflow made on the old canvas opens as steps, says so, and can be saved', async () => {
+  mockCurrent.wf = { ...mockWf, _id: 'w2', name: 'Arrow flow', converted: { dropped: [{ id: 'x', type: 'notify' }], added: { gotos: 2, answerPaths: 1, stops: 0 } } };
   const { el, done } = await render('/workflows/w2');
-  expect(el.textContent).toContain('Starts at');
-  expect(el.textContent).toContain('1. Ask a question');
-  expect(el.textContent).toContain('Other / no answer');
-  expect(el.textContent).toContain('Else');
-  expect(el.textContent).toContain('not connected'); // the Paths box nothing leads to
-  const java = Array.from(el.querySelectorAll('select[aria-label]')).find(x => x.getAttribute('aria-label')!.endsWith(': Java')) as HTMLSelectElement;
-  expect(java.value).toBe('m1');
+  expect(el.textContent).toContain('made on the old canvas');
+  expect(el.textContent).toContain('“by answer” Paths step');
+  expect(el.textContent).toContain('1 step that nothing led to was left out');
+  expect(el.textContent).toContain('Unsaved changes');
+  const save = Array.from(el.querySelectorAll('button')).find(b => b.textContent === 'Save') as HTMLButtonElement;
+  expect(save.disabled).toBe(false);
   done();
 });
+

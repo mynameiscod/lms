@@ -1,19 +1,18 @@
-import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { workflowApi, Workflow, WorkflowRow, Options, Step, StepType, Problem, RunDetail, TestLead, WfGraph } from '../../api/workflowApi';
+import { workflowApi, Workflow, WorkflowRow, Options, Step, StepType, Problem, RunDetail, TestLead } from '../../api/workflowApi';
 import { TRIGGERS, STEPS, STEP_GROUPS, newStep, newPath, stepSummary, triggerSummary, uid, DEFAULT_SETTINGS } from './meta';
-import { insertStep, removeStep, updateStep, moveStep, updatePath, movePath, findStep, numberSteps, cloneStep, copySteps } from './tree';
+import { insertStep, removeStep, updateStep, moveStep, updatePath, movePath, findStep, numberSteps, cloneStep, copySteps, branchByAnswer, answerPathsAfter } from './tree';
 import { TriggerEditor, SettingsEditor, StepEditor, PathEditor } from './editors';
 import Runs from './Runs';
-import GraphList, { OutputsEditor } from './GraphList';
 import './workflows.css';
-import { layout, treeToGraph, numberGraph, setOutput, removeNodes, asStep, asSteps, fromStep, nodeFromStep, copyGraph, outputs, TRIGGER_ID } from './graph';
 
-/** The canvas (React Flow) loads only when it is shown. */
-const Canvas = React.lazy(() => import('./Canvas'));
-type View = 'canvas' | 'list';
-const VIEW_KEY = 'wf.builder.view';
-/** Phones: the canvas can be looked at and tapped, not dragged (fingers pan it). */
+/** Paths per Paths step (server LIMITS.paths): a question's 10 options + "everyone else" fit. */
+const MAX_PATHS = 12;
+/** Steps inside a Paths step, all branches (for "N steps hidden"). */
+const countInside = (s: Step): number => (s.paths || []).reduce((n, p) => n + p.steps.reduce((m, x) => m + 1 + countInside(x), 0), 0);
+
+/** Phones: the test run opens as a sheet instead of docking beside the steps. */
 function useNarrow(max = 768) {
   const [narrow, setNarrow] = useState(() => typeof window !== 'undefined' && window.innerWidth <= max);
   useEffect(() => { const f = () => setNarrow(window.innerWidth <= max); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f); }, [max]);
@@ -65,21 +64,20 @@ const Builder: React.FC = () => {
   const [zoom, setZoom] = useState(1);
   const [showRuns, setShowRuns] = useState(false);
   const [showTest, setShowTest] = useState(false);
-  // The last view picked; first time, phones start in the list (the whole canvas is tiny on a phone).
-  const [view, setViewState] = useState<View>(() => {
-    const saved = localStorage.getItem(VIEW_KEY);
-    if (saved === 'list' || saved === 'canvas') return saved;
-    return typeof window !== 'undefined' && window.innerWidth <= 768 ? 'list' : 'canvas';
-  });
-  const setView = (v: View) => { setViewState(v); localStorage.setItem(VIEW_KEY, v); };
-  /** The step picker opened from the canvas: where the new box goes, and which output leads to it. */
-  const [canvasAdd, setCanvasAdd] = useState<{ from: { nodeId: string; handle: string } | null; pos: { x: number; y: number } } | null>(null);
-  /** A test run being watched on the canvas. */
+  /** A test run being watched: its current step lights up in the tree. */
   const [runView, setRunView] = useState<RunDetail | null>(null);
+  /** Paths steps whose branches are folded away (to see the whole workflow at once). */
+  const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
+  const toggleFold = (id: string) => setCollapsed(cs => { const n = new Set(cs); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const narrow = useNarrow();
 
   useEffect(() => {
-    workflowApi.get(id).then(w => { setWf({ ...w, settings: { ...DEFAULT_SETTINGS, ...(w.settings || {}) } }); setProblems(w.problems || []); }).catch(e => setErr(e.message));
+    workflowApi.get(id).then(w => {
+      setWf({ ...w, settings: { ...DEFAULT_SETTINGS, ...(w.settings || {}) } });
+      setProblems(w.problems || []);
+      // Made on the old canvas: shown as steps now, and saving stores it that way.
+      if (w.converted) setDirty(true);
+    }).catch(e => setErr(e.message));
     workflowApi.options().then(setOptions).catch(() => setOptions({ stages: [], sources: [], templates: [], users: [], courses: [] }));
   }, [id]);
   useEffect(() => { if (!ok) return undefined; const t = setTimeout(() => setOk(''), 3500); return () => clearTimeout(t); }, [ok]);
@@ -92,24 +90,13 @@ const Builder: React.FC = () => {
 
   const change = (patch: Partial<Workflow>) => { setWf(w => (w ? { ...w, ...patch } : w)); setDirty(true); };
   const setSteps = (fn: (s: Step[]) => Step[]) => { setWf(w => (w ? { ...w, steps: fn(w.steps) } : w)); setDirty(true); };
-  /** Change the boxes and arrows. An older (tree) workflow becomes a graph on its first change here. */
-  const setGraph = (fn: (g: WfGraph) => WfGraph) => {
-    setWf(w => {
-      if (!w) return w;
-      const base = w.format === 'graph' && w.graph ? layout(w.graph, true) : layout(treeToGraph(w.steps));
-      return { ...w, format: 'graph', graph: fn(base) };
-    });
-    setDirty(true);
-  };
 
   const save = useCallback(async (): Promise<boolean> => {
     if (!wf) return false;
     setSaving(true); setErr('');
     try {
-      // A canvas (graph) workflow keeps its boxes and arrows: this view edits only name, trigger and settings.
-      const shape = wf.format === 'graph' && wf.graph ? { graph: wf.graph } : { steps: wf.steps };
-      const r = await workflowApi.save(wf._id, { name: wf.name, description: wf.description, trigger: wf.trigger, ...shape, settings: wf.settings });
-      setWf(w => (w ? { ...w, ...r, settings: { ...DEFAULT_SETTINGS, ...r.settings } } : w));
+      const r = await workflowApi.save(wf._id, { name: wf.name, description: wf.description, trigger: wf.trigger, steps: wf.steps, settings: wf.settings });
+      setWf(w => (w ? { ...w, ...r, converted: undefined, settings: { ...DEFAULT_SETTINGS, ...r.settings } } : w));
       setProblems(r.problems || []);
       setDirty(false);
       setOk('Saved');
@@ -138,12 +125,10 @@ const Builder: React.FC = () => {
     }
   };
 
-  const isGraph = wf?.format === 'graph' && !!wf?.graph;
-  const g: WfGraph = useMemo(() => (isGraph ? layout(wf!.graph!, true) : layout(treeToGraph(wf?.steps || []))), [isGraph, wf?.graph, wf?.steps]); // eslint-disable-line react-hooks/exhaustive-deps
-  const numbers = useMemo(() => (isGraph ? numberGraph(g) : numberSteps(wf?.steps || [])), [isGraph, g, wf?.steps]);
-  const canvasRun = useMemo(() => (runView ? {
+  const numbers = useMemo(() => numberSteps(wf?.steps || []), [wf?.steps]);
+  const liveRun = useMemo(() => (runView ? {
     currentId: ['running', 'waiting'].includes(runView.status) ? runView.currentStep?.id || null : null,
-    doneIds: runView.log.map(l => l.stepId).filter((x): x is string => !!x),
+    doneIds: new Set(runView.log.map(l => l.stepId).filter((x): x is string => !!x)),
   } : null), [runView]);
   const problemsByStep = useMemo(() => {
     const m: Record<string, string[]> = {};
@@ -154,35 +139,9 @@ const Builder: React.FC = () => {
   if (err && !wf) return <div className="wf-page"><div className="wf-err">{err}</div><button className="wf-btn" onClick={() => navigate('/workflows')}>Back</button></div>;
   if (!wf) return <div className="wf-page wf-muted">Loading…</div>;
 
-  /** Steps are edited as boxes and arrows on the canvas, and in the list once the workflow is a graph. */
-  const graphMode = isGraph || view === 'canvas';
-  const closePicker = () => { setPicker(null); setCopyFrom(null); setCanvasAdd(null); };
-  const connect = (gr: WfGraph, from: { nodeId: string; handle: string } | null, id: string | null): WfGraph =>
-    !from || !id ? gr : from.nodeId === TRIGGER_ID ? { ...gr, start: id } : setOutput(gr, from.nodeId, from.handle, id);
-  /** "+ Add step" on the canvas / list: below the selected box (joined to its free output), else at the bottom. */
-  const addBelow = () => {
-    const selNodeNow = sel?.kind === 'step' ? g.nodes.find(n => n.id === sel.id) : undefined;
-    const free = selNodeNow ? outputs(selNodeNow).find(o => !o.target) : undefined;
-    const lowest = g.nodes.reduce((m, n) => Math.max(m, (n.y || 0) + 150), 0);
-    const pos = selNodeNow ? { x: selNodeNow.x || 0, y: (selNodeNow.y || 0) + 200 } : { x: g.nodes.length ? Math.min(...g.nodes.map(n => n.x || 0)) : -132, y: g.nodes.length ? lowest + 40 : 0 };
-    setCanvasAdd({ from: selNodeNow && free ? { nodeId: selNodeNow.id, handle: free.handle } : !g.start ? { nodeId: TRIGGER_ID, handle: 'start' } : null, pos });
-  };
+  const closePicker = () => { setPicker(null); setCopyFrom(null); };
   const openCopy = () => { setCopyFrom([]); workflowApi.list().then(l => setCopyFrom(l.filter(x => x._id !== wf._id))).catch(e => { setErr(e.message); setCopyFrom(null); }); };
   const copyIn = async (src: WorkflowRow) => {
-    if (canvasAdd) {
-      try {
-        const full = await workflowApi.get(src._id);
-        const srcGraph = full.format === 'graph' && full.graph ? full.graph : treeToGraph(full.steps || []);
-        const { nodes, first } = copyGraph(srcGraph, uid, canvasAdd.pos);
-        if (!nodes.length) { setErr(`“${src.name}” has no steps to copy`); return; }
-        const at = canvasAdd;
-        setGraph(gr => connect({ ...gr, nodes: [...gr.nodes, ...nodes], start: gr.start ?? first }, at.from, first));
-        if (first) setSel({ kind: 'step', id: first });
-        setOk(`Copied ${nodes.length} step${nodes.length === 1 ? '' : 's'} from “${src.name}” — they are yours to change now`);
-        closePicker();
-      } catch (e: any) { setErr(e.message); }
-      return;
-    }
     if (!picker) return;
     try {
       const full = await workflowApi.get(src._id);
@@ -196,14 +155,6 @@ const Builder: React.FC = () => {
   };
 
   const pick = (type: StepType) => {
-    if (canvasAdd) {
-      const node = nodeFromStep(newStep(type), canvasAdd.pos);
-      const at = canvasAdd;
-      setGraph(gr => connect({ ...gr, nodes: [...gr.nodes, node], start: gr.start ?? node.id }, at.from, node.id));
-      setSel({ kind: 'step', id: node.id });
-      closePicker();
-      return;
-    }
     if (!picker) return;
     const s = newStep(type);
     setSteps(st => insertStep(st, picker.pathId, picker.index, s));
@@ -225,21 +176,38 @@ const Builder: React.FC = () => {
         const after = i < list.length - 1 || continues;
         return (
           <React.Fragment key={s.id}>
-            <div className={`wf-node ${isSel ? 'sel' : ''} ${bad ? 'bad' : ''}`} onClick={() => setSel({ kind: 'step', id: s.id })} title={bad ? bad.join('\n') : ''}>
+            <div className={`wf-node ${isSel ? 'sel' : ''} ${bad ? 'bad' : ''} ${liveRun?.currentId === s.id ? 'running' : liveRun?.doneIds.has(s.id) ? 'done' : ''}`} onClick={() => setSel({ kind: 'step', id: s.id })} title={bad ? bad.join('\n') : ''}>
               <div className="wf-node-top">
                 {bad ? <i className="fa-solid fa-circle-exclamation wf-bang" /> : <i className="fa-solid fa-circle-check wf-check" />}
                 <span className={`wf-app ${meta.tone}`}><i className={`fa-solid ${meta.icon}`} /> {meta.app}</span>
+                {liveRun?.currentId === s.id && <span className="wf-live">● Now</span>}
                 <Menu items={[
+                  { label: 'Add a step above', icon: 'fa-arrow-turn-up', onClick: () => setPicker({ pathId, index: i }) },
+                  { label: 'Add a step below', icon: 'fa-arrow-turn-down', disabled: s.type === 'stop', onClick: () => setPicker({ pathId, index: i + 1 }) },
                   { label: 'Move up', icon: 'fa-arrow-up', disabled: i === 0, onClick: () => setSteps(st => moveStep(st, s.id, -1)) },
                   { label: 'Move down', icon: 'fa-arrow-down', disabled: i === list.length - 1, onClick: () => setSteps(st => moveStep(st, s.id, 1)) },
                   { label: 'Duplicate', icon: 'fa-copy', onClick: () => setSteps(st => insertStep(st, pathId, i + 1, cloneStep(s, uid))) },
+                  ...(s.type === 'paths' ? [{ label: collapsed.has(s.id) ? 'Show the paths' : 'Fold the paths', icon: collapsed.has(s.id) ? 'fa-chevron-down' : 'fa-chevron-up', onClick: () => toggleFold(s.id) }] : []),
                   { label: 'Delete', icon: 'fa-trash', danger: true, onClick: () => { if (s.type !== 'paths' || window.confirm('Delete this Paths step and every step inside its paths?')) { setSteps(st => removeStep(st, s.id)); setSel(null); } } },
                 ]} />
               </div>
               <div className="wf-node-title">{numbers[s.id]}. {meta.label}</div>
               <div className="wf-node-sum">{stepSummary(s, options, numbers)}</div>
+              {s.type === 'paths' && (
+                <button type="button" className="wf-fold" aria-expanded={!collapsed.has(s.id)} onClick={e => { e.stopPropagation(); toggleFold(s.id); }}>
+                  <i className={`fa-solid ${collapsed.has(s.id) ? 'fa-chevron-down' : 'fa-chevron-up'}`} />
+                  {collapsed.has(s.id)
+                    ? ` Show ${(s.paths || []).length} path${(s.paths || []).length === 1 ? '' : 's'}${countInside(s) ? ` (${countInside(s)} step${countInside(s) === 1 ? '' : 's'} inside)` : ''}`
+                    : ' Fold the paths'}
+                </button>
+              )}
             </div>
-            {s.type === 'paths' ? (
+            {s.type === 'paths' && collapsed.has(s.id) ? (
+              <>
+                <Plus loc={{ pathId, index: i + 1 }} />
+                {i === list.length - 1 && <span className="wf-end">{continues ? 'then continues after the paths' : 'End'}</span>}
+              </>
+            ) : s.type === 'paths' ? (
               <>
                 <div className="wf-conn" style={{ height: 22 }} />
                 <div className="wf-branches">
@@ -251,7 +219,7 @@ const Builder: React.FC = () => {
                       <div className="wf-branch" key={p.id}>
                         <div className="wf-branch-stem" />
                         <div className={`wf-path-head ${pathSel ? 'sel' : ''} ${pBad ? 'bad' : ''}`} onClick={() => setSel({ kind: 'path', stepId: s.id, pathId: p.id })}>
-                          <span>{String.fromCharCode(65 + pi)}. {p.name}</span><small>· {cond}</small>
+                          <span title={p.name}>{String.fromCharCode(65 + pi)}. {p.name}</span><small>{cond}</small>
                           <Menu items={[
                             { label: 'Move left', icon: 'fa-arrow-left', disabled: pi === 0, onClick: () => setSteps(st => movePath(st, s.id, p.id, -1)) },
                             { label: 'Move right', icon: 'fa-arrow-right', disabled: pi === (s.paths || []).length - 1, onClick: () => setSteps(st => movePath(st, s.id, p.id, 1)) },
@@ -262,7 +230,7 @@ const Builder: React.FC = () => {
                       </div>
                     );
                   })}
-                  {(s.paths || []).length < 8 && (
+                  {(s.paths || []).length < MAX_PATHS && (
                     <button className="wf-btn sm wf-addpath" onClick={() => {
                       const ps = s.paths || [];
                       const np = newPath(`Path ${String.fromCharCode(65 + ps.length)}`, true);
@@ -286,26 +254,25 @@ const Builder: React.FC = () => {
           </React.Fragment>
         );
       })}
-      {(!list.length || list[list.length - 1].type !== 'paths') && (
-        <span className={`wf-end ${pathId && !(list.length && list[list.length - 1].type === 'stop') ? 'joins' : ''}`}>
-          {list.length && list[list.length - 1].type === 'stop' ? 'Stops here' : pathId ? '↓ joins below' : continues ? 'then continues after the paths' : 'End'}
-        </span>
-      )}
+      {(!list.length || list[list.length - 1].type !== 'paths') && (() => {
+        const last = list[list.length - 1];
+        // "Go back to a step" jumps away, so this list does not run on (until its limit is used up).
+        if (last?.type === 'goto') {
+          const to = String(last.config?.targetId || '');
+          return <span className="wf-end back"><i className="fa-solid fa-rotate-left" /> {to && numbers[to] ? `back to step ${numbers[to]}` : 'goes back'}</span>;
+        }
+        return (
+          <span className={`wf-end ${pathId && last?.type !== 'stop' ? 'joins' : ''}`}>
+            {last?.type === 'stop' ? 'Stops here' : pathId ? '↓ joins below' : continues ? 'then continues after the paths' : 'End'}
+          </span>
+        );
+      })()}
     </>
   );
 
-  const selStep = !graphMode && sel?.kind === 'step' ? findStep(wf.steps, sel.id) : null;
-  const selPathStep = !graphMode && sel?.kind === 'path' ? findStep(wf.steps, sel.stepId) : null;
-  const selPath = !graphMode && sel?.kind === 'path' ? selPathStep?.paths?.find(p => p.id === sel.pathId) : null;
-  // Graph mode: the selected box / path.
-  const selNode = graphMode && sel?.kind === 'step' ? g.nodes.find(n => n.id === sel.id) || null : null;
-  const gPathNode = graphMode && sel?.kind === 'path' ? g.nodes.find(n => n.id === sel.stepId) || null : null;
-  const gPath = gPathNode && sel?.kind === 'path' ? gPathNode.paths?.find(p => p.id === sel.pathId) || null : null;
-  const graphWf = graphMode ? { ...wf, steps: asSteps(g) } : wf;
-  const updateNode = (id: string, fn: (n: WfGraph['nodes'][number]) => WfGraph['nodes'][number]) => setGraph(gr => ({ ...gr, nodes: gr.nodes.map(n => (n.id === id ? fn(n) : n)) }));
-  const selectOnCanvas = (id: string | null) => setSel(id === TRIGGER_ID ? { kind: 'trigger' } : id ? { kind: 'step', id } : null);
-  const selectedCanvasId = sel?.kind === 'trigger' ? TRIGGER_ID : sel?.kind === 'step' ? sel.id : sel?.kind === 'path' ? sel.stepId : null;
-  const trigInfo = { label: TRIGGERS[wf.trigger.type].label, icon: TRIGGERS[wf.trigger.type].icon, app: TRIGGERS[wf.trigger.type].app, summary: triggerSummary(wf.trigger, options) };
+  const selStep = sel?.kind === 'step' ? findStep(wf.steps, sel.id) : null;
+  const selPathStep = sel?.kind === 'path' ? findStep(wf.steps, sel.stepId) : null;
+  const selPath = sel?.kind === 'path' ? selPathStep?.paths?.find(p => p.id === sel.pathId) : null;
   const trig = TRIGGERS[wf.trigger.type];
 
   return (
@@ -318,10 +285,6 @@ const Builder: React.FC = () => {
           {dirty && <span className="wf-unsaved">Unsaved changes</span>}
           {ok && <span className="wf-small" style={{ color: '#16A34A' }}>{ok}</span>}
           <span className="wf-spacer" />
-          <div className="wf-seg" role="group" aria-label="View">
-            <button className={view === 'canvas' ? 'on' : ''} onClick={() => setView('canvas')}><i className="fa-solid fa-diagram-project" /> Canvas</button>
-            <button className={view === 'list' ? 'on' : ''} onClick={() => setView('list')}><i className="fa-solid fa-list" /> List</button>
-          </div>
           <button className="wf-btn" onClick={() => setSel({ kind: 'settings' })}><i className="fa-solid fa-gear" /> Settings</button>
           <button className="wf-btn" onClick={() => setShowRuns(true)}><i className="fa-solid fa-list-check" /> Runs{wf.liveRuns ? ` (${wf.liveRuns})` : ''}</button>
           <button className="wf-btn" onClick={async () => { if (dirty && !(await save())) return; setShowTest(true); }}><i className="fa-solid fa-play" /> Test run</button>
@@ -332,28 +295,17 @@ const Builder: React.FC = () => {
           {wf.status !== 'draft' && <button className="wf-btn danger" onClick={() => setStatus('draft')}>Switch off</button>}
         </div>
         {err && <div className="wf-err" style={{ margin: '8px 16px 0' }}>{err}</div>}
+        {wf.converted && (
+          <div className="wf-info" style={{ margin: '8px 16px 0' }}>
+            <b>This workflow was made on the old canvas.</b> It is shown as steps now — same journey, same steps
+            {wf.converted.added.answerPaths ? '; each question whose options had their own arrows got a “by answer” Paths step' : ''}
+            {wf.converted.added.gotos ? '; arrows back to an earlier step became “Go back to a step”' : ''}.
+            {wf.converted.dropped.length ? ` ${wf.converted.dropped.length} step${wf.converted.dropped.length === 1 ? '' : 's'} that nothing led to ${wf.converted.dropped.length === 1 ? 'was' : 'were'} left out.` : ''}
+            {' '}Check it, then press Save to keep it this way.
+          </div>
+        )}
 
         <div className="wf-body">
-          {view === 'canvas' ? (
-            <div className="wf-canvas flow">
-              <Suspense fallback={<div className="wf-muted" style={{ padding: 24 }}>Loading the canvas…</div>}>
-                <Canvas graph={g} trigger={trigInfo} numbers={numbers} options={options} problems={problemsByStep} selectedId={selectedCanvasId}
-                  run={canvasRun} readOnly={narrow} onSelect={selectOnCanvas} onChange={gr => setGraph(() => gr)}
-                  onAddAt={(from, pos) => setCanvasAdd({ from, pos })} />
-              </Suspense>
-              <div className="wf-flow-tools">
-                {!narrow && <button className="wf-btn sm primary" onClick={addBelow}><i className="fa-solid fa-plus" /> Add step</button>}
-                {!narrow && <button className="wf-btn sm" onClick={() => setGraph(gr => layout(gr))} title="Arrange the boxes neatly from top to bottom"><i className="fa-solid fa-wand-magic-sparkles" /> Tidy up</button>}
-              </div>
-              {!isGraph && wf.steps.length > 0 && !narrow && <div className="wf-flow-note"><i className="fa-solid fa-circle-info" /> Made in the list view. Moving, connecting or editing here saves it with arrows (the List view then shows each step with where it goes).</div>}
-              {narrow && <div className="wf-flow-note"><i className="fa-solid fa-hand-pointer" /> Tap a step to edit it. To move steps or draw arrows, use a computer — or the List view.</div>}
-            </div>
-          ) : isGraph ? (
-            <div className="wf-canvas" onClick={e => { if (e.target === e.currentTarget) setSel(null); }}>
-              <GraphList graph={g} numbers={numbers} options={options} problems={problemsByStep} selectedId={selectedCanvasId} trigger={trigInfo}
-                onSelect={selectOnCanvas} onChange={gr => setGraph(() => gr)} onAdd={addBelow} />
-            </div>
-          ) : (
           <div className="wf-canvas" onClick={e => { if (e.target === e.currentTarget) setSel(null); }}>
             <div className="wf-canvas-inner" style={{ zoom } as any} onClick={e => { if (e.target === e.currentTarget) setSel(null); }}>
               <div className={`wf-node ${sel?.kind === 'trigger' ? 'sel' : ''}`} onClick={() => setSel({ kind: 'trigger' })}>
@@ -374,7 +326,6 @@ const Builder: React.FC = () => {
               <button onClick={() => setZoom(1)} aria-label="Reset zoom"><i className="fa-solid fa-expand" /></button>
             </div>
           </div>
-          )}
 
           <aside className={`wf-panel ${sel ? '' : 'empty'}`}>
             {sel?.kind === 'trigger' && (
@@ -398,56 +349,19 @@ const Builder: React.FC = () => {
                 </div>
                 <div className="wf-panel-body">
                   {problemsByStep[selStep.id] && <div className="wf-err">{problemsByStep[selStep.id].map(m => <div key={m}>{m}</div>)}</div>}
-                  <StepEditor key={selStep.id} step={selStep} wf={wf} options={options} onChange={ns => setSteps(st => updateStep(st, selStep.id, () => ns))} />
+                  <StepEditor key={selStep.id} step={selStep} wf={wf} options={options} onChange={ns => setSteps(st => updateStep(st, selStep.id, () => ns))}
+                    branchedByAnswer={selStep.type === 'ask_question' && !!answerPathsAfter(wf.steps, selStep.id)}
+                    onBranchByAnswer={selStep.type === 'ask_question' ? () => {
+                      if (!String(selStep.config?.key || '')) { setErr('Give the answer a name first (e.g. course) — the paths check it.'); return; }
+                      const before = answerPathsAfter(wf.steps, selStep.id);
+                      const r = branchByAnswer(wf.steps, selStep.id, uid);
+                      if (r.steps === wf.steps) { setOk('Every option already has its path'); return; }
+                      setSteps(() => r.steps);
+                      if (r.pathsId) setCollapsed(cs => { const n = new Set(cs); n.delete(r.pathsId!); return n; });
+                      setOk(before ? 'Added paths for the new options' : 'Added a path for each option — now add what each one does');
+                    } : undefined} />
                   <hr style={{ border: 0, borderTop: '1px solid #F1F5F9', margin: '18px 0 12px' }} />
                   <button className="wf-btn sm danger" onClick={() => { setSteps(st => removeStep(st, selStep.id)); setSel(null); }}><i className="fa-solid fa-trash" /> Delete step</button>
-                </div>
-              </>
-            )}
-            {selNode && (
-              <>
-                <div className="wf-panel-head">
-                  <span className={`wf-ico ${STEPS[selNode.type].tone}`}><i className={`fa-solid ${STEPS[selNode.type].icon}`} /></span>
-                  <div><h3>{numbers[selNode.id]}. {STEPS[selNode.type].label}</h3><p>{STEPS[selNode.type].what}</p></div>
-                  <button className="wf-x" style={{ marginLeft: 'auto' }} onClick={() => setSel(null)}><i className="fa-solid fa-xmark" /></button>
-                </div>
-                <div className="wf-panel-body">
-                  {problemsByStep[selNode.id] && <div className="wf-err">{problemsByStep[selNode.id].map(m => <div key={m}>{m}</div>)}</div>}
-                  {selNode.type === 'paths' ? (
-                    <div className="wf-field">
-                      <label>Paths</label>
-                      {(selNode.paths || []).map((p, i) => (
-                        <div className="wf-opt-row" key={p.id}>
-                          <span className="n">{String.fromCharCode(65 + i)}.</span>
-                          <button type="button" className="wf-btn sm wf-path-btn" onClick={() => setSel({ kind: 'path', stepId: selNode.id, pathId: p.id })}>
-                            <b>{p.name}</b><small>{p.conditions.length ? `${p.conditions.length} condition${p.conditions.length > 1 ? 's' : ''}` : 'everyone else'}</small><i className="fa-solid fa-chevron-right" />
-                          </button>
-                          <button type="button" className="wf-x" aria-label={`Delete ${p.name}`} disabled={(selNode.paths || []).length <= 1} onClick={() => updateNode(selNode.id, n => ({ ...n, paths: (n.paths || []).filter(x => x.id !== p.id) }))}><i className="fa-solid fa-xmark" /></button>
-                        </div>
-                      ))}
-                      {(selNode.paths || []).length < 8 && <button type="button" className="wf-btn sm" onClick={() => { const np = newPath(`Path ${String.fromCharCode(65 + (selNode.paths || []).length)}`, true); updateNode(selNode.id, n => ({ ...n, paths: [...(n.paths || []), { id: np.id, name: np.name, match: np.match, conditions: np.conditions, next: null }] })); setSel({ kind: 'path', stepId: selNode.id, pathId: np.id }); }}><i className="fa-solid fa-plus" /> Path</button>}
-                      <small>Checked top to bottom; the first path that matches is taken. If none matches, the <b>Else</b> arrow is taken.</small>
-                    </div>
-                  ) : (
-                    <StepEditor key={selNode.id} step={asStep(selNode)} wf={graphWf} options={options} onChange={ns => updateNode(selNode.id, n => fromStep(n, ns))} />
-                  )}
-                  <OutputsEditor graph={g} nodeId={selNode.id} numbers={numbers} onChange={gr => setGraph(() => gr)} />
-                  {g.start !== selNode.id && <button type="button" className="wf-link" onClick={() => setGraph(gr => ({ ...gr, start: selNode.id }))}><i className="fa-solid fa-flag" /> Make this the first step</button>}
-                  <hr style={{ border: 0, borderTop: '1px solid #F1F5F9', margin: '18px 0 12px' }} />
-                  <button className="wf-btn sm danger" onClick={() => { setGraph(gr => removeNodes(gr, [selNode.id])); setSel(null); }}><i className="fa-solid fa-trash" /> Delete step</button>
-                </div>
-              </>
-            )}
-            {gPath && gPathNode && (
-              <>
-                <div className="wf-panel-head">
-                  <button className="wf-x" aria-label="Back to the Paths step" onClick={() => setSel({ kind: 'step', id: gPathNode.id })}><i className="fa-solid fa-arrow-left" /></button>
-                  <div style={{ marginLeft: 6 }}><h3>Path: {gPath.name}</h3><p>Who takes this path's arrow.</p></div>
-                  <button className="wf-x" style={{ marginLeft: 'auto' }} onClick={() => setSel(null)}><i className="fa-solid fa-xmark" /></button>
-                </div>
-                <div className="wf-panel-body">
-                  <PathEditor key={gPath.id} path={{ ...gPath, steps: [] }} steps={asSteps(g)} options={options} isLast={(gPathNode.paths || []).slice(-1)[0]?.id === gPath.id}
-                    onChange={np => updateNode(gPathNode.id, n => ({ ...n, paths: (n.paths || []).map(p => (p.id === gPath.id ? { ...p, name: np.name, match: np.match, conditions: np.conditions } : p)) }))} />
                 </div>
               </>
             )}
@@ -472,9 +386,7 @@ const Builder: React.FC = () => {
                     </div>
                   ) : <div className="wf-ok">Everything needed is filled in{dirty ? ' (save to confirm)' : ''}.</div>}
                   {wf.stats && <p className="wf-small wf-muted">Started {wf.stats.started} · completed {wf.stats.completed} · stopped {wf.stats.stopped} · failed {wf.stats.failed}</p>}
-                  {graphMode
-                    ? <div className="wf-info"><b>How it runs.</b> Each person follows the arrows from the WHEN box. Drag from a dot under a box to any step to connect it — a question gets one dot per option, Paths one per path plus Else. Let go on empty space to add a new step there. Select an arrow or box and press Delete to remove it. “Ask a question” and “Wait” steps pause only that person; editing a live workflow is fine.</div>
-                    : <div className="wf-info"><b>How it runs.</b> Each person goes through the steps top to bottom. “Ask a question” and “Wait” steps pause only that person. Editing a live workflow is fine: people continue from the step they are on.</div>}
+                  <div className="wf-info"><b>How it runs.</b> Each person goes through the steps top to bottom. “Ask a question” and “Wait” steps pause only that person. Editing a live workflow is fine: people continue from the step they are on.</div>
                 </div>
               </>
             )}
@@ -482,7 +394,7 @@ const Builder: React.FC = () => {
         </div>
       </div>
 
-      {(picker || canvasAdd) && copyFrom && (
+      {picker && copyFrom && (
         <div className="wf-overlay" onClick={closePicker}>
           <div className="wf-modal narrow" onClick={e => e.stopPropagation()}>
             <div className="wf-modal-head">
@@ -504,7 +416,7 @@ const Builder: React.FC = () => {
         </div>
       )}
 
-      {(picker || canvasAdd) && !copyFrom && (
+      {picker && !copyFrom && (
         <div className="wf-overlay" onClick={closePicker}>
           <div className="wf-modal" onClick={e => e.stopPropagation()}>
             <div className="wf-modal-head"><h3>Add a step</h3><button className="wf-x" onClick={closePicker}><i className="fa-solid fa-xmark" /></button></div>
@@ -549,7 +461,7 @@ const Builder: React.FC = () => {
         </div>
       )}
 
-      {showTest && <TestRun wf={wf} docked={view === 'canvas' && !narrow} onRun={setRunView} onClose={() => { setShowTest(false); setRunView(null); }} />}
+      {showTest && <TestRun wf={wf} docked={!narrow} onRun={setRunView} onClose={() => { setShowTest(false); setRunView(null); }} />}
     </div>
   );
 };

@@ -56,6 +56,7 @@ import { startMetaCrmScheduler } from './jobs/metaCrmCron';
 import { startLeadAutomationScheduler } from './jobs/leadAutomationCron';
 import { startWorkflowScheduler } from './jobs/workflowCron';
 import { startWebsiteRollups } from './services/websiteTracking/rollup';
+import { setLeadLiveIO } from './services/leadLiveBus';
 import { startCompanyExpenseScheduler } from './jobs/companyExpenseCron';
 
 const PORT = process.env.PORT || 5000;
@@ -121,6 +122,7 @@ const startServer = async () => {
 
     // Store io instance in app for access in controllers
     app.set('io', io);
+    setLeadLiveIO(io); // Live leads dashboard: lead changes → staff room (services/leadLiveBus)
     // WhatsApp chat live updates — its own authenticated room (see realtime/whatsAppChatRealtime).
     registerWaChatSocket(io);
     registerUserSocket(io);

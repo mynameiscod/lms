@@ -408,6 +408,7 @@ const Sidebar: React.FC<{ mobileOpen?: boolean; onMobileClose?: () => void }> = 
       permissions: ['manage_leads', 'view_leads', 'create_leads', 'edit_leads', 'manage_event_apis'],
       submenu: [
         { label: 'Lead Dashboard', path: '/leads', roles: ['SUPER_ADMIN', 'TENANT_ADMIN', 'STAFF'], icon: 'fa-solid fa-gauge-high', permissions: ['view_leads', 'manage_leads'] },
+        { label: 'Live Dashboard', path: '/leads/live', roles: ['SUPER_ADMIN', 'TENANT_ADMIN', 'STAFF'], icon: 'fa-solid fa-tower-broadcast', permissions: ['view_leads', 'manage_leads', 'view_lead_analytics'] },
         { label: 'Admissions Dashboard', path: '/admissions-dashboard', roles: ['SUPER_ADMIN', 'TENANT_ADMIN', 'STAFF'], icon: 'fa-solid fa-chart-column', permissions: ['view_lead_analytics', 'manage_leads'] },
         { label: 'Follow-up Queue', path: '/follow-up-queue', roles: ['SUPER_ADMIN', 'TENANT_ADMIN', 'STAFF'], icon: 'fa-solid fa-list-check', permissions: ['view_leads', 'edit_leads'] },
         { label: 'Team Tags', path: '/lead-tags', roles: ['SUPER_ADMIN', 'TENANT_ADMIN', 'STAFF'], icon: 'fa-solid fa-at', permissions: ['view_leads', 'manage_leads', 'edit_leads', 'create_leads'] },

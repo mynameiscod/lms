@@ -690,6 +690,27 @@ const Sidebar: React.FC<{ mobileOpen?: boolean; onMobileClose?: () => void }> = 
     { title: 'SETTINGS',                labels: ['Placement Partnership', 'Branding', 'Integrations', 'Platform Settings', 'WhatsApp Templates'] },
   ];
   const adminSectionLabels = new Set(ADMIN_SECTIONS.flatMap(s => s.labels));
+  /** How each staff section heading reads and its icon. The UPPERCASE title stays the key (saved open/closed state). */
+  const SECTION_LOOK: Record<string, { name: string; icon: string }> = {
+    OVERVIEW: { name: 'Overview', icon: 'fa-house' },
+    PEOPLE: { name: 'People', icon: 'fa-users' },
+    TEACHING: { name: 'Teaching', icon: 'fa-chalkboard-user' },
+    'STUDENT LABS': { name: 'Student Labs', icon: 'fa-flask' },
+    'THINKING LAB': { name: 'Thinking Lab', icon: 'fa-brain' },
+    'ASSESSMENTS & INTERVIEWS': { name: 'Assessments & Interviews', icon: 'fa-clipboard-check' },
+    CAREER: { name: 'Career', icon: 'fa-briefcase' },
+    'CRM & GROWTH': { name: 'CRM & Growth', icon: 'fa-chart-line' },
+    WEBSITE: { name: 'Website', icon: 'fa-globe' },
+    'DRIVES & INTERVIEWS': { name: 'Drives & Interviews', icon: 'fa-building' },
+    BILLING: { name: 'Billing', icon: 'fa-indian-rupee-sign' },
+    EMPLOYEES: { name: 'Employees', icon: 'fa-id-badge' },
+    EVENTS: { name: 'Events', icon: 'fa-trophy' },
+    CAREERPILOT: { name: 'CareerPilot', icon: 'fa-compass' },
+    PLATFORM: { name: 'Platform', icon: 'fa-server' },
+    SETTINGS: { name: 'Settings', icon: 'fa-gear' },
+    MORE: { name: 'More', icon: 'fa-ellipsis' },
+    SUPPORT: { name: 'Support', icon: 'fa-life-ring' },
+  };
 
   /*
    * HEADINGS THAT FOLD (2026-12-01). Staff see ~17 headings and 100+ items, so each heading opens
@@ -733,12 +754,16 @@ const Sidebar: React.FC<{ mobileOpen?: boolean; onMobileClose?: () => void }> = 
     if (items.length === 0) return null;
     const open = sectionOpen(title, items);
     const id = `nav-sec-${key.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}`;
+    const look = SECTION_LOOK[title] || { name: title, icon: 'fa-folder' };
+    const here = holdsCurrent(items);
+    // Each section is a card (2026-12-07): icon, a readable name, how many pages it holds, a chevron that turns.
     return (
-      <div key={key} className={`nav-section foldable${open ? ' open' : ''}`}>
+      <div key={key} className={`nav-section foldable nav-card${open ? ' open' : ''}${here ? ' here' : ''}`}>
         <button type="button" className="nav-section-toggle" aria-expanded={open} aria-controls={id} onClick={() => setSection(title, !open)}>
-          <span className="nav-section-label">{title}</span>
-          {!open && <span className="nav-section-count">{items.length}</span>}
-          <i className={`fa-solid fa-chevron-${open ? 'up' : 'down'} nav-section-chevron`} aria-hidden="true"></i>
+          <span className="nav-card-icon" aria-hidden="true"><i className={`fa-solid ${look.icon}`}></i></span>
+          <span className="nav-section-label">{look.name}</span>
+          <span className="nav-section-count" aria-label={`${items.length} pages`}>{items.length}</span>
+          <i className="fa-solid fa-chevron-down nav-section-chevron" aria-hidden="true"></i>
         </button>
         {/* Always rendered: the icon-only menu has no headings and shows every section's icons. */}
         <ul id={id} className={open ? undefined : 'nav-folded'}>{items.map(item => renderMenuItem(item))}</ul>
@@ -875,9 +900,9 @@ const Sidebar: React.FC<{ mobileOpen?: boolean; onMobileClose?: () => void }> = 
             {/* SETTINGS renders last, below MORE, so it is always at the bottom of the menu. */}
             {isOpen && (
               <div className="nav-fold-all">
-                <button type="button" onClick={() => setAllSections(true)}>Expand all</button>
-                <span aria-hidden="true">·</span>
-                <button type="button" onClick={() => setAllSections(false)}>Collapse all</button>
+                <span className="nav-fold-all-title">Menu</span>
+                <button type="button" onClick={() => setAllSections(true)} title="Open every section"><i className="fa-solid fa-angles-down" aria-hidden="true"></i> Expand</button>
+                <button type="button" onClick={() => setAllSections(false)} title="Close every section"><i className="fa-solid fa-angles-up" aria-hidden="true"></i> Collapse</button>
               </div>
             )}
             {[...ADMIN_SECTIONS.filter(sec => sec.title !== 'SETTINGS'), null, ...ADMIN_SECTIONS.filter(sec => sec.title === 'SETTINGS')].map(sec => (

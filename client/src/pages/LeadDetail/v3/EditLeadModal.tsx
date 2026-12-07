@@ -59,7 +59,7 @@ const EditLeadModal: React.FC<Props> = ({ open, lead, customDefs, busy, onClose,
     setF({
       name: lead.name || '', phone: lead.phone || '', email: lead.email || '',
       city: (lead.customFields || {}).city || i.location || '', language: lead.language || '',
-      source: lead.source || '', priority: lead.priority || 'warm',
+      source: lead.source || '', priority: lead.priorityManual?.at ? (lead.priority || 'warm') : 'auto',
       nextFollowUp: toLocal(lead.nextFollowUp), notes: lead.notes || '',
       mode: i.mode || 'undecided', urgency: i.urgency || 'exploring', affordability: i.affordability || 'unknown',
       placement: !!i.placement, demoInterest: !!i.demoInterest, campusVisitInterest: !!i.campusVisitInterest,
@@ -155,7 +155,11 @@ const EditLeadModal: React.FC<Props> = ({ open, lead, customDefs, busy, onClose,
             <datalist id="ele-sources">{sources.map((s) => <option key={s} value={s} />)}</datalist>
           </Field>
           <Field label="Priority">
-            <select className="form-select" value={f.priority} onChange={(e) => set('priority', e.target.value)}>{PRIORITY.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+            {/* Automatic = the priority rules decide (passout year, degree, course). Picking Hot / Warm / Cold keeps that choice. */}
+            <select className="form-select" value={f.priority} onChange={(e) => set('priority', e.target.value)}>
+              <option value="auto">Automatic{lead?.priority && !lead?.priorityManual?.at ? ` (now ${lead.priority[0].toUpperCase()}${lead.priority.slice(1)})` : ''}</option>
+              {PRIORITY.map(([v, l]) => <option key={v} value={v}>{l} (set by hand)</option>)}
+            </select>
           </Field>
           <Field label="Next follow-up"><input className="form-control" type="datetime-local" value={f.nextFollowUp || ''} onChange={(e) => set('nextFollowUp', e.target.value)} /></Field>
           <Field label="Notes" wide><textarea className="form-control" rows={3} value={f.notes || ''} onChange={(e) => set('notes', e.target.value)} /></Field>

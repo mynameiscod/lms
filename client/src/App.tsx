@@ -266,6 +266,7 @@ const TalentPortal = lazy(() => import('./pages/TalentPortal'));
 const FeesPage = lazy(() => import('./pages/Fees'));
 const TeamActivity = lazy(() => import('./pages/TeamActivity'));
 const LeadDetailPage = lazy(() => import('./pages/LeadDetail'));
+const LeadLivePage = lazy(() => import('./pages/LeadLive'));
 const LeadAlertsPage = lazy(() => import('./pages/LeadAlerts'));
 const LeadStagesPage = lazy(() => import('./pages/LeadStages'));
 const LeadFormSettingsPage = lazy(() => import('./pages/LeadFormSettings'));
@@ -2528,6 +2529,17 @@ const AppRoutes: React.FC = () => {
           <ProtectedRoute requiredRoles={['SUPER_ADMIN', 'TENANT_ADMIN']} requiredPermissions={['manage_leads', 'view_lead_analytics']}>
             <Layout>
               <TeamActivity />
+            </Layout>
+          </ProtectedRoute>
+        }
+      />
+      {/* Live Leads Dashboard: today, right now (the server limits it to the viewer's own leads). */}
+      <Route
+        path="/leads/live"
+        element={
+          <ProtectedRoute requiredRoles={['SUPER_ADMIN', 'TENANT_ADMIN', 'STAFF']}>
+            <Layout>
+              <LeadLivePage />
             </Layout>
           </ProtectedRoute>
         }

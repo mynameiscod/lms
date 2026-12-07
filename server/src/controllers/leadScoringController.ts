@@ -3,6 +3,17 @@ import { Response } from 'express';
 import { AuthenticatedRequest } from '../types';
 import LeadScoringConfig from '../models/LeadScoringConfig';
 import { rescoreAllLeads } from '../services/leadScoringService';
+import { rulesOf, offeredCourseNames, forgetPrioritySettings, prioritySettings } from '../services/leadPriority/applyPriority';
+import { decidePriority, DEFAULT_PRIORITY_RULES } from '../services/leadPriority/priorityRules';
+
+/** The priority rules as sent by the page: years 1990–2100, at most 10 each; course names, at most 60. */
+function cleanRules(r: any) {
+  if (!r || typeof r !== 'object') return undefined;
+  const years = (a: any) => [...new Set((Array.isArray(a) ? a : []).map(Number).filter((n) => Number.isInteger(n) && n > 1990 && n < 2100))].slice(0, 10).sort();
+  const names: string[] = [...new Set<string>((Array.isArray(r.courseNames) ? r.courseNames : []).map((x: any) => String(x || '').trim().slice(0, 60)).filter(Boolean))].slice(0, 60);
+  const hotYears = years(r.hotYears); const warmYears = years(r.warmYears).filter((y) => !hotYears.includes(y));
+  return { hotYears, warmYears, courseNames: names };
+}
 import User from '../models/User';
 
 // GET /lead-scoring/config
@@ -28,7 +39,9 @@ export const getConfig = async (req: AuthenticatedRequest, res: Response): Promi
       });
     }
 
-    res.json({ success: true, data: config });
+    const rules = rulesOf(config);
+    const offered = await offeredCourseNames(req.tenantId, []);
+    res.json({ success: true, data: { ...config.toObject(), priorityRules: rules, priorityDefaults: DEFAULT_PRIORITY_RULES, offeredCourses: offered.courses } });
   } catch (err: any) {
     console.error('[LEAD-SCORING] Error fetching config:', err.message);
     res.status(500).json({ success: false, message: err.message });
@@ -47,8 +60,14 @@ export const updateConfig = async (req: AuthenticatedRequest, res: Response): Pr
       assignmentMode,
       roundRobinMembers,
       assignmentRules,
-      fallbackMembers
+      fallbackMembers,
+      priorityRules
     } = req.body;
+    const rules = cleanRules(priorityRules);
+    if (rules && !rules.hotYears.length) {
+      res.status(400).json({ success: false, message: 'Add at least one Hot passout year.' });
+      return;
+    }
 
     const config = await LeadScoringConfig.findOneAndUpdate(
       { tenantId: req.tenantId },
@@ -63,6 +82,7 @@ export const updateConfig = async (req: AuthenticatedRequest, res: Response): Pr
           roundRobinMembers,
           assignmentRules,
           fallbackMembers,
+          ...(rules ? { priorityRules: rules } : {}),
           createdBy: req.userId
         }
       },
@@ -72,7 +92,8 @@ export const updateConfig = async (req: AuthenticatedRequest, res: Response): Pr
       .populate('fallbackMembers', 'firstName lastName email')
       .populate('assignmentRules.assignToMembers', 'firstName lastName email');
 
-    res.json({ success: true, data: config });
+    forgetPrioritySettings(req.tenantId);
+    res.json({ success: true, data: { ...(config as any).toObject(), priorityRules: rulesOf(config), priorityDefaults: DEFAULT_PRIORITY_RULES, offeredCourses: (await offeredCourseNames(req.tenantId, [])).courses } });
   } catch (err: any) {
     console.error('[LEAD-SCORING] Error updating config:', err.message);
     res.status(500).json({ success: false, message: err.message });
@@ -94,14 +115,35 @@ export const getTeamMembers = async (req: AuthenticatedRequest, res: Response): 
 // POST /lead-scoring/rescore-all
 export const rescoreAll = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
-    const result = await rescoreAllLeads(req.tenantId as any);
+    // { apply: false } = preview: counts what would change and writes nothing.
+    const apply = req.body?.apply !== false;
+    const result = await rescoreAllLeads(req.tenantId as any, { apply });
+    const s = result.summary;
     res.json({
       success: true,
-      data: result,
-      message: `Processed ${result.processed} leads: ${result.scored} scored, ${result.assigned} assigned`
+      data: { ...result, applied: apply && s.active },
+      message: !s.active ? 'Lead Scoring is switched off — nothing was changed.'
+        : `${apply ? 'Re-scored' : 'Would re-score'} ${s.checked} leads: ${s.changed} ${apply ? 'changed' : 'would change'} priority${s.manual ? `, ${s.manual} set by hand left alone` : ''}.`,
     });
   } catch (err: any) {
     console.error('[LEAD-SCORING] Error rescoring leads:', err.message);
+    res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+// POST /lead-scoring/try { passoutYear, qualification, course } — what priority such a lead would get.
+export const tryRules = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    const b = req.body || {};
+    const s = await prioritySettings(req.tenantId);
+    const rules = cleanRules(b.rules) || s.rules;
+    const offered = rules === s.rules ? s.offered : (await offeredCourseNames(req.tenantId, rules.courseNames)).names;
+    const lead = {
+      customFields: { passoutYear: String(b.passoutYear || '').slice(0, 20), qualification: String(b.qualification || '').slice(0, 120) },
+      courseInterest: b.course ? [String(b.course).slice(0, 120)] : [],
+    };
+    res.json({ success: true, data: decidePriority(lead, rules, offered) });
+  } catch (err: any) {
     res.status(500).json({ success: false, message: err.message });
   }
 };

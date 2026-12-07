@@ -47,10 +47,28 @@ it('shows all sections and saves every field', async () => {
   });
   await act(async () => { (Array.from(el.querySelectorAll('button')).find((b) => b.textContent === 'Save changes') as HTMLElement).click(); });
   expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
-    name: 'Geetha', courseInterest: ['Java Full Stack with AI', 'Data Analytics'], language: 'telugu', priority: 'warm',
+    name: 'Geetha', courseInterest: ['Java Full Stack with AI', 'Data Analytics'], language: 'telugu', priority: 'auto', // not set by hand → the rules decide
     interests: expect.objectContaining({ mode: 'offline', urgency: 'soon', affordability: 'needs_emi', placement: true, location: 'Vizag', technologies: ['Java'] }),
     customFields: expect.objectContaining({ custom_passout_year: '2027', city: 'Vizag', batch_pref: 'Morning' }),
   }));
+  expect((el.querySelector('select option[value="auto"]') as HTMLOptionElement).textContent).toBe('Automatic (now Warm)');
+  act(() => root.unmount());
+  el.remove();
+});
+
+it('a priority set by hand stays selected; Automatic is offered to hand it back', async () => {
+  const onSave = jest.fn();
+  const el = document.createElement('div');
+  document.body.appendChild(el);
+  const root = createRoot(el);
+  await act(async () => {
+    root.render(<EditLeadModal open lead={{ ...lead, priority: 'cold', priorityManual: { at: '2026-12-07T10:00:00Z' } }} busy={false} onClose={() => {}} onSave={onSave} customDefs={[]} />);
+  });
+  const sel = Array.from(el.querySelectorAll('select')).find((x) => x.querySelector('option[value="auto"]')) as HTMLSelectElement;
+  expect(sel.value).toBe('cold');
+  expect(sel.querySelector('option[value="auto"]')!.textContent).toBe('Automatic');
+  await act(async () => { (Array.from(el.querySelectorAll('button')).find((b) => b.textContent === 'Save changes') as HTMLElement).click(); });
+  expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ priority: 'cold' }));
   act(() => root.unmount());
   el.remove();
 });

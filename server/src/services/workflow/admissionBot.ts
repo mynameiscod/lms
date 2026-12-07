@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { applyPriority } from '../leadPriority/applyPriority';
 import Lead from '../../models/Lead';
 import { WebsiteCourse } from '../../models/WebsiteBatch';
 import { AdmissionBotSettings, BotConversation, HrEnquiry } from '../../models/AdmissionBot';
@@ -123,6 +124,8 @@ export async function saveLearned(tenantId: string, lead: any, learned: TurnResu
   if (learned.mode) set['customFields.learningMode'] = String(learned.mode);
   if (learned.name && !knownFromLead(lead, cfg).name) set.name = String(learned.name);
   await Lead.updateOne({ _id: lead._id, tenantId: oid(tenantId) }, { ...(Object.keys(set).length ? { $set: set } : {}), ...(Object.keys(add).length ? { $addToSet: add } : {}) });
+  // Year, qualification or course just learned: decide the priority again.
+  if (learned.course || learned.gradYear || learned.qualification) await applyPriority(lead._id, tenantId);
 }
 
 /** A job enquiry for the institute itself: one open entry per number, in the HR list. */

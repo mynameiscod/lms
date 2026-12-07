@@ -37,6 +37,7 @@ import {
 } from '../controllers/leadController';
 import { authMiddleware } from '../middleware/auth';
 import { getLeadWebsiteVisits, deleteLeadWebsiteVisits, deleteWebsiteVisitorById } from '../controllers/websiteVisitsController';
+import { getLeadLive } from '../controllers/leadLiveController';
 import { tenantResolver } from '../middleware/tenantResolver';
 import { roleGuard } from '../middleware/roleGuard';
 
@@ -103,6 +104,9 @@ router.post('/bulk/stage', authMiddleware, tenantResolver, roleGuard(['manage_le
 router.post('/bulk/assign', authMiddleware, tenantResolver, roleGuard(['manage_leads', 'assign_leads']), bulkAssignLeads);
 
 // CRUD — granular permissions
+// Live Leads Dashboard: today, right now (own scope; admins see everyone).
+router.get('/live', authMiddleware, tenantResolver, roleGuard(['view_leads', 'manage_leads', 'view_lead_analytics']), getLeadLive);
+
 // Website visits (visitor tracking): the lead page's timeline; delete requests are admin-only.
 router.delete('/website-visitors/:visitorId', authMiddleware, tenantResolver, roleGuard(['manage_leads']), deleteWebsiteVisitorById);
 router.get('/:leadId/website-visits', authMiddleware, tenantResolver, roleGuard(['view_leads', 'manage_leads']), getLeadWebsiteVisits);

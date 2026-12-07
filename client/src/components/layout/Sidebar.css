@@ -243,3 +243,78 @@
 /* Icon-only menu: no headings, so every section shows its icons. */
 .sidebar.closed .nav-folded,
 .layout.sidebar-collapsed .nav-folded { display: block; }
+
+/* ── Staff menu sections as cards (2026-12-07) ─────────────────────────────────
+   #root renders at zoom .75, so sizes here are chosen to read well after scaling:
+   a 13px heading shows at ~10px, clearly larger than the 12px page links. */
+.nav-fold-all { justify-content: flex-start; gap: 4px; padding: 4px 6px 8px; }
+.nav-fold-all-title { flex: 1; color: #9FB1CF; font-size: 10.5px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+.nav-fold-all button {
+  display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 999px;
+  background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .10);
+  color: #C9D6EA; font-size: 10.5px; font-weight: 600;
+}
+.nav-fold-all button i { font-size: 9px; }
+.nav-fold-all button:hover { background: rgba(255, 255, 255, .14); color: #fff; text-decoration: none; }
+
+.nav-section.nav-card {
+  margin: 0 2px 6px;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, .035);
+  border: 1px solid rgba(255, 255, 255, .07);
+  transition: background .15s ease, border-color .15s ease;
+}
+.nav-section.nav-card:hover { background: rgba(255, 255, 255, .06); border-color: rgba(255, 255, 255, .12); }
+.nav-section.nav-card.open {
+  background: rgba(255, 255, 255, .055);
+  border-color: rgba(127, 211, 224, .22);
+  box-shadow: inset 3px 0 0 #359AAD;
+}
+.nav-card .nav-section-toggle {
+  width: 100%; margin: 0; min-height: 42px; padding: 6px 10px 6px 7px; gap: 9px;
+  border-radius: 11px; background: transparent;
+}
+.nav-card .nav-section-toggle:hover { background: transparent; }
+.nav-card-icon {
+  width: 28px; min-width: 28px; height: 28px; border-radius: 8px;
+  display: grid; place-items: center;
+  background: rgba(255, 255, 255, .08); color: #BFD0EA; font-size: 12px;
+  transition: background .15s ease, color .15s ease;
+}
+.nav-card.open .nav-card-icon,
+.nav-card.here .nav-card-icon { background: rgba(53, 154, 173, .22); color: #7FD3E0; }
+.nav-card .nav-section-toggle .nav-section-label {
+  flex: 1; min-width: 0; padding: 0;
+  color: #E7EDF8; font-size: 13px; font-weight: 650; letter-spacing: .01em; text-transform: none; line-height: 1.25;
+  /* Long names ("Assessments & Interviews") wrap to a second line instead of losing words. */
+  white-space: normal; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.nav-card .nav-section-toggle:hover .nav-section-label,
+.nav-section.nav-card.open .nav-section-toggle .nav-section-label { color: #FFFFFF; }
+.nav-card .nav-section-count {
+  min-width: 22px; padding: 2px 7px; border-radius: 999px;
+  background: rgba(255, 255, 255, .10); color: #C9D6EA; font-size: 10.5px; font-weight: 700; text-align: center;
+}
+.nav-card.open .nav-section-count { background: rgba(53, 154, 173, .25); color: #DDF4F8; }
+.nav-card .nav-section-chevron { color: #8FA3C6; font-size: 10px; transition: transform .2s ease; }
+.nav-card.open .nav-section-chevron { transform: rotate(180deg); color: #C9D6EA; }
+.nav-card > ul { padding: 0 4px 6px; }
+.nav-card > ul .sidebar-link,
+.nav-card > ul .sidebar-group-button { width: 100%; margin: 1px 0; }
+
+/* Icon-only menu: no cards, just every section's icons (as before). */
+.sidebar.closed .nav-section.nav-card,
+.layout.sidebar-collapsed .nav-section.nav-card { margin: 0 0 2px; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.sidebar.closed .nav-card > ul,
+.layout.sidebar-collapsed .nav-card > ul { padding: 0; }
+/* Phone drawer: the headings show (the icon-only rules do not apply there). */
+@media (max-width: 768px) {
+  .sidebar.mobile-open .nav-section-toggle { display: flex !important; }
+  .sidebar.mobile-open .nav-card .nav-section-label { display: block !important; }
+  .sidebar.mobile-open .nav-fold-all { display: flex !important; }
+}
+@media (max-height: 760px) and (min-width: 769px) {
+  .nav-card .nav-section-toggle { min-height: 38px; padding-top: 4px; padding-bottom: 4px; }
+  .nav-card-icon { width: 26px; min-width: 26px; height: 26px; }
+}

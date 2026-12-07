@@ -1119,9 +1119,7 @@ const LeadDetail: React.FC = () => {
           <div className="crm-card">
             <div className="crm-card-header">
               <div className="crm-card-title">🎯 Priority</div>
-              {lead.score !== undefined && lead.score > 0 && (
-                <span style={{fontSize:'0.85rem', fontWeight:700, color:'#7c3aed'}}>⭐ {lead.score}</span>
-              )}
+              {/* score no longer shown: priority is just Hot / Warm / Cold (2026-12-07) */}
             </div>
             <div className="crm-card-body">
               <div className="crm-priority-btns">

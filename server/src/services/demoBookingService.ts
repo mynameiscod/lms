@@ -41,6 +41,7 @@ import { sendByPurpose } from './purposeMessaging';
 import { EmailService } from './emailService';
 import { createNotifications } from '../notifications/notificationService';
 import { runWithTenant } from './requestContext';
+import { applyPriority } from './leadPriority/applyPriority';
 
 export class DemoError extends Error {
   constructor(message: string, public status = 400, public code?: string) { super(message); }
@@ -403,9 +404,10 @@ async function findOrCreateLead(tenant: any, p: { name: string; phone: string; e
     sourceDetails: { platform: 'website', landingPage: pagePath, referrerUrl: p.pageUrl, formId: 'book-demo', ...(p.web ? { metaWeb: p.web } : {}) },
     customFields: new Map(Object.entries({ phoneVerified: 'yes', bookedDemo: 'yes' })),
     utmParams: p.utm,
-    activities: [{ type: 'created', description: `Hot lead from the website. ${note} Phone verified by WhatsApp OTP.`, createdBy: adminId, createdAt: new Date() }],
+    activities: [{ type: 'created', description: `New lead from the website. ${note} Phone verified by WhatsApp OTP.`, createdBy: adminId, createdAt: new Date() }],
   }).save();
   await recordWebsiteEnquiry(tenantId, lead._id, p.web, { isNew: true, browserId: p.browserEventId });
+  await applyPriority(lead._id, tenant._id);
   // Lead assignment runs from the save hook; give it a moment so the demo meeting can include the owner.
   await new Promise((r) => setTimeout(r, 400));
   const fresh: any = await Lead.findById(lead._id).select('_id assignedTo stageId').lean();

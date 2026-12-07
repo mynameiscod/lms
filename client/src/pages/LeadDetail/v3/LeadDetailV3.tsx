@@ -26,6 +26,12 @@ import LeadTagsCard from '../../../components/leads/LeadTagsCard';
 import CopyPhone from '../../../components/leads/CopyPhone';
 import './LeadDetailV3.css';
 
+/** "2026 · B.Tech / B.E · Data Analytics": what the priority rules read (server services/leadPriority). */
+function priorityWhy(f: any): string {
+  if (!f) return '';
+  return [f.year || 'year?', f.degree || 'degree?', f.course ? `${f.course}${f.courseOffered === false ? ' (not offered)' : ''}` : ''].filter(Boolean).join(' · ');
+}
+
 /**
  * Lead Details (v3) — profile, lifecycle, activity tabs and the next action on one screen.
  * Every stage change goes through StageChangeDialog (server: leadLifecycleService).
@@ -254,7 +260,14 @@ const LeadDetailV3: React.FC = () => {
   const location = lead.interests?.location || cf.location || cf.city;
   const info: [string, any][] = [
     ['Owner', owner || 'Unassigned'],
-    ['Priority', lead.priority ? `${lead.priority[0].toUpperCase()}${lead.priority.slice(1)}${lead.score !== undefined ? ` (${lead.score})` : ''}` : ''],
+    // Just Hot / Warm / Cold (no score); underneath, what decided it, or that a person set it.
+    ['Priority', lead.priority ? (
+      <span title={lead.priorityManual?.at ? 'Set by hand — Edit lead → Priority → Automatic to let the rules decide' : lead.priorityAuto?.reason || ''}>
+        {`${lead.priority[0].toUpperCase()}${lead.priority.slice(1)}`}
+        {lead.priorityManual?.at ? <small className="ldv-prio-why">set by hand</small>
+          : priorityWhy(lead.priorityAuto?.facts) && <small className="ldv-prio-why">{priorityWhy(lead.priorityAuto?.facts)}</small>}
+      </span>
+    ) : ''],
     ['Mode', MODE[lead.interests?.mode]],
     ['Budget', AFFORD[lead.interests?.affordability]],
     ['Joining', URGENCY[lead.interests?.urgency]],

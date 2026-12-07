@@ -205,6 +205,10 @@ export interface ILead extends Document {
   score: number;
   eligibility: LeadEligibility;
   eligibilityReason?: string;
+  /** Why the rules gave this priority (services/leadPriority). */
+  priorityAuto?: { reason?: string; facts?: Record<string, any>; at?: Date };
+  /** Set when a person chose the priority by hand: automatic priority leaves it alone until reset. */
+  priorityManual?: { by?: mongoose.Types.ObjectId; at?: Date } | null;
   
   // NEW: WhatsApp tracking
   whatsappStatus: WhatsAppStatus;
@@ -510,6 +514,15 @@ const LeadSchema: Schema = new Schema(
     eligibilityReason: {
       type: String,
       trim: true
+    },
+    priorityAuto: {
+      reason: { type: String, trim: true },
+      facts: { type: Schema.Types.Mixed },
+      at: { type: Date },
+    },
+    priorityManual: {
+      type: new Schema({ by: { type: Schema.Types.ObjectId, ref: 'User' }, at: { type: Date } }, { _id: false }),
+      default: null,
     },
     
     // NEW: WhatsApp tracking
@@ -883,7 +896,23 @@ LeadSchema.pre('save', function (next) {
   }
   next();
 });
+// Live Dashboard: every change tells the institute's staff room (services/leadLiveBus).
+const pulse = (tenantId: any, kind: 'created' | 'changed', leadId?: any) => {
+  import('../services/leadLiveBus').then((m) => m.leadPulse(tenantId, kind, leadId)).catch(() => undefined);
+};
+LeadSchema.post(['findOneAndUpdate'] as any, function (this: any, doc: any) {
+  pulse(doc?.tenantId || this.getFilter?.()?.tenantId, 'changed');
+});
+LeadSchema.post(['updateOne', 'updateMany'] as any, function (this: any) {
+  // The filter names the institute on most writes; one that names only an _id is caught by the page's 30 s refresh.
+  pulse(this.getFilter?.()?.tenantId, 'changed');
+});
+LeadSchema.post('insertMany', function (docs: any) {
+  const list = Array.isArray(docs) ? docs : [docs];
+  for (const t of new Set(list.map((d: any) => String(d?.tenantId || '')).filter(Boolean))) pulse(t, 'changed');
+});
 LeadSchema.post('save', function (doc: any) {
+  pulse(doc?.tenantId, doc?.$locals?.wasNew ? 'created' : 'changed', doc?._id);
   if (!doc?.$locals?.wasNew) return;
   import('../services/outperoForwardService')
     .then((m) => m.onLeadCreated(doc))

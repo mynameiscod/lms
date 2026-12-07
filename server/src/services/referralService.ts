@@ -11,6 +11,7 @@ import {
 } from '../models/Referral';
 import { normalizePhone, mobileError } from '../utils/phone';
 import { createNotifications } from '../notifications/notificationService';
+import { applyPriority } from './leadPriority/applyPriority';
 
 /**
  * LMS REFER & EARN — the rules. See models/Referral.ts for the flow and the statuses.
@@ -230,6 +231,7 @@ export async function createReferral(input: NewReferral) {
           activities: [{ type: 'created', description: note, createdBy, createdAt: new Date(), metadata: { source: 'referral' } }],
         } as any);
         ref.leadId = created._id;
+        await applyPriority(created._id, tenantOid);
       }
     }
     if (ref.leadId) await Referral.updateOne({ _id: ref._id }, { $set: { leadId: ref.leadId } });

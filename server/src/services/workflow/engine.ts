@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { applyPriority } from '../leadPriority/applyPriority';
 import Lead from '../../models/Lead';
 import LeadStage from '../../models/LeadStage';
 import LeadSubStage from '../../models/LeadSubStage';
@@ -724,11 +725,13 @@ async function saveToLead(ctx: Ctx, target: string, value: string) {
   const v = String(value).slice(0, 500);
   if (target === 'email') { if (/^\S+@\S+\.\S+$/.test(v)) await Lead.updateOne(q, { $set: { email: v.toLowerCase() } }); return; }
   if (target === 'name') { await Lead.updateOne(q, { $set: { name: v } }); return; }
-  if (target === 'course') { await Lead.updateOne(q, { $addToSet: { courseInterest: v } }); return; }
-  if (target === 'passout_year') { await Lead.updateOne(q, { $set: { 'customFields.passoutYear': v } }); return; }
+  if (target === 'course') { await Lead.updateOne(q, { $addToSet: { courseInterest: v } }); await applyPriority(ctx.lead._id, ctx.run.tenantId); return; }
+  if (target === 'passout_year') { await Lead.updateOne(q, { $set: { 'customFields.passoutYear': v } }); await applyPriority(ctx.lead._id, ctx.run.tenantId); return; }
   if (target.startsWith('custom.')) {
     const key = target.slice(7).replace(/[^a-zA-Z0-9_]/g, '');
     if (key) await Lead.updateOne(q, { $set: { [`customFields.${key}`]: v } });
+    // A qualification / year / course answer can change the priority.
+    if (key) await applyPriority(ctx.lead._id, ctx.run.tenantId);
   }
 }
 

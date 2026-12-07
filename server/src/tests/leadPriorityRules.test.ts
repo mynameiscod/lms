@@ -26,11 +26,15 @@ describe('reading the degree', () => {
     ['btech - cse (ai&ml)', 'pass', 'B.Tech / B.E'],
     ['B.E Information Technology', 'pass', 'B.Tech / B.E'],
     ['B.Tech', 'pass', 'B.Tech / B.E'],              // no branch given → counts
-    ['B.E - ECE', 'fail', 'B.Tech / B.E'],
-    ['B.Tech Mechanical', 'fail', 'B.Tech / B.E'],
+    ['B.E - ECE', 'warm', 'B.Tech / B.E'],                 // ECE / EEE / Mech / Civil → Warm
+    ['B.Tech Mechanical', 'warm', 'B.Tech / B.E'],
+    ['B.Tech EEE', 'warm', 'B.Tech / B.E'],
+    ['Electronics and Communication Engineering', 'warm', 'B.Tech / B.E'],
+    ['B.Tech Chemical', 'fail', 'B.Tech / B.E'],          // other non-computer branches → out
+    ['B.E Aeronautical', 'fail', 'B.Tech / B.E'],
     ['B.Tech ECE and CSE minor', 'pass', 'B.Tech / B.E'], // a computer word wins
     ['M.Tech CSE', 'pass', 'M.Tech'],
-    ['M.Tech (Civil)', 'fail', 'M.Tech'],
+    ['M.Tech (Civil)', 'warm', 'M.Tech'],
     ['MCA', 'pass', 'MCA'],
     ['Master of Computer Applications', 'pass', 'MCA'],
     ['BCA', 'pass', 'BCA'],
@@ -39,7 +43,10 @@ describe('reading the degree', () => {
     ['B.Sc Computer Science', 'pass', 'B.Sc Computers'],
     ['B.Sc', 'unknown', 'B.Sc'],                       // subject not given yet
     ['B.Sc MPC', 'fail', 'B.Sc'],
-    ['B.Com', 'fail', 'B.Com'],
+    ['B.Com', 'warm', 'B.Com'],
+    ['Bachelor of Commerce', 'warm', 'B.Com'],
+    ['B.A', 'fail', 'B.A'],
+    ['MBA', 'fail', 'MBA'],
     ['Diploma in Mechanical', 'fail', 'Diploma in Mechanical'],
     ['Degree', 'unknown', null],
     ['', 'unknown', null],
@@ -77,11 +84,20 @@ describe('the decision table', () => {
     expect(decide({ passoutYear: '2025', qualification: 'BCA' }, ['Java']).priority).toBe('warm');
     expect(decide({ passoutYear: '2025', qualification: 'BCA' }, ['SAP']).priority).toBe('warm');
   });
-  it('older, later or wrong degree → Cold', () => {
+  it('ECE / EEE / Mech / Civil and B.Com → Warm in the 2025–2027 years (or year not known)', () => {
+    expect(decide({ passoutYear: '2026', qualification: 'B.Tech Mechanical' }, ['Java']).priority).toBe('warm');
+    expect(decide({ passoutYear: '2027', qualification: 'B.E ECE' }).priority).toBe('warm');
+    expect(decide({ passoutYear: '2025', qualification: 'B.Com' }).priority).toBe('warm');
+    expect(decide({ qualification: 'B.Tech Civil' }).priority).toBe('warm');
+    expect(decide({ passoutYear: '2026', qualification: 'B.Tech EEE' }).reason).toMatch(/^ECE \/ EEE \/ Mech \/ Civil or B.Com/);
+  });
+  it('older, later or other degrees → Cold', () => {
     expect(decide({ passoutYear: '2024', qualification: 'B.Tech CSE' }).priority).toBe('cold');
     expect(decide({ passoutYear: '2028', qualification: 'B.Tech CSE' }).priority).toBe('cold');
-    expect(decide({ passoutYear: '2026', qualification: 'B.Tech Mechanical' }).priority).toBe('cold');
-    expect(decide({ passoutYear: '2026', qualification: 'B.Com' }).priority).toBe('cold');
+    expect(decide({ passoutYear: '2024', qualification: 'B.Tech ECE' }).priority).toBe('cold');
+    expect(decide({ passoutYear: '2026', qualification: 'B.Tech Chemical' }).priority).toBe('cold');
+    expect(decide({ passoutYear: '2026', qualification: 'B.A' }).priority).toBe('cold');
+    expect(decide({ passoutYear: '2026', qualification: 'Diploma' }).priority).toBe('cold');
   });
   it('missing details → Warm; but a known fact that rules it out → Cold', () => {
     expect(decide({}).priority).toBe('warm');                                      // a website enquiry
@@ -90,7 +106,7 @@ describe('the decision table', () => {
     expect(decide({ qualification: 'B.Tech CSE' }).priority).toBe('warm');          // year not known
     expect(decide({ passoutYear: '2026', qualification: 'B.Sc' }).priority).toBe('warm'); // subject not known
     expect(decide({ passoutYear: '2021' }).priority).toBe('cold');                  // year alone rules it out
-    expect(decide({ qualification: 'B.Com' }).priority).toBe('cold');               // degree alone rules it out
+    expect(decide({ qualification: 'MBA' }).priority).toBe('cold');                 // degree alone rules it out
   });
   it('the years are settings', () => {
     const s = { ...DEFAULT_PRIORITY_RULES, hotYears: [2027, 2028], warmYears: [2026] };

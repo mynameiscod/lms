@@ -6,6 +6,8 @@
  *                      branch (or no branch given); MCA, BCA,     one we don't offer        Warm
  *                      B.Sc Computers
  *   2025               same                                       any                       Warm
+ *   2025 / 2026 / 2027 B.Tech / B.E / M.Tech in ECE, EEE, Mech,    any                       Warm
+ *   (or not known)     Civil; B.Com
  *   anything else      anything else                              any                       Cold
  *
  * Missing information (no year, or no degree yet — typical of website and WhatsApp leads) is Warm,
@@ -79,11 +81,14 @@ const COMPUTER = [' cse ', ' cs ', ' it ', ' computer', 'information technology'
   'artificial intelligence', 'machine learning', ' ml ', 'data science', ' ds ', ' cyber', ' csd ', ' csm ', ' csit ', ' iot '];
 const NON_COMPUTER = [' ece ', ' eee ', ' mech', ' civil', ' chemical', ' electrical', ' electronics', ' aero', ' biotech', ' bio tech',
   ' agri', ' mining', ' metallurg', ' instrumentation', ' eie ', ' auto', ' marine', ' textile', ' petroleum'];
-const OTHER_DEGREES = [' bcom ', ' b com ', ' ba ', ' bba ', ' mba ', ' mcom ', ' diploma', ' polytechnic', ' intermediate', ' inter ',
+const OTHER_DEGREES = [' ba ', ' bba ', ' mba ', ' mcom ', ' diploma', ' polytechnic', ' intermediate', ' inter ',
   ' 12th', ' 10th', ' ssc ', ' pharm', ' mbbs', ' bds ', ' nursing', ' llb ', ' bed ', ' b ed ', ' ma ', ' msc ', ' m sc ', ' b a ', ' bachelor of arts', ' commerce'];
 
 /** Degree + branch, as hot / not / unknown. */
-export function readDegree(text: string): { status: 'pass' | 'fail' | 'unknown'; degree: string | null; branch: string | null } {
+/** Not computer, but still Warm (2026-12-07, the user's call): these engineering branches, and B.Com. */
+const WARM_BRANCHES = [' ece ', ' eee ', ' mech', ' civil', ' electrical', ' electronics'];
+
+export function readDegree(text: string): { status: 'pass' | 'warm' | 'fail' | 'unknown'; degree: string | null; branch: string | null } {
   if (!text.trim()) return { status: 'unknown', degree: null, branch: null };
   const w = words(text); const c = compact(text);
   const has = (list: string[]) => list.some((x) => w.includes(x));
@@ -108,10 +113,12 @@ export function readDegree(text: string): { status: 'pass' | 'fail' | 'unknown';
     || c.includes('bachelorofengineering') || w.includes(' engineering') || w.includes(' b tech');
   if (mtech || btech) {
     const degree = mtech ? 'M.Tech' : 'B.Tech / B.E';
-    // A computer branch, or no branch given → counts. A non-computer branch only → does not.
+    // A computer branch, or no branch given → counts. ECE / EEE / Mech / Civil → Warm. Other branches → out.
     if (computer || !nonComputer) return { status: 'pass', degree, branch };
+    if (has(WARM_BRANCHES)) return { status: 'warm', degree, branch };
     return { status: 'fail', degree, branch };
   }
+  if (w.includes(' bcom ') || w.includes(' b com ') || c.includes('bachelorofcommerce')) return { status: 'warm', degree: 'B.Com', branch: null };
   if (has(OTHER_DEGREES)) return { status: 'fail', degree: text.trim().slice(0, 60), branch };
   // Words we cannot place ("graduate", "degree", "pursuing"): treat as not known yet.
   return { status: 'unknown', degree: null, branch };
@@ -151,7 +158,8 @@ export function decidePriority(lead: any, s: PriorityRuleSettings, offeredNames:
   const because = (why: string) => `${why} — ${parts.join(' · ')}`;
 
   if (yearStatus === 'fail') return { priority: 'cold', reason: because(`Passout year ${year} is outside ${[...s.hotYears, ...s.warmYears].sort().join(', ')}`), facts };
-  if (deg.status === 'fail') return { priority: 'cold', reason: because('Degree is not B.Tech / B.E / M.Tech (computer), MCA, BCA or B.Sc Computers'), facts };
+  if (deg.status === 'fail') return { priority: 'cold', reason: because('Degree is not a computer degree, ECE / EEE / Mech / Civil or B.Com'), facts };
+  if (deg.status === 'warm') return { priority: 'warm', reason: because('ECE / EEE / Mech / Civil or B.Com'), facts };
   if (yearStatus === 'unknown' || deg.status === 'unknown') return { priority: 'warm', reason: because('Details missing'), facts };
   if (yearStatus === 'warm') return { priority: 'warm', reason: because(`Passed out ${year}`), facts };
   if (offered === false) return { priority: 'warm', reason: because('Course we do not offer'), facts };

@@ -49,6 +49,7 @@ const PriorityRules: React.FC<{
   const [trying, setTrying] = useState(false);
   const hot = rules.hotYears.join(' or ') || '—';
   const warm = rules.warmYears.join(' or ') || '—';
+  const allYears = [...rules.hotYears, ...rules.warmYears].sort((a, b) => a - b).join(', ') || '—';
 
   const tryIt = async () => {
     setTrying(true);
@@ -72,6 +73,7 @@ const PriorityRules: React.FC<{
               <tr><td data-label="Passout year">{hot}</td><td data-label="Degree">Computer degree*</td><td data-label="Course">One we offer, or none mentioned</td><td data-label="Priority"><Chip p="hot" /></td></tr>
               <tr><td data-label="Passout year">{hot}</td><td data-label="Degree">Computer degree*</td><td data-label="Course">One we don't offer</td><td data-label="Priority"><Chip p="warm" /></td></tr>
               <tr><td data-label="Passout year">{warm}</td><td data-label="Degree">Computer degree*</td><td data-label="Course">Any</td><td data-label="Priority"><Chip p="warm" /></td></tr>
+              <tr><td data-label="Passout year">{allYears} (or not known)</td><td data-label="Degree">ECE, EEE, Mech, Civil or B.Com</td><td data-label="Course">Any</td><td data-label="Priority"><Chip p="warm" /></td></tr>
               <tr><td data-label="Passout year">Not known yet</td><td data-label="Degree">or not known yet</td><td data-label="Course">Any</td><td data-label="Priority"><Chip p="warm" /></td></tr>
               <tr><td data-label="Passout year">Any other year</td><td data-label="Degree">or any other degree</td><td data-label="Course">Any</td><td data-label="Priority"><Chip p="cold" /></td></tr>
             </tbody>
@@ -80,6 +82,7 @@ const PriorityRules: React.FC<{
         <p className="lsp-note">
           * <strong>Computer degree</strong>: B.Tech, B.E or M.Tech in CSE, IT, Computer Science, AI / ML, Data Science or Cyber Security
           (a B.Tech with no branch given counts too); MCA; BCA; B.Sc Computers (incl. MPCs).
+          B.Tech, B.E or M.Tech in ECE, EEE, Mech or Civil, and B.Com, are Warm; other degrees and branches are Cold.
           A plain "B.Sc" or "Degree" counts as not known yet. A priority a counsellor sets by hand is kept until they set it back to Automatic.
         </p>
       </div>

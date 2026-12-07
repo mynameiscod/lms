@@ -3,7 +3,8 @@ import Lead from '../models/Lead';
 import Fee from '../models/Fee';
 import Batch from '../models/Batch';
 import User from '../models/User';
-import { IncentiveProgram, IncentivePlan, IncentiveTeam, IncentiveParticipant, IncentiveCredit } from '../models/Incentive';
+import { IncentiveProgram, IncentivePlan, IncentiveTeam, IncentiveParticipant, IncentiveCredit, IncentiveMonthClose } from '../models/Incentive';
+import { notifyEmployees, rupees, monthName } from './incentiveNotify';
 import { EmployeeError, oid, validId, istDate, istMonth, validDay } from './employeeService';
 import {
   versionFor, progressFor, feeReached, thresholdFor, cleanLevels, nextMonth, Counts, PlanVersion, Payment,
@@ -389,6 +390,24 @@ async function feeOf(tenantId: any, studentId: any) {
 
 const push = (c: any, action: string, byName: string, note = '') => { c.history.push({ action, byName, at: new Date(), note }); };
 
+/**
+ * The month an admission lands in. A closed month takes nothing new: an admission whose fee arrived
+ * in it after the close counts in the next open month instead (never beyond the current month).
+ */
+export async function openMonthFor(programId: any, month: string): Promise<string> {
+  const closed = new Set((await IncentiveMonthClose.find({ programId, month: { $gte: month } }).select('month').lean()).map((c: any) => c.month));
+  let m = month;
+  const now = istMonth();
+  while (closed.has(m) && m < now) m = nextMonth(m);
+  return closed.has(m) ? nextMonth(m) : m;
+}
+
+export async function isMonthClosed(programId: any, month: string): Promise<boolean> {
+  return !!month && !!(await IncentiveMonthClose.exists({ programId, month }));
+}
+
+const creditees = (c: any) => (c.creditTo || []).map((x: any) => x.employeeId);
+
 /** Moves one credit on as far as its fee and hold allow. Locked credits are never touched. */
 export async function syncCredit(credit: any, program: any, now = new Date()): Promise<boolean> {
   if (!OPEN.includes(credit.status)) return false;
@@ -422,8 +441,9 @@ export async function syncCredit(credit: any, program: any, now = new Date()): P
     if (credit.status === 'waiting_fee' && reachedAt) {
       credit.status = 'waiting_approval';
       credit.feeReachedAt = reachedAt;
-      credit.month = istMonth(reachedAt);
-      push(credit, 'Minimum fee received', 'System', `₹${Math.round(credit.feeReceived).toLocaleString('en-IN')} received`);
+      credit.month = await openMonthFor(credit.programId, istMonth(reachedAt));
+      push(credit, 'Minimum fee received', 'System', `₹${Math.round(credit.feeReceived).toLocaleString('en-IN')} received${credit.month !== istMonth(reachedAt) ? ` · ${monthName(istMonth(reachedAt))} was already closed, so it counts in ${monthName(credit.month)}` : ''}`);
+      notifyEmployees(credit.tenantId, creditees(credit), 'Fee received: waiting for approval', `${credit.studentName || 'Your admission'} has paid the minimum fee. It now waits for approval and counts in ${monthName(credit.month)}.`);
     } else if (credit.status === 'waiting_approval' && !reachedAt) {
       credit.status = 'waiting_fee';
       credit.month = '';
@@ -431,11 +451,12 @@ export async function syncCredit(credit: any, program: any, now = new Date()): P
       push(credit, 'Back to waiting for fee', 'System', 'The fee received fell below the minimum (refund?)');
     } else if (credit.status === 'waiting_approval' && reachedAt) {
       credit.feeReachedAt = reachedAt;
-      credit.month = istMonth(reachedAt);
+      credit.month = await openMonthFor(credit.programId, istMonth(reachedAt));
     } else if (credit.status === 'on_hold' && studentId && !reachedAt) {
       credit.status = 'reversed';
       credit.reason = 'Refund during the hold: the fee received fell below the minimum.';
       push(credit, 'Reversed', 'System', credit.reason);
+      notifyEmployees(credit.tenantId, creditees(credit), 'Admission reversed', `${credit.studentName || 'An admission'} was reversed: ${credit.reason}`);
     }
   }
 
@@ -484,6 +505,7 @@ export async function createFromLeads(program: any): Promise<number> {
       await c.save();
       await syncCredit(c, program);
       made++;
+      if (c.status === 'waiting_fee') notifyEmployees(program.tenantId, [empId], '🎉 New admission', `${c.studentName || 'Your lead'} is enrolled. It counts once the minimum fee is received and it's approved.`);
     } catch (e: any) {
       if (e?.code !== 11000) console.error('[incentives] could not create credit', String(l._id), e?.message);
     }
@@ -522,6 +544,7 @@ export async function sweepAll() {
     try { const r = await syncProgram(String(p._id)); created += r.created; moved += r.moved; } catch (e: any) { console.error('[incentives] sweep', String(p._id), e?.message); }
   }
   if (created || moved) console.log(`🏆 Incentives: ${created} new admission(s), ${moved} moved on`);
+  try { await nudgeNearLevel(); } catch (e: any) { console.error('[incentives] nudge', e?.message); }
 }
 
 export function startIncentiveScheduler() {
@@ -532,7 +555,7 @@ export function startIncentiveScheduler() {
 
 // ── Admissions: list, add, approve ───────────────────────────────────────────
 
-async function namesFor(ids: any[]) {
+export async function namesFor(ids: any[]) {
   const emps: any[] = await Employee.find({ _id: { $in: ids } }).select('firstName lastName').lean();
   return new Map(emps.map((e) => [String(e._id), fullName(e)]));
 }
@@ -609,7 +632,7 @@ export async function addCredit(tenantId: string, actor: Actor, programId: strin
   const c = await IncentiveCredit.create({
     tenantId: oid(tenantId), programId: oid(programId), source: 'manual', studentName, phone: String(body?.phone || '').trim().slice(0, 20),
     courseName: String(body?.courseName || '').trim().slice(0, 120), courseFee: Math.max(0, Number(body?.courseFee) || 0), feeReceived,
-    feeReachedAt: new Date(`${body.feeDate}T12:00:00+05:30`), month: String(body.feeDate).slice(0, 7), enrolledAt: new Date(`${body.feeDate}T12:00:00+05:30`),
+    feeReachedAt: new Date(`${body.feeDate}T12:00:00+05:30`), month: await openMonthFor(oid(programId), String(body.feeDate).slice(0, 7)), enrolledAt: new Date(`${body.feeDate}T12:00:00+05:30`),
     creditTo, status: 'waiting_approval', note, createdBy: validId(actor.userId) ? oid(actor.userId) : null,
     history: [{ action: 'Added by hand', byName: actor.name, at: new Date(), note }],
   });
@@ -623,6 +646,7 @@ async function creditDoc(tenantId: string, programId: string, creditId: string) 
 export async function approveCredit(tenantId: string, actor: Actor, programId: string, creditId: string, body: any = {}) {
   const program = await getProgram(tenantId, programId);
   const c = await creditDoc(tenantId, programId, creditId);
+  if (await isMonthClosed(c.programId, c.month)) c.month = await openMonthFor(c.programId, c.month);
   if (c.status !== 'waiting_approval') throw err(c.status === 'waiting_fee' ? 'The minimum fee has not been received yet.' : 'This admission is not waiting for approval.');
   if (body?.creditTo) c.creditTo = await cleanCreditTo(programId, body.creditTo);
   if (!c.creditTo?.length) throw err('Choose who gets the credit first.');
@@ -639,7 +663,9 @@ export async function approveCredit(tenantId: string, actor: Actor, programId: s
     c.confirmedAt = now;
     push(c, 'Approved and confirmed', actor.name, String(body?.note || '').slice(0, 300));
   }
+  const before = await standings(program, c.month);
   await c.save();
+  afterApproval(program, c, before).catch((e: any) => console.error('[incentives] approval notify', e?.message));
   return c.toObject();
 }
 
@@ -660,6 +686,7 @@ export async function rejectCredit(tenantId: string, actor: Actor, programId: st
   else throw err(DONE.includes(c.status) ? 'Confirmed admissions are locked and cannot be taken back.' : 'This admission is already closed.');
   c.reason = why;
   await c.save();
+  notifyEmployees(c.tenantId, creditees(c), c.status === 'reversed' ? 'Admission reversed' : 'Admission not counted', `${c.studentName || 'An admission'}: ${why}`);
   return c.toObject();
 }
 
@@ -671,6 +698,7 @@ export async function reopenCredit(tenantId: string, actor: Actor, programId: st
   c.status = c.source === 'manual' ? 'waiting_approval' : 'waiting_fee';
   c.reason = '';
   c.approvedAt = undefined; c.holdUntil = undefined;
+  if (c.month && await isMonthClosed(c.programId, c.month)) c.month = await openMonthFor(c.programId, c.month);
   push(c, 'Reopened', actor.name);
   await c.save();
   if (c.source === 'lead') await syncCredit(c, program);
@@ -680,6 +708,7 @@ export async function reopenCredit(tenantId: string, actor: Actor, programId: st
 export async function setCreditTo(tenantId: string, actor: Actor, programId: string, creditId: string, body: any) {
   const c = await creditDoc(tenantId, programId, creditId);
   if (!OPEN.includes(c.status)) throw err('Credit can only be changed before the admission is confirmed.');
+  if (await isMonthClosed(c.programId, c.month)) throw err(`${monthName(c.month)} is closed, so its credit cannot change. Reverse it and add it again if it was wrong.`);
   const next = await cleanCreditTo(programId, body?.creditTo);
   const names = await namesFor(next.map((n: any) => n.employeeId));
   c.creditTo = next;
@@ -690,9 +719,9 @@ export async function setCreditTo(tenantId: string, actor: Actor, programId: str
 
 // ── Where everyone stands ────────────────────────────────────────────────────
 
-type CountMap = Map<string, Counts>;
+export type CountMap = Map<string, Counts>;
 
-async function countsFor(programId: any, month: string): Promise<CountMap> {
+export async function countsFor(programId: any, month: string): Promise<CountMap> {
   const rows: any[] = await IncentiveCredit.find({ programId, month, status: { $in: ['waiting_approval', ...COUNTED] } }).select('status creditTo').lean();
   const m: CountMap = new Map();
   for (const r of rows) {
@@ -712,7 +741,7 @@ const ZERO: Counts = { approved: 0, confirmed: 0, pending: 0 };
 const addC = (a: Counts, b?: Counts): Counts => ({ approved: a.approved + (b?.approved || 0), confirmed: a.confirmed + (b?.confirmed || 0), pending: a.pending + (b?.pending || 0) });
 
 /** The counts a participant is judged on: their own, or their team's for a team plan. */
-function countsOf(employeeId: string, plan: any, teams: any[], m: CountMap): Counts {
+export function countsOf(employeeId: string, plan: any, teams: any[], m: CountMap): Counts {
   if (plan?.basis !== 'team') return m.get(employeeId) || ZERO;
   const team = teams.find((t) => String(t.leaderEmployeeId) === employeeId);
   let c = plan.includeLeaderOwn ? (m.get(employeeId) || ZERO) : ZERO;
@@ -720,7 +749,7 @@ function countsOf(employeeId: string, plan: any, teams: any[], m: CountMap): Cou
   return c;
 }
 
-const monthOk = (m: any) => (typeof m === 'string' && /^\d{4}-\d{2}$/.test(m) ? m : istMonth());
+export const monthOk = (m: any) => (typeof m === 'string' && /^\d{4}-\d{2}$/.test(m) ? m : istMonth());
 
 export async function overview(tenantId: string, programId: string, monthIn?: string) {
   const program = await getProgram(tenantId, programId);
@@ -762,6 +791,76 @@ export async function overview(tenantId: string, programId: string, monthIn?: st
     termsPending: rows.filter((r) => !r.termsOk && r.status === 'active').length,
   };
   return { program, month, rows, teams: teamRows, totals };
+}
+
+// ── Notifications that need the standings ────────────────────────────────────
+
+/** Level name per participant for a month (team leaders on their team). */
+async function standings(program: any, month: string): Promise<Map<string, { level: string; amount: number }>> {
+  const out = new Map<string, { level: string; amount: number }>();
+  if (!month) return out;
+  const [parts, plans, teams, m] = await Promise.all([
+    IncentiveParticipant.find({ programId: program._id, status: { $ne: 'removed' } }).select('employeeId planId').lean(),
+    IncentivePlan.find({ programId: program._id }).lean(),
+    IncentiveTeam.find({ programId: program._id }).lean(),
+    countsFor(program._id, month),
+  ]);
+  const pBy = new Map((plans as any[]).map((p) => [String(p._id), p]));
+  for (const p of parts as any[]) {
+    const plan = pBy.get(String(p.planId));
+    const pr = progressFor(plan ? versionFor(plan.versions, month) : null, countsOf(String(p.employeeId), plan, teams as any[], m));
+    out.set(String(p.employeeId), { level: pr.level ? `${pr.level.icon || ''} ${pr.level.name}`.trim() : '', amount: pr.amount });
+  }
+  return out;
+}
+
+async function afterApproval(program: any, c: any, before: Map<string, { level: string; amount: number }>) {
+  const hold = c.status === 'on_hold' && c.holdUntil ? ` It is on hold until ${istDate(c.holdUntil)}.` : '';
+  await notifyEmployees(program.tenantId, creditees(c), '✅ Admission approved', `${c.studentName || 'Your admission'} is approved and counts in ${monthName(c.month)}.${hold}`);
+  const after = await standings(program, c.month);
+  for (const [emp, now] of after) {
+    const was = before.get(emp);
+    if (now.level && now.amount > (was?.amount || 0) && now.level !== was?.level) {
+      await notifyEmployees(program.tenantId, [emp], `🏆 Level up: ${now.level}`, `You reached ${now.level} for ${monthName(c.month)}. Incentive now ${rupees(now.amount)}.`);
+    }
+  }
+}
+
+/**
+ * Once a day (around 11 am IST) in the last 3 days of a month: tell people who are 1–2 admissions
+ * from their next level. Approved admissions only, like everything else.
+ */
+export async function nudgeNearLevel(now = new Date()) {
+  const day = istDate(now);
+  const hour = Number(new Date(now.getTime() + 330 * 60_000).toISOString().slice(11, 13));
+  if (hour < 11) return 0;
+  const month = istMonth(now);
+  const [y, mo] = month.split('-').map(Number);
+  const daysLeft = new Date(Date.UTC(y, mo, 0)).getUTCDate() - Number(day.slice(8, 10));
+  if (daysLeft > 3 || daysLeft < 1) return 0;
+  let sent = 0;
+  const programs: any[] = await IncentiveProgram.find({ status: 'active', lastNudgeDay: { $ne: day } }).lean();
+  for (const program of programs) {
+    const claimed = await IncentiveProgram.updateOne({ _id: program._id, lastNudgeDay: { $ne: day } }, { $set: { lastNudgeDay: day } });
+    if (!claimed.modifiedCount) continue; // another server took it
+    const [parts, plans, teams, m] = await Promise.all([
+      IncentiveParticipant.find({ programId: program._id, status: 'active' }).select('employeeId planId').lean(),
+      IncentivePlan.find({ programId: program._id }).lean(),
+      IncentiveTeam.find({ programId: program._id }).lean(),
+      countsFor(program._id, month),
+    ]);
+    const pBy = new Map((plans as any[]).map((p) => [String(p._id), p]));
+    for (const p of parts as any[]) {
+      const plan = pBy.get(String(p.planId));
+      const pr = progressFor(plan ? versionFor(plan.versions, month) : null, countsOf(String(p.employeeId), plan, teams as any[], m));
+      if (!pr.next || pr.next.need > 2) continue;
+      const unit = plan?.basis === 'team' ? 'team admission' : 'admission';
+      await notifyEmployees(program.tenantId, [p.employeeId], `${pr.next.need} ${unit}${pr.next.need === 1 ? '' : 's'} from ${pr.next.name}`,
+        `${daysLeft} day${daysLeft === 1 ? '' : 's'} left in ${monthName(month)}. Reach ${pr.next.icon || ''} ${pr.next.name} and earn ${rupees(pr.next.amount)}.`);
+      sent++;
+    }
+  }
+  return sent;
 }
 
 // ── The employee's own view ──────────────────────────────────────────────────
@@ -822,13 +921,19 @@ export async function myIncentives(tenantId: string, employee: any, monthIn?: st
     const credits: any[] = await IncentiveCredit.find({ programId: program._id, 'creditTo.employeeId': employee._id, $or: [{ month }, { status: 'waiting_fee' }] })
       .select('studentName courseName status month feeReceived feeThreshold holdUntil reason creditTo enrolledAt source updatedAt').sort({ updatedAt: -1 }).limit(200).lean();
 
+    // Closed months come from their statement (table and team as at close); open months are live.
+    const { myStatements } = await import('./incentivePayoutService');
+    const stmts = await myStatements(program._id, employee._id, monthsBack(month, 12));
     const history: any[] = [];
     for (const mo of monthsBack(month, 12).slice(1)) {
+      const st = stmts.get(mo);
+      if (st) { history.push({ month: mo, count: st.count, levelName: st.levelName, amount: st.earned + st.adjustmentsTotal, confirmedAmount: st.confirmedAmount, paid: st.paid, due: st.due, closed: true }); continue; }
       const hm = await countsFor(program._id, mo);
       const hv = plan ? versionFor(plan.versions, mo) : null;
       const hp = progressFor(hv, countsOf(me, plan, teams, hm));
-      if (hp.count || hp.pending) history.push({ month: mo, count: hp.count, levelName: hp.level ? `${hp.level.icon || ''} ${hp.level.name}`.trim() : '', amount: hp.amount, confirmedAmount: hp.confirmedAmount });
+      if (hp.count || hp.pending) history.push({ month: mo, count: hp.count, levelName: hp.level ? `${hp.level.icon || ''} ${hp.level.name}`.trim() : '', amount: hp.amount, confirmedAmount: hp.confirmedAmount, paid: 0, due: 0, closed: false });
     }
+    const statement = stmts.get(month) || null;
 
     let leaderboard: any[] | null = null;
     if (program.settings?.leaderboard) {
@@ -843,7 +948,7 @@ export async function myIncentives(tenantId: string, employee: any, monthIn?: st
       ...base, month, daysLeft: daysLeftIn(month), planName: plan?.name || '', basis: plan?.basis || 'own', includeLeaderOwn: !!plan?.includeLeaderOwn,
       levels: v?.levels || [], perExtra: v?.perExtra || 0, progress, team,
       credits: credits.map((c) => ({ ...c, share: (c.creditTo || []).find((x: any) => String(x.employeeId) === me)?.share || 100, creditTo: undefined })),
-      history, leaderboard,
+      history, leaderboard, statement,
     });
   }
   return { programs: out, month };

@@ -89,3 +89,5 @@
 .inc-my-list { display: flex; flex-direction: column; }
 .inc-my-row { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; padding: 9px 0; border-bottom: 1px solid #f1f5f9; }
 @media (max-width: 560px) { .inc-ladder li { grid-template-columns: 26px 1fr 80px; } .inc-ladder-min { display: none; } .inc-hero-level { font-size: 22px; } }
+.inc-detail-row td { background: #f8fafc; }
+.inc-statement { border-color: #c7d2fe; }

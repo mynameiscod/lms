@@ -23,6 +23,7 @@ import { IncentiveCredit } from '../../models/Incentive';
 import incentiveRoutes from '../../routes/incentiveRoutes';
 import employeePortalRoutes from '../../routes/employeePortalRoutes';
 import * as inc from '../../services/incentiveService';
+import * as pay from '../../services/incentivePayoutService';
 
 const app = express();
 app.use(express.json());
@@ -182,5 +183,92 @@ describe('who can see what', () => {
     expect(p.team.isLeader).toBe(true);
     expect(p.team.members.map((m: any) => m.count).sort()).toEqual([0.5, 1.5]);
     expect(p.team.members[0].amount).toBeUndefined();
+  });
+});
+
+describe('closing a month and paying (P2)', () => {
+  const ist = new Date(Date.now() + 330 * 60_000);
+  const prev = new Date(Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth() - 1, 15)).toISOString().slice(0, 10);
+  const prevMonth = prev.slice(0, 7);
+  const made: string[] = [];
+
+  it('will not close a month that has not ended, or one with admissions waiting for approval', async () => {
+    const thisMonth = ist.toISOString().slice(0, 7);
+    await expect(pay.closeMonth(tenantId, admin, programId, thisMonth)).rejects.toThrow(/not ended/);
+    for (let i = 0; i < 3; i++) {
+      const c: any = await inc.addCredit(tenantId, admin, programId, { studentName: `Old ${i}`, feeReceived: 15000, feeDate: prev, creditTo: [{ employeeId: ids.balaEmp, share: 100 }] });
+      made.push(String(c._id));
+    }
+    await expect(pay.closeMonth(tenantId, admin, programId, prevMonth)).rejects.toThrow(/wait for approval/);
+  });
+
+  it('closes the month into statements; money is due only once confirmed', async () => {
+    for (const id of made) await inc.approveCredit(tenantId, admin, programId, id);
+    const r = await pay.closeMonth(tenantId, admin, programId, prevMonth);
+    expect(r.statements).toBeGreaterThan(0);
+    let v: any = await pay.payoutView(tenantId, programId, prevMonth);
+    const bala = () => v.rows.find((x: any) => x.employeeId === ids.balaEmp);
+    expect(bala()).toMatchObject({ count: 3, levelName: '⏳ Rising Star', earned: 500, confirmedAmount: 0, onHoldAmount: 500, due: 0 });
+    await inc.syncProgram(programId, new Date(Date.now() + 31 * 86_400_000));
+    v = await pay.payoutView(tenantId, programId, prevMonth);
+    expect(bala()).toMatchObject({ confirmedAmount: 500, due: 500 });
+    ids.balaStmt = String(bala()._id);
+  });
+
+  it('a fee that arrives for a closed month counts in the next open month', async () => {
+    const c: any = await inc.addCredit(tenantId, admin, programId, { studentName: 'Late', feeReceived: 15000, feeDate: prev, creditTo: [{ employeeId: ids.balaEmp, share: 100 }] });
+    expect(c.month).not.toBe(prevMonth);
+    await inc.rejectCredit(tenantId, admin, programId, String(c._id), 'test only');
+  });
+
+  it('adjustments and payments: never more than is due, never without accepted terms', async () => {
+    await expect(pay.markPaid(tenantId, admin, programId, [ids.balaStmt], {})).rejects.toThrow(/terms/);
+    const v = (await call('get', '/employee-portal/incentives', 'bala')).body.data.programs[0].terms.version;
+    await call('post', `/employee-portal/incentives/${programId}/accept`, 'bala', { version: v });
+    await pay.addAdjustment(tenantId, admin, programId, ids.balaStmt, { amount: 250, reason: 'Festival bonus' });
+    await expect(pay.markPaid(tenantId, admin, programId, [ids.balaStmt], { amount: 9999 })).rejects.toThrow(/Only/);
+    const r = await pay.markPaid(tenantId, admin, programId, [ids.balaStmt], { ref: 'NEFT-1' });
+    expect(r.total).toBe(750);
+    const row = (await pay.payoutView(tenantId, programId, prevMonth) as any).rows.find((x: any) => x.employeeId === ids.balaEmp);
+    expect(row).toMatchObject({ paid: 750, due: 0, settled: true });
+    await expect(pay.addAdjustment(tenantId, admin, programId, ids.balaStmt, { amount: -800, reason: 'x' })).rejects.toThrow(/already paid/);
+    await expect(pay.reopenMonth(tenantId, programId, prevMonth)).rejects.toThrow(/Payments/);
+  });
+
+  it('the CSV and the portal show the statement', async () => {
+    const res = await call('get', `/incentives/programs/${programId}/payouts/export?month=${prevMonth}`, 'admin');
+    expect(res.status).toBe(200);
+    expect(res.text).toContain('Due now');
+    expect(res.text).toMatch(/bala T,Sales Executive,3/);
+    const p = (await call('get', `/employee-portal/incentives?month=${prevMonth}`, 'bala')).body.data.programs[0];
+    expect(p.statement).toMatchObject({ closed: true, paid: 750, due: 0 });
+    expect(p.statement.adjustments[0]).toMatchObject({ amount: 250, reason: 'Festival bonus' });
+    expect((await call('post', `/incentives/programs/${programId}/payouts/close`, 'approver', { month: prevMonth })).status).toBe(403);
+  });
+});
+
+describe('notifications', () => {
+  it('told bala about the level up, the statement, the bonus and the payment', async () => {
+    const Notification = (await import('../../models/Notification')).default as any;
+    await new Promise((r) => setTimeout(r, 500));
+    const titles = (await Notification.find({ userId: ids.bala }).lean()).map((n: any) => n.title);
+    expect(titles.some((x: string) => /Level up: ⏳ Rising Star/.test(x))).toBe(true);
+    expect(titles.some((x: string) => /statement ready/.test(x))).toBe(true);
+    expect(titles.some((x: string) => /Bonus/.test(x))).toBe(true);
+    expect(titles.some((x: string) => /Incentive paid: ₹750/.test(x))).toBe(true);
+  });
+
+  it('nudges people close to the next level near the end of the month, once a day', async () => {
+    const Notification = (await import('../../models/Notification')).default as any;
+    const ist = new Date(Date.now() + 330 * 60_000);
+    // 11:30 IST on the second-last day of this month
+    const last = new Date(Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth() + 1, 0)).getUTCDate();
+    const at = new Date(Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), last - 2, 6, 0));
+    const before = await Notification.countDocuments({ title: /from / });
+    const sent = await inc.nudgeNearLevel(at);
+    expect(sent).toBeGreaterThan(0); // asha has 1.5, Rising Star needs 3 → 1.5 away
+    expect(await inc.nudgeNearLevel(at)).toBe(0); // once a day
+    await new Promise((r) => setTimeout(r, 300));
+    expect(await Notification.countDocuments({ title: /from / })).toBeGreaterThan(before);
   });
 });

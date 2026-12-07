@@ -1,6 +1,6 @@
 # Sales Incentive Program ("Sales Champions")
 
-Status: **P1 BUILT 2026-12-07** (not yet deployed). Lives inside the Employees module: admin page `/employees/incentives` (Sidebar → Sales Incentives) and the portal tab "My incentives" (`/employee#incentives`, shown only to people in a running program).
+Status: **P1 DEPLOYED 2026-12-07 (4fcec32d). P2 BUILT 2026-12-07** (month close, statements, adjustments, payments, CSV, notifications). Lives inside the Employees module: admin page `/employees/incentives` (Sidebar → Sales Incentives) and the portal tab "My incentives" (`/employee#incentives`, shown only to people in a running program).
 
 Code: `server/src/models/Incentive.ts`, `server/src/utils/incentiveCalc.ts` (the arithmetic), `server/src/services/incentiveService.ts`, `server/src/routes/incentiveRoutes.ts` + `employeePortalRoutes.ts` (`/incentives`), `client/src/pages/Employees/Incentives/`, `client/src/pages/Employees/portal/IncentivesTab.tsx`. Permissions: `manage_incentives` (setup), `approve_incentives` (admissions). Tests: `incentiveCalc.test.ts`, `integration/incentives.int.test.ts`, two client smoke tests.
 
@@ -143,8 +143,8 @@ New permissions: `manage_incentives`, `approve_incentives`. Seeing your own stat
 
 | Phase | Contents |
 |---|---|
-| **P1** | Program + settings + terms, plans & levels, teams, participants + terms acceptance, credit ledger (auto from lead + Fee, manual entry), approval queue, hold & reversal, **My Incentives** page with live progress |
-| **P2** | Month close, statements, adjustments, mark paid, CSV export, notifications, team leader view, leaderboard |
+| **P1** ✅ | Program + settings + terms, plans & levels, teams, participants + terms acceptance, credit ledger (auto from lead + Fee, manual entry), approval queue, hold & reversal, **My Incentives** page with live progress |
+| **P2** ✅ | Month close, statements, adjustments, mark paid, CSV export, notifications (team leader view and leaderboard shipped in P1) |
 | **P3** | Course weights, pro-rata joiners, attendance-based eligibility, full and final handling on exit |
 
 ## 6. How P1 behaves (details worth knowing)
@@ -155,7 +155,18 @@ New permissions: `manage_incentives`, `approve_incentives`. Seeing your own stat
 - Credit split: 2–4 people, shares add up to 100 %; a 50 % share counts as 0.5 admission.
 - Confirmed and on-hold money: earned = level amount for approved (on hold + confirmed); confirmed = level amount for confirmed only; on hold = the difference.
 - Team leaders see members' admission counts, never their money. Leaderboard (off by default) shows counts only.
-- Not in P1: month close / statements / mark paid / CSV, notifications, course weights, pro-rata joiners, per-person custom tables.
+- Not built yet (P3): course weights, pro-rata joiners, per-person custom tables, attendance-based eligibility, full-and-final on exit.
+
+## 6b. How P2 behaves
+
+- **Payouts tab** (`server/src/services/incentivePayoutService.ts`). A month can be closed only after it ends, and only when none of its admissions wait for approval. Closing writes one `incentivestatements` row per person (removed people only if they earned something) holding the level table and, for leaders, the team members **as they were**; and an `incentivemonthcloses` row.
+- A closed month takes nothing new: a fee that lands in it later (or a reopened admission) counts in the **next open month** (`openMonthFor`). Credit cannot be moved inside a closed month.
+- **Due = confirmed money + adjustments − paid.** Money still on hold becomes due as holds end. A refund in the hold after the close lowers the level; the statement says so ("Level dropped …"). Confirmed money never goes down, so nobody can be paid more than earned.
+- **Adjustments**: bonus (+) or deduction (−) with a reason the person sees; a deduction may not take the month below what is already paid.
+- **Payments**: record per person (any amount up to due) or for everyone selected (each their due), with date + reference. Refused for people who never accepted the terms. "Undo last payment" for mistakes (logged). A month with payments cannot be reopened.
+- **CSV for payroll**: code, name, plan, admissions, level, earned, confirmed, on hold, adjustments, paid, due, terms accepted, note (formula-safe).
+- **Notifications** (bell, link `/employee#incentives`): new admission picked up, fee received → waiting approval, approved (with hold date), level up, rejected / reversed (with reason), statement ready, bonus / deduction, paid; and in the last 3 days of a month (after 11 am IST, once a day per program) "N admission(s) from <level>" for people 1–2 away.
+- **Portal**: a closed month shows its statement (level, earned, bonuses/deductions, payments, due); earlier months show paid / due / open.
 
 ## 7. Still open (defaults used until the owner says otherwise)
 

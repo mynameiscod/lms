@@ -62,6 +62,21 @@ const ProgramView: React.FC<{ p: MyProgram; month: string; setMonth: (m: string)
         <div className="emp-stat"><b>{inr(pr.onHoldAmount)}</b><span>On hold ({p.settings.holdDays} days after approval)</span></div>
         <div className="emp-stat"><b className="inc-amber">{pr.pendingGain ? `+${inr(pr.pendingGain)}` : '—'}</b><span>If waiting approvals go through</span></div>
       </div>
+      {p.statement && (
+        <div className="emp-card inc-statement">
+          <div className="emp-row" style={{ justifyContent: 'space-between' }}>
+            <h3 className="inc-h3" style={{ margin: 0 }}>📄 {monthLabel(month)} statement</h3>
+            {p.statement.due > 0 ? <span className="emp-badge amber">{inr(p.statement.due)} due</span> : p.statement.paid > 0 && !p.statement.onHoldAmount ? <span className="emp-badge green">Paid</span> : <span className="emp-badge grey">Closed</span>}
+          </div>
+          <div className="inc-kv">
+            <span>Level</span><b>{p.statement.levelName || 'No level'} · {num(p.statement.count)} admissions</b>
+            <span>Earned</span><b>{inr(p.statement.earned)}{p.statement.onHoldAmount ? ` (${inr(p.statement.onHoldAmount)} still on hold)` : ''}</b>
+            {p.statement.adjustments.map((a, i) => <React.Fragment key={i}><span>{a.amount > 0 ? 'Bonus' : 'Deduction'}</span><b>{a.amount > 0 ? '+' : '−'}{inr(Math.abs(a.amount))} · {a.reason}</b></React.Fragment>)}
+            {p.statement.payments.map((x, i) => <React.Fragment key={`p${i}`}><span>Paid</span><b className="inc-green">{inr(x.amount)} on {x.paidOn}{x.ref ? ` · ${x.ref}` : ''}</b></React.Fragment>)}
+          </div>
+          {p.statement.note && <p className="inc-bad" style={{ fontSize: 13 }}>{p.statement.note}</p>}
+        </div>
+      )}
       {waitingFee > 0 && <div className="emp-msg info">{waitingFee} enrolled student{waitingFee === 1 ? ' is' : 's are'} waiting for the minimum fee. Once it's paid, the admission goes for approval.</div>}
 
       <div className="emp-card">
@@ -135,8 +150,13 @@ const ProgramView: React.FC<{ p: MyProgram; month: string; setMonth: (m: string)
         <div className="emp-card">
           <h3 className="inc-h3">Earlier months</h3>
           <table className="emp-table">
-            <thead><tr><th>Month</th><th className="num">Admissions</th><th>Level</th><th className="num">Earned</th><th className="num">Confirmed</th></tr></thead>
-            <tbody>{(p.history || []).map((h) => <tr key={h.month} className="click" onClick={() => setMonth(h.month)}><td>{monthLabel(h.month)}</td><td className="num">{num(h.count)}</td><td>{h.levelName || '—'}</td><td className="num">{inr(h.amount)}</td><td className="num">{inr(h.confirmedAmount)}</td></tr>)}</tbody>
+            <thead><tr><th>Month</th><th className="num">Admissions</th><th>Level</th><th className="num">Earned</th><th className="num">Paid</th><th /></tr></thead>
+            <tbody>{(p.history || []).map((h) => (
+              <tr key={h.month} className="click" onClick={() => setMonth(h.month)}>
+                <td>{monthLabel(h.month)}</td><td className="num">{num(h.count)}</td><td>{h.levelName || '—'}</td><td className="num">{inr(h.amount)}</td><td className="num">{h.paid ? inr(h.paid) : '—'}</td>
+                <td>{!h.closed ? <span className="emp-badge grey">Open</span> : h.due > 0 ? <span className="emp-badge amber">{inr(h.due)} due</span> : h.paid ? <span className="emp-badge green">Paid</span> : <span className="emp-badge grey">Closed</span>}</td>
+              </tr>
+            ))}</tbody>
           </table>
         </div>
       )}

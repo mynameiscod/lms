@@ -8,6 +8,8 @@ import mongoose, { Schema, Document } from 'mongoose';
  *   IncentiveTeam         a leader and members, set up inside the program (not HR reporting lines)
  *   IncentiveParticipant  an employee taking part: which plan, and whether they accepted the terms
  *   IncentiveCredit       one admission: who gets credit, and where it is (fee → approval → hold → confirmed)
+ *   IncentiveMonthClose   a month the admin closed: no admission can land in it any more
+ *   IncentiveStatement    one person's month after close: the level table and team as they were, adjustments, payments
  *
  * Amounts are rupees. Months are IST 'YYYY-MM'.
  */
@@ -36,6 +38,8 @@ const ProgramSchema = new Schema({
     updatedAt: Date,
   },
   lastSyncAt: Date,
+  /** IST day the "you are close to the next level" nudge last went out. */
+  lastNudgeDay: { type: String, default: '' },
   createdBy: { type: Schema.Types.ObjectId, ref: 'User' },
 }, { timestamps: true });
 ProgramSchema.index({ tenantId: 1, status: 1 });
@@ -136,9 +140,41 @@ CreditSchema.index({ tenantId: 1, programId: 1, status: 1, month: 1 });
 CreditSchema.index({ programId: 1, 'creditTo.employeeId': 1, month: 1 });
 CreditSchema.index({ tenantId: 1, studentId: 1 });
 
+const MonthCloseSchema = new Schema({
+  tenantId: { type: Schema.Types.ObjectId, ref: 'Tenant', required: true },
+  programId: { type: Schema.Types.ObjectId, ref: 'IncentiveProgram', required: true },
+  month: { type: String, required: true },
+  closedAt: { type: Date, default: Date.now },
+  closedByName: String,
+}, { timestamps: true });
+MonthCloseSchema.index({ programId: 1, month: 1 }, { unique: true });
+
+const StatementSchema = new Schema({
+  tenantId: { type: Schema.Types.ObjectId, ref: 'Tenant', required: true },
+  programId: { type: Schema.Types.ObjectId, ref: 'IncentiveProgram', required: true },
+  employeeId: { type: Schema.Types.ObjectId, ref: 'Employee', required: true },
+  month: { type: String, required: true },
+  planName: String,
+  basis: { type: String, enum: ['own', 'team'], default: 'own' },
+  includeLeaderOwn: { type: Boolean, default: false },
+  /** The table and the team exactly as they were when the month closed. */
+  levels: [LevelSchema],
+  perExtra: { type: Number, default: 0 },
+  teamMemberIds: [{ type: Schema.Types.ObjectId, ref: 'Employee' }],
+  /** Where the person stood at close. Later reversals (refunds in the hold) can only lower it. */
+  atClose: { count: Number, confirmed: Number, levelName: String, amount: Number, confirmedAmount: Number },
+  adjustments: [{ _id: false, amount: Number, reason: String, byName: String, at: { type: Date, default: Date.now } }],
+  payments: [{ _id: false, amount: Number, paidOn: String, ref: String, byName: String, at: { type: Date, default: Date.now } }],
+  closedAt: Date,
+}, { timestamps: true });
+StatementSchema.index({ programId: 1, month: 1, employeeId: 1 }, { unique: true });
+StatementSchema.index({ tenantId: 1, employeeId: 1, month: -1 });
+
 export interface IAny extends Document { [k: string]: any }
 export const IncentiveProgram = mongoose.model<IAny>('IncentiveProgram', ProgramSchema);
 export const IncentivePlan = mongoose.model<IAny>('IncentivePlan', PlanSchema);
 export const IncentiveTeam = mongoose.model<IAny>('IncentiveTeam', TeamSchema);
 export const IncentiveParticipant = mongoose.model<IAny>('IncentiveParticipant', ParticipantSchema);
 export const IncentiveCredit = mongoose.model<IAny>('IncentiveCredit', CreditSchema);
+export const IncentiveMonthClose = mongoose.model<IAny>('IncentiveMonthClose', MonthCloseSchema);
+export const IncentiveStatement = mongoose.model<IAny>('IncentiveStatement', StatementSchema);

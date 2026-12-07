@@ -8,6 +8,9 @@ jest.mock('../../../hooks', () => ({ useAuth: () => ({ user: { role: 'TENANT_ADM
 jest.mock('../../../utils/permissions', () => ({ userCan: () => true }));
 
 const mockApprove = jest.fn();
+const mockPay = jest.fn();
+const mockClose = jest.fn();
+let mockClosed = false;
 const program = {
   _id: 'p1', name: 'Sales Champions', status: 'active', startDate: '2027-01-01',
   settings: { minFeeMode: 'amount', minFeeValue: 10000, holdDays: 30, cutoffDay: 5, autoFromLeads: true, leaderboard: false },
@@ -31,11 +34,24 @@ jest.mock('../../../api/incentivesApi', () => {
       credits: async () => ({ credits: [credit], counts: { waiting_approval: 1, waiting_fee: 2 } }),
       participants: async () => [{ _id: 'pp1', employeeId: 'e1', name: 'Asha', planId: 'pl1', planName: 'Sales Executive', basis: 'own', status: 'active', termsOk: false }],
       approve: (...a: any[]) => mockApprove(...a),
+      payouts: async (_id: string, month: string) => (mockClosed ? {
+        month, closed: true, closedAt: '2027-01-05', closedByName: 'Admin', monthEnded: true, canReopen: true,
+        totals: { earned: 500, confirmed: 500, onHold: 0, paid: 0, due: 500 },
+        rows: [{ _id: 's1', employeeId: 'e1', name: 'Asha', code: 'EMP-1', month, planName: 'Sales Executive', basis: 'own', count: 3, levelName: '⏳ Rising Star', earned: 500, confirmedAmount: 500, onHoldAmount: 0, adjustmentsTotal: 0, adjustments: [], paid: 0, payments: [], due: 500, settled: false, note: '', termsOk: true }],
+      } : { month, closed: false, monthEnded: true, waitingApproval: 0, canClose: true, preview: [] }),
+      closeMonth: (...a: any[]) => mockClose(...a),
+      pay: (...a: any[]) => mockPay(...a),
     },
   };
 });
 
-beforeEach(() => { mockApprove.mockReset(); mockApprove.mockImplementation(async () => ({})); });
+beforeEach(() => {
+  mockApprove.mockReset(); mockApprove.mockImplementation(async () => ({}));
+  mockClosed = false;
+  mockClose.mockReset(); mockClose.mockImplementation(async () => { mockClosed = true; return { closed: true, statements: 1 }; });
+  mockPay.mockReset(); mockPay.mockImplementation(async () => ({ paid: 1, total: 500, skipped: [] }));
+  jest.spyOn(window, 'confirm').mockReturnValue(true);
+});
 
 it('shows where everyone stands this month', async () => {
   render(<MemoryRouter><IncentivesHome /></MemoryRouter>);
@@ -49,4 +65,14 @@ it('approves an admission from the queue', async () => {
   fireEvent.click(await screen.findByText('Ravi Kumar'));
   fireEvent.click(await screen.findByRole('button', { name: /approve \(hold 30 days\)/i }));
   await waitFor(() => expect(mockApprove).toHaveBeenCalledWith('p1', 'c1', {}));
+});
+
+it('closes a finished month, then records a payment', async () => {
+  render(<MemoryRouter initialEntries={['/employees/incentives?tab=payouts']}><IncentivesHome /></MemoryRouter>);
+  fireEvent.click(await screen.findByRole('button', { name: /^Close / }));
+  await waitFor(() => expect(mockClose).toHaveBeenCalled());
+  fireEvent.click(await screen.findByRole('button', { name: /^Pay$/ }));
+  fireEvent.click(await screen.findByRole('button', { name: /record ₹500 paid/i }));
+  await waitFor(() => expect(mockPay).toHaveBeenCalledWith('p1', ['s1'], expect.objectContaining({ amount: 500 })));
+  expect(await screen.findByText(/1 payment\(s\) recorded/)).toBeInTheDocument();
 });

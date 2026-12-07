@@ -5,6 +5,7 @@ import { userCan } from '../../../utils/permissions';
 import { incentivesApi, incErr, Program } from '../../../api/incentivesApi';
 import OverviewTab from './OverviewTab';
 import AdmissionsTab from './AdmissionsTab';
+import PayoutsTab from './PayoutsTab';
 import { PeopleTab, TeamsTab, PlansTab, SettingsTab } from './SetupTabs';
 import '../employees.css';
 import './incentives.css';
@@ -48,7 +49,7 @@ const NewProgramModal: React.FC<{ onClose: () => void; onCreated: (p: Program) =
   );
 };
 
-type TabKey = 'overview' | 'admissions' | 'people' | 'teams' | 'plans' | 'settings';
+type TabKey = 'overview' | 'admissions' | 'payouts' | 'people' | 'teams' | 'plans' | 'settings';
 
 const IncentivesHome: React.FC = () => {
   const navigate = useNavigate();
@@ -77,7 +78,7 @@ const IncentivesHome: React.FC = () => {
   };
 
   const tabs: [TabKey, string][] = [
-    ['overview', 'Overview'], ['admissions', 'Admissions'], ['people', 'People'], ['teams', 'Teams'], ['plans', 'Plans & levels'],
+    ['overview', 'Overview'], ['admissions', 'Admissions'], ['payouts', 'Payouts'], ['people', 'People'], ['teams', 'Teams'], ['plans', 'Plans & levels'],
     ...(canManage ? [['settings', 'Settings & terms'] as [TabKey, string]] : []),
   ];
 
@@ -127,6 +128,7 @@ const IncentivesHome: React.FC = () => {
 
           {tab === 'overview' && <OverviewTab key={program._id} program={program} onOpen={(t) => go({ tab: t as TabKey })} />}
           {tab === 'admissions' && <AdmissionsTab key={program._id} program={program} canApprove={canApprove} />}
+          {tab === 'payouts' && <PayoutsTab key={program._id} program={program} canManage={canManage} onOpen={(t) => go({ tab: t as TabKey })} />}
           {tab === 'people' && <PeopleTab key={program._id} program={program} canManage={canManage} />}
           {tab === 'teams' && <TeamsTab key={program._id} program={program} canManage={canManage} />}
           {tab === 'plans' && <PlansTab key={program._id} program={program} canManage={canManage} />}

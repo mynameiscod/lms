@@ -85,8 +85,26 @@ export interface MyProgram {
   levels?: Level[]; perExtra?: number; progress?: Progress;
   team?: { name: string; isLeader: boolean; leaderName: string; members: { name: string; count: number; pending: number }[] } | null;
   credits?: (Credit & { share: number })[];
-  history?: { month: string; count: number; levelName: string; amount: number; confirmedAmount: number }[];
+  history?: { month: string; count: number; levelName: string; amount: number; confirmedAmount: number; paid: number; due: number; closed: boolean }[];
+  statement?: MyStatement | null;
   leaderboard?: { name: string; count: number; me: boolean }[] | null;
+}
+
+export interface Adjustment { amount: number; reason: string; byName?: string; at: string }
+export interface Payout { amount: number; paidOn: string; ref?: string; byName?: string; at?: string }
+export interface StatementRow {
+  _id: string; employeeId: string; name: string; code: string; month: string; planName: string; basis: 'own' | 'team';
+  count: number; levelName: string; earned: number; confirmedAmount: number; onHoldAmount: number;
+  adjustmentsTotal: number; adjustments: Adjustment[]; paid: number; payments: Payout[]; due: number; settled: boolean; note: string; termsOk: boolean;
+}
+export type PayoutView =
+  | { month: string; closed: false; monthEnded: boolean; waitingApproval: number; canClose: boolean; preview: OverviewRow[] }
+  | { month: string; closed: true; closedAt: string; closedByName: string; monthEnded: boolean; rows: StatementRow[]; canReopen: boolean;
+      totals: { earned: number; confirmed: number; onHold: number; paid: number; due: number } };
+export interface MyStatement {
+  closed: true; count: number; levelName: string; earned: number; confirmedAmount: number; onHoldAmount: number;
+  adjustments: { amount: number; reason: string; at: string }[]; payments: { amount: number; paidOn: string; ref?: string }[];
+  adjustmentsTotal: number; paid: number; due: number; note: string;
 }
 
 const P = (id: string) => `${API}/incentives/programs/${id}`;
@@ -121,6 +139,21 @@ export const incentivesApi = {
   reject: (id: string, cid: string, reason: string) => axios.post(`${P(id)}/credits/${cid}/reject`, { reason }, h()).then(d),
   reopen: (id: string, cid: string) => axios.post(`${P(id)}/credits/${cid}/reopen`, {}, h()).then(d),
   setCreditTo: (id: string, cid: string, creditTo: CreditTo[], note?: string) => axios.put(`${P(id)}/credits/${cid}/credit-to`, { creditTo, note }, h()).then(d),
+
+  payouts: (id: string, month: string): Promise<PayoutView> => axios.get(`${P(id)}/payouts`, { ...h(), params: { month } }).then(d),
+  closeMonth: (id: string, month: string): Promise<{ closed: boolean; statements: number }> => axios.post(`${P(id)}/payouts/close`, { month }, h()).then(d),
+  reopenMonth: (id: string, month: string) => axios.post(`${P(id)}/payouts/reopen`, { month }, h()).then(d),
+  pay: (id: string, ids: string[], body: { amount?: number | ''; paidOn?: string; ref?: string }): Promise<{ paid: number; total: number; skipped: { id: string; reason: string }[] }> =>
+    axios.post(`${P(id)}/payouts/pay`, { ids, ...body }, h()).then(d),
+  adjust: (id: string, sid: string, amount: number, reason: string) => axios.post(`${P(id)}/statements/${sid}/adjust`, { amount, reason }, h()).then(d),
+  undoPayment: (id: string, sid: string) => axios.post(`${P(id)}/statements/${sid}/undo-payment`, {}, h()).then(d),
+  exportCsv: async (id: string, month: string) => {
+    const r = await axios.get(`${P(id)}/payouts/export`, { ...h(), params: { month }, responseType: 'blob' });
+    const url = URL.createObjectURL(r.data);
+    const a = document.createElement('a');
+    a.href = url; a.download = `incentives-${month}.csv`; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  },
 
   mine: (month?: string): Promise<{ programs: MyProgram[]; month: string }> => axios.get(`${API}/employee-portal/incentives`, { ...h(), params: { month } }).then(d),
   accept: (programId: string, version: number) => axios.post(`${API}/employee-portal/incentives/${programId}/accept`, { version }, h()).then(d),

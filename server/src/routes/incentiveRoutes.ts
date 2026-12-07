@@ -3,6 +3,8 @@ import { authMiddleware } from '../middleware/auth';
 import { tenantResolver } from '../middleware/tenantResolver';
 import { roleGuard } from '../middleware/roleGuard';
 import * as svc from '../services/incentiveService';
+import * as pay from '../services/incentivePayoutService';
+import { EmployeeError } from '../services/employeeService';
 import { t, u, wrap, nameOf } from './employeeHttp';
 
 /**
@@ -51,5 +53,26 @@ router.post('/programs/:id/credits/:cid/approve', approve, W(async (req) => svc.
 router.post('/programs/:id/credits/:cid/reject', approve, W(async (req) => svc.rejectCredit(t(req), await actor(req), req.params.id, req.params.cid, String(req.body?.reason || ''))));
 router.post('/programs/:id/credits/:cid/reopen', approve, W(async (req) => svc.reopenCredit(t(req), await actor(req), req.params.id, req.params.cid)));
 router.put('/programs/:id/credits/:cid/credit-to', approve, W(async (req) => svc.setCreditTo(t(req), await actor(req), req.params.id, req.params.cid, req.body || {})));
+
+// Payouts: close a month, statements, adjustments, payments, CSV (manage_incentives)
+router.get('/programs/:id/payouts', view, W((req) => pay.payoutView(t(req), req.params.id, String(req.query.month || ''))));
+router.post('/programs/:id/payouts/close', manage, W(async (req) => pay.closeMonth(t(req), await actor(req), req.params.id, String(req.body?.month || ''))));
+router.post('/programs/:id/payouts/reopen', manage, W((req) => pay.reopenMonth(t(req), req.params.id, String(req.body?.month || ''))));
+router.post('/programs/:id/payouts/pay', manage, W(async (req) => pay.markPaid(t(req), await actor(req), req.params.id, Array.isArray(req.body?.ids) ? req.body.ids : [], req.body || {})));
+router.post('/programs/:id/statements/:sid/adjust', manage, W(async (req) => pay.addAdjustment(t(req), await actor(req), req.params.id, req.params.sid, req.body || {})));
+router.post('/programs/:id/statements/:sid/undo-payment', manage, W(async (req) => pay.undoLastPayment(t(req), await actor(req), req.params.id, req.params.sid)));
+router.get('/programs/:id/payouts/export', view, async (req, res) => {
+  try {
+    const month = String(req.query.month || '');
+    const csv = await pay.exportCsv(t(req), req.params.id, month);
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="incentives-${month.replace(/[^\d-]/g, '')}.csv"`);
+    res.send('﻿' + csv);
+  } catch (e: any) {
+    const status = e instanceof EmployeeError ? e.status : 500;
+    if (status === 500) console.error('[incentives] export', e);
+    res.status(status).json({ success: false, message: status === 500 ? 'Could not export' : e.message });
+  }
+});
 
 export default router;

@@ -4,6 +4,7 @@ import { tenantResolver } from '../middleware/tenantResolver';
 import * as svc from '../services/employeeService';
 import * as act from '../services/employeeActivityService';
 import * as exp from '../services/employeeExpenseService';
+import * as inc from '../services/incentiveService';
 import { t, u, wrap, nameOf, oneFile, employeeOfUser } from './employeeHttp';
 
 /**
@@ -46,6 +47,7 @@ router.get('/me', wrap('employee-portal', async (req) => {
     employee: svc.shapeEmployee(me, { sensitive: false, self: true }),
     managerName: manager ? [manager.firstName, manager.lastName].filter(Boolean).join(' ') : '',
     today: await act.myDay(t(req), String(me._id), todayIst()),
+    inIncentives: await inc.isParticipant(t(req), me._id),
     todayDate: todayIst(),
     config: {
       expenseCategories: (cfg.expenseCategories || []).filter((c: any) => c.active !== false),
@@ -85,5 +87,9 @@ router.post('/expenses/receipt', oneFile('file'), wrap('employee-portal', (req) 
 router.post('/expenses', wrap('employee-portal', async (req) => exp.createExpense(t(req), { userId: u(req), name: await nameOf(req) }, emp(req), req.body || {})));
 router.put('/expenses/:id', wrap('employee-portal', async (req) => exp.updateExpense(t(req), { userId: u(req), name: await nameOf(req) }, emp(req), req.params.id, req.body || {})));
 router.post('/expenses/:id/cancel', wrap('employee-portal', async (req) => { await exp.cancelExpense(t(req), { userId: u(req), name: await nameOf(req) }, emp(req), req.params.id); return { cancelled: true }; }));
+
+// Sales incentives: where I stand, my admissions, and the terms I accept
+router.get('/incentives', wrap('employee-portal', (req) => inc.myIncentives(t(req), emp(req), String(req.query.month || ''))));
+router.post('/incentives/:programId/accept', wrap('employee-portal', (req) => inc.acceptTerms(t(req), emp(req), req.params.programId, Number(req.body?.version), String(req.ip || ''))));
 
 export default router;

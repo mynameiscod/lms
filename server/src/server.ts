@@ -28,6 +28,7 @@ import { startAICallWorker, stopAICallWorker } from './workers/aiCallWorker';
 import { startArchiveQuizScheduler } from './jobs/archiveQuizCron';
 import { startDueReminderScheduler } from './jobs/dueReminderCron';
 import { startReferralScheduler } from './services/referralService';
+import { startIncentiveScheduler } from './services/incentiveService';
 import { startSalesTeamScheduler } from './services/salesTeamService';
 import { registerUserSocket } from './realtime/userSocket';
 import { startAssessmentMissedSweep } from './jobs/assessmentMissedSweepCron';
@@ -414,6 +415,9 @@ const startServer = async () => {
 
     // LMS Refer & Earn: fee paid in full → hold → earned (hourly)
     startReferralScheduler();
+
+    // Sales incentives: enrolled leads → admissions, fee checks, hold → confirmed (every 15 min)
+    startIncentiveScheduler();
 
     // Sales Teams: lead-assigned alerts (every minute), daily reports at 9 PM IST
     startSalesTeamScheduler();

@@ -138,7 +138,7 @@ export const API_MODULE_PREFIXES: [string, ModuleKey][] = [
   // CRM features with an API of their own (each is off whenever leads is off); the rest of /leads… stays under leads
   ...(CRM_API_PREFIXES as [string, ModuleKey][]),
   ['/employees', 'employees'], ['/employee-portal', 'employees'], ['/employee-activity', 'employees'],
-  ['/employee-expenses', 'expenses'], ['/company-expenses', 'expenses'],
+  ['/employee-expenses', 'expenses'], ['/incentives', 'employees'], ['/company-expenses', 'expenses'],
   ['/ai-usage', 'aiSpend'], ['/admin/logs', 'apiLogs'], ['/tenant-integrations', 'integrations'], ['/concerns', 'concerns'],
 ].sort((a, b) => b[0].length - a[0].length) as [string, ModuleKey][];
 

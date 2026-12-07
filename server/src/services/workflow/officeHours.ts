@@ -61,7 +61,7 @@ const hm = (s: string) => {
 };
 
 /** Opening and closing instants of the office on the local day y-m-d (null if closed that day). */
-function dayWindow(oh: OfficeHours, y: number, m: number, d: number) {
+export function dayWindow(oh: OfficeHours, y: number, m: number, d: number) {
   const date = new Date(Date.UTC(y, m - 1, d));
   const ymd = date.toISOString().slice(0, 10);
   if ((oh.holidays || []).some((h) => h.date === ymd)) return null;

@@ -8,6 +8,8 @@ import LeadPriorityConfig, {
   DEFAULT_THRESHOLDS
 } from '../models/LeadPriorityConfig';
 import LeadScoringConfig, { ILeadScoringConfig, IScoringRule, IQualificationRule } from '../models/LeadScoringConfig';
+import { applyPriority, rescoreTenant } from './leadPriority/applyPriority';
+import { RANK } from './leadPriority/priorityRules';
 
 /**
  * Evaluate a single condition against a lead's data
@@ -142,87 +144,31 @@ export async function scoreAndAssignLead(lead: any, tenantId: mongoose.Types.Obj
   eligibilityReason: string;
   assignedTo?: mongoose.Types.ObjectId;
 }> {
-  // Find config - try active first, fallback to any config with rules
-  console.log(`[LEAD-SCORING] Looking for config: tenantId=${tenantId}`);
-  let config = await LeadScoringConfig.findOne({ tenantId, isActive: true });
-  console.log(`[LEAD-SCORING] Active config found: ${!!config}`);
+  // Priority: the fixed rules (services/leadPriority, 2026-12-07) — points no longer decide it.
+  const r = await applyPriority(lead, tenantId);
+  const fresh: any = await Lead.findById(lead._id).select('priority score').lean();
+  const priority = (fresh?.priority || lead.priority || 'warm') as 'hot' | 'warm' | 'cold';
+
+  // Qualification (eligibility) is unchanged: the Qualification tab's rules.
+  const config = await LeadScoringConfig.findOne({ tenantId });
   if (!config) {
-    config = await LeadScoringConfig.findOne({ tenantId, 'scoringRules.0': { $exists: true } });
-    console.log(`[LEAD-SCORING] Fallback config (with rules) found: ${!!config}`);
+    return { score: fresh?.score || 0, priority, eligibility: 'needs_review', eligibilityReason: 'No scoring config found' };
   }
-  if (!config) {
-    // Last resort: find ANY config for this tenant
-    const anyConfig = await LeadScoringConfig.findOne({ tenantId });
-    console.log(`[LEAD-SCORING] ANY config for tenant: ${!!anyConfig}, isActive=${anyConfig?.isActive}, rulesCount=${anyConfig?.scoringRules?.length || 0}`);
-  }
-
-  if (!config) {
-    console.log(`[LEAD-SCORING] NO config found at all for tenant ${tenantId}`);
-    return {
-      score: 0,
-      priority: lead.priority || 'cold',
-      eligibility: 'needs_review',
-      eligibilityReason: 'No scoring config found'
-    };
-  }
-
-  console.log(`[LEAD-SCORING] Config: isActive=${config.isActive}, rules=${config.scoringRules.length}, hotThreshold=${config.hotThreshold}, warmThreshold=${config.warmThreshold}`);
-  console.log(`[LEAD-SCORING] Rules:`, config.scoringRules.map(r => ({ label: r.label, field: r.field, op: r.operator, val: r.value, pts: r.points })));
-
-  // 1. Calculate score
-  const score = calculateScore(lead, config.scoringRules);
-
-  // 2. Determine priority
-  const priority = config.scoringRules.length > 0
-    ? determinePriority(score, config.hotThreshold, config.warmThreshold)
-    : (lead.priority || 'cold');
-  console.log(`[LEAD-SCORING] Final: score=${score}, priority=${priority} (thresholds: hot>=${config.hotThreshold}, warm>=${config.warmThreshold})`);
-
-  // 3. Evaluate qualification
-  const qualification = evaluateQualification(lead, config.qualificationRules);
+  const full: any = await Lead.findById(lead._id).lean();
+  const qualification = evaluateQualification(full || lead, config.qualificationRules);
   const eligibility = qualification.eligible ? 'eligible' : 'not_eligible';
-
-  // 4. Assignment is NOT done here any more — see leadAssignmentService (one engine, 2026-11-09).
-  const assignedTo: mongoose.Types.ObjectId | undefined = undefined;
-
-  // 5. Update lead
-  const updateData: any = {
-    score,
-    priority,
-    eligibility,
-    eligibilityReason: qualification.reason
-  };
-  await lead.constructor.findByIdAndUpdate(lead._id, { $set: updateData });
-
-  console.log(`[LEAD-SCORING] Lead ${lead._id}: score=${score}, priority=${priority}, eligibility=${eligibility}${assignedTo ? `, assigned=${assignedTo}` : ''}`);
-
-  return { score, priority, eligibility, eligibilityReason: qualification.reason, assignedTo };
+  await Lead.updateOne({ _id: lead._id }, { $set: { eligibility, eligibilityReason: qualification.reason } });
+  // Assignment is NOT done here — see leadAssignmentService (one engine, 2026-11-09).
+  return { score: fresh?.score || 0, priority: r.decision && !r.skipped ? r.decision.priority : priority, eligibility, eligibilityReason: qualification.reason };
 }
 
 /**
- * Bulk re-score all leads for a tenant (for when rules change)
+ * Bulk re-score all leads for a tenant (the Lead Scoring page's button). Priority uses the fixed
+ * rules; qualification is not re-run here.
  */
-export async function rescoreAllLeads(tenantId: mongoose.Types.ObjectId): Promise<{ processed: number; scored: number; assigned: number }> {
-  const config = await LeadScoringConfig.findOne({ tenantId, isActive: true });
-
-  if (!config) {
-    return { processed: 0, scored: 0, assigned: 0 };
-  }
-
-  const leads = await Lead.find({ tenantId, archivedAt: null });
-  let scored = 0;
-  const assigned = 0; // scoring no longer assigns (leadAssignmentService does)
-
-  for (const lead of leads) {
-    try {
-      const result = await scoreAndAssignLead(lead, tenantId);
-      if (result.score > 0) scored++;
-    } catch (err: any) {
-      console.error(`[LEAD-SCORING] Error rescoring lead ${lead._id}:`, err.message);
-    }
-  }
-
-  return { processed: leads.length, scored, assigned };
+export async function rescoreAllLeads(tenantId: mongoose.Types.ObjectId, opts: { apply?: boolean } = {}) {
+  const summary = await rescoreTenant(tenantId, { apply: opts.apply !== false });
+  return { processed: summary.checked, scored: summary.changed, assigned: 0, summary };
 }
 
 // ═══════════════════════════════════════════════════════════════════
@@ -363,6 +309,11 @@ class LeadScoringService {
   async updateLeadScore(leadId: mongoose.Types.ObjectId): Promise<ScoringResult | null> {
     const lead = await Lead.findById(leadId);
     if (!lead) return null;
+    // Priority now comes from the fixed rules (services/leadPriority); this older engine no longer writes it.
+    const r = await applyPriority(lead, lead.tenantId);
+    if (r.decision) {
+      return { score: RANK[r.decision.priority], priority: r.decision.priority, eligibility: (lead as any).eligibility || 'needs_review', eligibilityReason: r.decision.reason, breakdown: [] };
+    }
     const result = await this.calculateScore(lead);
     await Lead.findByIdAndUpdate(leadId, {
       score: result.score,
@@ -374,6 +325,9 @@ class LeadScoringService {
   }
 
   async bulkUpdateScores(tenantId: mongoose.Types.ObjectId): Promise<number> {
+    // Priority now comes from the fixed rules (services/leadPriority): never the older points here.
+    const s = await rescoreTenant(tenantId, { apply: true });
+    if (s.active) return s.checked;
     const leads = await Lead.find({ tenantId, convertedStudentId: { $exists: false }, archivedAt: null });
     let updated = 0;
     for (const lead of leads) {

@@ -77,7 +77,7 @@ const ContextPanel: React.FC<{ phone: string; onClose?: () => void }> = ({ phone
               <dt>Lead</dt><dd><Link to={`/leads/${lead._id}`}>{lead.name || 'Open lead'} <i className="bi bi-box-arrow-up-right" /></Link></dd>
               <dt>Stage</dt><dd>{lead.stage ? <span className="wai-stage" style={{ ['--c' as any]: lead.stage.color || '#64748b' }}>{lead.stage.name}</span> : '—'}{lead.subStage && <small> · {lead.subStage}</small>}</dd>
               <dt>Source</dt><dd>{cap(lead.source)}</dd>
-              <dt>Priority</dt><dd>{lead.priority ? <span className={`wai-prio ${lead.priority}`}>{cap(lead.priority)}</span> : '—'}{lead.score != null && <small> · score {lead.score}</small>}</dd>
+              <dt>Priority</dt><dd>{lead.priority ? <span className={`wai-prio ${lead.priority}`}>{cap(lead.priority)}</span> : '—'}</dd>
               {lead.courses.length > 0 && <><dt>Course</dt><dd>{lead.courses.join(', ')}</dd></>}
               <dt>Next follow-up</dt><dd>{date(lead.nextFollowUp)}</dd>
               <dt>Last contacted</dt><dd>{date(lead.lastContactedAt)}{lead.lastCallOutcome && <small> · {cap(lead.lastCallOutcome)}</small>}</dd>

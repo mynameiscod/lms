@@ -6,6 +6,7 @@ import mongoose from 'mongoose';
 import { getDecryptedTokens } from './leadSourceConfigController';
 import LeadSourceConfig from '../models/LeadSourceConfig';
 import { scoreAndAssignLead } from '../services/leadScoringService';
+import { prioritySettings } from '../services/leadPriority/applyPriority';
 import WhatsAppConversationState, { ConversationStep } from '../models/WhatsAppConversationState';
 import QualificationQuestionConfig, { IQualificationQuestion } from '../models/QualificationQuestionConfig';
 import { applyStatusWebhook } from '../services/whatsAppTemplateService';
@@ -578,11 +579,13 @@ export const markColdLeads = async (req: Request, res: Response) => {
     }).lean() as any[];
 
     for (const doc of staleStates) {
+      // With Lead Scoring on, priority follows the rules: a chat that went quiet is noted, not made Cold.
+      const rulesOn = (await prioritySettings(doc.tenantId)).active;
       await Lead.findOneAndUpdate(
         { tenantId: doc.tenantId, phone: { $regex: doc.phone.slice(-10), $options: 'i' } },
         {
-          $push: { activities: { type: 'whatsapp', description: `WhatsApp qualification abandoned — no response after ${COLD_THRESHOLD_HOURS}h. Marked cold.`, createdAt: new Date(), createdBy: new mongoose.Types.ObjectId(doc.tenantId) } },
-          $set: { priority: 'cold', 'whatsappEngagement.status': 'no_response' },
+          $push: { activities: { type: 'whatsapp', description: `WhatsApp qualification abandoned — no response after ${COLD_THRESHOLD_HOURS}h.${rulesOn ? '' : ' Marked cold.'}`, createdAt: new Date(), createdBy: new mongoose.Types.ObjectId(doc.tenantId) } },
+          $set: { ...(rulesOn ? {} : { priority: 'cold' }), 'whatsappEngagement.status': 'no_response' },
         }
       );
       await deleteConversationState(doc.phone, doc.tenantId);

@@ -549,3 +549,56 @@
   .ls-assignment-rule-header { flex-direction: column; gap: 8px; }
   .ls-rule-name-input { width: 100%; }
 }
+
+/* ── Priority rules (2026-12-07) ── */
+.lsp-chip { display: inline-flex; align-items: center; gap: 5px; border-radius: 999px; padding: 3px 11px; font-size: 0.82rem; font-weight: 700; white-space: nowrap; }
+.lsp-chip.hot { background: #fdecec; color: #b42318; }
+.lsp-chip.warm { background: #fff4e5; color: #9a5b00; }
+.lsp-chip.cold { background: #e8f1fb; color: #1d5b9a; }
+.lsp-table-wrap { overflow-x: auto; }
+.lsp-table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+.lsp-table th { text-align: left; font-size: 0.78rem; text-transform: uppercase; letter-spacing: .03em; color: #64748b; padding: 8px 12px; border-bottom: 1px solid #e2e8f0; white-space: nowrap; }
+.lsp-table td { padding: 10px 12px; border-bottom: 1px solid #eef2f6; color: #1e293b; }
+.lsp-table tr:last-child td { border-bottom: 0; }
+.lsp-note { margin: 12px 0 0; font-size: 0.84rem; color: #475569; line-height: 1.5; }
+.lsp-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.lsp-grid .ls-card { margin-bottom: 0; }
+.lsp-label { display: flex; align-items: center; gap: 6px; font-size: 0.86rem; font-weight: 600; color: #334155; margin: 14px 0 6px; }
+.lsp-list { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; border: 1px solid #d0d7e2; border-radius: 10px; padding: 6px 8px; background: #fff; min-height: 42px; }
+.lsp-list input { flex: 1 1 140px; border: 0; outline: 0; font-size: 0.9rem; min-width: 120px; padding: 4px; }
+.lsp-tag { display: inline-flex; align-items: center; gap: 4px; background: #eef2ff; color: #1e3a8a; border-radius: 999px; padding: 2px 4px 2px 10px; font-size: 0.85rem; font-weight: 600; }
+.lsp-tag button { border: 0; background: none; color: #475569; font-size: 1rem; line-height: 1; padding: 0 4px; cursor: pointer; }
+.lsp-courses { display: flex; flex-wrap: wrap; gap: 6px; }
+.lsp-course { background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 8px; padding: 4px 10px; font-size: 0.85rem; color: #1e293b; }
+.lsp-muted { color: #64748b; }
+.lsp-small { font-size: 0.8rem; margin: 8px 0 0; }
+.lsp-warn { color: #b42318; font-size: 0.84rem; margin: 8px 0 0; }
+.lsp-try { display: grid; grid-template-columns: 1fr 1.4fr 1.4fr auto; gap: 10px; }
+.lsp-try input { border: 1px solid #d0d7e2; border-radius: 10px; padding: 9px 12px; font-size: 0.9rem; min-width: 0; }
+.lsp-result { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 14px; padding: 10px 12px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; font-size: 0.88rem; color: #334155; }
+.lsp-preview { background: #fff; border: 1px solid #c7d2fe; box-shadow: 0 8px 24px rgba(30, 41, 59, .08); border-radius: 14px; padding: 16px 20px; margin-bottom: 20px; }
+.lsp-preview-head { display: flex; justify-content: space-between; align-items: center; }
+.lsp-preview-head h3 { margin: 0; font-size: 1.05rem; }
+.lsp-preview p { margin: 8px 0; font-size: 0.9rem; color: #334155; }
+.lsp-moves { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.lsp-move { background: #f1f5f9; border-radius: 8px; padding: 5px 10px; font-size: 0.86rem; color: #1e293b; text-transform: capitalize; }
+.lsp-move b { margin-right: 4px; }
+.lsp-preview-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 8px; }
+@media (max-width: 640px) {
+  /* The decision table as one small card per rule, so the Priority column never scrolls away. */
+  .lsp-table thead { display: none; }
+  .lsp-table, .lsp-table tbody, .lsp-table tr, .lsp-table td { display: block; }
+  /* The admin surface gives every table min-width: 680px on phones (AdminCore.css); this one stacks instead. */
+  .ls-page table.lsp-table { min-width: 0; }
+  .lsp-table, .lsp-table tbody, .lsp-table tr { width: 100%; max-width: 100%; min-width: 0; }
+  .lsp-table tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; padding: 10px 0; border-bottom: 1px solid #eef2f6; }
+  .lsp-table td { min-width: 0; overflow-wrap: anywhere; }
+  .lsp-table td { border: 0; padding: 0; font-size: 0.86rem; }
+  .lsp-table td::before { content: attr(data-label) ': '; color: #64748b; font-weight: 600; }
+  .lsp-table td[data-label="Priority"] { grid-column: 2; grid-row: 1 / span 3; align-self: center; }
+  .lsp-table td[data-label="Priority"]::before { content: none; }
+}
+@media (max-width: 900px) {
+  .lsp-grid { grid-template-columns: minmax(0, 1fr); }
+  .lsp-try { grid-template-columns: minmax(0, 1fr); }
+}

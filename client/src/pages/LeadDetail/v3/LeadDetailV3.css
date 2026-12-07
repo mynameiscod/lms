@@ -206,3 +206,5 @@
   .ldv-name-row h2 { font-size: 1.2rem; }
   .ldv-contact span { white-space: normal; overflow-wrap: anywhere; }
 }
+
+.ldv-prio-why { display: block; font-size: 0.74rem; font-weight: 500; color: var(--ldv-muted); margin-top: 2px; overflow-wrap: anywhere; }

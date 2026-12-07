@@ -2743,10 +2743,15 @@ export const leadScoringApi = {
   getTeamMembers: async () =>
     authenticatedFetch(`${API_BASE_URL}/lead-scoring/team-members`),
 
-  rescoreAll: async () =>
+  /** apply: false = preview (counts what would change, writes nothing). */
+  rescoreAll: async (apply = true) =>
     authenticatedFetch(`${API_BASE_URL}/lead-scoring/rescore-all`, {
-      method: 'POST'
-    })
+      method: 'POST',
+      body: JSON.stringify({ apply })
+    }),
+  /** What priority a lead with these details would get (rules = the page's unsaved settings). */
+  tryRules: async (body: { passoutYear?: string; qualification?: string; course?: string; rules?: any }) =>
+    authenticatedFetch(`${API_BASE_URL}/lead-scoring/try`, { method: 'POST', body: JSON.stringify(body) }),
 };
 // --- College Module API ------------------------------------------------------
 export const departmentApi = {

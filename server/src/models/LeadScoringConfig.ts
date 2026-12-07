@@ -35,7 +35,11 @@ export interface ILeadScoringConfig extends Document {
   tenantId: mongoose.Types.ObjectId;
   isActive: boolean;
 
-  // Scoring
+  /** Lead priority rules (2026-12-07, services/leadPriority/priorityRules.ts): years + extra course names.
+   *  The points rules below are kept for reference only; they no longer decide priority. */
+  priorityRules?: { hotYears: number[]; warmYears: number[]; courseNames: string[] };
+
+  // Scoring (points — retired 2026-12-07)
   scoringRules: IScoringRule[];
   hotThreshold: number;
   warmThreshold: number;
@@ -89,7 +93,13 @@ const LeadScoringConfigSchema = new Schema<ILeadScoringConfig>({
   tenantId: { type: Schema.Types.ObjectId, ref: 'Tenant', required: true, unique: true },
   isActive: { type: Boolean, default: false },
 
-  // Scoring
+  priorityRules: {
+    hotYears: { type: [Number], default: undefined },
+    warmYears: { type: [Number], default: undefined },
+    courseNames: { type: [String], default: undefined },
+  },
+
+  // Scoring (points — retired 2026-12-07; kept so nothing is lost)
   scoringRules: { type: [ScoringRuleSchema], default: [] },
   hotThreshold: { type: Number, default: 12 },
   warmThreshold: { type: Number, default: 8 },

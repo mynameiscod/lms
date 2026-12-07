@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { leadScoringApi, leadFormConfigApi } from '../../api';
 import './LeadScoringSettings.css';
+import PriorityRules, { DEFAULT_RULES, PriorityRuleSettings } from './PriorityRules';
 
 interface ScoringRule {
   field: string;
@@ -48,7 +49,10 @@ interface Config {
   roundRobinMembers: string[];
   assignmentRules: AssignmentRule[];
   fallbackMembers: string[];
+  priorityRules: PriorityRuleSettings;
 }
+
+interface RescoreSummary { checked: number; changed: number; manual: number; moves: Record<string, number>; after: { hot: number; warm: number; cold: number }; active: boolean }
 
 const OPERATORS = [
   { value: 'equals', label: 'Equals' },
@@ -90,12 +94,15 @@ const defaultConfig: Config = {
   roundRobinMembers: [],
   assignmentRules: [],
   fallbackMembers: [],
+  priorityRules: DEFAULT_RULES,
 };
 
 const LeadScoringSettings: React.FC = () => {
   const [config, setConfig] = useState<Config>(defaultConfig);
   const [teamMembers, setTeamMembers] = useState<TeamMember[]>([]);
   const [activeTab, setActiveTab] = useState<'scoring' | 'qualification'>('scoring');
+  const [offeredCourses, setOfferedCourses] = useState<{ key: string; name: string }[]>([]);
+  const [preview, setPreview] = useState<RescoreSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [rescoring, setRescoring] = useState(false);
@@ -130,7 +137,9 @@ const LeadScoringSettings: React.FC = () => {
               assignToMembers: (r.assignToMembers || []).map((m: any) => m._id || m)
             })),
             fallbackMembers: (d.fallbackMembers || []).map((m: any) => m._id || m),
+            priorityRules: d.priorityRules || DEFAULT_RULES,
           });
+          setOfferedCourses(d.offeredCourses || []);
         }
         if (membersRes.success) {
           setTeamMembers(membersRes.data || []);
@@ -171,16 +180,14 @@ const LeadScoringSettings: React.FC = () => {
     }
   };
 
-  const handleRescore = async () => {
-    if (!window.confirm('Re-score all existing leads with current rules? This may take a moment.')) return;
+  // Re-score: first a preview (nothing written), then Apply.
+  const handleRescore = async (apply: boolean) => {
     setRescoring(true);
     try {
-      const res = await leadScoringApi.rescoreAll();
-      if (res.success) {
-        showAlert('success', res.message || 'All leads re-scored!');
-      } else {
-        showAlert('error', res.message || 'Re-scoring failed');
-      }
+      const res = await leadScoringApi.rescoreAll(apply);
+      if (!res.success) { showAlert('error', res.message || 'Re-scoring failed'); return; }
+      if (apply) { setPreview(null); showAlert('success', res.message || 'All leads re-scored'); }
+      else setPreview(res.data?.summary || null);
     } catch (err: any) {
       showAlert('error', err.message || 'Re-scoring failed');
     } finally {
@@ -239,28 +246,6 @@ const LeadScoringSettings: React.FC = () => {
     );
   };
 
-  // ─── Scoring Rules ───
-  const addScoringRule = () => {
-    setConfig(prev => ({
-      ...prev,
-      scoringRules: [...prev.scoringRules, { field: '', operator: 'equals', value: '', points: 1, label: '' }]
-    }));
-  };
-
-  const updateScoringRule = (index: number, updates: Partial<ScoringRule>) => {
-    setConfig(prev => ({
-      ...prev,
-      scoringRules: prev.scoringRules.map((r, i) => i === index ? { ...r, ...updates } : r)
-    }));
-  };
-
-  const removeScoringRule = (index: number) => {
-    setConfig(prev => ({
-      ...prev,
-      scoringRules: prev.scoringRules.filter((_, i) => i !== index)
-    }));
-  };
-
   // ─── Qualification Rules ───
   const addQualificationRule = () => {
     setConfig(prev => ({
@@ -303,7 +288,7 @@ const LeadScoringSettings: React.FC = () => {
       <div className="ls-header">
         <div>
           <h1>Lead Scoring</h1>
-          <p className="ls-subtitle">Configure automatic scoring and qualification</p>
+          <p className="ls-subtitle">Hot, Warm or Cold for every lead, from its passout year, degree and course</p>
         </div>
         <div className="ls-header-actions">
           <label className="ls-toggle-label">
@@ -315,9 +300,9 @@ const LeadScoringSettings: React.FC = () => {
             <span className="ls-toggle-slider"></span>
             <span>{config.isActive ? 'Active' : 'Inactive'}</span>
           </label>
-          <button className="ls-btn ls-btn-secondary" onClick={handleRescore} disabled={rescoring}>
+          <button className="ls-btn ls-btn-secondary" onClick={() => handleRescore(false)} disabled={rescoring} title="Shows what would change first">
             <i className="fa-solid fa-rotate"></i>
-            {rescoring ? 'Re-scoring...' : 'Re-score All Leads'}
+            {rescoring && !preview ? 'Checking…' : 'Re-score All Leads'}
           </button>
           <button className="ls-btn ls-btn-primary" onClick={handleSave} disabled={saving}>
             <i className="fa-solid fa-floppy-disk"></i>
@@ -329,112 +314,41 @@ const LeadScoringSettings: React.FC = () => {
       {/* Tabs */}
       <div className="ls-tabs">
         <button className={`ls-tab ${activeTab === 'scoring' ? 'active' : ''}`} onClick={() => setActiveTab('scoring')}>
-          <i className="fa-solid fa-calculator"></i> Scoring Rules
+          <i className="fa-solid fa-fire"></i> Priority Rules
         </button>
         <button className={`ls-tab ${activeTab === 'qualification' ? 'active' : ''}`} onClick={() => setActiveTab('qualification')}>
           <i className="fa-solid fa-clipboard-check"></i> Qualification
         </button>
       </div>
 
-      {/* ═══════ SCORING TAB ═══════ */}
-      {activeTab === 'scoring' && (
-        <div className="ls-section">
-          <div className="ls-card">
-            <div className="ls-card-header">
-              <h3>Priority Thresholds</h3>
-              <p>Define score ranges for automatic priority levels</p>
-            </div>
-            <div className="ls-thresholds">
-              <div className="ls-threshold">
-                <span className="ls-priority-badge hot">🔥 Hot</span>
-                <span>Score ≥</span>
-                <input
-                  type="number"
-                  value={config.hotThreshold}
-                  onChange={e => setConfig(prev => ({ ...prev, hotThreshold: parseInt(e.target.value) || 0 }))}
-                  className="ls-threshold-input"
-                />
-              </div>
-              <div className="ls-threshold">
-                <span className="ls-priority-badge warm">🌡️ Warm</span>
-                <span>Score ≥</span>
-                <input
-                  type="number"
-                  value={config.warmThreshold}
-                  onChange={e => setConfig(prev => ({ ...prev, warmThreshold: parseInt(e.target.value) || 0 }))}
-                  className="ls-threshold-input"
-                />
-              </div>
-              <div className="ls-threshold">
-                <span className="ls-priority-badge cold">❄️ Cold</span>
-                <span>Score &lt; {config.warmThreshold}</span>
-              </div>
-            </div>
+      {preview && (
+        <div className="lsp-preview" role="dialog" aria-label="Re-score preview">
+          <div className="lsp-preview-head">
+            <h3>Re-score all leads?</h3>
+            <button className="ls-btn-icon" aria-label="Close" onClick={() => setPreview(null)}>×</button>
           </div>
-
-          <div className="ls-card">
-            <div className="ls-card-header">
-              <h3>Scoring Rules</h3>
-              <p>Award points when lead data matches conditions</p>
-              <button className="ls-btn ls-btn-small" onClick={addScoringRule}>
-                <i className="fa-solid fa-plus"></i> Add Rule
-              </button>
-            </div>
-
-            {config.scoringRules.length === 0 ? (
-              <div className="ls-empty">No scoring rules yet. Add a rule to start scoring leads automatically.</div>
-            ) : (
-              <div className="ls-rules-list">
-                {config.scoringRules.map((rule, idx) => (
-                  <div key={idx} className="ls-rule-row">
-                    <input
-                      type="text"
-                      placeholder="Label (e.g. Has degree)"
-                      value={rule.label}
-                      onChange={e => updateScoringRule(idx, { label: e.target.value })}
-                      className="ls-input ls-label-input"
-                    />
-                    <FieldSelector
-                      value={rule.field}
-                      onChange={val => updateScoringRule(idx, { field: val })}
-                      id={`sr-${idx}`}
-                    />
-                    <select
-                      value={rule.operator}
-                      onChange={e => updateScoringRule(idx, { operator: e.target.value })}
-                      className="ls-select"
-                    >
-                      {OPERATORS.map(op => (
-                        <option key={op.value} value={op.value}>{op.label}</option>
-                      ))}
-                    </select>
-                    {!NO_VALUE_OPERATORS.includes(rule.operator) && (
-                      <input
-                        type="text"
-                        placeholder="Value"
-                        value={rule.value}
-                        onChange={e => updateScoringRule(idx, { value: e.target.value })}
-                        className="ls-input ls-value-input"
-                      />
-                    )}
-                    <div className="ls-points-wrapper">
-                      <input
-                        type="number"
-                        value={rule.points}
-                        onChange={e => updateScoringRule(idx, { points: parseInt(e.target.value) || 0 })}
-                        className="ls-input ls-points-input"
-                      />
-                      <span className="ls-points-label">pts</span>
-                    </div>
-                    <button className="ls-btn-icon ls-btn-danger" onClick={() => removeScoringRule(idx)} title="Remove rule">
-                      <i className="fa-solid fa-trash"></i>
-                    </button>
-                  </div>
+          {!preview.active ? <p>Lead Scoring is switched off, so nothing would change. Switch it on and save first.</p> : (
+            <>
+              <p><strong>{preview.changed}</strong> of {preview.checked} open leads would change priority{preview.manual ? <> · {preview.manual} set by hand are left alone</> : null}. Nothing has changed yet.</p>
+              <div className="lsp-moves">
+                {Object.entries(preview.moves).sort((x, y) => y[1] - x[1]).map(([k, n]) => (
+                  <span key={k} className="lsp-move"><b>{n}</b> {k.replace('→', ' → ')}</span>
                 ))}
               </div>
-            )}
-          </div>
+              <p className="lsp-muted">After: {preview.after.hot} Hot · {preview.after.warm} Warm · {preview.after.cold} Cold</p>
+              <div className="lsp-preview-actions">
+                <button className="ls-btn ls-btn-secondary" onClick={() => setPreview(null)}>Cancel</button>
+                <button className="ls-btn ls-btn-primary" disabled={rescoring || !preview.changed} onClick={() => handleRescore(true)}>{rescoring ? 'Applying…' : `Apply to ${preview.changed} leads`}</button>
+              </div>
+            </>
+          )}
         </div>
+      )}
+
+      {/* ═══════ PRIORITY RULES TAB ═══════ */}
+      {activeTab === 'scoring' && (
+        <PriorityRules rules={config.priorityRules} offeredCourses={offeredCourses}
+          onChange={r => setConfig(prev => ({ ...prev, priorityRules: r }))} />
       )}
 
       {/* ═══════ QUALIFICATION TAB ═══════ */}

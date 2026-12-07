@@ -11,6 +11,7 @@ import { websiteTrackingFrom, browserEventId } from '../services/metaWebsiteTrac
 import { recordWebsiteEnquiry } from '../services/metaCrmEventService';
 import { WEBSITE_COURSES } from '../config/websiteCourses';
 import { websiteCourseName } from '../services/websiteBatchService';
+import { applyPriority } from '../services/leadPriority/applyPriority';
 
 /**
  * Website APIs for the course landing pages (FDE first):
@@ -221,9 +222,10 @@ export const submitCourseLead = async (req: Request, res: Response) => {
         sourceDetails: { platform: 'website', landingPage: pagePath, referrerUrl: pageUrl, formId: `${course.key}-callback`, ...(webTracking ? { metaWeb: webTracking } : {}) },
         customFields: new Map(Object.entries(profile)),
         utmParams: utm,
-        activities: [{ type: 'created', description: `Hot lead from website. ${detail}`, createdBy: adminId, createdAt: new Date() }],
+        activities: [{ type: 'created', description: `New lead from the website. ${detail}`, createdBy: adminId, createdAt: new Date() }],
       }).save();
       await recordWebsiteEnquiry(tenantId, created._id, webTracking, { isNew: true, browserId: browserEventId(b) });
+      await applyPriority(created._id, tenant._id);
       return res.status(201).json({ success: true, message: 'Thank you! We will call you within 24 hours.', isExisting: false });
     } catch (e) {
       await releaseProof();   // the visitor keeps their verification and can press submit again

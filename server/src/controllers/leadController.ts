@@ -16,6 +16,7 @@ import { buildLeadScopeFilter, resolveLeadScope } from '../middleware/leadScope'
 import { initializeLeadStageHistory, recordStageTransition } from './leadStageHistoryController';
 import { linkLeadToCampaign } from './adCampaignController';
 import { scoreAndAssignLead } from '../services/leadScoringService';
+import { applyPriority } from '../services/leadPriority/applyPriority';
 import { sendLeadWelcomeWhatsApp } from '../services/whatsAppWelcomeService';
 import { pushLeadStageChange } from '../services/googleSheetSyncService';
 import { scheduleDripOnStageEntry } from '../services/whatsAppDripService';
@@ -620,8 +621,8 @@ export const createLead = async (req: AuthenticatedRequest, res: Response<ApiRes
     // Real-time notification
     emitLeadEvent(req, 'lead_created', populated);
 
-    // Hot lead real-time alert — emit only to the staff room, not to students
-    if (lead.priority === 'hot') {
+    // Hot lead real-time alert — emit only to the staff room, not to students (the priority as scored, not as typed)
+    if (((populated as any)?.priority || lead.priority) === 'hot') {
       const io = req.app.get('io');
       if (io) {
         io.to(`staff_${req.tenantId}`).emit('hot_lead_created', {
@@ -726,7 +727,10 @@ export const updateLead = async (req: AuthenticatedRequest, res: Response<ApiRes
         ...(interestConcerns !== undefined && { interestConcerns }),
         ...(notInterestedReason !== undefined && { notInterestedReason }),
         ...(customFields !== undefined && { customFields }),
-        ...(priority !== undefined && { priority }),
+        // Priority: "auto" hands it back to the rules; a changed value is a person's choice and is kept.
+        ...(priority !== undefined && priority !== 'auto' && priority !== currentLead.priority && ['hot', 'warm', 'cold'].includes(priority)
+          && { priority, score: ({ hot: 3, warm: 2, cold: 1 } as any)[priority], priorityManual: { by: req.user!.id, at: new Date() } }),
+        ...(priority === 'auto' && { priorityManual: null }),
         ...(demoBookedAt !== undefined && { demoBookedAt: demoBookedAt || null }),
         ...(demoNotes !== undefined && { demoNotes }),
         ...(language !== undefined && ['english', 'telugu', 'hindi'].includes(language) && { language }),
@@ -740,6 +744,16 @@ export const updateLead = async (req: AuthenticatedRequest, res: Response<ApiRes
 
     if (!lead) {
       return res.status(404).json({ success: false, message: 'Lead not found' });
+    }
+
+    // Details that decide priority changed, or it was handed back to Automatic: decide again
+    // (a hand-picked priority is left alone — applyPriority skips it).
+    if (priority === 'auto' || customFields !== undefined || courseInterest) {
+      const r = await applyPriority(lead._id, req.tenantId);
+      if (r.decision && !r.skipped) {
+        const p: any = await Lead.findById(lead._id).select('priority score priorityAuto priorityManual').lean();
+        Object.assign(lead, { priority: p?.priority, score: p?.score, priorityAuto: p?.priorityAuto, priorityManual: p?.priorityManual });
+      }
     }
 
     // If assignedTo changed, record it as an activity in the timeline

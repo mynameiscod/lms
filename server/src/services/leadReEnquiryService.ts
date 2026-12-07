@@ -14,6 +14,7 @@
  * Never throws: recording a repeat enquiry must not make the form submission fail.
  */
 import mongoose from 'mongoose';
+import { prioritySettings } from './leadPriority/applyPriority';
 import Lead from '../models/Lead';
 import User from '../models/User';
 import { createNotifications } from '../notifications/notificationService';
@@ -57,7 +58,9 @@ export async function recordReEnquiry(tenantId: string, leadId: string | mongoos
         reEnquiries: { $each: [{ at: now, channel: input.channel, adId: input.adId, adName: input.adName, campaignName: input.campaignName, formId: input.formId, note: input.note?.slice(0, 300) }], $slice: -MAX_HISTORY },
       },
     });
-    if (lead.priority === 'cold' || lead.priority === 'warm') {
+    // With Lead Scoring on, priority follows the rules (year, degree, course); a repeat enquiry is
+    // shown by the "Enquired again" banner instead. Off: the old behaviour, a repeat makes it Hot.
+    if (!(await prioritySettings(tenantId)).active && (lead.priority === 'cold' || lead.priority === 'warm')) {
       await Lead.updateOne({ _id: lead._id, priority: { $in: ['cold', 'warm'] } }, { $set: { priority: 'hot' } });
     }
 

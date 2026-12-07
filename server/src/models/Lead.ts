@@ -205,6 +205,10 @@ export interface ILead extends Document {
   score: number;
   eligibility: LeadEligibility;
   eligibilityReason?: string;
+  /** Why the rules gave this priority (services/leadPriority). */
+  priorityAuto?: { reason?: string; facts?: Record<string, any>; at?: Date };
+  /** Set when a person chose the priority by hand: automatic priority leaves it alone until reset. */
+  priorityManual?: { by?: mongoose.Types.ObjectId; at?: Date } | null;
   
   // NEW: WhatsApp tracking
   whatsappStatus: WhatsAppStatus;
@@ -510,6 +514,15 @@ const LeadSchema: Schema = new Schema(
     eligibilityReason: {
       type: String,
       trim: true
+    },
+    priorityAuto: {
+      reason: { type: String, trim: true },
+      facts: { type: Schema.Types.Mixed },
+      at: { type: Date },
+    },
+    priorityManual: {
+      type: new Schema({ by: { type: Schema.Types.ObjectId, ref: 'User' }, at: { type: Date } }, { _id: false }),
+      default: null,
     },
     
     // NEW: WhatsApp tracking

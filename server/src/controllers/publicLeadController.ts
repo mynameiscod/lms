@@ -10,6 +10,7 @@ import Lead from '../models/Lead';
 import LeadFormConfig from '../models/LeadFormConfig';
 import LeadStage from '../models/LeadStage';
 import * as placement from '../services/placementProgramService';
+import { applyPriority } from '../services/leadPriority/applyPriority';
 
 // Rate limiting map (simple in-memory)
 const submitCounts = new Map<string, { count: number; resetAt: number }>();
@@ -97,6 +98,7 @@ export const submitWebsiteLead = async (req: Request, res: Response) => {
       }
       // Timeline entry, hot priority, flag and a notification to the owner (see leadReEnquiryService).
       await recordReEnquiry(String(tenant._id), existing._id, { channel: 'website', note: noteText ? String(noteText).slice(0, 300) : undefined });
+      await applyPriority(existing._id, tenant._id);
       await recordWebsiteEnquiry(String(tenant._id), existing._id, webTracking, { isNew: false });
       // Website visits: this device's visits join the lead too (one lead, many devices).
       await linkVisitorToLead(tenant._id, existing._id, visitorId, sessionId);
@@ -127,7 +129,7 @@ export const submitWebsiteLead = async (req: Request, res: Response) => {
         : [],
       activities: [{
         type:        'created',
-        description: `Hot lead from website.${noteText ? ' Message: ' + noteText : ''}`,
+        description: `New lead from the website.${noteText ? ' Message: ' + noteText : ''}`,
         createdBy:   adminId,
         createdAt:   new Date(),
       }],
@@ -136,6 +138,8 @@ export const submitWebsiteLead = async (req: Request, res: Response) => {
 
     await lead.save();
     await recordWebsiteEnquiry(String(tenant._id), lead._id, webTracking, { isNew: true, browserId: browserEventId(req.body) });
+    // Priority by the rules (year, degree, course); a website enquiry with none of them yet is Warm.
+    await applyPriority(lead._id, tenant._id);
     // Website visits (only sent when the visitor accepted tracking): earlier and later visits show on the lead.
     await linkVisitorToLead(tenant._id, lead._id, visitorId, sessionId);
 

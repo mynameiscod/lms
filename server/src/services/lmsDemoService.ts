@@ -11,6 +11,7 @@ import LmsDemoConfig, { ILmsDemoConfig, LMS_DEMO_DEFAULTS, LMS_DEMO_LIMITS, LMS_
 import { getPlatformOwnerTenant } from './settingsService';
 import { jwtSecret } from '../config/secrets';
 import { recordReEnquiry } from './leadReEnquiryService';
+import { applyPriority, prioritySettings } from './leadPriority/applyPriority';
 
 /**
  * LMS DEMO STUDENTS.
@@ -393,6 +394,7 @@ export async function syncDemoLead(user: any, ctx: { returning: boolean; source:
       sourceDetails: { platform: 'website', landingPage: 'lms_demo' },
       activities: [{ type: 'created', description: `${what}${user.lmsDemo?.status ? ` · ${user.lmsDemo.status}` : ''}`, createdBy, createdAt: new Date(), metadata: { source: DEMO_LEAD_SOURCE } }],
     } as any);
+    await applyPriority(lead._id, tenantOid);
     return lead._id as mongoose.Types.ObjectId;
   } catch (e: any) {
     console.error('[lms-demo] lead sync failed:', e?.message);
@@ -405,10 +407,11 @@ export async function noteOnLead(user: any, description: string, opts: { hot?: b
   try {
     const leadId = user?.lmsDemo?.leadId;
     if (!leadId) return;
-    const lead: any = await Lead.findById(leadId).select('createdBy assignedTo priority').lean();
+    const lead: any = await Lead.findById(leadId).select('createdBy assignedTo priority tenantId').lean();
     if (!lead) return;
     const set: any = {};
-    if (opts.hot) set.priority = 'hot';
+    // With Lead Scoring on, the rules decide priority (year, degree, course), not demo activity.
+    if (opts.hot && !(await prioritySettings(lead.tenantId || user.tenantId)).active) set.priority = 'hot';
     if (opts.followUpNow) set.nextFollowUp = new Date();
     await Lead.updateOne({ _id: leadId }, {
       ...(Object.keys(set).length ? { $set: set } : {}),

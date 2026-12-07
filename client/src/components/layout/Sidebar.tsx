@@ -366,6 +366,7 @@ const Sidebar: React.FC<{ mobileOpen?: boolean; onMobileClose?: () => void }> = 
     { label: 'Employee Portal', path: '/employee', roles: ['SUPER_ADMIN', 'TENANT_ADMIN', 'INSTRUCTOR', 'STAFF'], icon: 'fa-solid fa-id-badge', needsEmployee: true },
     { label: 'Employees', path: '/employees', roles: ['SUPER_ADMIN', 'TENANT_ADMIN'], icon: 'fa-solid fa-people-group', permissions: ['view_employees', 'manage_employees'] },
     { label: 'HR Letters', path: '/employees/letters', roles: ['SUPER_ADMIN', 'TENANT_ADMIN'], icon: 'fa-solid fa-file-signature', moduleKey: 'employees', permissions: ['manage_hr_letters', 'approve_hr_letters'] },
+    { label: 'Sales Incentives', path: '/employees/incentives', roles: ['SUPER_ADMIN', 'TENANT_ADMIN'], icon: 'fa-solid fa-trophy', moduleKey: 'employees', permissions: ['manage_incentives', 'approve_incentives'] },
     { label: 'Employee Activity', path: '/employee-activity', roles: ['SUPER_ADMIN', 'TENANT_ADMIN'], icon: 'fa-solid fa-list-check', permissions: ['review_employee_activity', 'manage_employees'], orTeam: true },
     { label: 'Expenses', path: '/expenses', roles: ['SUPER_ADMIN', 'TENANT_ADMIN'], icon: 'fa-solid fa-receipt', permissions: ['view_expenses', 'approve_expenses', 'manage_expenses'], orTeam: true },
     { label: 'Project Studio', path: '/admin/project-studio', roles: ['SUPER_ADMIN', 'TENANT_ADMIN', 'INSTRUCTOR', 'STAFF'], icon: 'fa-solid fa-diagram-project', moduleKey: 'assignments', permissions: ['manage_project_studio', 'manage_tenant', 'create_courses', 'edit_courses', 'manage_own_courses'] },

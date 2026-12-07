@@ -160,6 +160,7 @@ import employeeRoutes from './employeeRoutes';
 import employeePortalRoutes from './employeePortalRoutes';
 import employeeActivityRoutes from './employeeActivityRoutes';
 import employeeExpenseRoutes from './employeeExpenseRoutes';
+import incentiveRoutes from './incentiveRoutes';
 import hrLetterRoutes, { publicLetterRoutes } from './hrLetterRoutes';
 import companyExpenseRoutes from './companyExpenseRoutes';
 import interviewHubRoutes from './interviewHubRoutes';
@@ -395,6 +396,7 @@ router.use('/employee-portal', employeePortalRoutes); // an employee's own profi
 router.use('/employee-activity', employeeActivityRoutes); // daily activity review
 router.use('/hr-letters', hrLetterRoutes); // HR letters: offer letters prepared, approved, sent and signed
 router.use('/employee-expenses', employeeExpenseRoutes); // employee claims: approval, payment
+router.use('/incentives', incentiveRoutes); // sales incentive programs: plans, teams, people, admissions, approvals
 router.use('/company-expenses', companyExpenseRoutes); // the company expense ledger: bills, recurring, salaries, reports
 router.use('/practice-pass', practicePassRoutes); // daily practice attendance + placement hold
 router.use('/project-studio', projectStudioRoutes); // guided end-to-end projects: sprints → days → tasks

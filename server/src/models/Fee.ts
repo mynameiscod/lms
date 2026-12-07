@@ -148,6 +148,10 @@ FeeSchema.post('save', function (doc: any) {
   import('../services/referralService')
     .then((m) => m.syncForStudent(String(doc.studentId)))
     .catch((e) => console.error('[referral] fee sync failed', e?.message));
+  // Sales incentives: an admission waiting for its fee (or on hold, if refunded) moves on now.
+  import('../services/incentiveService')
+    .then((m) => m.syncForStudent(String(doc.studentId)))
+    .catch((e) => console.error('[incentives] fee sync failed', e?.message));
 });
 
 export default mongoose.model<IFee>('Fee', FeeSchema);

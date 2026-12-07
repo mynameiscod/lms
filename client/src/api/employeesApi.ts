@@ -118,7 +118,7 @@ export interface ExpenseSummary {
 export interface ExpenseInput { date: string; category: string; amount: number; merchant?: string; description?: string; workMode?: string; receipts?: { fileId: string; name?: string }[] }
 
 export interface PortalMe {
-  employee: Employee; managerName: string; today: DailyLog; todayDate: string;
+  employee: Employee; managerName: string; today: DailyLog; todayDate: string; inIncentives?: boolean;
   config: { expenseCategories: ExpenseCategory[]; activityCategories: string[]; expensePolicy: EmployeeConfig['expensePolicy']; activityPolicy: EmployeeConfig['activityPolicy'] };
 }
 export interface UploadedFile { fileId: string; name: string; mime: string; size: number }

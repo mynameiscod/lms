@@ -109,6 +109,7 @@ const EmployeeDirectory = lazy(() => import('./pages/Employees/EmployeeDirectory
 const EmployeeProfile = lazy(() => import('./pages/Employees/EmployeeProfile'));
 const EmployeeSettings = lazy(() => import('./pages/Employees/EmployeeSettings'));
 const LettersHome = lazy(() => import('./pages/Employees/Letters'));
+const IncentivesHome = lazy(() => import('./pages/Employees/Incentives'));
 const LetterDetail = lazy(() => import('./pages/Employees/Letters/LetterDetail'));
 const LetterPublic = lazy(() => import('./pages/Employees/Letters/LetterPublic'));
 const ActivityReview = lazy(() => import('./pages/Employees/ActivityReview'));
@@ -1105,6 +1106,7 @@ const AppRoutes: React.FC = () => {
       <Route path="/employees/new" element={<ProtectedRoute requiredRoles={['SUPER_ADMIN', 'TENANT_ADMIN']} requiredPermissions={['manage_employees']}><Layout><EmployeeProfile /></Layout></ProtectedRoute>} />
       <Route path="/employees/:id" element={<ProtectedRoute requiredRoles={['SUPER_ADMIN', 'TENANT_ADMIN']} requiredPermissions={['view_employees', 'manage_employees']}><Layout><EmployeeProfile /></Layout></ProtectedRoute>} />
       <Route path="/employees/letters" element={<ProtectedRoute requiredRoles={['SUPER_ADMIN', 'TENANT_ADMIN']} requiredPermissions={['manage_hr_letters', 'approve_hr_letters']}><Layout><LettersHome /></Layout></ProtectedRoute>} />
+      <Route path="/employees/incentives" element={<ProtectedRoute requiredRoles={['SUPER_ADMIN', 'TENANT_ADMIN']} requiredPermissions={['manage_incentives', 'approve_incentives']}><Layout><IncentivesHome /></Layout></ProtectedRoute>} />
       <Route path="/employees/letters/:id" element={<ProtectedRoute requiredRoles={['SUPER_ADMIN', 'TENANT_ADMIN']} requiredPermissions={['manage_hr_letters', 'approve_hr_letters']}><Layout><LetterDetail /></Layout></ProtectedRoute>} />
       <Route path="/employee-settings" element={<ProtectedRoute requiredRoles={['SUPER_ADMIN', 'TENANT_ADMIN']} requiredPermissions={['manage_employees']}><Layout><EmployeeSettings /></Layout></ProtectedRoute>} />
       {/* Review and expenses also open for managers (the server limits them to their own team), so no role gate here. */}

@@ -4,15 +4,17 @@ import TodayTab from './TodayTab';
 import HistoryTab from './HistoryTab';
 import ExpensesTab from './ExpensesTab';
 import ProfileTab from './ProfileTab';
+import IncentivesTab from './IncentivesTab';
 import { fmtLongDay, initials } from './portalUtils';
 import '../employees.css';
 import './portal.css';
 
-type TabKey = 'today' | 'history' | 'expenses' | 'profile';
+type TabKey = 'today' | 'history' | 'expenses' | 'incentives' | 'profile';
 const TABS: { k: TabKey; label: string }[] = [
   { k: 'today', label: 'Today' },
   { k: 'history', label: 'History' },
   { k: 'expenses', label: 'My claims' },
+  { k: 'incentives', label: '🏆 My incentives' },
   { k: 'profile', label: 'My profile' },
 ];
 const fromHash = (): TabKey => {
@@ -70,7 +72,7 @@ const EmployeePortal: React.FC = () => {
       {error && <div className="emp-msg err" role="alert">{error}</div>}
 
       <div className="emp-portal-tabs" role="tablist">
-        {TABS.map((t) => (
+        {TABS.filter((t) => t.k !== 'incentives' || me.inIncentives).map((t) => (
           <button key={t.k} type="button" role="tab" aria-selected={tab === t.k} className={`emp-tab${tab === t.k ? ' on' : ''}`} onClick={() => choose(t.k)}>{t.label}</button>
         ))}
       </div>
@@ -78,6 +80,7 @@ const EmployeePortal: React.FC = () => {
       {tab === 'today' && <TodayTab me={me} reload={load} />}
       {tab === 'history' && <HistoryTab me={me} reload={load} />}
       {tab === 'expenses' && <ExpensesTab me={me} reload={load} />}
+      {tab === 'incentives' && me.inIncentives && <IncentivesTab />}
       {tab === 'profile' && <ProfileTab me={me} reload={load} />}
     </div>
   );

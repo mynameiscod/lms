@@ -3,6 +3,7 @@ import path from 'path';
 import mongoose from 'mongoose';
 import multer from 'multer';
 import fs from 'fs';
+import crypto from 'crypto';
 import { AuthenticatedRequest } from '../types';
 import SalesCallRecording from '../models/SalesCallRecording';
 import { processCallRecording } from '../services/salesCallRecordingService';
@@ -49,6 +50,51 @@ export const uploadMiddleware = multer({
 function relPath(absPath: string): string {
   return absPath.replace(process.cwd(), '').replace(/\\/g, '/').replace(/^\//, '');
 }
+
+// ── Playing a recording ──────────────────────────────────────────────────────
+// An <audio> tag cannot send the login header, so the list hands out a signed link that works for
+// a few hours. Only people who can open the lead get it (the list route is behind the lead permissions).
+
+const PLAY_LINK_HOURS = 6;
+const playKey = () => `sales-call-play:${process.env.JWT_SECRET || ''}`;
+const signPlay = (id: string, exp: number) => crypto.createHmac('sha256', playKey()).update(`${id}.${exp}`).digest('hex').slice(0, 40);
+
+export function playUrlFor(id: string, now = Date.now()): string {
+  // Rounded to the hour so the link stays the same while the page refreshes (the browser can cache it).
+  const exp = Math.floor(now / 3_600_000) * 3_600_000 + PLAY_LINK_HOURS * 3_600_000;
+  return `/api/v1/public/sales-call-recordings/${id}/audio?exp=${exp}&sig=${signPlay(id, exp)}`;
+}
+
+const MIME_BY_EXT: Record<string, string> = {
+  '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.m4a': 'audio/mp4', '.aac': 'audio/aac', '.ogg': 'audio/ogg', '.oga': 'audio/ogg',
+  '.opus': 'audio/ogg', '.webm': 'audio/webm', '.flac': 'audio/flac', '.amr': 'audio/amr', '.3gp': 'audio/3gpp',
+  '.mp4': 'video/mp4', '.mov': 'video/quicktime', '.mkv': 'video/x-matroska', '.avi': 'video/x-msvideo', '.mpeg': 'video/mpeg',
+};
+
+/** GET /api/v1/public/sales-call-recordings/:id/audio?exp&sig — streams the file, with seeking (Range). */
+export const playRecording = async (req: any, res: Response) => {
+  try {
+    const id = String(req.params.id || '');
+    const exp = Number(req.query.exp);
+    const sig = String(req.query.sig || '');
+    if (!mongoose.isValidObjectId(id) || !Number.isFinite(exp) || !/^[a-f0-9]{40}$/.test(sig)) return res.status(404).json({ success: false, message: 'Recording not found' });
+    if (Date.now() > exp) return res.status(410).json({ success: false, message: 'This play link has expired. Reload the lead page.' });
+    const want = Buffer.from(signPlay(id, exp));
+    if (!crypto.timingSafeEqual(want, Buffer.from(sig))) return res.status(404).json({ success: false, message: 'Recording not found' });
+    const rec: any = await SalesCallRecording.findById(id).select('audioUrl mimeType').lean();
+    if (!rec?.audioUrl) return res.status(404).json({ success: false, message: 'Recording not found' });
+    const root = path.join(process.cwd(), 'uploads', 'sales-calls');
+    const file = path.resolve(process.cwd(), rec.audioUrl);
+    if (!file.startsWith(root + path.sep) || !fs.existsSync(file)) return res.status(404).json({ success: false, message: 'The audio file is no longer on the server.' });
+    const type = MIME_BY_EXT[path.extname(file).toLowerCase()] || (String(rec.mimeType || '').startsWith('audio/') || String(rec.mimeType || '').startsWith('video/') ? rec.mimeType : 'audio/mpeg');
+    res.setHeader('Cache-Control', 'private, max-age=3600');
+    // sendFile answers Range requests itself, so the player can jump to any minute.
+    res.sendFile(file, { headers: { 'Content-Type': type }, acceptRanges: true });
+  } catch (e: any) {
+    console.error('[sales-call] play failed', e?.message);
+    if (!res.headersSent) res.status(500).json({ success: false, message: 'Could not load the recording' });
+  }
+};
 
 // ── Controllers ───────────────────────────────────────────────────────────────
 
@@ -102,9 +148,10 @@ export const getRecordingsForLead = async (req: AuthenticatedRequest, res: Respo
     })
       .populate('recordedBy', 'name email')
       .populate('reviewedBy', 'name email')
-      .sort({ createdAt: -1 });
+      .sort({ createdAt: -1 })
+      .lean();
 
-    res.json({ success: true, data: recordings });
+    res.json({ success: true, data: recordings.map((r: any) => ({ ...r, playUrl: playUrlFor(String(r._id)) })) });
   } catch (error: any) {
     res.status(500).json({ success: false, message: error.message });
   }

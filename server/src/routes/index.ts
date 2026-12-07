@@ -83,6 +83,7 @@ import meetingRoutes from './meetingRoutes';
 import leadAssignmentRoutes from './leadAssignmentRoutes';
 import whatsappDripConfigRoutes from './whatsappDripConfigRoutes';
 import salesCallRecordingRoutes from './salesCallRecordingRoutes';
+import { playRecording } from '../controllers/salesCallRecordingController';
 import googleAdsRoutes from './googleAdsRoutes';
 import aiCallRoutes from './aiCallRoutes';
 import adminPublicQuizRoutes from './adminPublicQuizRoutes';
@@ -251,6 +252,9 @@ router.get('/public/callyzer/recordings/:id/:sig', async (req, res) => {
     if (!res.headersSent) res.status(502).json({ success: false, message: 'Could not load the recording' });
   }
 });
+// Public: an uploaded sales call recording, played on the lead page. The signed, expiring link is the
+// permission — only people who can open the lead's recordings list are given it.
+router.get('/public/sales-call-recordings/:id/audio', playRecording as any);
 // Public: which institute owns the domain this page was opened on (custom domains).
 // PDFs for WhatsApp template headers — Meta downloads them from here at every send (public by design).
 router.get('/public/wa-files/:tenantId/:name', servePdf);

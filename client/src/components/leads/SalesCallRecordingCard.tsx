@@ -1,6 +1,8 @@
 import React, { useEffect, useState, useRef, useCallback } from 'react';
 
 const API_BASE = process.env.REACT_APP_API_URL || '/api/v1';
+/** The server hands out play links starting with /api/v1; point them at the same server as API_BASE. */
+const playSrc = (u: string) => (/^https?:/i.test(u) ? u : API_BASE.replace(/\/api\/v1\/?$/, '') + u);
 
 const getHeaders = () => {
   const token = localStorage.getItem('token');
@@ -29,6 +31,8 @@ interface Recording {
   durationSeconds?: number; status: 'uploaded' | 'processing' | 'processed' | 'failed';
   processingProgress: number; analysis?: Analysis;
   errorMessage?: string; notes?: string;
+  /** Signed link that plays the audio for a few hours (an <audio> tag cannot send the login header). */
+  playUrl?: string;
   recordedBy?: { name?: string; firstName?: string; lastName?: string; email?: string };
   createdAt: string;
 }
@@ -205,6 +209,14 @@ export default function SalesCallRecordingCard({ leadId }: Props) {
                     </button>
                   </div>
                 </div>
+
+                {rec.playUrl && (
+                  <div className="px-3 pb-2" onClick={(e) => e.stopPropagation()}>
+                    {/* preload="none": nothing is downloaded until someone presses play */}
+                    <audio controls preload="none" src={playSrc(rec.playUrl)} style={{ width: '100%', height: 36 }} aria-label={`Play ${rec.fileName}`}
+                      onError={() => setError(`Could not play ${rec.fileName}. Reload the page and try again; if it still fails, the file may be missing on the server.`)} />
+                  </div>
+                )}
 
                 {expanded === rec._id && rec.analysis && (
                   <div className="px-3 pb-3 bg-light">

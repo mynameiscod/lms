@@ -99,7 +99,7 @@ const LeadDashboard: React.FC = () => {
   const [dashError, setDashError] = useState('');
   const [tab, setTab] = useState<Tab>(saved.tab || 'all');
   const [countBy, setCountBy] = useState<CountBy>(saved.countBy === 'created' ? 'created' : 'activity');
-  const [filters, setFilters] = useState({ stageId: '', subStageId: '', course: '', source: '', campaign: '', assignedTo: '', teamManager: '', reached: '', dateField: '', ...(saved.filters || {}) });
+  const [filters, setFilters] = useState({ stageId: '', subStageId: '', course: '', source: '', campaign: '', assignedTo: '', teamManager: '', gender: '', reached: '', dateField: '', ...(saved.filters || {}) });
   const [searchInput, setSearchInput] = useState<string>(saved.search || '');
   const [search, setSearch] = useState<string>(saved.search || '');
   const [page, setPage] = useState<number>(saved.page || 1);
@@ -190,7 +190,7 @@ const LeadDashboard: React.FC = () => {
   // The table: tab + filters (+ the date range for the period tabs).
   const listParams = useMemo(() => {
     const p: any = { page, limit: pageSize, search: search || undefined, stageId: filters.stageId || undefined, subStageId: (filters.stageId && filters.subStageId) || undefined, course: filters.course || undefined,
-      source: filters.source || undefined, campaign: filters.campaign || undefined, assignedTo: filters.assignedTo || undefined, teamManager: filters.teamManager || undefined, sort: 'createdAt', dir: 'desc',
+      source: filters.source || undefined, campaign: filters.campaign || undefined, assignedTo: filters.assignedTo || undefined, teamManager: filters.teamManager || undefined, gender: filters.gender || undefined, sort: 'createdAt', dir: 'desc',
       priority: extra.priority || undefined, adId: extra.adId || undefined, reEnquiry: extra.reEnquiry || undefined, reached: filters.reached || undefined };
     // The dates mean what the dashboard counts by, unless "Dates:" is set. 'auto' = when the
     // selected step happened (no step picked → when the lead came in).
@@ -221,7 +221,7 @@ const LeadDashboard: React.FC = () => {
   const refreshAll = () => { loadDash(); loadLeads(); };
   const goTab = (t: Tab) => { setTab(t); setPage(1); tableRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
   const clearFilters = () => {
-    setFilters({ stageId: '', subStageId: '', course: '', source: '', campaign: '', assignedTo: '', teamManager: '', reached: '', dateField: '' });
+    setFilters({ stageId: '', subStageId: '', course: '', source: '', campaign: '', assignedTo: '', teamManager: '', gender: '', reached: '', dateField: '' });
     setExtra({ priority: '', adId: '', reEnquiry: false });
     setSearchInput(''); setSearch(''); setSort(null); setPage(1);
   };
@@ -321,7 +321,7 @@ const LeadDashboard: React.FC = () => {
     setTab((f.tab as Tab) || 'all');
     setRangeKey((f.rangeKey as RangeKey) || 'this_month');
     if (f.rangeKey === 'custom') setCustom({ from: f.dateFrom || '', to: f.dateTo || '' });
-    setFilters({ stageId: f.stageId || '', subStageId: f.subStageId || '', course: f.course || '', source: f.source || '', campaign: f.campaign || '', assignedTo: f.assignedTo || '', teamManager: f.teamManager || '', reached: f.reached || '', dateField: f.dateField || '' });
+    setFilters({ stageId: f.stageId || '', subStageId: f.subStageId || '', course: f.course || '', source: f.source || '', campaign: f.campaign || '', assignedTo: f.assignedTo || '', teamManager: f.teamManager || '', gender: f.gender || '', reached: f.reached || '', dateField: f.dateField || '' });
     if (f.countBy === 'created' || f.countBy === 'activity') setCountBy(f.countBy);
     setExtra({ priority: f.priority || '', adId: f.adId || '', reEnquiry: f.reEnquiry === 'true' });
     setSearchInput(f.search || ''); setSearch(f.search || '');
@@ -573,6 +573,10 @@ const LeadDashboard: React.FC = () => {
             {managers.map(m => <option key={m._id} value={m._id}>{m.name}{m.team ? ` (${m.team})` : ''}</option>)}
           </select>
         )}
+        <select value={filters.gender} onChange={e => setFilter('gender', e.target.value)} aria-label="Gender" title="Guessed from the lead's name, or set on the lead page">
+          <option value="">Gender: All</option>
+          <option value="male">Male</option><option value="female">Female</option><option value="unknown">Unknown</option>
+        </select>
         <select value={extra.priority} onChange={e => { setExtra(x => ({ ...x, priority: e.target.value })); setPage(1); }} aria-label="Priority">
           <option value="">Priority: All</option>
           <option value="hot">Hot</option><option value="warm">Warm</option><option value="cold">Cold</option>

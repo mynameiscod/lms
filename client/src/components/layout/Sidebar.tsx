@@ -663,7 +663,7 @@ const Sidebar: React.FC<{ mobileOpen?: boolean; onMobileClose?: () => void }> = 
     { title: 'WEBSITE',                 labels: ['Website Analytics', 'Website Requests', 'Website Batches', 'Website Content'] },
     { title: 'DRIVES & INTERVIEWS',     labels: ['Placement Desk', 'Drives', 'Question Books'] },
     { title: 'BILLING',                 labels: ['Fees', 'Referrals'] },
-    { title: 'EMPLOYEES',               labels: ['Employee Portal', 'Employees', 'HR Letters', 'Employee Activity', 'Expenses'] },
+    { title: 'EMPLOYEES',               labels: ['Employee Portal', 'Employees', 'HR Letters', 'Employee Activity', 'Expenses', 'Sales Incentives'] },
     { title: 'EVENTS',                  labels: ['Tech Battles', 'Hackathons', 'Event APIs'] },
     /**
      * Every CareerPilot screen, in the order an admin actually works through them:

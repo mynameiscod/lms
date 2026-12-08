@@ -1,6 +1,10 @@
 import mongoose from 'mongoose';
 import Lead, { ILead, IAISummary } from '../models/Lead';
 import { getOpenAI } from './aiClients';
+import * as settings from './settingsService';
+
+/** The OpenAI model to use: the Platform Settings value, else .env, else gpt-4o-mini. (gpt-4-turbo-preview was retired by OpenAI and 404s.) */
+const leadModel = (): string => settings.getStr('OPENAI_MODEL', 'gpt-4o-mini');
 
 /**
  * Lead AI Service
@@ -39,7 +43,7 @@ class LeadAIService {
       const prompt = this.buildPrompt(lead);
       
       const completion = await this.openai.chat.completions.create({
-        model: 'gpt-4-turbo-preview',
+        model: leadModel(),
         messages: [
           {
             role: 'system',
@@ -70,7 +74,7 @@ class LeadAIService {
         suggestedNextAction: parsed.suggestedNextAction || '',
         seriousnessScore: Math.min(10, Math.max(1, parseInt(parsed.seriousnessScore) || 5)),
         conversionProbability: this.normalizeConversionProbability(parsed.conversionProbability),
-        generatedBy: 'gpt-4-turbo-preview'
+        generatedBy: leadModel()
       };
 
       // Save to lead
@@ -304,7 +308,7 @@ Please analyze and respond with this JSON structure:
 
     try {
       const completion = await this.openai.chat.completions.create({
-        model: 'gpt-4-turbo-preview',
+        model: leadModel(),
         messages: [
           {
             role: 'system',
@@ -360,7 +364,7 @@ The message should re-engage them and invite them to schedule a free demo.`,
 
     try {
       const completion = await this.openai.chat.completions.create({
-        model: process.env.OPENAI_MODEL || 'gpt-4o-mini',
+        model: leadModel(),
         messages: [
           {
             role: 'system',

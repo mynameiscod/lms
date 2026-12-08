@@ -2,7 +2,8 @@
  * One-click Send on a lead (services/leadResourceService.ts).
  *
  *   GET  /lead-resources/lead/:leadId          what can be sent to this lead, the suggested brochure, the channel
- *   POST /lead-resources/lead/:leadId/send     { keys } → WhatsApp; per-item results + a fallback message
+ *   POST /lead-resources/lead/:leadId/send     { keys, again? } → WhatsApp; per-item results + a fallback message
+ *                                              (the same item again within a minute is skipped unless again: true)
  *   POST /lead-resources/lead/:leadId/manual   { labels } → "sent from own WhatsApp" on the timeline
  *   GET  /lead-resources/settings              (manage_leads) the list, the brochures, template status
  *   PUT  /lead-resources/settings              (manage_leads) save the list
@@ -59,7 +60,7 @@ router.post('/lead/:leadId/send', canView, async (req: AuthenticatedRequest, res
   try {
     const lead: any = await visibleLead(req);
     if (!lead) { res.status(404).json({ success: false, message: 'Lead not found' }); return; }
-    const out = await svc.sendResources(String(req.tenantId), String(req.user!.id), String(lead._id), req.body?.keys);
+    const out = await svc.sendResources(String(req.tenantId), String(req.user!.id), String(lead._id), req.body?.keys, { again: req.body?.again === true });
     res.json({ success: true, data: out });
   } catch (e) { fail(res, e, 'send'); }
 });

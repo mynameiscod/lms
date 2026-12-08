@@ -44,6 +44,8 @@ const oid = (v: any) => new mongoose.Types.ObjectId(String(v));
 export const DEFAULT_ITEMS: IResourceItem[] = [
   { key: 'placement', kind: 'pdf', label: 'Placements', url: '', icon: 'bi-trophy', enabled: true },
   { key: 'location', kind: 'location', label: 'Location', url: '', address: '', icon: 'bi-geo-alt', enabled: true },
+  // The demo class meeting link (Google Meet / Zoom) — one tap on a call instead of copying it (2026-12-08).
+  { key: 'demo', kind: 'link', label: 'Demo class', url: '', icon: 'bi-camera-video', enabled: true },
   { key: 'instagram', kind: 'link', label: 'Instagram', url: '', icon: 'bi-instagram', enabled: true },
   { key: 'youtube', kind: 'link', label: 'YouTube', url: '', icon: 'bi-youtube', enabled: true },
   { key: 'linkedin', kind: 'link', label: 'LinkedIn', url: '', icon: 'bi-linkedin', enabled: true },
@@ -147,13 +149,32 @@ export function shareText(leadName: string, list: Resource[], institute = 'CodeB
   return `Hi ${firstName(leadName)}, here are the details from ${institute}:\n\n${lines.join('\n')}`;
 }
 
-export interface SendOutcome { key: string; label: string; ok: boolean; via?: 'whatsapp' | 'template'; error?: string }
+export interface SendOutcome { key: string; label: string; ok: boolean; via?: 'whatsapp' | 'template' | 'duplicate'; error?: string }
+
+/**
+ * A tap that lands two or three times (double click, slow network, two tabs) must not send the
+ * lead the same PDF three times (owner report 2026-12-08). The same item to the same lead within
+ * a minute is skipped and reported as already sent — unless the counsellor chose "Send again".
+ * Kept in memory: one live API process serves at a time (blue/green), and a restart only forgets a minute.
+ */
+const REPEAT_MS = 60_000;
+const recent = new Map<string, number>();
+function claimFresh(leadId: string, list: Resource[], again: boolean): { fresh: Resource[]; dupes: Resource[] } {
+  const now = Date.now();
+  if (recent.size > 5000) for (const [k, t] of recent) if (t < now - REPEAT_MS) recent.delete(k);
+  const dupes = again ? [] : list.filter((r) => (recent.get(`${leadId}:${r.key}`) || 0) > now - REPEAT_MS);
+  const fresh = list.filter((r) => !dupes.includes(r));
+  for (const r of fresh) recent.set(`${leadId}:${r.key}`, now); // claimed before sending, so a second request in flight sees it
+  return { fresh, dupes };
+}
+/** Tests: start each case with no memory of earlier sends. */
+export function forgetRecentSends() { recent.clear(); }
 
 /**
  * Send the chosen resources to one lead. Never throws for a single failed item: each comes back
  * with its own result, and whatever failed is in `fallbackText` for the counsellor's own WhatsApp.
  */
-export async function sendResources(tenantId: string, userId: string, leadId: string, keys: string[]) {
+export async function sendResources(tenantId: string, userId: string, leadId: string, keys: string[], opts: { again?: boolean } = {}) {
   if (!mongoose.isValidObjectId(leadId)) throw new ResourceError('Lead not found', 404);
   const lead: any = await Lead.findOne({ _id: oid(leadId), tenantId: oid(tenantId) }).select('name phone courseInterest').lean();
   if (!lead) throw new ResourceError('Lead not found', 404);
@@ -161,8 +182,9 @@ export async function sendResources(tenantId: string, userId: string, leadId: st
   if (!wanted.length) throw new ResourceError('Choose what to send.');
   const { brochures, items } = await availableResources(tenantId);
   const all = new Map([...brochures, ...items].map((r) => [r.key, r]));
-  const chosen = wanted.map((k) => all.get(k)).filter(Boolean) as Resource[];
-  if (!chosen.length) throw new ResourceError('Those resources are not set up any more. Refresh and try again.');
+  const picked = wanted.map((k) => all.get(k)).filter(Boolean) as Resource[];
+  if (!picked.length) throw new ResourceError('Those resources are not set up any more. Refresh and try again.');
+  const { fresh: chosen, dupes } = claimFresh(String(lead._id), picked, !!opts.again);
 
   const ch = await channelFor(tenantId, lead.phone);
   const results: SendOutcome[] = [];
@@ -206,8 +228,12 @@ export async function sendResources(tenantId: string, userId: string, leadId: st
     }
   }
 
+  // A failed item may be tried again straight away.
+  for (const r of failed) recent.delete(`${lead._id}:${r.key}`);
+  for (const r of dupes) results.push({ key: r.key, label: r.label, ok: true, via: 'duplicate' });
+
   // On the timeline: what went, and what the counsellor still has to send themselves.
-  const sent = results.filter((r) => r.ok);
+  const sent = results.filter((r) => r.ok && r.via !== 'duplicate');
   if (sent.length) {
     await Lead.updateOne({ _id: lead._id }, {
       $push: { activities: { type: 'whatsapp', description: `Sent on WhatsApp: ${sent.map((r) => r.label).join(', ')}`.slice(0, 600), createdBy: oid(userId), createdAt: new Date(), metadata: { resources: sent.map((r) => r.key), via: sent[0].via } } },
@@ -217,7 +243,7 @@ export async function sendResources(tenantId: string, userId: string, leadId: st
   const order = new Map(wanted.map((k, i) => [k, i]));
   results.sort((a, b) => (order.get(a.key) ?? 0) - (order.get(b.key) ?? 0));
   return {
-    results, sent: sent.length, failed: failed.length,
+    results, sent: sent.length, failed: failed.length, skipped: dupes.length,
     fallbackText: failed.length ? shareText(lead.name, failed) : '',
     phone: ch.to,
   };

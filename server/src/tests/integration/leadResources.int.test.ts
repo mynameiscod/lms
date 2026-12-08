@@ -56,7 +56,7 @@ beforeAll(async () => {
   ] });
 });
 afterAll(stopMongo);
-beforeEach(() => { posts.length = 0; waOk = true; });
+beforeEach(() => { posts.length = 0; waOk = true; svc.forgetRecentSends(); });
 
 describe('what can be sent', () => {
   it('brochures from Website Content (only courses with one), and the filled-in, switched-on items', async () => {
@@ -65,7 +65,7 @@ describe('what can be sent', () => {
     expect(r.items.map((i) => i.key)).toEqual(['placement', 'location', 'instagram']);
   });
   it('a new institute starts with the empty slots, so nothing is offered until filled in', async () => {
-    expect((await svc.getSettings(other)).items.map((i) => i.key)).toEqual(['placement', 'location', 'instagram', 'youtube', 'linkedin', 'website']);
+    expect((await svc.getSettings(other)).items.map((i) => i.key)).toEqual(['placement', 'location', 'demo', 'instagram', 'youtube', 'linkedin', 'website']);
     expect((await svc.availableResources(other)).items).toEqual([]);
   });
   it('the brochure for the course the lead asked about, however it was written', async () => {
@@ -135,6 +135,30 @@ describe('sending', () => {
     expect(r).toMatchObject({ sent: 0, failed: 1 });
     expect(r.fallbackText).toContain('Instagram');
     expect(((await Lead.findById(l._id).lean()) as any).activities).toHaveLength(0);
+  });
+
+  it('a tap that lands three times sends once; "Send again" sends again; a failed item can be retried at once', async () => {
+    const l = await newLead('Kavya', '9876500009');
+    await WhatsAppThread.create({ tenantId: t, phone: '919876500009', lastInboundAt: new Date(Date.now() - 3600_000) } as any);
+    const [a, b, c] = await Promise.all([1, 2, 3].map(() => svc.sendResources(t, user, String(l._id), ['placement'])));
+    expect(posts).toHaveLength(1);
+    expect([a, b, c].map((r) => r.results[0].via).sort()).toEqual(['duplicate', 'duplicate', 'whatsapp']);
+    expect([a, b, c].map((r) => r.sent).sort()).toEqual([0, 0, 1]);
+    const timeline = ((await Lead.findById(l._id).lean()) as any).activities.filter((x: any) => /Sent on WhatsApp/.test(x.description));
+    expect(timeline).toHaveLength(1);
+    // Mixed: the repeat is skipped, the new item goes.
+    const mixed = await svc.sendResources(t, user, String(l._id), ['placement', 'instagram']);
+    expect(mixed.results.map((x) => [x.key, x.via])).toEqual([['placement', 'duplicate'], ['instagram', 'whatsapp']]);
+    expect(posts).toHaveLength(2);
+    // The counsellor's deliberate "Send again".
+    const again = await svc.sendResources(t, user, String(l._id), ['placement'], { again: true });
+    expect(again.sent).toBe(1);
+    expect(posts).toHaveLength(3);
+    // A failure is not remembered as sent.
+    waOk = false;
+    expect((await svc.sendResources(t, user, String(l._id), ['location'])).failed).toBe(1);
+    waOk = true;
+    expect((await svc.sendResources(t, user, String(l._id), ['location'])).sent).toBe(1);
   });
 
   it('refuses an unknown resource, and a lead of another institute', async () => {

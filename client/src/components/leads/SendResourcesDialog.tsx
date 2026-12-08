@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { leadResourceApi, resourceError, shareText, LeadResources, Resource } from '../../api/leadResourceApi';
@@ -6,10 +6,12 @@ import { waNumber, displayPhone } from '../../utils/phone';
 import './SendResourcesDialog.css';
 
 /**
- * One-click Send (2026-12-08): tap a resource and it goes to the lead on WhatsApp at once — the
- * course brochure, the placement PDF, the location, Instagram, YouTube, LinkedIn. The brochure of
- * the course the lead asked about comes first. Whatever WhatsApp could not send is offered as a
- * ready message for the counsellor's own WhatsApp.
+ * Send on WhatsApp (2026-12-08): the course brochure has its own Send button; everything else
+ * (placements, location, demo class, Instagram…) is picked first and sent together with one Send.
+ * Nothing goes on a tap of a resource itself — taps landed three or four times by accident
+ * (owner report). Double taps are blocked here and, within a minute, on the server too; "Send
+ * again" is the deliberate way to repeat. Whatever WhatsApp could not send is offered as a ready
+ * message for the counsellor's own WhatsApp.
  *
  * Opened from the lead page, the "How did the call go?" box and the Leads list.
  */
@@ -22,6 +24,9 @@ export default function SendResourcesDialog({ leadId, onClose, onSent }: Props) 
   const [state, setState] = useState<Record<string, { s: State; error?: string; via?: string }>>({});
   const [fallback, setFallback] = useState<{ text: string; labels: string[] } | null>(null);
   const [course, setCourse] = useState('');
+  const [picked, setPicked] = useState<string[]>([]);
+  /** Set the moment a send starts — a second tap in the same instant (before React redraws) finds it. */
+  const busy = useRef(false);
 
   useEffect(() => {
     leadResourceApi.forLead(leadId).then(r => { setData(r); setCourse(r.suggested || r.brochures[0]?.key || ''); }).catch(e => setLoadError(resourceError(e)));
@@ -48,12 +53,16 @@ export default function SendResourcesDialog({ leadId, onClose, onSent }: Props) 
 
   const send = async (keys: string[]) => {
     const list = keys.map(k => all.get(k)).filter(Boolean) as Resource[];
-    if (!list.length || !data) return;
-    if (ownOnly) { openOwn(list); return; }
+    if (!list.length || !data || busy.current) return;
+    busy.current = true;
+    if (ownOnly) { openOwn(list); setPicked(p => p.filter(k => !keys.includes(k))); setTimeout(() => { busy.current = false; }, 1500); return; }
+    // Picking something already sent and pressing Send is the deliberate "send it again".
+    const again = list.some(r => state[r.key]?.s === 'sent');
     setState(s => ({ ...s, ...Object.fromEntries(list.map(r => [r.key, { s: 'sending' as State }])) }));
     setFallback(null);
     try {
-      const r = await leadResourceApi.send(leadId, list.map(x => x.key));
+      const r = await leadResourceApi.send(leadId, list.map(x => x.key), again);
+      setPicked(p => p.filter(k => !r.results.some(x => x.ok && x.key === k)));
       setState(s => ({ ...s, ...Object.fromEntries(r.results.map(x => [x.key, { s: (x.ok ? 'sent' : 'failed') as State, error: x.error, via: x.via }])) }));
       const failed = r.results.filter(x => !x.ok);
       if (failed.length) setFallback({ text: r.fallbackText, labels: failed.map(x => x.label) });
@@ -62,22 +71,34 @@ export default function SendResourcesDialog({ leadId, onClose, onSent }: Props) 
       const msg = resourceError(e);
       setState(s => ({ ...s, ...Object.fromEntries(list.map(x => [x.key, { s: 'failed' as State, error: msg }])) }));
       setFallback({ text: shareText(data.lead.name, list), labels: list.map(x => x.label) });
-    }
+    } finally { busy.current = false; }
   };
 
-  const chip = (r: Resource, extra?: React.ReactNode) => {
+  const sending = Object.values(state).some(x => x.s === 'sending');
+  const statusText = (st?: { s: State; error?: string; via?: string }) =>
+    !st ? '' : st.s === 'sending' ? 'Sending…' : st.s === 'failed' ? 'Not sent' : st.via === 'own' ? 'Opened in your WhatsApp' : st.via === 'duplicate' ? 'Already sent' : 'Sent';
+
+  /** A pickable resource: tapping only selects it. */
+  const chip = (r: Resource) => {
     const st = state[r.key];
+    const on = picked.includes(r.key);
     return (
-      <button key={r.key} type="button" className={`srd-chip ${st?.s || ''}`} disabled={st?.s === 'sending'} onClick={() => send([r.key])}
-        title={st?.s === 'failed' ? st.error : st?.s === 'sent' ? 'Sent — tap to send again' : `Send ${r.label}`}>
-        <i className={`bi ${st?.s === 'sent' ? 'bi-check-circle-fill' : st?.s === 'failed' ? 'bi-exclamation-circle-fill' : r.icon}`} aria-hidden="true" />
-        <span>{r.kind === 'brochure' ? 'Brochure' : r.label}{extra}</span>
-        {st?.s === 'sending' && <span className="spinner-border spinner-border-sm" aria-label="Sending" />}
+      <button key={r.key} type="button" role="checkbox" aria-checked={on} className={`srd-chip${on ? ' on' : ''} ${st?.s || ''}`} disabled={st?.s === 'sending'}
+        onClick={() => setPicked(p => (p.includes(r.key) ? p.filter(k => k !== r.key) : [...p, r.key]))}
+        title={st?.s === 'failed' ? st.error : st?.s === 'sent' ? 'Sent. Pick it and press Send to send it again.' : `Pick ${r.label}`}>
+        <i className={`bi ${on ? 'bi-check-square-fill' : 'bi-square'} srd-tick`} aria-hidden="true" />
+        <i className={`bi ${r.icon}`} aria-hidden="true" />
+        <span className="srd-chip-text">
+          {r.label}
+          {st && <small className={`srd-state ${st.s}`}>{st.s === 'sending' ? <span className="spinner-border spinner-border-sm" aria-hidden="true" /> : <i className={`bi ${st.s === 'failed' ? 'bi-exclamation-circle-fill' : 'bi-check-circle-fill'}`} aria-hidden="true" />} {statusText(st)}</small>}
+        </span>
       </button>
     );
   };
 
-  const everything = [...(brochure ? [brochure.key] : []), ...(data?.items || []).map(i => i.key)];
+  const items = data?.items || [];
+  const allPicked = items.length > 0 && items.every(i => picked.includes(i.key));
+  const bst = brochure ? state[brochure.key] : undefined;
   const nothing = !!data && !data.brochures.length && !data.items.length;
 
   return createPortal(
@@ -87,7 +108,7 @@ export default function SendResourcesDialog({ leadId, onClose, onSent }: Props) 
           <span className="srd-icon" aria-hidden="true"><i className="bi bi-send" /></span>
           <div className="srd-titles">
             <h3 id="srd-title">Send to {data?.lead.name || 'lead'}</h3>
-            <p>{data ? `${displayPhone(data.lead.phone)} · tap to send on WhatsApp` : 'Loading…'}</p>
+            <p>{data ? `${displayPhone(data.lead.phone)} · on WhatsApp` : 'Loading…'}</p>
           </div>
           <button type="button" className="srd-x" onClick={onClose} aria-label="Close"><i className="bi bi-x-lg" /></button>
         </div>
@@ -100,8 +121,8 @@ export default function SendResourcesDialog({ leadId, onClose, onSent }: Props) 
             <div className={`srd-note ${ownOnly ? 'warn' : 'ok'}`}>
               <i className={`bi ${ownOnly ? 'bi-phone' : ch.windowOpen ? 'bi-chat-dots' : 'bi-patch-check'}`} aria-hidden="true" />
               <span>
-                {!ch.connected ? 'WhatsApp isn\'t connected for the institute, so each tap opens your own WhatsApp with the message ready.'
-                  : ownOnly ? 'The WhatsApp templates aren\'t approved yet, so each tap opens your own WhatsApp with the message ready.'
+                {!ch.connected ? 'WhatsApp isn\'t connected for the institute, so Send opens your own WhatsApp with the message ready.'
+                  : ownOnly ? 'The WhatsApp templates aren\'t approved yet, so Send opens your own WhatsApp with the message ready.'
                   : ch.windowOpen ? 'They messaged you in the last 24 hours, so PDFs go as files (free messages).'
                   : 'Goes from the institute\'s WhatsApp as an approved template.'}
               </span>
@@ -122,15 +143,27 @@ export default function SendResourcesDialog({ leadId, onClose, onSent }: Props) 
                 <select value={course} onChange={e => setCourse(e.target.value)} aria-label="Course">
                   {data.brochures.map(b => <option key={b.key} value={b.key}>{b.course}{b.key === data.suggested ? ' (asked about)' : ''}</option>)}
                 </select>
-                {brochure && chip(brochure)}
+                {brochure && (
+                  <button type="button" className={`srd-send-brochure ${bst?.s || ''}`} disabled={!brochure || bst?.s === 'sending' || bst?.s === 'sent' || sending} onClick={() => send([brochure.key])}>
+                    {bst?.s === 'sending' ? <><span className="spinner-border spinner-border-sm" aria-hidden="true" /> Sending…</>
+                      : bst?.s === 'sent' ? <><i className="bi bi-check-circle-fill" aria-hidden="true" /> {statusText(bst)}</>
+                      : <><i className="bi bi-send" aria-hidden="true" /> {bst?.s === 'failed' ? 'Try again' : 'Send'}</>}
+                  </button>
+                )}
               </div>
+              {bst?.s === 'sent' && bst.via !== 'own' && (
+                <button type="button" className="srd-again" disabled={sending} onClick={() => send([brochure!.key])}>Send this brochure again</button>
+              )}
             </section>
           )}
 
-          {!!data?.items.length && (
+          {!!items.length && (
             <section className="srd-group">
-              <h4>Send in one tap</h4>
-              <div className="srd-chips">{data.items.map(r => chip(r))}</div>
+              <h4>
+                Pick what to send
+                <button type="button" className="srd-pickall" onClick={() => setPicked(allPicked ? [] : items.map(i => i.key))}>{allPicked ? 'Clear' : 'Pick all'}</button>
+              </h4>
+              <div className="srd-chips">{items.map(r => chip(r))}</div>
             </section>
           )}
 
@@ -150,9 +183,12 @@ export default function SendResourcesDialog({ leadId, onClose, onSent }: Props) 
         <div className="srd-foot">
           <button type="button" className="srd-btn" onClick={onClose}>Done</button>
           <span className="srd-grow" />
-          <button type="button" className="srd-btn primary" disabled={!everything.length || Object.values(state).some(x => x.s === 'sending')} onClick={() => send(everything)}>
-            <i className="bi bi-send" aria-hidden="true" /> Send all{everything.length ? ` (${everything.length})` : ''}
-          </button>
+          {!!items.length && (
+            <button type="button" className="srd-btn primary" disabled={!picked.length || sending} onClick={() => send(picked)}>
+              {sending && picked.some(k => state[k]?.s === 'sending') ? <><span className="spinner-border spinner-border-sm" aria-hidden="true" /> Sending…</>
+                : <><i className="bi bi-send" aria-hidden="true" /> Send{picked.length ? ` (${picked.length})` : ''}</>}
+            </button>
+          )}
         </div>
       </div>
     </div>,

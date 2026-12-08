@@ -31,12 +31,29 @@
 .srd-chip > i { font-size: 18px; color: #051D64; flex: none; }
 .srd-chip > span:not(.spinner-border) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .srd-chip:hover:not(:disabled) { border-color: #359AAD; background: #f4fbfc; }
-.srd-chip.sent { border-color: #86efac; background: #f0fdf4; }
-.srd-chip.sent > i { color: #16a34a; }
-.srd-chip.failed { border-color: #fca5a5; background: #fef2f2; }
-.srd-chip.failed > i { color: #dc2626; }
 .srd-chip:disabled { cursor: progress; opacity: .8; }
-.srd-brochure .srd-chip { flex: 0 0 auto; }
+.srd-chip:focus-visible, .srd-send-brochure:focus-visible, .srd-btn:focus-visible { outline: 2px solid #359AAD; outline-offset: 2px; }
+/* Picked = teal; a picked chip is what the Send button sends. */
+.srd-chip > i.srd-tick { font-size: 17px; color: #94a3b8; }
+.srd-chip.on { border-color: #359AAD; background: #e6f4f6; }
+.srd-chip.on > i.srd-tick { color: #359AAD; }
+.srd-chip-text { display: flex; flex-direction: column; gap: 1px; }
+.srd-state { font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; gap: 4px; color: #64748b; }
+.srd-state.sent { color: #15803d; }
+.srd-state.failed { color: #b91c1c; }
+.srd-state .spinner-border { width: 11px; height: 11px; border-width: 2px; }
+
+/* The brochure's own Send. */
+.srd-send-brochure { flex: 0 0 auto; min-height: 44px; min-width: 112px; border: 0; border-radius: 12px; padding: 0 18px; background: #051D64; color: #fff; font-size: 14.5px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; }
+.srd-send-brochure:hover:not(:disabled) { background: #0a2a85; }
+.srd-send-brochure.sent { background: #dcfce7; color: #15803d; }
+.srd-send-brochure.failed { background: #b91c1c; }
+.srd-send-brochure:disabled { cursor: default; }
+.srd-send-brochure:disabled:not(.sent) { opacity: .6; }
+.srd-again, .srd-pickall { border: 0; background: none; padding: 0; color: #1f6f7d; font-size: 13px; font-weight: 700; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.srd-again { margin-top: 8px; }
+.srd-again:disabled { opacity: .5; cursor: default; }
+.srd-pickall { margin-left: auto; text-decoration: none; }
 
 .srd-foot { display: flex; align-items: center; gap: 10px; padding: 14px 22px; border-top: 1px solid #eef2f7; background: #fbfcfe; }
 .srd-grow { flex: 1; }

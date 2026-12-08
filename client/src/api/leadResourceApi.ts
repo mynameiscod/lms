@@ -21,7 +21,7 @@ export interface LeadResources {
   channel: { connected: boolean; windowOpen: boolean; windowClosesAt: string | null; pdfTemplate: boolean; linksTemplate: boolean };
   lead: { name: string; phone: string };
 }
-export interface SendResult { results: { key: string; label: string; ok: boolean; via?: 'whatsapp' | 'template'; error?: string }[]; sent: number; failed: number; fallbackText: string; phone: string }
+export interface SendResult { results: { key: string; label: string; ok: boolean; via?: 'whatsapp' | 'template' | 'duplicate'; error?: string }[]; sent: number; failed: number; skipped?: number; fallbackText: string; phone: string }
 export interface ResourceItem { key: string; kind: 'pdf' | 'link' | 'location'; label: string; url: string; fileName?: string; address?: string; icon?: string; enabled: boolean }
 export interface ResourceSettings {
   items: ResourceItem[]; brochures: boolean; saved: boolean;
@@ -31,7 +31,8 @@ export interface ResourceSettings {
 
 export const leadResourceApi = {
   forLead: (leadId: string): Promise<LeadResources> => axios.get(`${BASE}/lead/${leadId}`, h()).then(d),
-  send: (leadId: string, keys: string[]): Promise<SendResult> => axios.post(`${BASE}/lead/${leadId}/send`, { keys }, h()).then(d),
+  /** `again`: the counsellor chose Send again — otherwise the same item within a minute is skipped as a double tap. */
+  send: (leadId: string, keys: string[], again = false): Promise<SendResult> => axios.post(`${BASE}/lead/${leadId}/send`, { keys, ...(again ? { again: true } : {}) }, h()).then(d),
   noteManual: (leadId: string, labels: string[]) => axios.post(`${BASE}/lead/${leadId}/manual`, { labels }, h()).then(d),
   settings: (): Promise<ResourceSettings> => axios.get(`${BASE}/settings`, h()).then(d),
   save: (body: { items: ResourceItem[]; brochures: boolean }): Promise<ResourceSettings> => axios.put(`${BASE}/settings`, body, h()).then(d),

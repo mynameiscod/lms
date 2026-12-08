@@ -1,5 +1,6 @@
 import { coursesFromCustomFields } from '../utils/leadCourse';
 import { normalizeLeadPhone } from '../utils/leadPhone';
+import { guessGender } from '../services/nameGender';
 import mongoose, { Schema, Document } from 'mongoose';
 
 /** Every call outcome the server accepts. The lead page, follow-up calendar and API all use this one list. */
@@ -171,6 +172,9 @@ export interface ILead extends Document {
   phone: string;
   /** The saved number could not be read as a callable phone number: a person should check it. */
   phoneCheck?: boolean;
+  /** Guessed from the name (services/nameGender.ts) unless a person set it; used by Lead Assignment's gender preference. */
+  gender?: 'male' | 'female' | 'unknown';
+  genderSource?: 'guessed' | 'set';
   courseInterest: string[];
   source: string;
   stageId: mongoose.Types.ObjectId;
@@ -411,6 +415,8 @@ const LeadSchema: Schema = new Schema(
       trim: true
     },
     phoneCheck: { type: Boolean, default: false },
+    gender: { type: String, enum: ['male', 'female', 'unknown'] },
+    genderSource: { type: String, enum: ['guessed', 'set'] },
     courseInterest: [{
       type: String,
       trim: true
@@ -881,13 +887,20 @@ LeadSchema.pre(['findOneAndUpdate', 'updateOne', 'updateMany'] as any, function 
   }
   next();
 });
+/** A guessed gender follows the name; one a person set is kept. */
+function applyGender(doc: any) {
+  if (!doc || doc.genderSource === 'set' || !doc.name) return;
+  doc.gender = guessGender(String(doc.name));
+  doc.genderSource = 'guessed';
+}
 LeadSchema.pre('insertMany', function (next: (err?: any) => void, docs: any[]) {
-  (Array.isArray(docs) ? docs : [docs]).forEach(applyPhone);
+  (Array.isArray(docs) ? docs : [docs]).forEach((d) => { applyPhone(d); if (!d?.gender) applyGender(d); });
   next();
 });
 
 LeadSchema.pre('save', function (next) {
   (this as any).$locals.wasNew = this.isNew;
+  if (this.isNew ? !(this as any).gender : this.isModified('name')) applyGender(this);
   // Course asked in the lead form but stored only as a raw answer: show it as the course interest.
   const self: any = this;
   if ((!self.courseInterest || !self.courseInterest.length) && self.customFields) {

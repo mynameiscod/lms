@@ -210,3 +210,8 @@
 }
 
 .ldv-prio-why { display: block; font-size: 0.74rem; font-weight: 500; color: var(--ldv-muted); margin-top: 2px; overflow-wrap: anywhere; }
+
+/* Gender (Lead Information): an inline select that reads like the other values. */
+.ldv-gender { border: 1px solid transparent; background: transparent; font: inherit; font-size: .92em; color: inherit; padding: 1px 4px; margin-left: -5px; border-radius: 6px; cursor: pointer; max-width: 100%; }
+.ldv-gender:hover, .ldv-gender:focus { border-color: #cbd5e1; background: #fff; outline: none; }
+.ldv-gender:focus-visible { box-shadow: 0 0 0 2px #a5b4fc; }

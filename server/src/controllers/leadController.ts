@@ -53,6 +53,7 @@ import { reviveIfArchived } from '../services/leadArchiveService';
 import StaffPresence from '../models/StaffPresence';
 import { teamOverview, teamPerson } from '../services/teamActivityService';
 import { istDay, istMinuteOfDay, istRange } from '../utils/istTime';
+import { guessGender } from '../services/nameGender';
 
 // Helper to create audit log entries
 const auditLog = async (
@@ -127,6 +128,10 @@ const buildLeadFilter = (query: any, tenantId: string, scopeFilter: Record<strin
   if (Array.isArray(query._teamOwnerIds)) mergeMatch(filter, { $and: [{ assignedTo: { $in: query._teamOwnerIds } }] });
   if (!stageId && Array.isArray(query._milestoneStageIds)) filter.stageId = { $in: query._milestoneStageIds };
   if (subStageId && mongoose.Types.ObjectId.isValid(String(subStageId))) filter.subStageId = subStageId;
+  // ?gender= male | female | unknown (unknown includes leads not guessed yet).
+  const g = String(query.gender || '');
+  if (g === 'male' || g === 'female') mergeMatch(filter, { $and: [{ gender: g }] });
+  else if (g === 'unknown') mergeMatch(filter, { $and: [{ gender: { $nin: ['male', 'female'] } }] });
   // "Reached Seat Reserved" = ever got there, so leads that went on to Enrolled are included (the funnel's count).
   const reachedPath = LEAD_REACHED_FIELDS[String(reached || '')];
   if (reachedPath) filter[reachedPath] = { $exists: true, $ne: null };
@@ -708,10 +713,21 @@ function interestSet(i: any): Record<string, any> {
 }
 
 // Update a lead (scope-enforced)
+/**
+ * Gender on an edit: Male / Female is a person's choice and stays; 'auto' hands it back to the
+ * name guess. A renamed lead whose gender was guessed is guessed again (the save hook is skipped here).
+ */
+function genderSet(gender: any, name: any, current: any): Record<string, any> {
+  if (gender === 'male' || gender === 'female') return { gender, genderSource: 'set' };
+  const renamed = name && String(name) !== String(current?.name || '');
+  if (gender === 'auto' || (renamed && current?.genderSource !== 'set')) return { gender: guessGender(String(name || current?.name || '')), genderSource: 'guessed' };
+  return {};
+}
+
 export const updateLead = async (req: AuthenticatedRequest, res: Response<ApiResponse<any>>) => {
   try {
     const { leadId } = req.params;
-    const { name, email, phone, courseInterest, source, stageId, assignedTo, nextFollowUp, notes, interestConcerns, notInterestedReason, customFields, priority, demoBookedAt, demoNotes, interests, language } = req.body;
+    const { name, email, phone, courseInterest, source, stageId, assignedTo, nextFollowUp, notes, interestConcerns, notInterestedReason, customFields, priority, demoBookedAt, demoNotes, interests, language, gender } = req.body;
 
     const scopeFilter = await buildLeadScopeFilter(req);
 
@@ -773,6 +789,7 @@ export const updateLead = async (req: AuthenticatedRequest, res: Response<ApiRes
         ...(demoBookedAt !== undefined && { demoBookedAt: demoBookedAt || null }),
         ...(demoNotes !== undefined && { demoNotes }),
         ...(language !== undefined && ['english', 'telugu', 'hindi'].includes(language) && { language }),
+        ...genderSet(gender, name, currentLead),
         ...interestSet(interests),
       },
       { new: true, runValidators: true }

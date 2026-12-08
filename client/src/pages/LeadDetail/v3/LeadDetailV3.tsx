@@ -86,6 +86,8 @@ const QUICK = [
 const prettyKey = (k: string) => k.replace(/_/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, c => c.toUpperCase());
 const milestoneOf = (s: any): string => s?.milestone || (s?.isLostStage ? 'lost' : s?.category === 'converted' ? 'enrolled' : s?.category === 'new' ? 'new' : 'none');
 
+const GENDER_LABEL: Record<string, string> = { male: 'Male', female: 'Female', unknown: 'Unknown' };
+
 const LeadDetailV3: React.FC = () => {
   const { leadId } = useParams<{ leadId: string }>();
   const navigate = useNavigate();
@@ -274,6 +276,16 @@ const LeadDetailV3: React.FC = () => {
     ['Budget', AFFORD[lead.interests?.affordability]],
     ['Joining', URGENCY[lead.interests?.urgency]],
     ['Language', lead.language ? prettyKey(lead.language) : ''],
+    // Guessed from the name for Lead Assignment's gender preference; a pick here is kept, "guess" hands it back.
+    ['Gender', (
+      <select className="ldv-gender" value={lead.genderSource === 'set' && lead.gender ? lead.gender : 'auto'} disabled={busy}
+        aria-label="Lead gender" title="Used by Lead Assignment's gender preference"
+        onChange={(e) => run(() => leadApi.updateLead(lead._id, { gender: e.target.value }), 'Gender updated', false)}>
+        <option value="auto">{lead.genderSource === 'set' ? 'Guess from name' : `${GENDER_LABEL[lead.gender] || 'Unknown'} (guessed)`}</option>
+        <option value="male">Male</option>
+        <option value="female">Female</option>
+      </select>
+    )],
     [isMeta ? 'Form filled' : 'Created', when(lead.createdAt)],
     ...(reachedLate && reachedAt ? [['Reached LMS', `${when(reachedAt.toISOString())} (${duration(lagMs)} late)`] as [string, any]] : []),
     ...Object.entries(cf).filter(([, v]) => v !== null && v !== undefined && v !== '' && typeof v !== 'object').slice(0, 12).map(([k, v]) => [prettyKey(k), String(v)] as [string, any]),

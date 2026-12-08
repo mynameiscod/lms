@@ -79,6 +79,37 @@ export async function managedMemberIds(tenantId: string, userId: string): Promis
   return teams.flatMap((t: any) => t.memberIds || []);
 }
 
+export interface TeamManagerRef { _id: string; name: string; teams: string[]; color: string }
+
+/**
+ * Who each person's team manager is (Lead Dashboard: the "Team Manager" column and filter).
+ * byUser: a member → their team's manager; a manager → themselves (unless they are also a member
+ * of someone else's team). owners: a manager → everyone whose leads count as their team's
+ * (themselves + the members of every team they manage).
+ */
+export async function teamManagerIndex(tenantId: string) {
+  const byUser = new Map<string, TeamManagerRef>();
+  const owners = new Map<string, Set<string>>();
+  const managers: TeamManagerRef[] = [];
+  if (!validId(tenantId)) return { byUser, owners, managers };
+  const teams: any[] = await SalesTeam.find({ tenantId: oid(tenantId), active: true }).select('name color managerId memberIds').sort({ name: 1 }).lean();
+  const users: any[] = teams.length ? await User.find({ _id: { $in: teams.map((t) => t.managerId) } }).select('firstName lastName email').lean() : [];
+  const names = new Map(users.map((u) => [String(u._id), nameOf(u)]));
+  const refs = new Map<string, TeamManagerRef>();
+  for (const t of teams) {
+    const id = String(t.managerId);
+    let ref = refs.get(id);
+    if (!ref) { ref = { _id: id, name: names.get(id) || 'Manager', teams: [], color: t.color || '#051D64' }; refs.set(id, ref); managers.push(ref); }
+    ref.teams.push(t.name);
+    const set = owners.get(id) || new Set([id]);
+    for (const m of t.memberIds || []) { set.add(String(m)); byUser.set(String(m), ref); }
+    owners.set(id, set);
+  }
+  for (const [id, ref] of refs) if (!byUser.has(id)) byUser.set(id, ref);
+  managers.sort((a, b) => a.name.localeCompare(b.name));
+  return { byUser, owners, managers };
+}
+
 async function teamForView(viewer: Viewer, teamId: string) {
   if (!validId(teamId)) throw new SalesError(404, 'Team not found.');
   const team: any = await SalesTeam.findOne({ _id: oid(teamId), tenantId: oid(viewer.tenantId), active: true }).lean();

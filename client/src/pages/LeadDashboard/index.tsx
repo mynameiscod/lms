@@ -10,6 +10,7 @@ import FunnelChart, { FUNNEL_RAMP } from './FunnelChart';
 import TrendChart, { SERIES } from './TrendChart';
 import LeadKanbanPage from '../LeadKanban';
 import ActionMenu from '../../components/common/ActionMenu';
+import SendResourcesDialog from '../../components/leads/SendResourcesDialog';
 import './LeadDashboard.css';
 
 /**
@@ -98,7 +99,7 @@ const LeadDashboard: React.FC = () => {
   const [dashError, setDashError] = useState('');
   const [tab, setTab] = useState<Tab>(saved.tab || 'all');
   const [countBy, setCountBy] = useState<CountBy>(saved.countBy === 'created' ? 'created' : 'activity');
-  const [filters, setFilters] = useState({ stageId: '', subStageId: '', course: '', source: '', campaign: '', assignedTo: '', reached: '', dateField: '', ...(saved.filters || {}) });
+  const [filters, setFilters] = useState({ stageId: '', subStageId: '', course: '', source: '', campaign: '', assignedTo: '', teamManager: '', reached: '', dateField: '', ...(saved.filters || {}) });
   const [searchInput, setSearchInput] = useState<string>(saved.search || '');
   const [search, setSearch] = useState<string>(saved.search || '');
   const [page, setPage] = useState<number>(saved.page || 1);
@@ -110,6 +111,8 @@ const LeadDashboard: React.FC = () => {
   // Sub-stages per stage id, for the second-level filter (shown once a stage is picked).
   const [subStagesByStage, setSubStagesByStage] = useState<Record<string, { _id: string; name: string }[]>>({});
   const [staff, setStaff] = useState<any[]>([]);
+  const [sendFor, setSendFor] = useState<string | null>(null);
+  const [managers, setManagers] = useState<{ _id: string; name: string; team: string }[]>([]);
   const [sources, setSources] = useState<string[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [menuFor, setMenuFor] = useState<string | null>(null);
@@ -168,6 +171,7 @@ const LeadDashboard: React.FC = () => {
       setSubStagesByStage(map);
     }).catch(() => {});
     leadApi.getCounsellors().then((r: any) => setStaff(r.data || [])).catch(() => {});
+    leadApi.getTeamManagers().then((r: any) => setManagers(r.data || [])).catch(() => {});
     leadApi.getSources().then((r: any) => setSources((r.data || []).map((s: any) => (typeof s === 'string' ? s : s._id || s.source)).filter(Boolean))).catch(() => {});
     leadApi.getAds().then((r: any) => setAds(r?.data || [])).catch(() => {});
     // A counsellor's own numbers for today (admins see the team on Team Activity).
@@ -186,7 +190,7 @@ const LeadDashboard: React.FC = () => {
   // The table: tab + filters (+ the date range for the period tabs).
   const listParams = useMemo(() => {
     const p: any = { page, limit: pageSize, search: search || undefined, stageId: filters.stageId || undefined, subStageId: (filters.stageId && filters.subStageId) || undefined, course: filters.course || undefined,
-      source: filters.source || undefined, campaign: filters.campaign || undefined, assignedTo: filters.assignedTo || undefined, sort: 'createdAt', dir: 'desc',
+      source: filters.source || undefined, campaign: filters.campaign || undefined, assignedTo: filters.assignedTo || undefined, teamManager: filters.teamManager || undefined, sort: 'createdAt', dir: 'desc',
       priority: extra.priority || undefined, adId: extra.adId || undefined, reEnquiry: extra.reEnquiry || undefined, reached: filters.reached || undefined };
     // The dates mean what the dashboard counts by, unless "Dates:" is set. 'auto' = when the
     // selected step happened (no step picked → when the lead came in).
@@ -217,7 +221,7 @@ const LeadDashboard: React.FC = () => {
   const refreshAll = () => { loadDash(); loadLeads(); };
   const goTab = (t: Tab) => { setTab(t); setPage(1); tableRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
   const clearFilters = () => {
-    setFilters({ stageId: '', subStageId: '', course: '', source: '', campaign: '', assignedTo: '', reached: '', dateField: '' });
+    setFilters({ stageId: '', subStageId: '', course: '', source: '', campaign: '', assignedTo: '', teamManager: '', reached: '', dateField: '' });
     setExtra({ priority: '', adId: '', reEnquiry: false });
     setSearchInput(''); setSearch(''); setSort(null); setPage(1);
   };
@@ -317,7 +321,7 @@ const LeadDashboard: React.FC = () => {
     setTab((f.tab as Tab) || 'all');
     setRangeKey((f.rangeKey as RangeKey) || 'this_month');
     if (f.rangeKey === 'custom') setCustom({ from: f.dateFrom || '', to: f.dateTo || '' });
-    setFilters({ stageId: f.stageId || '', subStageId: f.subStageId || '', course: f.course || '', source: f.source || '', campaign: f.campaign || '', assignedTo: f.assignedTo || '', reached: f.reached || '', dateField: f.dateField || '' });
+    setFilters({ stageId: f.stageId || '', subStageId: f.subStageId || '', course: f.course || '', source: f.source || '', campaign: f.campaign || '', assignedTo: f.assignedTo || '', teamManager: f.teamManager || '', reached: f.reached || '', dateField: f.dateField || '' });
     if (f.countBy === 'created' || f.countBy === 'activity') setCountBy(f.countBy);
     setExtra({ priority: f.priority || '', adId: f.adId || '', reEnquiry: f.reEnquiry === 'true' });
     setSearchInput(f.search || ''); setSearch(f.search || '');
@@ -563,6 +567,12 @@ const LeadDashboard: React.FC = () => {
           <option value="">Counsellor: All</option>
           {staff.map(u => <option key={u._id} value={u._id}>{`${u.firstName || ''} ${u.lastName || ''}`.trim() || u.email}</option>)}
         </select>
+        {managers.length > 0 && (
+          <select value={filters.teamManager} onChange={e => setFilter('teamManager', e.target.value)} aria-label="Team manager" title="The leads of a manager and their Sales Team">
+            <option value="">Team manager: All</option>
+            {managers.map(m => <option key={m._id} value={m._id}>{m.name}{m.team ? ` (${m.team})` : ''}</option>)}
+          </select>
+        )}
         <select value={extra.priority} onChange={e => { setExtra(x => ({ ...x, priority: e.target.value })); setPage(1); }} aria-label="Priority">
           <option value="">Priority: All</option>
           <option value="hot">Hot</option><option value="warm">Warm</option><option value="cold">Cold</option>
@@ -614,15 +624,16 @@ const LeadDashboard: React.FC = () => {
               <th className="ldb-th-sort"><button type="button" onClick={() => toggleSort('lastContactedAt')}>Last Contact{sortMark('lastContactedAt')}</button></th>
               <th className="ldb-th-sort"><button type="button" onClick={() => toggleSort('nextFollowUp')}>Next Follow-up{sortMark('nextFollowUp')}</button></th>
               <th>Counsellor</th>
+              <th>Team Manager</th>
               <th className="ldb-th-sort"><button type="button" onClick={() => toggleSort('createdAt')}>Lead Age{sortMark('createdAt')}</button></th>
               <th className="ldb-actions-h">Actions</th>
             </tr>
           </thead>
           <tbody>
             {loadingLeads && !leads.length ? (
-              <tr><td colSpan={10} className="ldb-empty">Loading…</td></tr>
+              <tr><td colSpan={11} className="ldb-empty">Loading…</td></tr>
             ) : !leads.length ? (
-              <tr><td colSpan={10} className="ldb-empty">No leads here.</td></tr>
+              <tr><td colSpan={11} className="ldb-empty">No leads here.</td></tr>
             ) : leads.map(l => {
               const stage = typeof l.stageId === 'object' ? l.stageId : null;
               const owner = l.assignedTo ? `${l.assignedTo.firstName || ''} ${l.assignedTo.lastName || ''}`.trim() : '';
@@ -656,9 +667,11 @@ const LeadDashboard: React.FC = () => {
                   <td className="ldb-nowrap ldb-c-last" data-label="Last contact">{lastContact ? when(lastContact) : <span className="ldb-muted">—</span>}</td>
                   <td className="ldb-nowrap ldb-c-fu" data-label="Follow-up">{fu ? <span className={`ldb-fu ${fuTone}`}><i className="bi bi-calendar3" aria-hidden="true" /> {when(l.nextFollowUp)}</span> : <span className="ldb-muted">—</span>}</td>
                   <td className="ldb-nowrap ldb-c-owner" data-label="Counsellor">{owner ? <><span className="ldb-avatar ldb-avatar-sm" aria-hidden="true">{initials(owner)}</span> {owner}</> : <span className="ldb-muted">Unassigned</span>}</td>
+                  <td className="ldb-nowrap ldb-c-mgr" data-label="Team manager" title={l.teamManager?.team ? `Team: ${l.teamManager.team}` : undefined}>{l.teamManager ? <><span className="ldb-avatar ldb-avatar-sm ldb-avatar-mgr" aria-hidden="true">{initials(l.teamManager.name)}</span> {l.teamManager.name}</> : <span className="ldb-muted">—</span>}</td>
                   <td className="ldb-nowrap ldb-c-age" data-label="Lead age">{ageDays(l.createdAt)} day{ageDays(l.createdAt) === 1 ? '' : 's'}</td>
                   <td className="ldb-actions">
                     <button className="ldb-icon-btn" onClick={() => callLead(l)} title={`Call ${l.name}`} aria-label={`Call ${l.name}`}><i className="bi bi-telephone" /></button>
+                    <button className="ldb-icon-btn" onClick={() => setSendFor(l._id)} title="Send brochure, placements, location or links on WhatsApp" aria-label={`Send details to ${l.name}`}><i className="bi bi-send" /></button>
                     <button className="ldb-icon-btn" onClick={() => navigate(`/leads/${l._id}`)} title="Open and edit" aria-label={`Open ${l.name}`}><i className="bi bi-pencil" /></button>
                     <ActionMenu
                       trigger={<i className="bi bi-three-dots" />}
@@ -697,6 +710,7 @@ const LeadDashboard: React.FC = () => {
       </div>
       </>)}
 
+      {sendFor && <SendResourcesDialog leadId={sendFor} onClose={() => setSendFor(null)} onSent={m => notify('success', m)} />}
       <Modal isOpen={importOpen} onClose={() => setImportOpen(false)} title="Import leads from CSV" size="small">
         <p className="small text-muted mb-2">Columns: <strong>Name, Email, Phone, Source, Course Interest, Notes</strong>. Name and Phone are required. Duplicate phone numbers are skipped.</p>
         <label className="ldb-drop">

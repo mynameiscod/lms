@@ -20,6 +20,8 @@ export interface WaTemplatePurpose {
   buttonParam?: string;
   /** The call site passes a header image (so an IMAGE-header template can be filled). */
   headerImage?: boolean;
+  /** The call site passes the PDF for a DOCUMENT-header template (a template without one is refused). */
+  headerDocument?: boolean;
   /** Meta category this purpose must use; otherwise UTILITY is recommended. */
   requiredCategory?: 'AUTHENTICATION';
   help: string;
@@ -136,6 +138,19 @@ export const WA_TEMPLATE_PURPOSES: WaTemplatePurpose[] = [
     settingsKey: 'WHATSAPP_TEMPLATE_LEAD_WELCOME',
     variables: ['Lead first name'],
     help: 'Sent to a new lead when "Send WhatsApp welcome" is on for its source. Without a template the welcome goes as plain text, which Meta drops for anyone who has not messaged you first — i.e. almost every ad lead.',
+  },
+  {
+    key: 'LEAD_RESOURCE_PDF', label: 'CRM — send a PDF to a lead (brochure, placements)', module: 'CRM / Leads',
+    settingsKey: 'WHATSAPP_TEMPLATE_LEAD_RESOURCE_PDF',
+    variables: ['Lead first name', 'What the PDF is (e.g. "Java Full Stack with AI brochure")'],
+    headerDocument: true,
+    help: 'The one-click Send on a lead, for a PDF, when the lead has not messaged you in the last 24 hours. Needs a DOCUMENT (PDF) header: each send attaches the PDF the counsellor picked; the PDF uploaded with the template is only Meta\'s sample. Keep it UTILITY, e.g. "Hi {{1}}, as discussed on our call, here is the {{2}} from CodeBegun. Reply here if you have any questions."',
+  },
+  {
+    key: 'LEAD_RESOURCE_LINKS', label: 'CRM — send links to a lead (location, Instagram, YouTube…)', module: 'CRM / Leads',
+    settingsKey: 'WHATSAPP_TEMPLATE_LEAD_RESOURCE_LINKS',
+    variables: ['Lead first name', 'The details, on one line (e.g. "Instagram: https://… · YouTube: https://…")'],
+    help: 'The one-click Send on a lead, for the location and social links, when the lead has not messaged you in the last 24 hours. Keep it UTILITY, e.g. "Hi {{1}}, as requested on our call, here are the details: {{2}}. Reply here if you need anything else."',
   },
   {
     key: 'PLACEMENT_PROGRAM_REGISTERED', label: 'Placement Program — registration received', module: 'Placement Program',

@@ -497,6 +497,7 @@ export function checkCompatibility(t: IWhatsAppTemplate | any, p: WaTemplatePurp
   if (s.urlButtonIndex < 0 && p.buttonParam && t.category !== 'AUTHENTICATION') warnings.push('No dynamic URL button — recipients will not get their personal link.');
   if (s.headerHasVars) errors.push('Header text with variables is not supported — move them into the body.');
   if (s.headerFormat === 'VIDEO') errors.push('VIDEO headers are not supported for system messages.');
+  if (p.headerDocument && s.headerFormat !== 'DOCUMENT') errors.push('This use sends a PDF: the template needs a DOCUMENT (PDF) header.');
   if (s.headerFormat === 'DOCUMENT' && !t.header?.documentUrl) errors.push('Template has a PDF header but no PDF is stored: edit the template and upload the PDF.');
   if (s.headerFormat === 'IMAGE' && !p.headerImage && !t.header?.imageUrl) {
     errors.push('Template has an image header but no default image is stored — edit the template and give an image URL.');

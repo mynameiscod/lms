@@ -12,7 +12,7 @@ import {
   bulkChangeStage,
   bulkAssignLeads,
   getMilestoneSummary,
-  getLeadCounsellors,
+  getLeadCounsellors, getLeadTeamManagers,
   getFollowUpQueue,
   approveStageChange,
   addLeadActivity, logCallClick, logWhatsAppClick, staffHeartbeat, getTeamOverview, getTeamPerson,
@@ -94,6 +94,7 @@ router.post('/duplicates/merge', authMiddleware, tenantResolver, roleGuard(['man
 
 // Who can be assigned leads (literal path, above /:leadId)
 router.get('/counsellors', authMiddleware, tenantResolver, roleGuard(['view_leads', 'manage_leads']), getLeadCounsellors);
+router.get('/team-managers', authMiddleware, tenantResolver, roleGuard(['view_leads', 'manage_leads']), getLeadTeamManagers);
 
 // Milestone strip + follow-up queue (literal paths, above /:leadId)
 router.get('/milestone-summary', authMiddleware, tenantResolver, roleGuard(['view_leads', 'manage_leads']), getMilestoneSummary);

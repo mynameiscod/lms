@@ -25,9 +25,20 @@ import { isMilestone, milestoneFromLegacy } from '../config/leadMilestones';
 import { LEAD_DATE_FIELDS, LEAD_REACHED_FIELDS, dateFieldForMilestone } from '../config/leadDateBasis';
 import { onCallLogged } from '../services/leadAutomationService';
 import { listCounsellors, isCounsellor, COUNSELLOR_RULE_TEXT } from '../services/leadCounsellorService';
+import { teamManagerIndex } from '../services/salesTeamService';
 import { createMentions, parseMentionIds } from '../services/leadMentionService';
 
 /** GET /leads/counsellors — who can be assigned leads (Super Admin, System Admin, BDM roles). */
+/** GET /leads/team-managers: the Lead Dashboard's "Team manager" filter. */
+export const getLeadTeamManagers = async (req: AuthenticatedRequest, res: Response<ApiResponse<any>>) => {
+  try {
+    const { managers } = await teamManagerIndex(String(req.tenantId));
+    res.json({ success: true, message: 'ok', data: managers.map((m) => ({ _id: m._id, name: m.name, team: m.teams.join(', ') })) });
+  } catch (error: any) {
+    res.status(500).json({ success: false, message: 'Failed to load team managers', error: error.message });
+  }
+};
+
 export const getLeadCounsellors = async (req: AuthenticatedRequest, res: Response<ApiResponse<any>>) => {
   try {
     res.json({ success: true, message: 'ok', data: await listCounsellors(String(req.tenantId)) });
@@ -110,6 +121,10 @@ const buildLeadFilter = (query: any, tenantId: string, scopeFilter: Record<strin
   const serverIds = (v: any) => Array.isArray(v) && v.every((x: any) => x instanceof mongoose.Types.ObjectId);
   if (!serverIds(query._milestoneStageIds)) delete query._milestoneStageIds;
   if (!serverIds(query._closedStageIds)) delete query._closedStageIds;
+  if (!serverIds(query._teamOwnerIds)) delete query._teamOwnerIds;
+  // ?teamManager= (resolved by withTeamOwners): the leads of that manager and their team. Inside
+  // $and, so it narrows what the viewer may see and never widens it.
+  if (Array.isArray(query._teamOwnerIds)) mergeMatch(filter, { $and: [{ assignedTo: { $in: query._teamOwnerIds } }] });
   if (!stageId && Array.isArray(query._milestoneStageIds)) filter.stageId = { $in: query._milestoneStageIds };
   if (subStageId && mongoose.Types.ObjectId.isValid(String(subStageId))) filter.subStageId = subStageId;
   // "Reached Seat Reserved" = ever got there, so leads that went on to Enrolled are included (the funnel's count).
@@ -170,6 +185,25 @@ const buildLeadFilter = (query: any, tenantId: string, scopeFilter: Record<strin
   return filter;
 };
 
+/** ?teamManager=<userId> → the ids whose leads count as that manager's team (themselves + members). */
+async function withTeamOwners(query: any, tenantId: string) {
+  delete query._teamOwnerIds;
+  const id = String(query.teamManager || '');
+  if (!mongoose.Types.ObjectId.isValid(id)) return null;
+  const index = await teamManagerIndex(tenantId);
+  query._teamOwnerIds = [...(index.owners.get(id) || new Set([id]))].map((x) => new mongoose.Types.ObjectId(x));
+  return index;
+}
+
+/** Each lead's counsellor's team manager, for the list and the export. */
+function attachTeamManagers(leads: any[], index: Awaited<ReturnType<typeof teamManagerIndex>>) {
+  for (const l of leads) {
+    const owner = l.assignedTo?._id || l.assignedTo;
+    const ref = owner ? index.byUser.get(String(owner)) : undefined;
+    l.teamManager = ref ? { _id: ref._id, name: ref.name, team: ref.teams.join(', ') } : null;
+  }
+}
+
 /**
  * dateField=auto ("Happened in these dates"): the dates follow the step being looked at — "Reached
  * Seat Reserved" or a stage that means Seat Reserved → when the seat was reserved; no step → created.
@@ -200,6 +234,7 @@ export const getLeads = async (req: AuthenticatedRequest, res: Response<ApiRespo
       query._closedStageIds = all.filter((s: any) => ['lost', 'enrolled'].includes(milestoneFromLegacy(s))).map((s: any) => s._id);
     }
     await resolveAutoDateField(query, String(req.tenantId));
+    const teamIndex = (await withTeamOwners(query, String(req.tenantId))) || await teamManagerIndex(String(req.tenantId));
     const filter = buildLeadFilter(query, req.tenantId!, scopeFilter);
 
     const pageNum = Math.max(1, parseInt(page as string, 10) || 1);
@@ -232,6 +267,7 @@ export const getLeads = async (req: AuthenticatedRequest, res: Response<ApiRespo
     ]);
 
     const scope = await resolveLeadScope(req);
+    attachTeamManagers(leads, teamIndex);
 
     res.json({
       success: true,
@@ -249,6 +285,7 @@ export const exportLeads = async (req: AuthenticatedRequest, res: Response) => {
     const scopeFilter = await buildLeadScopeFilter(req);
     const exportQuery: any = { ...req.query };
     await resolveAutoDateField(exportQuery, String(req.tenantId));
+    const teamIndex = (await withTeamOwners(exportQuery, String(req.tenantId))) || await teamManagerIndex(String(req.tenantId));
     const filter = buildLeadFilter(exportQuery, req.tenantId!, scopeFilter);
 
     const leads = await Lead.find(filter)
@@ -257,12 +294,13 @@ export const exportLeads = async (req: AuthenticatedRequest, res: Response) => {
       .populate('createdBy', 'firstName lastName')
       .sort({ createdAt: -1 })
       .lean();
+    attachTeamManagers(leads, teamIndex);
 
     // P5: Enhanced export headers
     const headers = [
       'Name', 'Email', 'Phone', 'Source', 'Course Interest',
       'Stage', 'Priority', 'Score',
-      'Assigned To', 'Next Follow-up', 'Notes',
+      'Assigned To', 'Team Manager', 'Next Follow-up', 'Notes',
       'Language', 'Payment Status', 'Fee Quote (₹)', 'Discount (₹)',
       'Activity Count', 'Last Contact Date',
       'Total Calls', 'Connected Calls',
@@ -285,6 +323,7 @@ export const exportLeads = async (req: AuthenticatedRequest, res: Response) => {
         lead.priority || '',
         lead.score || 0,
         lead.assignedTo ? `${lead.assignedTo.firstName} ${lead.assignedTo.lastName}` : '',
+        lead.teamManager?.name || '',
         lead.nextFollowUp ? new Date(lead.nextFollowUp).toISOString().split('T')[0] : '',
         lead.notes || '',
         lead.language || 'english',

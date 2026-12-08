@@ -24,6 +24,7 @@ import ActionMenu from '../../../components/common/ActionMenu';
 import MentionText from '../../../components/leads/MentionText';
 import LeadTagsCard from '../../../components/leads/LeadTagsCard';
 import CopyPhone from '../../../components/leads/CopyPhone';
+import SendResourcesDialog from '../../../components/leads/SendResourcesDialog';
 import './LeadDetailV3.css';
 
 /** "2026 · B.Tech / B.E · Data Analytics": what the priority rules read (server services/leadPriority). */
@@ -112,6 +113,7 @@ const LeadDetailV3: React.FC = () => {
   const [meetingsVersion, setMeetingsVersion] = useState(0);
   const [showChat, setShowChat] = useState(false);
   const [modal, setModal] = useState<null | 'activity' | 'followup' | 'demo' | 'edit' | 'assign' | 'convert' | 'lmsdemo'>(null);
+  const [sendOpen, setSendOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [act, setAct] = useState({ type: 'call', text: '', outcome: '', file: null as File | null });
   const [fu, setFu] = useState({ at: '', reason: '', note: '' });
@@ -284,6 +286,7 @@ const LeadDetailV3: React.FC = () => {
 
   return (
     <div className="ldv-page">
+      {sendOpen && <SendResourcesDialog leadId={lead._id} onClose={() => setSendOpen(false)} onSent={() => load()} />}
       <nav className="ldv-crumbs" aria-label="Breadcrumb"><Link to="/leads">Leads</Link><i className="bi bi-chevron-right" aria-hidden="true" /><span>Lead Details</span></nav>
 
       <header className="ldv-titlebar">
@@ -291,6 +294,7 @@ const LeadDetailV3: React.FC = () => {
         <div className="ldv-titlebar-actions" onClick={e => e.stopPropagation()}>
           <button className="ldv-btn" onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/leads'))}><i className="bi bi-arrow-left" /> Back</button>
           <button className="ldv-btn" onClick={() => setModal('edit')}><i className="bi bi-pencil" /> Edit</button>
+          <button className="ldv-btn ldv-btn-send" onClick={() => setSendOpen(true)} title="Send the brochure, placements, location or social links on WhatsApp"><i className="bi bi-send" /> Send</button>
           <ActionMenu
             trigger={<>Change Stage <i className="bi bi-chevron-down" /></>}
             buttonClassName="ldv-btn"
@@ -454,6 +458,7 @@ const LeadDetailV3: React.FC = () => {
             </p>
             <div className="ldv-next-actions">
               <button className="ldv-btn-primary" onClick={callNow}><i className="bi bi-telephone" /> Call Now</button>
+              <button className="ldv-btn ldv-btn-send" onClick={() => setSendOpen(true)}><i className="bi bi-send" /> Send details</button>
               <button className="ldv-btn ldv-btn-accent" onClick={() => { setFu({ at: '', reason: '', note: '' }); setModal('followup'); }}><i className="bi bi-calendar-plus" /> Schedule Follow-up</button>
             </div>
             {nextTask && <button className="ldv-link" onClick={() => markTaskDone(nextTask)}>Mark this follow-up done</button>}

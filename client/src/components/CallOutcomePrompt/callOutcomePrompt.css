@@ -26,3 +26,10 @@
   .cop-outcomes { grid-template-columns: 1fr 1fr; }
   .cop-actions .cop-btn { flex: 1; }
 }
+
+/* Send details (2026-12-08): opens the one-click Send above this box. */
+.cop-send { display: flex; align-items: center; gap: 10px; width: 100%; margin: 14px 0 0; border: 1.5px dashed #9fd3dc; background: #f2fafb; color: #1f6f7d; border-radius: 12px; padding: 10px 12px; font-size: 13.5px; text-align: left; cursor: pointer; }
+.cop-send:hover { background: #e6f4f6; border-style: solid; }
+.cop-send > span { flex: 1; min-width: 0; color: #334155; }
+.cop-send > span b { color: #1f6f7d; margin-right: 6px; }
+.cop-send > i:first-child { font-size: 17px; }

@@ -2100,6 +2100,8 @@ export const leadPipelineApi = {
 export const leadApi = {
   /** People who can be assigned leads: Super Admin, System Admin and staff with a BDM role. */
   getCounsellors: async () => authenticatedFetch(`${API_BASE_URL}/leads/counsellors`),
+  /** Sales Team managers (the Lead Dashboard's "Team manager" filter). */
+  getTeamManagers: async () => authenticatedFetch(`${API_BASE_URL}/leads/team-managers`),
   getLeads: async (filters?: { stageId?: string; source?: string; assignedTo?: string; search?: string; page?: number; limit?: number; dateFrom?: string; dateTo?: string; priority?: string; adId?: string; reEnquiry?: boolean; milestone?: string; subStageId?: string; followUp?: string; course?: string; campaign?: string; sort?: string; dir?: 'asc' | 'desc'; openOnly?: string }) => {
     const params = new URLSearchParams();
     for (const k of ['milestone', 'subStageId', 'followUp', 'course', 'campaign', 'sort', 'dir', 'openOnly'] as const) {

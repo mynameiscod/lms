@@ -135,6 +135,7 @@
 .ldb-person-row .ldb-person { min-width: 0; }
 .ldb-avatar { width: 36px; height: 36px; border-radius: 50%; background: var(--ldb-accent-soft); color: var(--ldb-accent); display: inline-grid; place-items: center; font-weight: 700; font-size: 0.8rem; flex-shrink: 0; }
 .ldb-avatar-sm { width: 28px; height: 28px; font-size: 0.7rem; margin-right: 6px; vertical-align: middle; }
+.ldb-avatar-mgr { background: #e6f4f6; color: #1f6f7d; }
 .ldb-name { display: block; font-weight: 700; color: var(--ldb-ink); }
 .ldb-sub { display: block; font-size: 0.78rem; color: var(--ldb-muted); }
 .ldb-chip { display: inline-block; background: var(--ldb-accent-soft); color: var(--ldb-info); border-radius: 999px; padding: 2px 10px; font-size: 0.78rem; font-weight: 600; margin: 1px 4px 1px 0; white-space: nowrap; }
@@ -232,7 +233,7 @@
   .ldb-table thead { display: none; }
   .ldb-table tbody { display: flex; flex-direction: column; gap: 10px; }
   .ldb-table tr { position: relative; display: grid; grid-template-columns: 28px minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-areas: "check person person" ". stage fu" ". owner age" ". course source" ". last last";
+    grid-template-areas: "check person person" ". stage fu" ". owner mgr" ". course source" ". last age";
     gap: 10px 12px; align-items: start; background: var(--ldb-surface); border: 1px solid var(--ldb-line); border-radius: 12px; padding: 12px; }
   .ldb-table tr:hover td, .ldb-table tr.selected td { background: none; }
   .ldb-table tr.selected { background: #f5f6ff; border-color: #c7cbff; }
@@ -240,11 +241,12 @@
   .ldb-table td.ldb-empty { grid-column: 1 / -1; }
   .ldb-table tr:has(> td.ldb-empty) { display: block; }
   .ldb-c-check { grid-area: check; width: auto; }
-  .ldb-c-person { grid-area: person; padding-right: 84px !important; min-height: 38px; }
+  .ldb-c-person { grid-area: person; padding-right: 126px !important; min-height: 38px; }
   .ldb-c-check { padding-top: 9px !important; }
   .ldb-c-stage { grid-area: stage; }
   .ldb-c-fu { grid-area: fu; }
   .ldb-c-owner { grid-area: owner; overflow: hidden; text-overflow: ellipsis; }
+  .ldb-c-mgr { grid-area: mgr; overflow: hidden; text-overflow: ellipsis; }
   .ldb-c-age { grid-area: age; }
   .ldb-c-course { grid-area: course; }
   .ldb-c-source { grid-area: source; overflow: hidden; text-overflow: ellipsis; }
@@ -270,7 +272,7 @@
 @media (min-width: 761px) and (max-width: 1024px) {
   .ldb-table tbody { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
   .ldb-table tr { grid-template-columns: 28px repeat(4, minmax(0, 1fr));
-    grid-template-areas: "check person person person person" ". stage fu owner age" ". course source last last"; }
+    grid-template-areas: "check person person person person" ". stage fu owner mgr" ". course source last age"; }
   .ldb-table td.ldb-actions .ldb-icon-btn[title="Open and edit"] { display: inline-grid; }
-  .ldb-c-person { padding-right: 130px !important; }
+  .ldb-c-person { padding-right: 172px !important; }
 }

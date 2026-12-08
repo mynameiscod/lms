@@ -65,7 +65,7 @@ describe('what can be sent', () => {
     expect(r.items.map((i) => i.key)).toEqual(['placement', 'location', 'instagram']);
   });
   it('a new institute starts with the empty slots, so nothing is offered until filled in', async () => {
-    expect((await svc.getSettings(other)).items.map((i) => i.key)).toEqual(['placement', 'location', 'instagram', 'youtube', 'linkedin', 'website']);
+    expect((await svc.getSettings(other)).items.map((i) => i.key)).toEqual(['placement', 'location', 'demo', 'instagram', 'youtube', 'linkedin', 'website']);
     expect((await svc.availableResources(other)).items).toEqual([]);
   });
   it('the brochure for the course the lead asked about, however it was written', async () => {

@@ -44,6 +44,8 @@ const oid = (v: any) => new mongoose.Types.ObjectId(String(v));
 export const DEFAULT_ITEMS: IResourceItem[] = [
   { key: 'placement', kind: 'pdf', label: 'Placements', url: '', icon: 'bi-trophy', enabled: true },
   { key: 'location', kind: 'location', label: 'Location', url: '', address: '', icon: 'bi-geo-alt', enabled: true },
+  // The demo class meeting link (Google Meet / Zoom) — one tap on a call instead of copying it (2026-12-08).
+  { key: 'demo', kind: 'link', label: 'Demo class', url: '', icon: 'bi-camera-video', enabled: true },
   { key: 'instagram', kind: 'link', label: 'Instagram', url: '', icon: 'bi-instagram', enabled: true },
   { key: 'youtube', kind: 'link', label: 'YouTube', url: '', icon: 'bi-youtube', enabled: true },
   { key: 'linkedin', kind: 'link', label: 'LinkedIn', url: '', icon: 'bi-linkedin', enabled: true },

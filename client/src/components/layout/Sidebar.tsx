@@ -297,7 +297,7 @@ const Sidebar: React.FC<{ mobileOpen?: boolean; onMobileClose?: () => void }> = 
     { label: 'Event APIs', path: '/event-apis', roles: ['SUPER_ADMIN', 'TENANT_ADMIN'], icon: 'fa-solid fa-calendar-plus', permissions: ['manage_event_apis'] },
     // What the public website shows (its own WEBSITE heading and its own permission group, 2026-12-01).
     { label: 'Website Batches', path: '/website-batches', roles: ['SUPER_ADMIN', 'TENANT_ADMIN', 'STAFF', 'INSTRUCTOR'], icon: 'fa-solid fa-calendar-plus', permissions: ['manage_website_batches'] },
-    { label: 'Website Requests', path: '/website-requests', roles: ['SUPER_ADMIN', 'TENANT_ADMIN', 'STAFF', 'INSTRUCTOR'], icon: 'fa-solid fa-inbox', permissions: ['view_job_applications', 'view_hiring_requests'] },
+    { label: 'Website Requests', path: '/website-requests', roles: ['SUPER_ADMIN', 'TENANT_ADMIN', 'STAFF', 'INSTRUCTOR'], icon: 'fa-solid fa-inbox', permissions: ['view_job_applications', 'view_hiring_requests', 'view_internship_requests', 'view_campus2career_requests', 'view_project_requests'] },
     { label: 'Website Analytics', path: '/website-analytics', roles: ['SUPER_ADMIN', 'TENANT_ADMIN', 'STAFF', 'INSTRUCTOR'], icon: 'fa-solid fa-chart-line', permissions: ['view_website_analytics', 'view_website_performance'] },
     { label: 'Website Content', path: '/website-content', roles: ['SUPER_ADMIN', 'TENANT_ADMIN', 'STAFF', 'INSTRUCTOR'], icon: 'fa-solid fa-globe', permissions: ['manage_website_content'] },
     // ── CareerPilot (separate product) ──

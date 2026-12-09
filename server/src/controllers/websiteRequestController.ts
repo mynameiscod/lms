@@ -13,9 +13,11 @@ import { WebsiteRequestKind } from '../models/WebsiteRequest';
 
 const THANKS = 'Thanks! We received your details.';
 
-/* ── Public: POST /api/v1/public/:tenantSlug/{job-applications,hiring-requests} ─────────────── */
+/* ── Public: POST /api/v1/public/:tenantSlug/{job-applications, hiring-requests,
+      internship-applications, campus2career-enquiries, project-enquiries} ─────────────────────── */
 
-const publicSubmit = (kind: WebsiteRequestKind, policy: 'websiteJobApply' | 'websiteHireRequest') => async (req: Request, res: Response) => {
+type Policy = 'websiteJobApply' | 'websiteHireRequest' | 'websiteInternshipApply' | 'websiteCampus2CareerEnquiry' | 'websiteProjectEnquiry';
+const publicSubmit = (kind: WebsiteRequestKind, policy: Policy) => async (req: Request, res: Response) => {
   try {
     // Every try counts, good or bad: 5 per hour from one address, for each form.
     const limit = consume(rateLimitKey(req, policy), POLICIES[policy]);
@@ -33,7 +35,7 @@ const publicSubmit = (kind: WebsiteRequestKind, policy: 'websiteJobApply' | 'web
 
     // Test mode for the website team: every check runs, nothing is saved, nobody is alerted.
     if (b.test === true || b.test === 'true') {
-      const { errors } = kind === 'join_team' ? svc.validateJoin(b) : svc.validateHire(b);
+      const { errors } = svc.VALIDATE[kind](b);
       if (Object.keys(errors).length) return invalid(res, errors);
       return res.status(201).json({ success: true, message: THANKS, data: { id: 'test', test: true } });
     }
@@ -53,6 +55,10 @@ const invalid = (res: Response, fields: Record<string, string>) =>
 
 export const submitJobApplication = publicSubmit('join_team', 'websiteJobApply');
 export const submitHiringRequest = publicSubmit('hire', 'websiteHireRequest');
+// The student forms (2026-12-09): 20 an hour per address each — students of one college share a network.
+export const submitInternshipApplication = publicSubmit('internship', 'websiteInternshipApply');
+export const submitCampus2CareerEnquiry = publicSubmit('campus2career', 'websiteCampus2CareerEnquiry');
+export const submitProjectEnquiry = publicSubmit('project', 'websiteProjectEnquiry');
 
 /* ── LMS page: /api/v1/website-requests ─────────────────────────────────────────────────────── */
 
@@ -106,7 +112,8 @@ export const exportCsv = async (req: AuthenticatedRequest, res: Response) => {
     const body = await svc.csv(req.tenantId!, kind, filters(req.query));
     const day = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-    res.setHeader('Content-Disposition', `attachment; filename="${kind === 'join_team' ? 'join-our-team' : 'hire-from-us'}-${day}.csv"`);
+    const file: Record<WebsiteRequestKind, string> = { join_team: 'join-our-team', hire: 'hire-from-us', internship: 'internship', campus2career: 'campus2career', project: 'academic-projects' };
+    res.setHeader('Content-Disposition', `attachment; filename="${file[kind]}-${day}.csv"`);
     res.send(body);
   } catch (e) { fail(res, e); }
 };

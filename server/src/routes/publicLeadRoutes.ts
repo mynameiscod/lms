@@ -9,7 +9,7 @@ import {
   getPublicPlacements, getPublicMedia, getPublicTechBattle, getPublicEvents, getPublicCourses, getPublicCourse,
   getPublicTestimonials, getPublicTrainers, getPublicSite, getPublicBrochure,
 } from '../controllers/websiteContentController';
-import { submitJobApplication, submitHiringRequest } from '../controllers/websiteRequestController';
+import { submitJobApplication, submitHiringRequest, submitInternshipApplication, submitCampus2CareerEnquiry, submitProjectEnquiry } from '../controllers/websiteRequestController';
 import { submitPublicLeadForm, getPublicFormConfig, submitWebsiteLead } from '../controllers/publicLeadController';
 import { requireTrackingKey, receiveWebsiteEvents, deleteWebsiteVisitor } from '../controllers/websiteEventsController';
 import { registerForWeeklyQuizFromWebsite, getQuizByToken, startQuizSession, submitQuizByToken, quizHeartbeat } from '../controllers/publicQuizController';
@@ -84,6 +84,10 @@ router.post('/:tenantSlug/course-lead', rateLimit('websiteIp'), submitCourseLead
 // Website Requests: "Join our team" and "Hire from us" — saved apart from leads; 5 tries an hour per address each.
 router.post('/:tenantSlug/job-applications', submitJobApplication);
 router.post('/:tenantSlug/hiring-requests', submitHiringRequest);
+// Student forms on the website, worked on Website Requests (not leads) — 2026-12-09.
+router.post('/:tenantSlug/internship-applications', submitInternshipApplication);
+router.post('/:tenantSlug/campus2career-enquiries', submitCampus2CareerEnquiry);
+router.post('/:tenantSlug/project-enquiries', submitProjectEnquiry);
 
 // Register for the current weekly/featured public quiz (called from external website)
 // POST /api/v1/public/:tenantSlug/weekly-quiz-register

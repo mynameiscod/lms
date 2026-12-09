@@ -18,13 +18,14 @@
 .wr-btn.ghost { background: #fff; color: #051D64; }
 .wr-btn.ghost:hover:not(:disabled) { background: #F1F5FF; }
 
-.wr-tabs { display: flex; gap: 4px; border-bottom: 1px solid #E2E8F0; margin-bottom: 14px; overflow-x: auto; }
+/* Five tabs (2026-12-09): they wrap onto a second line instead of hiding off the edge. */
+.wr-tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid #E2E8F0; margin-bottom: 14px; }
 .wr-tabs button {
   border: 0; background: none; padding: 10px 14px; font-weight: 600; font-size: .92rem; color: #64748B;
   border-bottom: 2px solid transparent; display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; cursor: pointer;
 }
 .wr-tabs button.active { color: #051D64; border-bottom-color: #051D64; }
-.wr-new { padding: 1px 8px; border-radius: 999px; background: #FEF3C7; color: #92400E; font-size: .74rem; font-weight: 700; }
+.wr-new { white-space: nowrap; padding: 1px 8px; border-radius: 999px; background: #FEF3C7; color: #92400E; font-size: .74rem; font-weight: 700; }
 
 .wr-filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
 .wr-filters select, .wr-filters input {
@@ -157,4 +158,11 @@
    1024px. vh is not scaled by zoom, hence the height compensation (as Sidebar.css does). */
 @media (min-width: 1025px) {
   .wr-drawer { zoom: var(--wr-zoom, .75); height: calc(100dvh / .75); }
+}
+
+/* Phones: the tabs become a grid of pills, two to a row, so all five show at once. */
+@media (max-width: 600px) {
+  .wr-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; border-bottom: 0; }
+  .wr-tabs button { border: 1px solid #E2E8F0; border-radius: 10px; background: #fff; justify-content: center; padding: 9px 8px; white-space: normal; text-align: center; }
+  .wr-tabs button.active { border-color: #051D64; background: #EEF2FF; }
 }

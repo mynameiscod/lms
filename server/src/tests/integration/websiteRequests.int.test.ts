@@ -187,8 +187,8 @@ describe('public forms', () => {
 });
 
 describe('LMS page', () => {
-  it('admin sees both tabs; HR only Join Our Team; placement only Hire From Us; plain staff nothing', async () => {
-    expect((await as('admin').get('/meta')).body.data.kinds).toEqual(['join_team', 'hire']);
+  it('admin sees every tab (Join, Hire and the three student forms); HR only Join Our Team; placement only Hire From Us; plain staff nothing', async () => {
+    expect((await as('admin').get('/meta')).body.data.kinds).toEqual(['join_team', 'hire', 'internship', 'campus2career', 'project']);
     expect((await as('hr').get('/meta')).body.data.kinds).toEqual(['join_team']);
     expect((await as('pl').get('/meta')).body.data.kinds).toEqual(['hire']);
     expect((await as('staff').get('/meta')).status).toBe(403);

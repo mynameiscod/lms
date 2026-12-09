@@ -12,7 +12,7 @@ import * as ctrl from '../controllers/websiteRequestController';
 const router = express.Router();
 router.use(authMiddleware);
 router.use(tenantResolver);
-router.use(roleGuard(['view_job_applications', 'view_hiring_requests']));
+router.use(roleGuard(['view_job_applications', 'view_hiring_requests', 'view_internship_requests', 'view_campus2career_requests', 'view_project_requests']));
 
 router.get('/meta', ctrl.getMeta);
 router.get('/people', ctrl.getPeople);

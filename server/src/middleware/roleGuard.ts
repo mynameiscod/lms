@@ -161,6 +161,9 @@ export const PERMISSION_GROUPS: Record<string, { label: string; permissions: { k
       { key: 'manage_website_content', label: 'Website Content: placement numbers, hiring companies and placed students shown on your website' },
       { key: 'view_job_applications', label: 'Website Requests: Join Our Team — job applications from the website (for HR)' },
       { key: 'view_hiring_requests', label: 'Website Requests: Hire From Us — companies asking to hire from you (for the placement team)' },
+      { key: 'view_internship_requests', label: 'Website Requests: Internship — internship applications from the website' },
+      { key: 'view_campus2career_requests', label: 'Website Requests: Campus2Career — callback requests from Campus2Career course pages' },
+      { key: 'view_project_requests', label: 'Website Requests: Academic Projects — project guidance enquiries from the website' },
     ]
   },
   marketing: {
@@ -521,7 +524,7 @@ export const ROLE_PERMISSIONS: Record<string, string[]> = {
     'manage_billing',
     // Leads (full access)
     'manage_leads', 'view_leads', 'create_leads', 'edit_leads', 'delete_leads',
-    'assign_leads', 'export_leads', 'view_lead_analytics', 'manage_lead_stages', 'convert_leads', 'archive_leads', 'manage_sales_teams', 'manage_lead_alerts', 'manage_demo_slots', 'view_website_analytics', 'view_website_performance', 'manage_website_batches', 'manage_website_content', 'view_job_applications', 'view_hiring_requests',
+    'assign_leads', 'export_leads', 'view_lead_analytics', 'manage_lead_stages', 'convert_leads', 'archive_leads', 'manage_sales_teams', 'manage_lead_alerts', 'manage_demo_slots', 'view_website_analytics', 'view_website_performance', 'manage_website_batches', 'manage_website_content', 'view_job_applications', 'view_hiring_requests', 'view_internship_requests', 'view_campus2career_requests', 'view_project_requests',
     // Marketing
     'manage_marketing',
     // Coding Snippets

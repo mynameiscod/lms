@@ -1,10 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { leadAutomationApi } from '../../api';
+import FollowUpLadder from './FollowUpLadder';
 
 /**
  * CRM automation rules (server: services/leadAutomationService.ts). Every rule is off until
  * switched on here. Rules create follow-up tasks and reminders only — they never move a lead's
- * stage and never mark a lead lost.
+ * stage and never mark a lead lost. The follow-up ladder above them (FollowUpLadder.tsx) is the one
+ * automation that can move a lead to Lost, after its last unanswered try.
  */
 type Rules = Record<string, Record<string, any>>;
 const RULES: { key: string; title: string; what: string; field?: { name: string; label: string; min: number; max: number; unit: string } }[] = [
@@ -38,12 +40,15 @@ const LeadAutomation: React.FC = () => {
   };
 
   return (
-    <div style={{ padding: 24, maxWidth: 900, margin: '0 auto' }}>
+    <div style={{ padding: 24, maxWidth: 1080, margin: '0 auto' }}>
       <h1 style={{ fontSize: '1.5rem', fontWeight: 700, marginBottom: 4 }}>CRM automation</h1>
       <p className="text-muted" style={{ fontSize: '0.9rem' }}>
-        Rules that create follow-up tasks and reminders for counsellors. They never change a lead’s stage and never mark a lead lost.
-        Tasks appear in the Follow-up queue. Lead assignment and duplicate detection have their own settings (Lead distribution, Lead sources).
+        Automatic follow-up tasks and reminders for counsellors. Tasks appear in the Follow-up queue.
+        Lead assignment and duplicate detection have their own settings (Lead distribution, Lead sources).
       </p>
+      <FollowUpLadder />
+      <h2 style={{ fontSize: '1.05rem', fontWeight: 700, margin: '4px 0 4px' }}>Other rules</h2>
+      <p className="text-muted small">These create tasks and reminders only. They never change a lead’s stage and never mark a lead lost.</p>
       {msg && <div className={`alert alert-${msg.type} py-2`}>{msg.text}</div>}
       {!rules ? <div className="text-muted p-4">Loading…</div> : (
         <>

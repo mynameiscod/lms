@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { leadApi, leadPipelineApi } from '../../api';
+import { leadApi, leadPipelineApi, leadAutomationApi } from '../../api';
 import { Modal } from '../common';
 import MentionText from './MentionText';
 import './StageChangeDialog.css';
@@ -53,6 +53,8 @@ const StageChangeDialog: React.FC<Props> = ({ open, onClose, leadIds, initialSta
   const [note, setNote] = useState('');
   const [mentions, setMentions] = useState<string[]>([]);
   const [followUp, setFollowUp] = useState('');
+  /** Follow-up ladder: what picking this sub-stage does for this lead (server decides; shown here). */
+  const [ladder, setLadder] = useState<{ kind: 'none' | 'no_answer' | 'lost' | 'callback'; attempt?: number; of?: number; at?: string; stepLabel?: string; shifted?: boolean } | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -82,7 +84,24 @@ const StageChangeDialog: React.FC<Props> = ({ open, onClose, leadIds, initialSta
   const needTypedReason = (stageNeedsReason && !reason && !needReasonFromList) || subNeedsTypedReason;
   const needDetail = !!reason?.requiresDetail;
   const needNote = !!(stage?.requiresNote || sub?.requiresNote);
-  const needFollowUp = !bulk && !!sub?.requiresFollowUp;
+  const ladderOn = !!ladder && ladder.kind !== 'none';
+  // The ladder sets the follow-up for "no answer" / "call back", so the date is not required there.
+  const needFollowUp = !bulk && !!sub?.requiresFollowUp && !ladderOn;
+
+  const subId = sub?._id || '';
+  const firstLeadId = leadIds[0] || '';
+  useEffect(() => {
+    setLadder(null);
+    if (!open || bulk || !subId || !firstLeadId) return;
+    let live = true;
+    leadAutomationApi.ladderPreview(firstLeadId, subId).then((r: any) => {
+      if (!live) return;
+      setLadder(r.data || null);
+      // "Call back requested": the counsellor picks the time; next morning is filled in to start from.
+      if (r.data?.kind === 'callback' && r.data.at) setFollowUp(f => f || toLocalInput(new Date(r.data.at)));
+    }).catch(() => { if (live) setLadder(null); });
+    return () => { live = false; };
+  }, [open, bulk, subId, firstLeadId]);
 
   const pickStage = (id: string) => { setStageId(id); setSubStageId(''); setReasonId(''); setError(''); };
   const pickSub = (id: string) => { setSubStageId(id === subStageId ? '' : id); setReasonId(''); setError(''); };
@@ -199,9 +218,28 @@ const StageChangeDialog: React.FC<Props> = ({ open, onClose, leadIds, initialSta
               : <MentionText value={note} onChange={setNote} onMentionsChange={setMentions} maxLength={2000} placeholder="What was discussed? Type @ to tag a teammate." ariaLabel="Note" noHint />}
           </div>
 
-          {!bulk && (
+          {!bulk && ladder?.kind === 'no_answer' && (
+            <div className="scd-ladder" role="status">
+              <i className="bi bi-telephone-x" aria-hidden="true" />
+              <span><b>No answer: attempt {ladder.attempt} of {ladder.of}.</b> The next call is set automatically for <b>{new Date(ladder.at!).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</b> ({ladder.stepLabel}{ladder.shifted ? ', moved to the next office opening' : ''}). Pick a time below only to change it.{ladder.attempt === ladder.of ? ' If that call is not answered either, the lead moves to Lost.' : ''}</span>
+            </div>
+          )}
+          {!bulk && ladder?.kind === 'lost' && (
+            <div className="scd-ladder lost" role="status">
+              <i className="bi bi-exclamation-octagon" aria-hidden="true" />
+              <span><b>Unanswered call number {ladder.attempt}.</b> Every follow-up has been tried, so the lead moves to <b>Lost</b> automatically when you save.</span>
+            </div>
+          )}
+          {!bulk && ladder?.kind === 'callback' && (
+            <div className="scd-ladder" role="status">
+              <i className="bi bi-telephone-inbound" aria-hidden="true" />
+              <span><b>Call back requested.</b> Pick when to call; the next morning is filled in. The no-answer count starts again.</span>
+            </div>
+          )}
+
+          {!bulk && ladder?.kind !== 'lost' && (
             <div className="mb-3">
-              <label className="form-label">Next follow-up {needFollowUp ? req : <span className="text-muted fw-normal">(optional)</span>}</label>
+              <label className="form-label">Next follow-up {needFollowUp ? req : <span className="text-muted fw-normal">{ladder?.kind === 'no_answer' ? '(automatic — change only if needed)' : '(optional)'}</span>}</label>
               <div className="scd-chips mb-2">
                 {QUICK_FOLLOW_UPS.map(q => (
                   <button type="button" key={q.label} className="scd-chip scd-chip-plain" onClick={() => setFollowUp(toLocalInput(q.at()))}>{q.label}</button>

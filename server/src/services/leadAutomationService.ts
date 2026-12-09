@@ -76,6 +76,8 @@ export async function onCallLogged(tenantId: string, leadId: any, outcome: strin
     if (!outcome) return;
     const rules = await getRules(tenantId);
     if (!rules.callRetry.enabled) return;
+    // The follow-up ladder (sub-stage based) replaces this rule while it is on — never both.
+    if ((await import('./leadFollowUpLadderService').then((m) => m.getLadder(tenantId))).enabled) return;
     const tid = tidOf(tenantId);
     const opt: any = await LeadPicklist.findOne({ tenantId: tid, list: 'call_outcome', code: outcome }).lean();
     if (!opt || opt.countsAsConnected || !(opt.retryHours > 0)) return;

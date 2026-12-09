@@ -3642,6 +3642,11 @@ export const leadReportApi = {
 export const leadAutomationApi = {
   get: () => authenticatedFetch(`${API_BASE_URL}/lead-automation`),
   save: (rules: Record<string, any>) => authenticatedFetch(`${API_BASE_URL}/lead-automation`, { method: 'PUT', body: JSON.stringify({ rules }) }),
+  /** Follow-up ladder: automatic follow-ups for unanswered calls (server: services/leadFollowUpLadderService.ts). */
+  ladder: () => authenticatedFetch(`${API_BASE_URL}/lead-automation/ladder`),
+  saveLadder: (body: Record<string, any>) => authenticatedFetch(`${API_BASE_URL}/lead-automation/ladder`, { method: 'PUT', body: JSON.stringify(body) }),
+  /** What picking this sub-stage would do for this lead now ("attempt 3 of 6, next call …"). */
+  ladderPreview: (leadId: string, subStageId: string) => authenticatedFetch(`${API_BASE_URL}/lead-automation/ladder/preview?leadId=${encodeURIComponent(leadId)}&subStageId=${encodeURIComponent(subStageId)}`),
 };
 
 // ── Website Batches: the next batch date + seats shown on the public website ──

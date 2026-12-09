@@ -65,6 +65,7 @@ const NotFoundPage = lazy(() => import('./pages/NotFound'));
 const WeeklyReportsPage = lazy(() => import('./pages/WeeklyReports'));
 const StudentProfileDetail = lazy(() => import('./pages/AdminStudentProfiles/StudentProfileDetail'));
 const PlacementDrivesPage = lazy(() => import('./pages/PlacementDrives'));
+const SheetSyncPage = lazy(() => import('./pages/SheetSync'));
 const PlacementProgramRegister = lazy(() => import('./pages/PlacementProgram/Register'));
 const PlacementProgramPortal = lazy(() => import('./pages/PlacementProgram/Portal'));
 const PlacementProgramAdmin = lazy(() => import('./pages/PlacementProgramAdmin'));
@@ -1899,6 +1900,17 @@ const AppRoutes: React.FC = () => {
           <ProtectedRoute requiredRoles={['SUPER_ADMIN', 'TENANT_ADMIN', 'STAFF', 'PLACEMENT_OFFICER']}>
             <Layout>
               <PlacementDrivesPage />
+            </Layout>
+          </ProtectedRoute>
+        }
+      />
+      {/* Google Sheets Sync: students' chosen details to a Google Sheet for a drive (2026-12-09). */}
+      <Route
+        path="/drives/sheets-sync"
+        element={
+          <ProtectedRoute requiredRoles={['SUPER_ADMIN', 'TENANT_ADMIN']} requiredPermissions={['manage_sheet_sync', 'manage_placement']}>
+            <Layout>
+              <SheetSyncPage />
             </Layout>
           </ProtectedRoute>
         }

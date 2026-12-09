@@ -385,6 +385,20 @@ const startServer = async () => {
     }, GSHEET_SYNC_INTERVAL);
     console.log(`📊 Google Sheets sync scheduled every ${GSHEET_SYNC_INTERVAL / 60000} minutes`);
 
+    // Google Sheets Sync (students → Google Sheets for drives): every 5 minutes, each sync on its own interval.
+    let sheetSyncBusy = false;
+    setInterval(async () => {
+      if (sheetSyncBusy) return;
+      sheetSyncBusy = true;
+      try {
+        const m = await import('./services/sheetSync/sheetSyncService');
+        const n = await m.runDueSyncs();
+        if (n) console.log(`📗 Google Sheets Sync: ${n} sheet${n === 1 ? '' : 's'} updated`);
+      } catch (err: any) {
+        console.error('[sheet-sync] scheduler error:', err?.message);
+      } finally { sheetSyncBusy = false; }
+    }, 5 * 60 * 1000);
+
     // Start follow-up reminder cron (runs every 5 minutes)
     setInterval(async () => {
       try {

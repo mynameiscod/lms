@@ -255,9 +255,10 @@ const Sidebar: React.FC<{ mobileOpen?: boolean; onMobileClose?: () => void }> = 
       label: 'Drives',
       roles: ['SUPER_ADMIN', 'TENANT_ADMIN', 'INSTRUCTOR', 'STAFF'],
       icon: 'fa-solid fa-briefcase',
-      permissions: ['manage_placement_program', 'manage_interview_hub', 'manage_placement', 'manage_tenant', 'manage_tenant_users', 'create_courses', 'edit_courses', 'manage_own_courses', 'manage_passport'],
+      permissions: ['manage_placement_program', 'manage_interview_hub', 'manage_placement', 'manage_tenant', 'manage_tenant_users', 'create_courses', 'edit_courses', 'manage_own_courses', 'manage_passport', 'manage_sheet_sync'],
       submenu: [
         { label: 'Placement Drives',      path: '/drives/manage',               roles: ['SUPER_ADMIN', 'TENANT_ADMIN'], icon: 'fa-solid fa-briefcase', permissions: ['manage_placement', 'manage_tenant'] },
+        { label: 'Google Sheets Sync',    path: '/drives/sheets-sync',          roles: ['SUPER_ADMIN', 'TENANT_ADMIN', 'STAFF', 'INSTRUCTOR'], icon: 'fa-solid fa-table', permissions: ['manage_sheet_sync', 'manage_placement'] },
         { label: 'Placement Program',     path: '/admin/placement-program',     roles: ['SUPER_ADMIN', 'TENANT_ADMIN', 'STAFF'], icon: 'fa-solid fa-user-check', permissions: ['manage_placement_program', 'manage_placement', 'manage_tenant'] },
         { label: 'My Placement Interviews', path: '/placement-program/my-interviews', roles: ['SUPER_ADMIN', 'TENANT_ADMIN', 'STAFF', 'INSTRUCTOR'], icon: 'fa-solid fa-video', permissions: [] },
         { label: 'Interview Experiences', path: '/admin/interview-experiences', roles: ['SUPER_ADMIN', 'TENANT_ADMIN', 'INSTRUCTOR', 'STAFF'], icon: 'fa-solid fa-comments', permissions: ['manage_interview_hub', 'manage_placement', 'manage_tenant_users', 'manage_tenant', 'create_courses', 'edit_courses', 'manage_own_courses', 'manage_passport'] },

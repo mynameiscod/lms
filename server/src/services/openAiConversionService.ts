@@ -7,7 +7,9 @@
  *   { validate_only, events: [{ id, type: 'lead_created', timestamp_ms, source_url,
  *     action_source: 'web', oppref, user: { obref }, data: { type: 'customer_action' } }] }
  *
- * What is sent: OpenAI's click reference (oppref, unchanged) and browser reference (obref), the
+ * Server-side only: no OpenAI browser Pixel; the website captures oppref from the landing URL
+ * (with advertising measurement consent) and sends it with the enquiry.
+ * What is sent: OpenAI's click reference (oppref, unchanged), obref only if present (normally not), the
  * lead's creation time, the landing page (utm_* only). Never a phone, email, name, hash, IP or
  * browser string (owner's decision for the first release).
  *

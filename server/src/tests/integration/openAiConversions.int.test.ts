@@ -203,6 +203,16 @@ describe('sending', () => {
     expect(sent()).toHaveLength(1);
   });
 
+  it('server-side only: an oppref from the landing URL (with + / = ~) goes unchanged, no user block without obref', async () => {
+    const raw = 'gAAAA+b/12=_x-y~z';
+    await queueOne({ attribution: attribution({ openai: { oppref: raw } }) });
+    await svc.processDueConversions();
+    const [call] = sent();
+    expect(call.body.events[0].oppref).toBe(raw);
+    expect(call.body.events[0].user).toBeUndefined();
+    expect(Object.keys(call.body.events[0]).sort()).toEqual(['action_source', 'data', 'id', 'oppref', 'source_url', 'timestamp_ms', 'type']);
+  });
+
   it('validation-only mode sends validate_only and records "validated"', async () => {
     values.OPENAI_ADS_VALIDATE_ONLY = 'true';
     await queueOne();

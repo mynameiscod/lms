@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import mongoose from 'mongoose';
 import { sourceOf, sourceLabel } from './sources';
 import { WebVisitor, WebSession, WebEvent, WEB_EVENT_TYPES, WebEventType } from '../../models/WebTracking';
+import { classifyTouch } from '../adAttribution';
 
 /**
  * POST /api/v1/public/:tenantSlug/website-events — the website relay's batches (spec "Website
@@ -25,6 +26,22 @@ const KEEP_MS = 395 * DAY; // 13 months
 const TEST_KEEP_MS = 7 * DAY;
 const BOT_RE = /bot\b|bot\/|crawler|spider|slurp|headless|lighthouse|pagespeed|bingpreview|facebookexternalhit|python-requests|curl\/|wget|scrapy|phantomjs|puppeteer|playwright/i;
 const PII_KEY = /(phone|mobile|e[-_]?mail|passw|pwd|aadhaar)|(^|[_-])otp|^pan(_?no)?$|^(name|full_?name|first_?name|last_?name|user_?name|your_?name)$/i;
+
+/** Advertising identifiers need advertising consent, not analytics consent: never kept from events. */
+const AD_ID_KEY = /^_*(oppref|obref)$/i;
+
+/**
+ * The funnel names in the website contract (§6) → the stored type. Both spellings are accepted, so a
+ * website built from either list works.
+ */
+export const EVENT_ALIASES: Record<string, WebEventType> = {
+  page_viewed: 'page_view', contents_viewed: 'content_view', course_cta_clicked: 'cta_click',
+  form_started: 'form_start', form_validation_failed: 'form_invalid', otp_requested: 'otp_request',
+  otp_verified: 'otp_verify', otp_failed: 'otp_fail', form_submitted: 'form_submit',
+  form_submission_failed: 'form_error', whatsapp_clicked: 'whatsapp_click', phone_clicked: 'call_click',
+};
+/** Recorded by the CRM itself (or worked out from other events) — a browser cannot claim them. */
+const SERVER_ONLY = new Set(['lead_created', 'appointment_scheduled', 'admission_completed', 'payment_received', 'form_abandoned', 'form_abandon']);
 
 /* ── The key ──────────────────────────────────────────────────────────────── */
 const digest = (s: string) => crypto.createHash('sha256').update(s).digest();
@@ -60,7 +77,7 @@ export function cleanPath(raw: unknown, keepUtm: boolean): string | null {
 export function stripPii(props: Record<string, any>): Record<string, any> {
   const out: Record<string, any> = {};
   for (const [k, v] of Object.entries(props || {})) {
-    if (PII_KEY.test(k) || k.startsWith('$') || k.includes('.')) continue;
+    if (PII_KEY.test(k) || AD_ID_KEY.test(k) || k.startsWith('$') || k.includes('.')) continue;
     out[k] = v && typeof v === 'object' && !Array.isArray(v) ? stripPii(v) : v;
   }
   return out;
@@ -77,7 +94,14 @@ function shapeProps(type: WebEventType, p: Record<string, any>): Record<string, 
   if (type === 'page_leave') num('activeSeconds', 4 * 3600);
   if (type === 'scroll') num('depth', 100);
   if (type === 'web_vitals') { for (const k of ['lcp', 'inp', 'fcp', 'ttfb', 'loadMs']) num(k, 600_000); num('cls', 100); cut('connection', 20); }
-  for (const k of ['title', 'prevPath', 'landingPage', 'referrer', 'file', 'formId', 'course']) cut(k, 300);
+  if (['cta_click', 'content_view', 'form_invalid', 'otp_request', 'otp_verify', 'otp_fail', 'form_error'].includes(type)) {
+    // Codes and names only — never what the visitor typed.
+    cut('label', 80); cut('section', 80); cut('field', 40); cut('reason', 60); cut('step', 40); cut('contentId', 80); cut('contentType', 40);
+    num('attempt', 20); num('status', 999);
+    for (const k of Object.keys(o)) if (!['label', 'section', 'field', 'reason', 'step', 'contentId', 'contentType', 'attempt', 'status', 'formId', 'course', 'title', 'target'].includes(k)) delete o[k];
+  }
+  if (type === 'session_start' && o.hasOppref != null) o.hasOppref = o.hasOppref === true;
+  for (const k of ['title', 'prevPath', 'landingPage', 'referrer', 'file', 'formId', 'course', 'target']) cut(k, 300);
   return o;
 }
 
@@ -112,17 +136,19 @@ export function checkBatch(body: any): Checked {
     const bad = (error: string) => { if (!firstBad) firstBad = { index, error }; };
     if (!e || typeof e !== 'object') return bad('Each event must be an object');
     if (!isId(e.eventId)) return bad('eventId is required (at most 64 characters)');
-    if (!(WEB_EVENT_TYPES as readonly string[]).includes(e.type)) return bad(`Unknown type "${String(e.type).slice(0, 40)}"`);
+    if (typeof e.type === 'string' && SERVER_ONLY.has(e.type)) return bad(`"${e.type}" is recorded by the CRM itself — do not send it`);
+    const type: string = typeof e.type === 'string' ? (EVENT_ALIASES[e.type] || e.type) : '';
+    if (!(WEB_EVENT_TYPES as readonly string[]).includes(type)) return bad(`Unknown type "${String(e.type).slice(0, 40)}"`);
     const ts = new Date(e.ts);
     if (typeof e.ts !== 'string' || Number.isNaN(ts.getTime())) return bad('ts must be an ISO 8601 time');
     if (ts.getTime() > Date.now() + DAY || ts.getTime() < Date.now() - 30 * DAY) return bad('ts is more than a day ahead or 30 days old');
-    const path = cleanPath(e.path, e.type === 'session_start');
+    const path = cleanPath(e.path, type === 'session_start');
     if (!path) return bad('path is required: a path starting with / (at most 300 characters)');
     if (e.props != null && (typeof e.props !== 'object' || Array.isArray(e.props))) return bad('props must be an object');
     if (e.props && Buffer.byteLength(JSON.stringify(e.props)) > MAX_PROPS_BYTES) return bad('props is larger than 2 KB');
     if (seen.has(e.eventId.trim())) return; // the same event twice in one batch: once
     seen.add(e.eventId.trim());
-    events.push({ eventId: e.eventId.trim(), type: e.type, ts, path, props: shapeProps(e.type, stripPii(e.props || {})) });
+    events.push({ eventId: e.eventId.trim(), type: type as WebEventType, ts, path, props: shapeProps(type as WebEventType, stripPii(e.props || {})) });
   });
   return { envelope, events, firstBad };
 }
@@ -196,6 +222,7 @@ export async function ingestBatch(tenantId: string, body: any, o: { test?: boole
         source: sourceLabel({ utmSource: str(sp.utm_source ?? sp.utmSource, 120), utmMedium: str(sp.utm_medium ?? sp.utmMedium, 120), gclid: str(sp.gclid, 200), fbclid: str(sp.fbclid, 200), referrer: str(sp.referrer, 300) }),
         utmSource: str(sp.utm_source ?? sp.utmSource, 120), utmMedium: str(sp.utm_medium ?? sp.utmMedium, 120), utmCampaign: str(sp.utm_campaign ?? sp.utmCampaign, 200),
         utmTerm: str(sp.utm_term ?? sp.utmTerm, 200), utmContent: str(sp.utm_content ?? sp.utmContent, 200), gclid: str(sp.gclid, 200), fbclid: str(sp.fbclid, 200),
+        channel: classifyTouch({ source: str(sp.utm_source ?? sp.utmSource, 120), medium: str(sp.utm_medium ?? sp.utmMedium, 120), referrer: str(sp.referrer, 300), hasOppref: sp.hasOppref === true, hasGclid: !!sp.gclid, hasFbclid: !!sp.fbclid }),
       } : {}),
     },
   }, { upsert: true });

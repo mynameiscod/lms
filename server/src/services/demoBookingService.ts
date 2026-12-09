@@ -42,6 +42,8 @@ import { EmailService } from './emailService';
 import { createNotifications } from '../notifications/notificationService';
 import { runWithTenant } from './requestContext';
 import { applyPriority } from './leadPriority/applyPriority';
+import { applyAttribution, ParsedAttribution } from './adAttribution';
+import { linkVisitorToLead } from './websiteTracking/link';
 
 export class DemoError extends Error {
   constructor(message: string, public status = 400, public code?: string) { super(message); }
@@ -381,7 +383,7 @@ async function bookMeeting(tenantId: string, lead: any, slot: IDemoSlot, token: 
 
 /* ── Leads ────────────────────────────────────────────────────────────────────────────────── */
 
-async function findOrCreateLead(tenant: any, p: { name: string; phone: string; email: string; course: string; utm: any; pageUrl: string; web?: IMetaWebTracking; browserEventId?: string }) {
+async function findOrCreateLead(tenant: any, p: { name: string; phone: string; email: string; course: string; utm: any; pageUrl: string; web?: IMetaWebTracking; browserEventId?: string; attr?: ParsedAttribution }) {
   const tenantId = String(tenant._id);
   const or: any[] = [{ phone: { $in: [p.phone, `+91${p.phone}`, `91${p.phone}`, `+91 ${p.phone}`] } }];
   if (p.email) or.push({ email: p.email });
@@ -391,6 +393,10 @@ async function findOrCreateLead(tenant: any, p: { name: string; phone: string; e
     await Lead.updateOne({ _id: existing._id }, { $set: { archivedAt: null, 'customFields.phoneVerified': 'yes' }, $addToSet: { courseInterest: p.course } });
     await recordReEnquiry(tenantId, existing._id, { channel: 'website', note }).catch(() => undefined);
     await recordWebsiteEnquiry(tenantId, existing._id, p.web, { isNew: false });
+    if (p.attr) {
+      await applyAttribution(tenantId, existing._id, p.attr, { isNew: false, pageUrl: p.pageUrl });
+      await linkVisitorToLead(tenantId, existing._id, p.attr.visitorId, p.attr.sessionId);
+    }
     return { lead: existing, isNew: false };
   }
   const stage = await LeadStage.findOne({ tenantId: tenant._id, isDefault: true }) || await LeadStage.findOne({ tenantId: tenant._id });
@@ -407,7 +413,9 @@ async function findOrCreateLead(tenant: any, p: { name: string; phone: string; e
     activities: [{ type: 'created', description: `New lead from the website. ${note} Phone verified by WhatsApp OTP.`, createdBy: adminId, createdAt: new Date() }],
   }).save();
   await recordWebsiteEnquiry(tenantId, lead._id, p.web, { isNew: true, browserId: p.browserEventId });
+  if (p.attr) await applyAttribution(tenantId, lead._id, p.attr, { isNew: true, pageUrl: p.pageUrl });
   await applyPriority(lead._id, tenant._id);
+  if (p.attr) await linkVisitorToLead(tenantId, lead._id, p.attr.visitorId, p.attr.sessionId);
   // Lead assignment runs from the save hook; give it a moment so the demo meeting can include the owner.
   await new Promise((r) => setTimeout(r, 400));
   const fresh: any = await Lead.findById(lead._id).select('_id assignedTo stageId').lean();
@@ -472,6 +480,8 @@ export interface BookInput {
   utm?: Record<string, string>; pageUrl?: string;
   /** Meta browser ids + ad consent from the website (services/metaWebsiteTracking.ts). */
   web?: IMetaWebTracking; browserEventId?: string;
+  /** Campaign attribution + advertising consent (services/adAttribution.ts). */
+  attr?: ParsedAttribution;
 }
 
 /**
@@ -507,7 +517,7 @@ export async function book(slug: string, input: BookInput, spendProof: () => Pro
 
     let booking: IDemoBooking;
     try {
-      const { lead } = await findOrCreateLead(tenant, { name: input.name, phone: input.phone, email: input.email || '', course: slot.course, utm: input.utm || {}, pageUrl: input.pageUrl || '', web: input.web, browserEventId: input.browserEventId });
+      const { lead } = await findOrCreateLead(tenant, { name: input.name, phone: input.phone, email: input.email || '', course: slot.course, utm: input.utm || {}, pageUrl: input.pageUrl || '', web: input.web, browserEventId: input.browserEventId, attr: input.attr });
       const token = newToken();
       try {
         booking = await DemoBooking.create({

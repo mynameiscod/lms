@@ -10,6 +10,7 @@ import FollowUpReminder from '../models/FollowUpReminder';
 import Role from '../models/Role';
 import AuditLog from '../models/AuditLog';
 import { deleteLeadVisitorData, moveVisitorsToLead } from '../services/websiteTracking/link';
+import { deleteLeadAdIdentifiers, CHANNELS, CHANNEL_LABELS, AcquisitionChannel } from '../services/adAttribution';
 import bcryptjs from 'bcryptjs';
 import XLSX from 'xlsx';
 import { buildLeadScopeFilter, resolveLeadScope } from '../middleware/leadScope';
@@ -153,6 +154,8 @@ const buildLeadFilter = (query: any, tenantId: string, scopeFilter: Record<strin
     else if (followUp === 'none') filter.nextFollowUp = null;
   }
   if (source) filter.source = source;
+  // ?channel= the acquisition channel of website enquiries (chatgpt_ads, google_ads …, see services/adAttribution.ts).
+  if (typeof query.channel === 'string' && (CHANNELS as string[]).includes(query.channel)) mergeMatch(filter, { $and: [{ 'attribution.channel': query.channel }] });
   if (assignedTo) filter.assignedTo = assignedTo;
   if (priority && ['hot', 'warm', 'cold'].includes(priority)) {
     filter.priority = priority;
@@ -303,7 +306,7 @@ export const exportLeads = async (req: AuthenticatedRequest, res: Response) => {
 
     // P5: Enhanced export headers
     const headers = [
-      'Name', 'Email', 'Phone', 'Source', 'Course Interest',
+      'Name', 'Email', 'Phone', 'Source', 'Acquisition Channel', 'Campaign', 'Course Interest',
       'Stage', 'Priority', 'Score',
       'Assigned To', 'Team Manager', 'Next Follow-up', 'Notes',
       'Language', 'Payment Status', 'Fee Quote (₹)', 'Discount (₹)',
@@ -323,6 +326,8 @@ export const exportLeads = async (req: AuthenticatedRequest, res: Response) => {
         lead.email || '',
         lead.phone || '',
         lead.source || '',
+        lead.attribution?.channel ? (CHANNEL_LABELS[lead.attribution.channel as AcquisitionChannel] || lead.attribution.channel) : '',
+        lead.attribution?.lastTouch?.campaign || lead.utmParams?.campaign || lead.sourceDetails?.campaignName || '',
         (lead.courseInterest || []).join('; '),
         lead.stageId?.name || '',
         lead.priority || '',
@@ -1174,6 +1179,7 @@ export const deleteLead = async (req: AuthenticatedRequest, res: Response<ApiRes
     const deletedLead = result as any;
     // Tracked website visits are kept only as long as the lead.
     await deleteLeadVisitorData(req.tenantId, deletedLead._id, deletedLead.visitorId).catch((e) => console.error('[deleteLead] website visits', e));
+    await deleteLeadAdIdentifiers(req.tenantId, deletedLead._id).catch((e) => console.error('[deleteLead] ad identifiers', e));
     await auditLog(req, 'DELETE', `Lead deleted: ${deletedLead.name}`, deletedLead._id);
     emitLeadEvent(req, 'lead_deleted', { _id: deletedLead._id });
     res.json({ success: true, message: 'Lead deleted' });
@@ -2329,6 +2335,7 @@ export const mergeDuplicateLeads = async (req: AuthenticatedRequest, res: Respon
     // Their website visits follow the lead that stays.
     await moveVisitorsToLead(req.tenantId, duplicateLeadIds, primary._id);
     await Lead.deleteMany({ _id: { $in: duplicateLeadIds }, tenantId: req.tenantId });
+    for (const id of duplicateLeadIds) await deleteLeadAdIdentifiers(req.tenantId, id).catch(() => undefined);
     await auditLog(req, 'MERGE', `Merged ${duplicates.length} duplicate leads into ${primary.name}`, primary._id as any, { duplicateLeadIds });
 
     res.json({ success: true, message: `Merged ${duplicates.length} lead(s) into primary`, data: { primaryLeadId } });

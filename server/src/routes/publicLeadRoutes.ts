@@ -11,7 +11,7 @@ import {
 } from '../controllers/websiteContentController';
 import { submitJobApplication, submitHiringRequest } from '../controllers/websiteRequestController';
 import { submitPublicLeadForm, getPublicFormConfig, submitWebsiteLead } from '../controllers/publicLeadController';
-import { requireTrackingKey, receiveWebsiteEvents, deleteWebsiteVisitor } from '../controllers/websiteEventsController';
+import { requireTrackingKey, receiveWebsiteEvents, deleteWebsiteVisitor, receiveWebsiteConsent } from '../controllers/websiteEventsController';
 import { registerForWeeklyQuizFromWebsite, getQuizByToken, startQuizSession, submitQuizByToken, quizHeartbeat } from '../controllers/publicQuizController';
 
 const router = express.Router();
@@ -62,6 +62,8 @@ router.post('/:tenantSlug/website-lead', multipart, submitWebsiteLead);
 router.post('/:tenantSlug/website-events', requireTrackingKey, rateLimit('websiteEvents'), receiveWebsiteEvents);
 // A visitor's delete request, from the same relay: removes their visitor, sessions and events.
 router.delete('/:tenantSlug/website-visitors/:visitorId', requireTrackingKey, rateLimit('websiteEvents'), deleteWebsiteVisitor);
+// Consent changes (advertising measurement withdrawn) from the website's server — docs/integration/openai-ads-website-contract.md.
+router.post('/:tenantSlug/website-consent', requireTrackingKey, rateLimit('websiteEvents'), receiveWebsiteConsent);
 
 // Course landing pages (FDE): verify the phone by WhatsApp OTP, then submit the lead.
 router.post('/:tenantSlug/otp/send', rateLimit('websiteIp'), rateLimit('websiteOtpSend'), sendWebsiteOtp);

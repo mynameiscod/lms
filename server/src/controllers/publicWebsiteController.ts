@@ -12,6 +12,8 @@ import { recordWebsiteEnquiry } from '../services/metaCrmEventService';
 import { WEBSITE_COURSES } from '../config/websiteCourses';
 import { websiteCourseName } from '../services/websiteBatchService';
 import { applyPriority } from '../services/leadPriority/applyPriority';
+import { attributionFrom, applyAttribution } from '../services/adAttribution';
+import { linkVisitorToLead } from '../services/websiteTracking/link';
 
 /**
  * Website APIs for the course landing pages (FDE first):
@@ -200,6 +202,8 @@ export const submitCourseLead = async (req: Request, res: Response) => {
     const profile = { degree, graduationYear: String(gradYear), designation, phoneVerified: 'yes', landingPath: pagePath, program: course.key };
     // Meta browser ids + ad consent, when the website sends them (docs/integration/website-meta-tracking-spec.md).
     const webTracking = websiteTrackingFrom(req);
+    // Campaign attribution + advertising consent (docs/integration/openai-ads-website-contract.md).
+    const attr = attributionFrom(b, { form: 'course', courseKey: course.key });
 
     try {
       // Same person whatever format the number was saved in (old leads: 10 digits; now +91…).
@@ -209,6 +213,8 @@ export const submitCourseLead = async (req: Request, res: Response) => {
         await Lead.updateOne({ _id: existing._id }, { $set: set, $addToSet: { courseInterest: course.name } });
         await recordReEnquiry(tenantId, existing._id, { channel: 'website', note: detail.slice(0, 300) });
         await recordWebsiteEnquiry(tenantId, existing._id, webTracking, { isNew: false });
+        await applyAttribution(tenantId, existing._id, attr, { isNew: false, pageUrl });
+        await linkVisitorToLead(tenantId, existing._id, attr.visitorId, attr.sessionId);
         return res.status(200).json({ success: true, message: 'Thank you! We will call you within 24 hours.', isExisting: true });
       }
 
@@ -225,7 +231,9 @@ export const submitCourseLead = async (req: Request, res: Response) => {
         activities: [{ type: 'created', description: `New lead from the website. ${detail}`, createdBy: adminId, createdAt: new Date() }],
       }).save();
       await recordWebsiteEnquiry(tenantId, created._id, webTracking, { isNew: true, browserId: browserEventId(b) });
+      await applyAttribution(tenantId, created._id, attr, { isNew: true, pageUrl });
       await applyPriority(created._id, tenant._id);
+      await linkVisitorToLead(tenantId, created._id, attr.visitorId, attr.sessionId);
       return res.status(201).json({ success: true, message: 'Thank you! We will call you within 24 hours.', isExisting: false });
     } catch (e) {
       await releaseProof();   // the visitor keeps their verification and can press submit again

@@ -21,7 +21,7 @@ const ALWAYS_AVAILABLE = [
   '/dashboard', '/admin/platform-settings', '/super-admin/tenants',
   '/refer-and-earn', '/admin/referrals',
   '/student-rules', '/agreements', '/admin/lms-demo',
-  '/website-batches', '/website-content',
+  '/website-batches', '/website-content', '/website-requests', // website pages: their own permissions (view_job_applications / view_hiring_requests …)
 ];
 
 describe('the module lists agree', () => {

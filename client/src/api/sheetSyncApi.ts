@@ -20,7 +20,7 @@ export interface Criteria {
   graduationYears: number[]; branches: string[];
 }
 export interface Column { field: string; label: string }
-export interface ColumnDef extends Column { group: string }
+export interface ColumnDef extends Column { group: string; aliases?: string[] }
 export interface Share { email: string; role: 'writer' | 'reader'; error?: string }
 export interface Sync {
   _id: string; name: string; criteria: Criteria; columns: Column[];

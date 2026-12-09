@@ -159,3 +159,17 @@ it('refuses: no columns, no batch chosen, an unknown kind', async () => {
   expect(() => svc.cleanCriteria({ kind: 'batch', batchIds: [] })).toThrow(/at least one batch/);
   expect(() => svc.cleanCriteria({ kind: 'everyone' })).toThrow(/Choose whose details/);
 });
+
+it('Excel without Google: students from two batches, the chosen columns, links clickable; "B.Tech" finds Graduation %', async () => {
+  const XLSX = require('xlsx');
+  const r = await svc.buildRows(TID, svc.cleanCriteria({ kind: 'batch', batchIds: [batchA, batchP] }), svc.cleanColumns([{ field: 'fullName' }, { field: 'email' }, { field: 'graduationPercent', label: 'B.Tech %' }, { field: 'resumeUrl' }, { field: 'linkedInUrl' }]));
+  const wb = XLSX.read(svc.workbook(r.header, r.rows), { type: 'buffer' });
+  const ws = wb.Sheets[wb.SheetNames[0]];
+  expect(XLSX.utils.sheet_to_json(ws, { header: 1 })[0]).toEqual(['Full Name', 'Email', 'B.Tech %', 'Resume Link', 'LinkedIn']);
+  expect(r.rows.map((x) => x[0])).toEqual(['Arjun K', 'Ravi Kumar', 'Sita Devi']);
+  expect(ws.D3.l.Target).toMatch(/^https:\/\/lms\.test\/resume\/file\?/); // Ravi's resume
+  expect(ws.E3.l.Target).toBe('https://linkedin.com/in/ravi');
+  expect(calls.length).toBe(0); // nothing went to Google
+  const grad = svc.COLUMNS.find((c) => c.field === 'graduationPercent')!;
+  expect(grad.aliases).toEqual(expect.arrayContaining(['b.tech', 'btech %']));
+});

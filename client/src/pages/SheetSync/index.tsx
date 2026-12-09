@@ -63,8 +63,9 @@ const SheetSyncPage: React.FC = () => {
           <h1><i className="bi bi-file-earmark-spreadsheet" aria-hidden="true" /> Google Sheets Sync</h1>
           <p>Send students' details for a drive to a Google Sheet: the fields the company asked for, kept up to date.</p>
         </div>
-        <button type="button" className="ss-btn primary" disabled={!google?.connected || !options} onClick={() => setEditing('new')}>
-          <i className="bi bi-plus-lg" aria-hidden="true" /> New sync
+        {/* Opens without Google too: the same choices can be downloaded as Excel. */}
+        <button type="button" className="ss-btn primary" disabled={!options} onClick={() => setEditing('new')}>
+          <i className="bi bi-plus-lg" aria-hidden="true" /> {google?.connected ? 'New sync' : 'New student sheet'}
         </button>
       </header>
 
@@ -103,7 +104,7 @@ const SheetSyncPage: React.FC = () => {
         {syncs && !syncs.length && (
           <div className="ss-empty">
             <i className="bi bi-table" aria-hidden="true" />
-            <p>No syncs yet. {google?.connected ? 'Create one for your next drive.' : 'Connect Google first, then create one for your next drive.'}</p>
+            <p>No syncs yet. {google?.connected ? 'Create one for your next drive.' : 'Click “New student sheet” to choose students and fields and download them as Excel. Connect Google to keep a Google Sheet updated instead.'}</p>
           </div>
         )}
         {!!syncs?.length && (

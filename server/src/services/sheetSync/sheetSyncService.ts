@@ -28,20 +28,24 @@ export class SheetSyncError extends Error {
 }
 
 /* ── The columns an officer can pick ─────────────────────────────────────── */
-export interface ColumnDef { field: string; label: string; group: string }
+/** aliases: other words people search for ("B.Tech %" finds Graduation %). */
+export interface ColumnDef { field: string; label: string; group: string; aliases: string[] }
 const GROUP: Record<string, string> = {
   fullName: 'Basic', email: 'Basic', phone: 'Basic', gender: 'Basic', dateOfBirth: 'Basic', address: 'Basic', city: 'Basic', state: 'Basic',
   resumeUrl: 'Profiles', linkedInUrl: 'Profiles', githubUrl: 'Profiles', portfolioUrl: 'Profiles',
   skills: 'Career', expectedRole: 'Career', preferredLocation: 'Career',
 };
 export const COLUMNS: ColumnDef[] = [
-  ...FIELDS.filter((f) => !['status', 'partnerNote'].includes(f.key)).map((f) => ({ field: f.key, label: f.label === 'Contact Number' ? 'Mobile Number' : f.label, group: GROUP[f.key] || 'Academics' })),
-  { field: 'cgpa', label: 'CGPA', group: 'Academics' },
-  { field: 'backlogs', label: 'Backlogs', group: 'Academics' },
-  { field: 'rollNumber', label: 'Roll Number', group: 'Basic' },
-  { field: 'batch', label: 'Batch', group: 'LMS' },
-  { field: 'course', label: 'Course', group: 'LMS' },
-  { field: 'driveStatus', label: 'Drive Status', group: 'LMS' },
+  ...FIELDS.filter((f) => !['status', 'partnerNote'].includes(f.key)).map((f) => ({
+    field: f.key, label: f.label === 'Contact Number' ? 'Mobile Number' : f.label, group: GROUP[f.key] || 'Academics',
+    aliases: [...f.aliases, ...(f.key === 'graduationPercent' ? ['b.tech', 'btech', 'b.e', 'degree', 'bsc', 'bcom'] : []), ...(f.key === 'fullName' ? ['first name', 'surname'] : [])],
+  })),
+  { field: 'cgpa', label: 'CGPA', group: 'Academics', aliases: ['gpa', 'grade point'] },
+  { field: 'backlogs', label: 'Backlogs', group: 'Academics', aliases: ['arrears', 'kt'] },
+  { field: 'rollNumber', label: 'Roll Number', group: 'Basic', aliases: ['hall ticket', 'registration number', 'reg no'] },
+  { field: 'batch', label: 'Batch', group: 'LMS', aliases: [] },
+  { field: 'course', label: 'Course', group: 'LMS', aliases: ['program'] },
+  { field: 'driveStatus', label: 'Drive Status', group: 'LMS', aliases: ['shortlisted', 'selected', 'applied'] },
 ];
 const COLUMN_KEYS = new Map(COLUMNS.map((c) => [c.field, c]));
 export const DEFAULT_SHEET_COLUMNS: ISheetColumn[] = ['fullName', 'email', 'phone', 'branch', 'tenthPercent', 'twelfthPercent', 'graduationPercent', 'resumeUrl', 'linkedInUrl', 'githubUrl']
@@ -301,6 +305,13 @@ export async function runDueSyncs(now = new Date()) {
 /** The same rows as a file, for a download without Google. */
 export function workbook(header: string[], rows: (string | number)[][]): Buffer {
   const ws = XLSX.utils.aoa_to_sheet([header, ...rows]);
+  // Links (resume, LinkedIn, GitHub…) clickable in Excel, not plain text.
+  rows.forEach((r, ri) => r.forEach((v, ci) => {
+    if (typeof v !== 'string' || !/^https?:\/\//i.test(v)) return;
+    const cell = ws[XLSX.utils.encode_cell({ r: ri + 1, c: ci })];
+    if (cell) cell.l = { Target: v, Tooltip: 'Open' };
+  }));
+  ws['!freeze'] = { xSplit: 0, ySplit: 1 } as any;
   ws['!cols'] = header.map((h) => ({ wch: Math.min(45, Math.max(12, h.length + 2)) }));
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'Students');

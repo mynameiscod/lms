@@ -62,7 +62,9 @@ const SheetSyncEditor: React.FC<Props> = ({ options, google, sync, onCancel, onS
 
   const setC = (patch: Partial<Criteria>) => setCriteria((c) => ({ ...c, ...patch }));
   const chosen = new Set(columns.map((c) => c.field));
-  const shown = options.columns.filter((c) => !colSearch.trim() || c.label.toLowerCase().includes(colSearch.trim().toLowerCase()));
+  // "b.tech", "B Tech %", "phone" all find their column: compared without spaces and dots, labels and other names alike.
+  const squash = (t: string) => t.toLowerCase().replace(/[^a-z0-9%]/g, '');
+  const shown = options.columns.filter((c) => { const q = squash(colSearch); return !q || [c.label, ...(c.aliases || [])].some((w) => squash(w).includes(q)); });
   const allShownOn = shown.length > 0 && shown.every((c) => chosen.has(c.field));
   const toggleCol = (field: string) => setColumns((cs) => (cs.some((c) => c.field === field) ? cs.filter((c) => c.field !== field) : [...cs, { field, label: options.columns.find((c) => c.field === field)!.label }]));
   const moveCol = (i: number, d: number) => setColumns((cs) => { const j = i + d; if (j < 0 || j >= cs.length) return cs; const n = [...cs]; [n[i], n[j]] = [n[j], n[i]]; return n; });
@@ -125,10 +127,16 @@ const SheetSyncEditor: React.FC<Props> = ({ options, google, sync, onCancel, onS
     } catch (e) { setErr(syncError(e)); } finally { setSaving(false); }
   };
 
+  const [downloading, setDownloading] = useState(false);
   const excel = async () => {
     setErr('');
-    try { await sheetSyncApi.excel(name || 'Student details', criteria, columns); } catch (e) { setErr(syncError(e)); }
+    if (!columns.length) { setErr('Choose at least one column.'); return; }
+    if (!criteriaReady) { setErr('Choose whose details to send.'); return; }
+    setDownloading(true);
+    try { await sheetSyncApi.excel(name.trim() || 'Student details', criteria, columns); } catch (e) { setErr(syncError(e)); } finally { setDownloading(false); }
   };
+  /** Without a Google account the page is an Excel export: same choices, a file to send. */
+  const excelOnly = !editing && !google?.connected;
 
   const chips = (ids: string[], list: { _id: string; name: string }[], remove: (id: string) => void) => (
     <div className="ss-chips">
@@ -149,14 +157,14 @@ const SheetSyncEditor: React.FC<Props> = ({ options, google, sync, onCancel, onS
         <div className="ss-head-l">
           <button type="button" className="ss-back" onClick={onCancel} aria-label="Back to syncs"><i className="bi bi-arrow-left" aria-hidden="true" /></button>
           <div>
-            <h1>{editing ? `Edit “${sync!.name}”` : 'Connect students to Google Sheets'}</h1>
-            <p>Choose the details and the students, and keep a Google Sheet of them up to date.</p>
+            <h1>{editing ? `Edit “${sync!.name}”` : excelOnly ? 'Students’ details for a drive' : 'Connect students to Google Sheets'}</h1>
+            <p>{excelOnly ? 'Choose the details and the students, and download them as one Excel file.' : 'Choose the details and the students, and keep a Google Sheet of them up to date.'}</p>
           </div>
         </div>
       </header>
 
       <ol className="ss-steps" aria-label="Steps">
-        {['Name the sync', 'Choose Columns', 'Set Criteria', 'Connect to Google Sheets'].map((t, i) => (
+        {[excelOnly ? 'Name the sheet' : 'Name the sync', 'Choose Columns', 'Set Criteria', excelOnly ? 'Download Excel' : 'Connect to Google Sheets'].map((t, i) => (
           <li key={t} className={steps[i] ? 'done' : steps.slice(0, i).every(Boolean) ? 'now' : ''}>
             <span className="ss-step-n">{steps[i] ? <i className="bi bi-check-lg" aria-hidden="true" /> : i + 1}</span><span className="ss-step-t">{t}</span>
           </li>
@@ -166,7 +174,7 @@ const SheetSyncEditor: React.FC<Props> = ({ options, google, sync, onCancel, onS
       <div className="ss-layout">
         <div className="ss-main">
           <section className="ss-card ss-sec">
-            <div className="ss-sec-head"><span className="ss-sec-icon" aria-hidden="true"><i className="bi bi-file-earmark-text" /></span><div><h2>Name the sync</h2><p>For example the company and the drive, so the team knows which sheet is which.</p></div></div>
+            <div className="ss-sec-head"><span className="ss-sec-icon" aria-hidden="true"><i className="bi bi-file-earmark-text" /></span><div><h2>{excelOnly ? 'Name the sheet' : 'Name the sync'}</h2><p>For example the company and the drive, so the team knows which sheet is which.</p></div></div>
             <input className="ss-input" value={name} maxLength={120} onChange={(e) => setName(e.target.value)} placeholder="Infosys drive — Dec 2026" aria-label="Sync name" />
             <p className="ss-hint"><i className="bi bi-info-circle" aria-hidden="true" /> Data comes from the students' profiles (and their drive status for "By Drive").</p>
           </section>
@@ -284,7 +292,13 @@ const SheetSyncEditor: React.FC<Props> = ({ options, google, sync, onCancel, onS
                 )}
               </section>
 
-              <section className="ss-card ss-sec">
+              {excelOnly && (
+                <section className="ss-card ss-sec">
+                  <div className="ss-sec-head"><span className="ss-sec-icon green" aria-hidden="true"><i className="bi bi-file-earmark-excel" /></span><div><h2>Download as Excel</h2><p>One file with a row per student and your columns, ready to send to the placement officer or the company.</p></div></div>
+                  <p className="ss-hint"><i className="bi bi-info-circle" aria-hidden="true" /> Google isn't connected, so this makes a file. To keep a Google Sheet updated automatically instead, connect Google on the Google Sheets Sync page.</p>
+                </section>
+              )}
+              {!excelOnly && <section className="ss-card ss-sec">
                 <div className="ss-sec-head"><span className="ss-sec-icon green" aria-hidden="true"><i className="bi bi-file-earmark-spreadsheet" /></span><div><h2>Connect to Google Sheets</h2><p>Link a Google Sheet, set access, and start syncing.</p></div></div>
                 {editing ? (
                   <div className="ss-sheetbox"><i className="bi bi-file-earmark-spreadsheet" aria-hidden="true" /><span>{sync!.sheet.title || 'Google Sheet'}</span>{sync!.sheet.url && <a href={sync!.sheet.url} target="_blank" rel="noopener noreferrer" aria-label="Open the sheet"><i className="bi bi-box-arrow-up-right" /></a>}</div>
@@ -341,30 +355,37 @@ const SheetSyncEditor: React.FC<Props> = ({ options, google, sync, onCancel, onS
                     </label>
                   )}
                 </div>
-              </section>
+              </section>}
             </div>
           </div>
         </div>
 
         <aside className="ss-side">
           <section className="ss-card ss-summary">
-            <h2><i className="bi bi-lightning-charge" aria-hidden="true" /> Sync Summary</h2>
+            <h2><i className="bi bi-lightning-charge" aria-hidden="true" /> {excelOnly ? 'Summary' : 'Sync Summary'}</h2>
             <dl>
               <div><dt><i className="bi bi-file-earmark-text" aria-hidden="true" /> Name</dt><dd>{name.trim() || '—'}</dd></div>
               <div><dt><i className="bi bi-table" aria-hidden="true" /> Columns ({columns.length})</dt><dd>{columns.map((c) => c.label).join(', ') || '—'}</dd></div>
               <div><dt><i className="bi bi-people" aria-hidden="true" /> Criteria</dt><dd>{criteriaReady ? criteriaSummary(criteria, options) : '—'}</dd></div>
               <div><dt><i className="bi bi-person-lines-fill" aria-hidden="true" /> Students</dt><dd>{previewErr ? <span className="ss-bad">{previewErr}</span> : preview ? <b>{preview.count}</b> : criteriaReady ? 'Counting…' : '—'}</dd></div>
+              {excelOnly ? <div><dt><i className="bi bi-file-earmark-excel" aria-hidden="true" /> Output</dt><dd>Excel file ({(name.trim() || 'Student details').replace(/[^A-Za-z0-9 _-]+/g, '').trim() || 'Student details'}.xlsx)</dd></div> : <>
               <div><dt><i className="bi bi-file-earmark-spreadsheet" aria-hidden="true" /> Google Sheet</dt><dd>{sheetName}</dd></div>
               <div><dt><i className="bi bi-person-check" aria-hidden="true" /> Access</dt><dd>{share.length ? `${share.length} email${share.length === 1 ? '' : 's'} (${share.filter((s) => s.role === 'writer').length} editor, ${share.filter((s) => s.role === 'reader').length} viewer)` : 'Only the connected Google account'}</dd></div>
-              <div><dt><i className="bi bi-arrow-repeat" aria-hidden="true" /> Sync mode</dt><dd>{autoSync ? `Auto sync: every ${intervalLabel(intervalMinutes)}` : 'Manual (Sync now)'}</dd></div>
+              <div><dt><i className="bi bi-arrow-repeat" aria-hidden="true" /> Sync mode</dt><dd>{autoSync ? `Auto sync: every ${intervalLabel(intervalMinutes)}` : 'Manual (Sync now)'}</dd></div></>}
             </dl>
           </section>
           {err && <div className="ss-note bad" role="alert"><i className="bi bi-exclamation-triangle" aria-hidden="true" /><span>{err}</span></div>}
-          <button type="button" className="ss-btn primary big" onClick={save} disabled={saving || !google?.connected}>
-            {saving ? <><span className="spinner-border spinner-border-sm" aria-hidden="true" /> {editing ? 'Saving…' : 'Creating the sheet…'}</> : <><i className="bi bi-link-45deg" aria-hidden="true" /> {editing ? 'Save changes' : 'Create Sync'}</>}
-          </button>
+          {excelOnly ? (
+            <button type="button" className="ss-btn primary big" onClick={excel} disabled={downloading}>
+              {downloading ? <><span className="spinner-border spinner-border-sm" aria-hidden="true" /> Preparing…</> : <><i className="bi bi-download" aria-hidden="true" /> Download Excel{preview ? ` (${preview.count} students)` : ''}</>}
+            </button>
+          ) : (
+            <button type="button" className="ss-btn primary big" onClick={save} disabled={saving}>
+              {saving ? <><span className="spinner-border spinner-border-sm" aria-hidden="true" /> {editing ? 'Saving…' : 'Creating the sheet…'}</> : <><i className="bi bi-link-45deg" aria-hidden="true" /> {editing ? 'Save changes' : 'Create Sync'}</>}
+            </button>
+          )}
           <button type="button" className="ss-btn big" onClick={onCancel} disabled={saving}>Cancel</button>
-          <button type="button" className="ss-link center" onClick={excel} disabled={!criteriaReady || !columns.length}><i className="bi bi-download" aria-hidden="true" /> Download as Excel instead</button>
+          {!excelOnly && <button type="button" className="ss-link center" onClick={excel} disabled={downloading}><i className="bi bi-download" aria-hidden="true" /> {downloading ? 'Preparing…' : 'Download as Excel instead'}</button>}
           <p className="ss-hint small"><i className="bi bi-shield-lock" aria-hidden="true" /> Anyone with the sheet can see these students' details, and resume links open for anyone who has them. Share only with people who need them.</p>
         </aside>
       </div>

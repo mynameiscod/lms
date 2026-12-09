@@ -251,8 +251,11 @@ const WebWorkspace: React.FC<{
             editor.onKeyDown(e => {
               if ((e.ctrlKey || e.metaKey) && (e.keyCode === monaco.KeyCode.KeyC || e.keyCode === monaco.KeyCode.KeyX)) {
                 const model = editor.getModel();
-                const text = (editor.getSelections() || []).map(sel => model?.getValueInRange(sel) || '').join('\n');
-                if (text) rememberCopied(text);
+                const sels = editor.getSelections() || [];
+                const text = sels.map(sel => model?.getValueInRange(sel) || '').join('\n');
+                // Ctrl+C with nothing selected copies the whole line(s) the cursor is on.
+                const lines = sels.map(sel => model?.getLineContent(sel.positionLineNumber) || '').join('\n');
+                rememberCopied(text || lines);
               }
             });
           }}

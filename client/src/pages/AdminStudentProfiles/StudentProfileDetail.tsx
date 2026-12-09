@@ -15,6 +15,7 @@ import { userCan } from '../../utils/permissions';
 import StudentPlacementHistory from '../PlacementDesk/StudentPlacementHistory';
 import './StudentProfileDetail.css';
 import '../StudentReports/StudentReports.css';
+import { resumeViewerLink } from '../../utils/resumeLink';
 
 type DetailTab = 'overview' | 'profile' | 'attendance' | 'quizzes' | 'assignments' | 'snippets'
   | 'thinking' | 'communication' | 'interviews' | 'fees' | 'exams' | 'placement';
@@ -302,7 +303,7 @@ const StudentProfileDetail: React.FC = () => {
         </div>
         <div className="spd-hero-links">
           {profile?.professionalProfiles?.resumeUrl && (
-            <a href={profile.professionalProfiles.resumeUrl} target="_blank" rel="noopener noreferrer" className="spd-link-btn">📄 Resume</a>
+            <a href={resumeViewerLink(profile.professionalProfiles.resumeUrl, fullName)} target="_blank" rel="noopener noreferrer" className="spd-link-btn">📄 Resume</a>
           )}
           {profile?.professionalProfiles?.linkedInUrl && (
             <a href={extUrl(profile.professionalProfiles.linkedInUrl)} target="_blank" rel="noopener noreferrer" className="spd-link-btn">🔗 LinkedIn</a>

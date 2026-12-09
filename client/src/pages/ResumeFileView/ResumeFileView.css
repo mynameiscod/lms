@@ -1,0 +1,22 @@
+/* Resume viewer (2026-12-09): a slim bar over the PDF. Outside #root's zoom-dependent layout: full window. */
+.rfv { position: fixed; inset: 0; display: flex; flex-direction: column; background: #e9edf3; font-family: inherit; }
+.rfv-bar { display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: #051D64; color: #fff; box-shadow: 0 2px 8px rgba(5, 29, 100, .25); flex: none; }
+.rfv-logo { width: 34px; height: 34px; border-radius: 8px; flex: none; }
+.rfv-title { flex: 1; min-width: 0; }
+.rfv-title h1 { margin: 0; font-size: 16px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #fff; }
+.rfv-title span { font-size: 12px; color: #9fd3dd; }
+.rfv-actions { display: flex; gap: 8px; flex: none; }
+.rfv-btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid rgba(255, 255, 255, .35); color: #fff; border-radius: 8px; padding: 7px 12px; font-size: 13.5px; font-weight: 600; text-decoration: none; }
+.rfv-btn:hover { background: rgba(255, 255, 255, .1); color: #fff; }
+.rfv-btn.primary { background: #359AAD; border-color: #359AAD; }
+.rfv-btn.primary:hover { background: #2d8698; }
+.rfv-btn:focus-visible { outline: 2px solid #9fd3dd; outline-offset: 2px; }
+.rfv-btn.dark { background: #051D64; border-color: #051D64; }
+.rfv-empty .rfv-btn span, .rfv-empty .rfv-btn { display: inline-flex; }
+.rfv-frame { flex: 1; width: 100%; border: 0; background: #e9edf3; }
+.rfv-empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #475569; gap: 8px; }
+.rfv-empty > i { font-size: 40px; color: #94a3b8; }
+@media (max-width: 520px) {
+  .rfv-btn span { display: none; }
+  .rfv-btn { padding: 8px 10px; }
+}

@@ -98,7 +98,22 @@ export function useWorkspaceSecurity(opts: {
       if (!hasFiles && isOwnCopy(text)) return;
       e.preventDefault();
       e.stopImmediatePropagation();
-      say('Pasting from outside is turned off for this assignment. Type your code. (Links copied from the Design tab still paste.)');
+      say('Pasting from outside this assignment is turned off. Text you copy inside it (the task, its links, your own code) still pastes.');
+    };
+    /**
+     * Anything copied INSIDE the workspace may be pasted back: the task text and its links, the
+     * instructions, any field. Only the editor's own copy and the Design tab buttons counted before, so a
+     * link copied from the task was refused — "paste stops working after a couple of times" (2026-12-09).
+     */
+    const onCopy = () => {
+      const t = document.activeElement;
+      if ((t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement) && !t.closest('.monaco-editor')) {
+        const { selectionStart: a, selectionEnd: b } = t;
+        if (a !== null && b !== null && b > a) rememberCopied(t.value.slice(a, b));
+        return;
+      }
+      const sel = window.getSelection()?.toString() || '';
+      if (sel) rememberCopied(sel);
     };
     const onDrop = (e: DragEvent) => {
       if (!(e.target instanceof Element) || !e.target.closest('.monaco-editor, textarea, input')) return;
@@ -107,7 +122,12 @@ export function useWorkspaceSecurity(opts: {
     };
     document.addEventListener('paste', onPaste, true);
     document.addEventListener('drop', onDrop, true);
-    return () => { document.removeEventListener('paste', onPaste, true); document.removeEventListener('drop', onDrop, true); };
+    document.addEventListener('copy', onCopy, true);
+    document.addEventListener('cut', onCopy, true);
+    return () => {
+      document.removeEventListener('paste', onPaste, true); document.removeEventListener('drop', onDrop, true);
+      document.removeEventListener('copy', onCopy, true); document.removeEventListener('cut', onCopy, true);
+    };
   }, [pasteOn, say]);
 
   // The task text cannot be copied out

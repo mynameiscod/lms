@@ -1,4 +1,5 @@
 import mongoose, { Schema, Document } from 'mongoose';
+import { normalizeExternalUrl } from '../utils/externalUrl';
 import { CareerPilotAttributionSchema, ICareerPilotAttribution } from './careerPilotAttribution';
 import bcryptjs from 'bcryptjs';
 
@@ -469,13 +470,16 @@ const UserSchema: Schema = new Schema(
       type: String,
       default: null
     },
+    // Saved with https:// in front, so the link opens LinkedIn / GitHub and not a page of the LMS.
     linkedin: {
       type: String,
-      default: null
+      default: null,
+      set: (v: any) => (v == null ? v : normalizeExternalUrl(v) || null),
     },
     github: {
       type: String,
-      default: null
+      default: null,
+      set: (v: any) => (v == null ? v : normalizeExternalUrl(v) || null),
     },
     placement: {
       type: {

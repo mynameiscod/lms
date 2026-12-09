@@ -299,6 +299,7 @@ const StudentCodeSnippets = lazy(() => import('./pages/CodeSnippets').then(m => 
 const GradeSubmissions = lazy(() => import('./pages/CodeSnippets').then(m => ({ default: m.GradeSubmissions })));
 const CertificatePage = lazy(() => import('./pages/Certificate/CertificatePage'));
 const CertificateVerify = lazy(() => import('./pages/CertificateVerify'));
+const ResumeFileView = lazy(() => import('./pages/ResumeFileView'));
 const CandidateProfile = lazy(() => import('./pages/CandidateProfile'));
 const CertificatesAdmin = lazy(() => import('./pages/CertificatesAdmin'));
 const AiSpend = lazy(() => import('./pages/AiSpend'));
@@ -672,6 +673,8 @@ const AppRoutes: React.FC = () => {
       <Route path="/verify/:code" element={<CertificateVerify />} />
       <Route path="/candidate/:token" element={<CandidateProfile />} />
       <Route path="/resume/view/:token" element={<PublicResumeView />} />
+      {/* An uploaded resume in an LMS page: the tab shows the student's name and the CodeBegun logo. */}
+      <Route path="/resume/file" element={<ResumeFileView />} />
       <Route path="/quiz/:token" element={<QuizSession />} />
       <Route path="/assessment/:tenantId" element={<AssessmentLanding />} />
       <Route path="/assessment/:tenantId/register" element={<AssessmentRegister />} />

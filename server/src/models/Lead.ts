@@ -63,6 +63,43 @@ export interface IMetaWebTracking {
   capturedAt?: Date;
 }
 
+/** Where a website enquiry came from (services/adAttribution.ts, docs/integration/openai-ads-website-contract.md). */
+export type AcquisitionChannel =
+  | 'chatgpt_ads' | 'chatgpt_organic' | 'google_ads' | 'meta_ads' | 'other_ads' | 'organic_search'
+  | 'organic_social' | 'whatsapp' | 'email' | 'referral' | 'direct' | 'unknown';
+
+/** One landing on the website: campaign tags and where the visitor came from. No click ids. */
+export interface IAttributionTouch {
+  channel?: AcquisitionChannel;
+  source?: string; medium?: string; campaign?: string; content?: string; term?: string;
+  /** utm_id — the campaign's id, when the ad platform puts one in the link. */
+  campaignId?: string;
+  landingUrl?: string;
+  referrer?: string;
+  /** The landing carried a click reference (the reference itself is never stored here). */
+  hasOppref?: boolean; hasGclid?: boolean; hasFbclid?: boolean;
+  at?: Date;
+}
+
+export interface ILeadAttribution {
+  /** The acquisition channel, set when the lead is created and not changed by later enquiries. */
+  channel: AcquisitionChannel;
+  /** The channel of the latest enquiry's landing. */
+  latestChannel?: AcquisitionChannel;
+  firstTouch?: IAttributionTouch;
+  lastTouch?: IAttributionTouch;
+  consent?: { analytics?: boolean; adMeasurement: boolean; version?: string; at?: Date; withdrawnAt?: Date };
+  /** website | course | book-demo — which website form. */
+  form?: string;
+  courseKey?: string;
+  visitorId?: string;
+  sessionId?: string;
+  /** OpenAI's click reference was captured with consent (kept in LeadAdIdentifier, not here). */
+  hasOpenAiClick?: boolean;
+  enquiryAt?: Date;
+  lastEnquiryAt?: Date;
+}
+
 export interface ICostData {
   costPerLead?: number;
   campaignSpend?: number;
@@ -203,6 +240,8 @@ export interface ILead extends Document {
   /** Website visitor tracking: the tracker's visitor id sent with the enquiry (the latest one).
    *  For many devices per lead, web_visitors.leadId is the source of truth (services/websiteTracking/link.ts). */
   visitorId?: string;
+  /** Campaign attribution of website enquiries (kept apart from the profile fields). */
+  attribution?: ILeadAttribution;
   
   // NEW: Priority & Scoring
   priority: LeadPriority;
@@ -397,6 +436,34 @@ const LeadActivitySchema: Schema = new Schema(
   { _id: true }
 );
 
+const AttributionTouchSchema = new Schema({
+  channel: { type: String, maxlength: 30 },
+  source: { type: String, trim: true, maxlength: 100 }, medium: { type: String, trim: true, maxlength: 100 },
+  campaign: { type: String, trim: true, maxlength: 200 }, content: { type: String, trim: true, maxlength: 200 }, term: { type: String, trim: true, maxlength: 200 },
+  campaignId: { type: String, trim: true, maxlength: 100 },
+  landingUrl: { type: String, trim: true, maxlength: 500 }, referrer: { type: String, trim: true, maxlength: 300 },
+  hasOppref: Boolean, hasGclid: Boolean, hasFbclid: Boolean,
+  at: Date,
+}, { _id: false });
+
+const LeadAttributionSchema = new Schema({
+  channel: { type: String, maxlength: 30 },
+  latestChannel: { type: String, maxlength: 30 },
+  firstTouch: { type: AttributionTouchSchema, default: undefined },
+  lastTouch: { type: AttributionTouchSchema, default: undefined },
+  consent: {
+    type: new Schema({ analytics: Boolean, adMeasurement: { type: Boolean, default: false }, version: { type: String, maxlength: 40 }, at: Date, withdrawnAt: Date }, { _id: false }),
+    default: undefined,
+  },
+  form: { type: String, maxlength: 40 },
+  courseKey: { type: String, maxlength: 40 },
+  visitorId: { type: String, maxlength: 64 },
+  sessionId: { type: String, maxlength: 64 },
+  hasOpenAiClick: Boolean,
+  enquiryAt: Date,
+  lastEnquiryAt: Date,
+}, { _id: false });
+
 const LeadSchema: Schema = new Schema(
   {
     name: {
@@ -501,6 +568,7 @@ const LeadSchema: Schema = new Schema(
       term: { type: String, trim: true, lowercase: true }
     },
     visitorId: { type: String, trim: true, maxlength: 64 },
+    attribution: { type: LeadAttributionSchema, default: undefined },
     
     // NEW: Priority & Scoring
     priority: {
@@ -847,6 +915,7 @@ LeadSchema.index({ tenantId: 1, 'sourceDetails.adId': 1 });
 LeadSchema.index({ 'utmParams.source': 1, 'utmParams.campaign': 1 });
 // NEW: Additional indexes for performance
 LeadSchema.index({ tenantId: 1, priority: 1 });
+LeadSchema.index({ tenantId: 1, 'attribution.channel': 1, createdAt: -1 }, { partialFilterExpression: { 'attribution.channel': { $type: 'string' } } });
 LeadSchema.index({ tenantId: 1, visitorId: 1 }, { partialFilterExpression: { visitorId: { $type: 'string' } } });
 LeadSchema.index({ tenantId: 1, score: -1 });
 LeadSchema.index({ tenantId: 1, whatsappStatus: 1 });

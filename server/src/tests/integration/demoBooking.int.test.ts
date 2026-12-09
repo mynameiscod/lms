@@ -202,4 +202,21 @@ describe('Book a demo', () => {
     await expect(svc.updateSlot(tenantId, String(s._id), { seats: 1 }, hostId)).rejects.toThrow(/cannot be fewer/);
     await expect(svc.deleteSlot(tenantId, String(s._id))).rejects.toThrow(/Cancel it instead/);
   });
+
+  it('keeps the booking enquiry’s campaign attribution; OpenAI references only with consent', async () => {
+    const { attributionFrom } = await import('../../services/adAttribution');
+    const LeadAdIdentifier = (await import('../../models/LeadAdIdentifier')).default;
+    const s = await slot();
+    const touch = { landingUrl: 'https://www.codebegun.com/book-demo?utm_source=chatgpt&utm_medium=paid', hasOppref: true };
+    const attr = attributionFrom({ attribution: { consent: { adMeasurement: true, version: '1' }, lastTouch: touch, openai: { oppref: 'opp_demo1' } } }, { form: 'book-demo' });
+    await svc.book(SLUG, { slotId: String(s._id), name: 'Attr', phone: '9876500071', verificationToken: 'x', attr }, proof());
+    const lead: any = await Lead.findOne({ tenantId, name: 'Attr' }).lean();
+    expect(lead.source).toBe('website');
+    expect(lead.attribution).toMatchObject({ channel: 'chatgpt_ads', form: 'book-demo', hasOpenAiClick: true });
+    expect(await LeadAdIdentifier.countDocuments({ leadId: lead._id, oppref: 'opp_demo1' })).toBe(1);
+    const s2 = await slot({ time: '20:00' });
+    const denied = attributionFrom({ attribution: { consent: { adMeasurement: false }, lastTouch: touch, openai: { oppref: 'opp_demo2' } } }, { form: 'book-demo' });
+    await svc.book(SLUG, { slotId: String(s2._id), name: 'NoAd', phone: '9876500072', verificationToken: 'x', attr: denied }, proof());
+    expect(await LeadAdIdentifier.countDocuments({ oppref: 'opp_demo2' })).toBe(0);
+  });
 });

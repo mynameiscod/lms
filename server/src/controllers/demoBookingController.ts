@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import { attributionFrom } from '../services/adAttribution';
 import mongoose from 'mongoose';
 import { AuthenticatedRequest } from '../types';
 import User from '../models/User';
@@ -96,6 +97,7 @@ export const publicBook = async (req: Request, res: Response) => {
       slotId: clip(b.slotId, 40), name, phone, email, verificationToken: clip(b.verificationToken, 128), utm,
       pageUrl: clip(b.pageUrl, 500) || clip(req.headers.referer, 500),
       web: websiteTrackingFrom(req), browserEventId: browserEventId(b),
+      attr: attributionFrom(b, { form: 'book-demo' }),
     }, () => spendWebsiteVerification(String(tenant._id), phone, clip(b.verificationToken, 128)));
     ok(res, { token: result.booking.token, already: !!(result as any).already, rescheduled: !!(result as any).rescheduled }, 201);
   } catch (e) { fail(res, e); }

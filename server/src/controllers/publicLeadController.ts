@@ -3,6 +3,8 @@ import { linkVisitorToLead } from '../services/websiteTracking/link';
 import { recordReEnquiry } from '../services/leadReEnquiryService';
 import { websiteTrackingFrom, browserEventId } from '../services/metaWebsiteTracking';
 import { recordWebsiteEnquiry } from '../services/metaCrmEventService';
+import { attributionFrom, applyAttribution } from '../services/adAttribution';
+import { spendWebsiteVerification, normalizePhone } from './publicWebsiteController';
 import { Request, Response } from 'express';
 import mongoose from 'mongoose';
 import Tenant from '../models/Tenant';
@@ -89,6 +91,17 @@ export const submitWebsiteLead = async (req: Request, res: Response) => {
     // Meta browser ids + ad consent, when the website sends them (docs/integration/website-meta-tracking-spec.md).
     const webTracking = websiteTrackingFrom(req);
     const noteText = message || notes || '';
+    // Campaign attribution + advertising consent (docs/integration/openai-ads-website-contract.md).
+    const attr = attributionFrom(req.body, { form: 'website' });
+    const trackVisitor = attr.visitorId || visitorId;
+    const trackSession = attr.sessionId || sessionId;
+    // Optional here (this form never required OTP): a valid proof marks the phone verified.
+    let phoneVerified = false;
+    const token = String(req.body?.verificationToken || '').trim().slice(0, 128);
+    if (token && contactPhone) {
+      const proofPhone = normalizePhone(contactPhone);
+      phoneVerified = !!(await spendWebsiteVerification(String(tenant._id), proofPhone, token).catch(() => null));
+    }
 
     if (existing) {
       // Un-archive with a targeted update. A full save() re-validates the lead's whole history, and
@@ -100,8 +113,10 @@ export const submitWebsiteLead = async (req: Request, res: Response) => {
       await recordReEnquiry(String(tenant._id), existing._id, { channel: 'website', note: noteText ? String(noteText).slice(0, 300) : undefined });
       await applyPriority(existing._id, tenant._id);
       await recordWebsiteEnquiry(String(tenant._id), existing._id, webTracking, { isNew: false });
+      await applyAttribution(tenant._id, existing._id, attr, { isNew: false, pageUrl: req.body?.pageUrl });
+      if (phoneVerified) await Lead.updateOne({ _id: existing._id }, { $set: { 'customFields.phoneVerified': 'yes' } });
       // Website visits: this device's visits join the lead too (one lead, many devices).
-      await linkVisitorToLead(tenant._id, existing._id, visitorId, sessionId);
+      await linkVisitorToLead(tenant._id, existing._id, trackVisitor, trackSession);
       return res.status(200).json({ success: true, message: 'Thank you! We will contact you shortly.', isExisting: true });
     }
 
@@ -134,14 +149,16 @@ export const submitWebsiteLead = async (req: Request, res: Response) => {
         createdAt:   new Date(),
       }],
       utmParams: { source: utm_source, medium: utm_medium, campaign: utm_campaign, content: utm_content, term: utm_term },
+      ...(phoneVerified ? { customFields: new Map([['phoneVerified', 'yes']]) } : {}),
     });
 
     await lead.save();
     await recordWebsiteEnquiry(String(tenant._id), lead._id, webTracking, { isNew: true, browserId: browserEventId(req.body) });
+    await applyAttribution(tenant._id, lead._id, attr, { isNew: true, pageUrl: req.body?.pageUrl });
     // Priority by the rules (year, degree, course); a website enquiry with none of them yet is Warm.
     await applyPriority(lead._id, tenant._id);
     // Website visits (only sent when the visitor accepted tracking): earlier and later visits show on the lead.
-    await linkVisitorToLead(tenant._id, lead._id, visitorId, sessionId);
+    await linkVisitorToLead(tenant._id, lead._id, trackVisitor, trackSession);
 
     return res.status(201).json({ success: true, message: 'Thank you! We will contact you shortly.', isExisting: false });
   } catch (error) {

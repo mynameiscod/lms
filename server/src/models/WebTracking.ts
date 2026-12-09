@@ -54,6 +54,8 @@ export interface IWebSession extends Document {
   landingPage?: string; exitPage?: string;
   /** Readable source, set from session_start ('Instagram ad', 'Google', 'Direct'). */
   source?: string;
+  /** Acquisition channel of the landing (services/adAttribution.ts classifyTouch): chatgpt_ads, google_ads … */
+  channel?: string;
   referrer?: string; utmSource?: string; utmMedium?: string; utmCampaign?: string; utmTerm?: string; utmContent?: string; gclid?: string; fbclid?: string;
   deviceType?: string; os?: string; browser?: string; screen?: string; lang?: string; city?: string; region?: string; country?: string;
   pageViews: number; clicks: number; activeSeconds: number; events: number;
@@ -67,7 +69,7 @@ const WebSessionSchema = new Schema<IWebSession>({
   visitorId: { type: String, required: true, maxlength: 64 },
   leadId: { type: Schema.Types.ObjectId, ref: 'Lead', default: null },
   startedAt: Date, endedAt: Date,
-  landingPage: String, exitPage: String, source: String,
+  landingPage: String, exitPage: String, source: String, channel: String,
   referrer: String, utmSource: String, utmMedium: String, utmCampaign: String, utmTerm: String, utmContent: String, gclid: String, fbclid: String,
   deviceType: String, os: String, browser: String, screen: String, lang: String, city: String, region: String, country: String,
   pageViews: { type: Number, default: 0 }, clicks: { type: Number, default: 0 }, activeSeconds: { type: Number, default: 0 }, events: { type: Number, default: 0 },
@@ -84,6 +86,8 @@ export const WebSession = mongoose.model<IWebSession>('WebSession', WebSessionSc
 export const WEB_EVENT_TYPES = [
   'session_start', 'page_view', 'click', 'scroll', 'page_leave', 'form_start', 'form_submit',
   'whatsapp_click', 'call_click', 'download', 'web_vitals', 'js_error',
+  // Enquiry funnel (docs/integration/openai-ads-website-contract.md §6), added 2026-12.
+  'content_view', 'cta_click', 'form_invalid', 'otp_request', 'otp_verify', 'otp_fail', 'form_error',
 ] as const;
 export type WebEventType = typeof WEB_EVENT_TYPES[number];
 

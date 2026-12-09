@@ -79,6 +79,8 @@ jobs:
 
       - name: Server - TypeScript build
         run: npm run build --workspace=server
+        env:
+          NODE_OPTIONS: '--max-old-space-size=4096'
 
       # 122 suites / 2,182 tests, ~2 minutes. These are unit tests over pure
       # functions and mocked models: no MongoDB, no Redis, no Piston, no network.

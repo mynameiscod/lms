@@ -4,6 +4,8 @@ import { websiteAnalyticsApi } from '../../api';
 import { useAuth } from '../../contexts/AuthContext';
 import Heatmap from './Heatmap';
 import Performance from './Performance';
+import AdFunnel from './AdFunnel';
+import OpenAiAds from './OpenAiAds';
 import './websiteAnalytics.css';
 
 /**
@@ -307,10 +309,11 @@ const PopularClicks: React.FC<{ from: string; to: string }> = ({ from, to }) => 
   );
 };
 
-type Tab = 'dashboard' | 'clicks' | 'heatmap' | 'performance';
+type Tab = 'dashboard' | 'funnel' | 'clicks' | 'heatmap' | 'performance' | 'chatgpt';
 const TABS: { key: Tab; label: string; icon: string }[] = [
   { key: 'dashboard', label: 'Dashboard', icon: 'bi-speedometer2' }, { key: 'clicks', label: 'Popular clicks', icon: 'bi-hand-index' },
   { key: 'heatmap', label: 'Heatmap', icon: 'bi-fire' }, { key: 'performance', label: 'Performance', icon: 'bi-lightning-charge' },
+  { key: 'funnel', label: 'Ads funnel', icon: 'bi-funnel' }, { key: 'chatgpt', label: 'ChatGPT Ads', icon: 'bi-bullseye' },
 ];
 
 /* ── the page ──────────────────────────────────────────────────────────────── */
@@ -321,7 +324,11 @@ const WebsiteAnalytics: React.FC = () => {
   const admin = user?.role === 'SUPER_ADMIN' || user?.role === 'TENANT_ADMIN';
   const canAnalytics = admin || perms.includes('view_website_analytics');
   const canPerformance = admin || perms.includes('view_website_performance');
-  const tabs = TABS.filter(t => (t.key === 'performance' ? canPerformance : canAnalytics));
+  // Ads funnel: website analytics or lead analytics. ChatGPT Ads delivery: its own two permissions.
+  const canFunnel = canAnalytics || perms.includes('view_lead_analytics');
+  const canAdsManage = admin || perms.includes('manage_ad_integrations');
+  const canAds = canAdsManage || perms.includes('view_ad_conversions');
+  const tabs = TABS.filter(t => (t.key === 'performance' ? canPerformance : t.key === 'funnel' ? canFunnel : t.key === 'chatgpt' ? canAds : canAnalytics));
   const tabFromUrl = (): Tab => {
     const want = new URLSearchParams(window.location.search).get('tab') as Tab | null;
     return tabs.find(t => t.key === want)?.key || tabs[0]?.key || 'dashboard';
@@ -352,7 +359,7 @@ const WebsiteAnalytics: React.FC = () => {
         </div>
       </header>
 
-      <div className="wa-filters">
+      {tab !== 'chatgpt' && <div className="wa-filters">
         <div className="wa-seg" role="group" aria-label="Date range">
           {PRESETS.map(p => <button key={p.key} className={preset === p.key ? 'on' : ''} onClick={() => pick(p.key)}>{p.label}</button>)}
         </div>
@@ -372,12 +379,14 @@ const WebsiteAnalytics: React.FC = () => {
             {anyFilter && <button className="wa-link" onClick={() => setFilters({ source: '', device: '', city: '' })}>Clear filters</button>}
           </>
         )}
-      </div>
+      </div>}
 
       {tab === 'dashboard' && <Dashboard from={range[0]} to={range[1]} filters={filters} onAllClicks={() => go('clicks')} />}
       {tab === 'clicks' && <PopularClicks from={range[0]} to={range[1]} />}
       {tab === 'heatmap' && <Heatmap from={range[0]} to={range[1]} />}
       {tab === 'performance' && <Performance from={range[0]} to={range[1]} />}
+      {tab === 'funnel' && <AdFunnel from={range[0]} to={range[1]} />}
+      {tab === 'chatgpt' && <OpenAiAds canManage={canAdsManage} />}
     </div>
   );
 };

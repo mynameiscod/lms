@@ -6,6 +6,7 @@ import { roleGuard } from '../middleware/roleGuard';
 import { AuthenticatedRequest } from '../types';
 import { dashboard, liveNow, popularClicks, filterOptions } from '../services/websiteTracking/reports';
 import { performanceReport } from '../services/websiteTracking/performance';
+import { adFunnel } from '../services/websiteTracking/adFunnel';
 import { heatmapPoints, heatmapPages, saveShot, shotFile, deleteShot, cleanPagePath, cleanDevice, MAX_SHOT_BYTES } from '../services/websiteTracking/heatmap';
 
 /**
@@ -17,6 +18,8 @@ const router = express.Router();
 router.use(authMiddleware, tenantResolver);
 const analytics = roleGuard(['view_website_analytics']);
 const performance = roleGuard(['view_website_performance']);
+// Website & Advertising Funnel: website analytics people, or lead analytics people (it shows CRM leads too).
+const funnel = roleGuard(['view_website_analytics', 'view_lead_analytics']);
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_SHOT_BYTES, files: 1 } });
 
 const q = (req: AuthenticatedRequest, k: string) => (typeof req.query[k] === 'string' ? (req.query[k] as string) : undefined);
@@ -31,6 +34,7 @@ const send = (fn: (req: AuthenticatedRequest) => Promise<any>) => async (req: Au
 };
 
 router.get('/dashboard', analytics, send((req) => dashboard(req.tenantId, { from: q(req, 'from'), to: q(req, 'to'), source: q(req, 'source'), device: q(req, 'device'), city: q(req, 'city') })));
+router.get('/ad-funnel', funnel, send((req) => adFunnel(String(req.tenantId), { from: q(req, 'from'), to: q(req, 'to'), course: q(req, 'course'), channel: q(req, 'channel'), campaign: q(req, 'campaign'), landing: q(req, 'landing'), device: q(req, 'device'), abandonMinutes: Number(q(req, 'abandonMinutes')) || undefined })));
 router.get('/live', analytics, send((req) => liveNow(req.tenantId)));
 router.get('/clicks', analytics, send((req) => popularClicks(req.tenantId, { from: q(req, 'from'), to: q(req, 'to'), path: q(req, 'path') })));
 router.get('/filters', analytics, send((req) => filterOptions(req.tenantId)));

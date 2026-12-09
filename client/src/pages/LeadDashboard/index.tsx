@@ -35,6 +35,11 @@ const DATE_FIELDS: [string, string][] = [['created', 'Lead created'], ['seatRese
 const RANGE_LABEL: Record<RangeKey, string> = {
   today: 'Today', yesterday: 'Yesterday', this_month: 'This month', last_month: 'Last month', '7': 'Last 7 days', '30': 'Last 30 days', '90': 'Last 90 days', all: 'All time', custom: 'Custom',
 };
+/** Acquisition channel of website enquiries (server services/adAttribution.ts CHANNEL_LABELS). */
+const CHANNEL_LABEL: Record<string, string> = {
+  chatgpt_ads: 'ChatGPT Ads', chatgpt_organic: 'ChatGPT (organic)', google_ads: 'Google Ads', meta_ads: 'Meta Ads', other_ads: 'Other ads',
+  organic_search: 'Organic search', organic_social: 'Social (organic)', whatsapp: 'WhatsApp', email: 'Email', referral: 'Other website', direct: 'Direct',
+};
 const SOURCE_LABEL: Record<string, string> = {
   meta_form: 'Meta Ads', meta_ads: 'Meta Ads', facebook: 'Facebook', instagram: 'Instagram', google_ads: 'Google Ads', website: 'Website',
   whatsapp: 'WhatsApp', walkin: 'Walk-in', referral: 'Referral', phone: 'Phone', google_sheet: 'Google Sheet', linkedin: 'LinkedIn', youtube: 'YouTube', assessment: 'Assessment', other: 'Other',
@@ -99,7 +104,7 @@ const LeadDashboard: React.FC = () => {
   const [dashError, setDashError] = useState('');
   const [tab, setTab] = useState<Tab>(saved.tab || 'all');
   const [countBy, setCountBy] = useState<CountBy>(saved.countBy === 'created' ? 'created' : 'activity');
-  const [filters, setFilters] = useState({ stageId: '', subStageId: '', course: '', source: '', campaign: '', assignedTo: '', teamManager: '', gender: '', reached: '', dateField: '', ...(saved.filters || {}) });
+  const [filters, setFilters] = useState({ stageId: '', subStageId: '', course: '', source: '', campaign: '', channel: '', assignedTo: '', teamManager: '', gender: '', reached: '', dateField: '', ...(saved.filters || {}) });
   const [searchInput, setSearchInput] = useState<string>(saved.search || '');
   const [search, setSearch] = useState<string>(saved.search || '');
   const [page, setPage] = useState<number>(saved.page || 1);
@@ -190,7 +195,7 @@ const LeadDashboard: React.FC = () => {
   // The table: tab + filters (+ the date range for the period tabs).
   const listParams = useMemo(() => {
     const p: any = { page, limit: pageSize, search: search || undefined, stageId: filters.stageId || undefined, subStageId: (filters.stageId && filters.subStageId) || undefined, course: filters.course || undefined,
-      source: filters.source || undefined, campaign: filters.campaign || undefined, assignedTo: filters.assignedTo || undefined, teamManager: filters.teamManager || undefined, gender: filters.gender || undefined, sort: 'createdAt', dir: 'desc',
+      source: filters.source || undefined, campaign: filters.campaign || undefined, channel: filters.channel || undefined, assignedTo: filters.assignedTo || undefined, teamManager: filters.teamManager || undefined, gender: filters.gender || undefined, sort: 'createdAt', dir: 'desc',
       priority: extra.priority || undefined, adId: extra.adId || undefined, reEnquiry: extra.reEnquiry || undefined, reached: filters.reached || undefined };
     // The dates mean what the dashboard counts by, unless "Dates:" is set. 'auto' = when the
     // selected step happened (no step picked → when the lead came in).
@@ -221,7 +226,7 @@ const LeadDashboard: React.FC = () => {
   const refreshAll = () => { loadDash(); loadLeads(); };
   const goTab = (t: Tab) => { setTab(t); setPage(1); tableRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
   const clearFilters = () => {
-    setFilters({ stageId: '', subStageId: '', course: '', source: '', campaign: '', assignedTo: '', teamManager: '', gender: '', reached: '', dateField: '' });
+    setFilters({ stageId: '', subStageId: '', course: '', source: '', campaign: '', channel: '', assignedTo: '', teamManager: '', gender: '', reached: '', dateField: '' });
     setExtra({ priority: '', adId: '', reEnquiry: false });
     setSearchInput(''); setSearch(''); setSort(null); setPage(1);
   };
@@ -321,7 +326,7 @@ const LeadDashboard: React.FC = () => {
     setTab((f.tab as Tab) || 'all');
     setRangeKey((f.rangeKey as RangeKey) || 'this_month');
     if (f.rangeKey === 'custom') setCustom({ from: f.dateFrom || '', to: f.dateTo || '' });
-    setFilters({ stageId: f.stageId || '', subStageId: f.subStageId || '', course: f.course || '', source: f.source || '', campaign: f.campaign || '', assignedTo: f.assignedTo || '', teamManager: f.teamManager || '', gender: f.gender || '', reached: f.reached || '', dateField: f.dateField || '' });
+    setFilters({ stageId: f.stageId || '', subStageId: f.subStageId || '', course: f.course || '', source: f.source || '', campaign: f.campaign || '', channel: f.channel || '', assignedTo: f.assignedTo || '', teamManager: f.teamManager || '', gender: f.gender || '', reached: f.reached || '', dateField: f.dateField || '' });
     if (f.countBy === 'created' || f.countBy === 'activity') setCountBy(f.countBy);
     setExtra({ priority: f.priority || '', adId: f.adId || '', reEnquiry: f.reEnquiry === 'true' });
     setSearchInput(f.search || ''); setSearch(f.search || '');
@@ -562,6 +567,10 @@ const LeadDashboard: React.FC = () => {
         <select value={filters.campaign} onChange={e => setFilter('campaign', e.target.value)} aria-label="Campaign">
           <option value="">Campaign: All</option>
           {(dash?.options?.campaigns || []).map((c: string) => <option key={c} value={c}>{c}</option>)}
+        </select>
+        <select value={filters.channel} onChange={e => setFilter('channel', e.target.value)} aria-label="Acquisition channel" title="Where website enquiries came from (ChatGPT Ads, Google Ads, Meta Ads …)">
+          <option value="">Channel: All</option>
+          {Object.entries(CHANNEL_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
         <select value={filters.assignedTo} onChange={e => setFilter('assignedTo', e.target.value)} aria-label="Counsellor" disabled={tab === 'mine'}>
           <option value="">Counsellor: All</option>

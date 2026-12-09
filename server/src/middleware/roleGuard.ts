@@ -142,6 +142,8 @@ export const PERMISSION_GROUPS: Record<string, { label: string; permissions: { k
       { key: 'manage_demo_slots', label: 'Book a Demo: set up demo slots, see bookings and mark attendance' },
       { key: 'view_website_analytics', label: 'Website analytics: website dashboard (visitors, sources, funnel, live now) and most popular clicks' },
       { key: 'view_website_performance', label: 'Website performance: page speed (Core Web Vitals), JavaScript errors, and their alerts' },
+      { key: 'view_ad_conversions', label: 'ChatGPT Ads: see conversion delivery (status, history, errors)' },
+      { key: 'manage_ad_integrations', label: 'ChatGPT Ads: set the conversion API key, switch delivery on/off or live, validate, retry' },
     ]
   },
   college_data: {
@@ -516,7 +518,7 @@ export const ROLE_PERMISSIONS: Record<string, string[]> = {
     'manage_billing',
     // Leads (full access)
     'manage_leads', 'view_leads', 'create_leads', 'edit_leads', 'delete_leads',
-    'assign_leads', 'export_leads', 'view_lead_analytics', 'manage_lead_stages', 'convert_leads', 'archive_leads', 'manage_sales_teams', 'manage_lead_alerts', 'manage_demo_slots', 'view_website_analytics', 'view_website_performance', 'manage_website_batches', 'manage_website_content', 'view_job_applications', 'view_hiring_requests',
+    'assign_leads', 'export_leads', 'view_lead_analytics', 'manage_lead_stages', 'convert_leads', 'archive_leads', 'manage_sales_teams', 'manage_lead_alerts', 'manage_demo_slots', 'view_website_analytics', 'view_website_performance', 'view_ad_conversions', 'manage_ad_integrations', 'manage_website_batches', 'manage_website_content', 'view_job_applications', 'view_hiring_requests',
     // Marketing
     'manage_marketing',
     // Coding Snippets

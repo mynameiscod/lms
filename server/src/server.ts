@@ -55,6 +55,7 @@ import { registerSocketAuth, socketUser, mayJoinTenant, mayJoinStaff, mayHostLiv
 import { startOutperoForwardScheduler } from './jobs/outperoForwardCron';
 import { startCallyzerScheduler } from './jobs/callyzerCron';
 import { startMetaCrmScheduler } from './jobs/metaCrmCron';
+import { startOpenAiAdsScheduler } from './jobs/openAiAdsCron';
 import { startLeadAutomationScheduler } from './jobs/leadAutomationCron';
 import { startWorkflowScheduler } from './jobs/workflowCron';
 import { startWebsiteRollups } from './services/websiteTracking/rollup';
@@ -472,6 +473,7 @@ const startServer = async () => {
     // Pull counsellors' phone calls + recordings from Callyzer
     startCallyzerScheduler();
     startMetaCrmScheduler();
+    startOpenAiAdsScheduler();
 
     // Add each month's recurring company costs (rent, subscriptions)
     startCompanyExpenseScheduler();

@@ -19,6 +19,7 @@ import mongoose from 'mongoose';
 import Lead, { ILeadAttribution, IAttributionTouch, AcquisitionChannel } from '../models/Lead';
 import LeadAdIdentifier from '../models/LeadAdIdentifier';
 import { parseConsent } from './metaWebsiteTracking';
+import { queueLeadConversion } from './openAiConversionService';
 
 export type { AcquisitionChannel };
 
@@ -266,6 +267,9 @@ export async function applyAttribution(tenantId: any, leadId: any, parsed: Parse
         },
         { upsert: true },
       );
+      // OpenAI Ads: a new lead with a consented click reference → lead_created (PR B). Checks its own
+      // eligibility (institute, switch, consent, 7 days) and never throws.
+      if (o.isNew && parsed.openai?.oppref) await queueLeadConversion(tenantId, leadId, 'lead');
     }
   } catch (e: any) {
     console.error('[ad-attribution] could not save', e?.message);

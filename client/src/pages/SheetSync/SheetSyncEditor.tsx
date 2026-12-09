@@ -21,6 +21,47 @@ const INTERVALS = [15, 30, 60, 180, 720, 1440];
 const intervalLabel = (m: number) => (m < 60 ? `${m} minutes` : m === 60 ? 'hour' : m === 1440 ? 'day' : `${m / 60} hours`);
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+/**
+ * Pick several (batches, courses): a tick list with search, Select all / Clear and a count — the old
+ * "Add a batch…" dropdown hid that more than one could be chosen (reported 2026-12-09).
+ */
+const MultiPick: React.FC<{ label: string; noun: string; plural: string; items: { _id: string; name: string; note?: string }[]; value: string[]; onChange: (ids: string[]) => void }> = ({ label, noun, plural, items, value, onChange }) => {
+  const [q, setQ] = useState('');
+  const shownItems = items.filter((i) => !q.trim() || i.name.toLowerCase().includes(q.trim().toLowerCase()));
+  const allOn = shownItems.length > 0 && shownItems.every((i) => value.includes(i._id));
+  const toggle = (id: string) => onChange(value.includes(id) ? value.filter((x) => x !== id) : [...value, id]);
+  const id = `ss-pick-${noun}`;
+  return (
+    <div className="ss-pick">
+      <div className="ss-pick-head">
+        <label className="ss-label" htmlFor={id}>{label} <small>(tick as many as you need)</small></label>
+        <span className="ss-pick-count">{value.length ? `${value.length} ${value.length === 1 ? noun : plural} selected` : `No ${noun} selected`}</span>
+      </div>
+      {items.length > 6 && (
+        <label className="ss-search ss-pick-search"><i className="bi bi-search" aria-hidden="true" /><input id={id} value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Search ${plural}…`} /></label>
+      )}
+      <div className="ss-pick-bar">
+        {/* With no search, "Clear all" covers the all-ticked case; "these" is for a searched subset. */}
+        {(q.trim() || !allOn) && (
+          <button type="button" className="ss-link" onClick={() => onChange(allOn ? value.filter((v) => !shownItems.some((i) => i._id === v)) : [...new Set([...value, ...shownItems.map((i) => i._id)])])} disabled={!shownItems.length}>
+            {allOn ? 'Clear these' : q.trim() ? 'Select these' : 'Select all'}
+          </button>
+        )}
+        {value.length > 0 && <button type="button" className="ss-link" onClick={() => onChange([])}>Clear all</button>}
+      </div>
+      <div className="ss-pick-list" role="group" aria-label={label}>
+        {shownItems.map((i) => (
+          <label key={i._id} className={`ss-check${value.includes(i._id) ? ' on' : ''}`}>
+            <input type="checkbox" checked={value.includes(i._id)} onChange={() => toggle(i._id)} /> <span className="ss-pick-name">{i.name}</span>{i.note && <small>{i.note}</small>}
+          </label>
+        ))}
+        {!items.length && <p className="ss-muted">No {plural} yet.</p>}
+        {items.length > 0 && !shownItems.length && <p className="ss-muted">No {noun} matches “{q}”.</p>}
+      </div>
+    </div>
+  );
+};
+
 /** "Batch: JFS Jan, Placement 1" — used in the summary and the list. */
 export function criteriaSummary(c: Criteria, o: Options | null): string {
   const names = (ids: string[], list?: { _id: string; name: string }[]) => ids.map((id) => list?.find((x) => x._id === id)?.name || 'Removed').join(', ');
@@ -221,24 +262,14 @@ const SheetSyncEditor: React.FC<Props> = ({ options, google, sync, onCancel, onS
                 </div>
 
                 {criteria.kind === 'batch' && (
-                  <>
-                    <label className="ss-label" htmlFor="ss-batch">Select batch(es)</label>
-                    <select id="ss-batch" className="ss-input" value="" onChange={(e) => e.target.value && setC({ batchIds: [...criteria.batchIds, e.target.value] })}>
-                      <option value="">Add a batch…</option>
-                      {options.batches.filter((b) => !criteria.batchIds.includes(b._id)).map((b) => <option key={b._id} value={b._id}>{b.name}{b.placement ? ' (placement batch)' : ''}{b.active ? '' : ' (finished)'}</option>)}
-                    </select>
-                    {chips(criteria.batchIds, options.batches, (id) => setC({ batchIds: criteria.batchIds.filter((x) => x !== id) }))}
-                  </>
+                  <MultiPick label="Select batches" noun="batch" plural="batches"
+                    items={options.batches.map((b) => ({ _id: b._id, name: b.name, note: [b.placement ? 'Placement batch' : '', b.active ? '' : 'Finished'].filter(Boolean).join(' · ') }))}
+                    value={criteria.batchIds} onChange={(ids) => setC({ batchIds: ids })} />
                 )}
                 {criteria.kind === 'course' && (
-                  <>
-                    <label className="ss-label" htmlFor="ss-course">Select course(s)</label>
-                    <select id="ss-course" className="ss-input" value="" onChange={(e) => e.target.value && setC({ courseIds: [...criteria.courseIds, e.target.value] })}>
-                      <option value="">Add a course…</option>
-                      {options.courses.filter((c) => !criteria.courseIds.includes(c._id)).map((c) => <option key={c._id} value={c._id}>{c.name}</option>)}
-                    </select>
-                    {chips(criteria.courseIds, options.courses, (id) => setC({ courseIds: criteria.courseIds.filter((x) => x !== id) }))}
-                  </>
+                  <MultiPick label="Select courses" noun="course" plural="courses"
+                    items={options.courses.map((c) => ({ _id: c._id, name: c.name }))}
+                    value={criteria.courseIds} onChange={(ids) => setC({ courseIds: ids })} />
                 )}
                 {criteria.kind === 'drive' && (
                   <>

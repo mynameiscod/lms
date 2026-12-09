@@ -186,3 +186,14 @@
 .ss-page .ss-emails input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):focus {
   border: 0 !important; box-shadow: none !important; outline: none !important; background: transparent !important; min-height: 0; padding: 4px 2px; border-radius: 0 !important;
 }
+
+/* Several batches / courses: a tick list (2026-12-09). */
+.ss-pick-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.ss-pick-count { font-size: 12.5px; font-weight: 700; color: #1f6f7d; }
+.ss-pick-search { margin-bottom: 6px; }
+.ss-pick-bar { display: flex; gap: 14px; }
+.ss-pick-bar .ss-link { margin-top: 2px; margin-bottom: 4px; }
+.ss-pick-list { max-height: 220px; overflow-y: auto; border: 1.5px solid #e2e8f0; border-radius: 10px; padding: 4px 8px; }
+.ss-pick-list .ss-check { border-radius: 6px; padding: 6px 4px; }
+.ss-pick-list .ss-check.on { background: #f5f7ff; }
+.ss-pick-list .ss-check .ss-pick-name { min-width: 0; overflow-wrap: anywhere; }

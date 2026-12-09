@@ -31,6 +31,7 @@ import { pushLeadStageChange } from './googleSheetSyncService';
 import { scheduleDripOnStageEntry } from './whatsAppDripService';
 import { milestoneFromLegacy, LeadMilestone } from '../config/leadMilestones';
 import { enqueueMilestoneEvents } from './metaCrmEventService';
+import { planFor as ladderPlanFor, afterStageChange as ladderAfterStageChange } from './leadFollowUpLadderService';
 
 export type StageChangeSource = 'manual' | 'bulk' | 'approval' | 'outpero' | 'automation' | 'convert' | 'reopen' | 'edit';
 
@@ -169,7 +170,10 @@ export async function changeStage(input: StageChangeInput): Promise<StageChangeR
     followUpAt = new Date(input.nextFollowUp);
     if (Number.isNaN(followUpAt.getTime())) throw new LifecycleError(400, 'Invalid follow-up date');
   }
-  if (strict && sub?.requiresFollowUp && !followUpAt) throw new LifecycleError(400, `Set the next follow-up for "${sub.name}"`, 'FOLLOW_UP_REQUIRED');
+  // Follow-up ladder (2026-12-09): a "no answer" / "call back" sub-stage gets its follow-up set
+  // automatically, so the date is not required there; a date the counsellor typed still wins.
+  const ladderPlan = source === 'automation' ? { kind: 'none' as const } : await ladderPlanFor(tenantId, lead, sub?._id ? String(sub._id) : null);
+  if (strict && sub?.requiresFollowUp && !followUpAt && ladderPlan.kind === 'none') throw new LifecycleError(400, `Set the next follow-up for "${sub.name}"`, 'FOLLOW_UP_REQUIRED');
 
   if (!skipsRules && !sameStage) {
     const allowedNext: string[] = (fromStage?.allowedNextStages || []).map(String);
@@ -199,7 +203,9 @@ export async function changeStage(input: StageChangeInput): Promise<StageChangeR
     }
   }
 
-  if (sameStage && String(lead.subStageId || '') === String(sub?._id || '') && String(lead.reasonId || '') === String(reason?._id || '') && !note && !followUpAt) {
+  // Picking "Call not answered" again is another unanswered call, not "no change".
+  const ladderAttempt = ladderPlan.kind === 'no_answer' || ladderPlan.kind === 'lost';
+  if (!ladderAttempt && sameStage && String(lead.subStageId || '') === String(sub?._id || '') && String(lead.reasonId || '') === String(reason?._id || '') && !note && !followUpAt) {
     return { status: 'unchanged', lead, fromStageName: stage.name, toStageName: stage.name };
   }
 
@@ -260,6 +266,11 @@ export async function changeStage(input: StageChangeInput): Promise<StageChangeR
       // One open follow-up per lead: this one replaces the older open ones.
       .then(created => closeOpenFollowUps(tid, lead._id, created._id, REPLACED_NOTE))
       .catch(err => console.error('[lifecycle] follow-up create failed:', err?.message));
+  }
+
+  if (source !== 'automation') {
+    await ladderAfterStageChange({ tenantId, leadId: lead._id, subStageId: sub?._id ? String(sub._id) : null, actorId: String(actor.id), counsellorPickedAt: followUpAt })
+      .catch(err => console.error('[lifecycle] follow-up ladder failed:', err?.message));
   }
 
   if (!sameStage) {

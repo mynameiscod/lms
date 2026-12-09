@@ -276,6 +276,13 @@ const LeadDetailV3: React.FC = () => {
     ['Budget', AFFORD[lead.interests?.affordability]],
     ['Joining', URGENCY[lead.interests?.urgency]],
     ['Language', lead.language ? prettyKey(lead.language) : ''],
+    // Follow-up ladder: unanswered calls in a row and when the next try is (set automatically).
+    ['No answer', lead.noAnswer?.count > 0 ? (
+      <span title="Unanswered calls in a row. The next call is set automatically (CRM automation → Follow-up ladder).">
+        Attempt {lead.noAnswer.count} of {lead.noAnswer.of || '?'}
+        {lead.nextFollowUp && <small className="ldv-prio-why">next call {when(lead.nextFollowUp)}</small>}
+      </span>
+    ) : ''],
     // Guessed from the name for Lead Assignment's gender preference; a pick here is kept, "guess" hands it back.
     ['Gender', (
       <select className="ldv-gender" value={lead.genderSource === 'set' && lead.gender ? lead.gender : 'auto'} disabled={busy}

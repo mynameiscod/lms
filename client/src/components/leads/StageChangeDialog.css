@@ -21,3 +21,9 @@
 .scd-chip-plain { --chip: #64748b; font-weight: 500; }
 
 .scd-actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+/* Follow-up ladder note (2026-12-09). */
+.scd-ladder { display: flex; gap: 10px; align-items: flex-start; background: #e6f4f6; color: #0f3d47; border-radius: 10px; padding: 10px 12px; font-size: 13.5px; line-height: 1.45; margin-bottom: 12px; }
+.scd-ladder > i { font-size: 16px; color: #1f6f7d; margin-top: 1px; }
+.scd-ladder.lost { background: #fef2f2; color: #991b1b; }
+.scd-ladder.lost > i { color: #b91c1c; }

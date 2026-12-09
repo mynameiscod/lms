@@ -130,6 +130,13 @@ export const POLICIES = {
     message: 'Please try again in a few minutes.',
   },
   /**
+   * Internship, Campus2Career and Academic Projects (2026-12-09): 20 an hour per address, per form —
+   * higher than the two above because students of one college often share one network address.
+   */
+  websiteInternshipApply: { max: 20, windowMs: 60 * 60_000, message: 'Please try again in a few minutes.' },
+  websiteCampus2CareerEnquiry: { max: 20, windowMs: 60 * 60_000, message: 'Please try again in a few minutes.' },
+  websiteProjectEnquiry: { max: 20, windowMs: 60 * 60_000, message: 'Please try again in a few minutes.' },
+  /**
    * The website relay's visitor-event batches (website-events): 300 a minute, counted per
    * tracking key (a fingerprint of it, never the key) — one server calls, so its address says nothing.
    */

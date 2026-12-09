@@ -2,21 +2,38 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom';
 import { useSearchParams } from 'react-router-dom';
 import { Modal } from '../../components/common';
-import { websiteRequestApi, WrDetail, WrFilters, WrKind, WrMeta, WrRow } from '../../api/websiteRequestApi';
+import { websiteRequestApi, WrDetail, WrFilters, WrKind, WrMeta, WrRow, WrSettingsKey } from '../../api/websiteRequestApi';
 import './WebsiteRequests.css';
 
 /**
- * Website Requests (2026-12-03): "Join our team" and "Hire from us" from www.codebegun.com.
- * Two tabs, each behind its own permission (the server checks it on every call). Kept apart from
- * leads. The open tab lives in the URL (?tab=join-team | hire-from-us), and an alert link adds
- * &open=<id> to open that entry straight away.
+ * Website Requests (2026-12-03): forms from www.codebegun.com worked here, apart from leads —
+ * Join our team, Hire from us, and (2026-12-09) Internship, Campus2Career and Academic Projects.
+ * One tab per form, each behind its own permission (the server checks it on every call). The open
+ * tab lives in the URL (?tab=join-team | hire-from-us | internship | campus2career | academic-projects),
+ * and an alert link adds &open=<id> to open that entry straight away.
  */
 
-const TAB: Record<WrKind, { slug: string; label: string; icon: string }> = {
-  join_team: { slug: 'join-team', label: 'Join Our Team', icon: 'fa-solid fa-user-plus' },
-  hire: { slug: 'hire-from-us', label: 'Hire From Us', icon: 'fa-solid fa-building' },
+const TAB: Record<WrKind, { slug: string; label: string; icon: string; emails: WrSettingsKey; emailHint: string; search: string }> = {
+  join_team: { slug: 'join-team', label: 'Join Our Team', icon: 'fa-solid fa-user-plus', emails: 'joinTeamEmails', emailHint: 'Join Our Team (HR)', search: 'Search name, email or phone' },
+  hire: { slug: 'hire-from-us', label: 'Hire From Us', icon: 'fa-solid fa-building', emails: 'hireEmails', emailHint: 'Hire From Us (placement team, sent right away)', search: 'Search company, HR name, email or phone' },
+  internship: { slug: 'internship', label: 'Internship', icon: 'fa-solid fa-graduation-cap', emails: 'internshipEmails', emailHint: 'Internship', search: 'Search name, phone, email, college or course' },
+  campus2career: { slug: 'campus2career', label: 'Campus2Career', icon: 'fa-solid fa-rocket', emails: 'campus2careerEmails', emailHint: 'Campus2Career', search: 'Search name, phone, email, college or course' },
+  project: { slug: 'academic-projects', label: 'Academic Projects', icon: 'fa-solid fa-flask', emails: 'projectEmails', emailHint: 'Academic Projects', search: 'Search name, phone, college or domain' },
 };
-const kindOfSlug = (s: string | null): WrKind | null => (s === 'join-team' ? 'join_team' : s === 'hire-from-us' ? 'hire' : null);
+const KIND_ORDER = Object.keys(TAB) as WrKind[];
+const kindOfSlug = (s: string | null): WrKind | null => KIND_ORDER.find(k => TAB[k].slug === s) || null;
+const MODE: Record<string, string> = { online: 'Online', offline: 'Offline' };
+/** The entry's name line and the one line under it, per form. */
+const titleOf = (r: WrRow) => (r.kind === 'hire' ? r.company : r.name) || '';
+const subOf = (r: WrRow) => {
+  switch (r.kind) {
+    case 'join_team': return `${r.role} · ${r.experience}`;
+    case 'hire': return `${r.hrName} · ${r.positions} position${r.positions === 1 ? '' : 's'} · ${r.address}`;
+    case 'internship': return `${r.course} · ${MODE[r.mode || ''] || r.mode} · ${r.college}`;
+    case 'campus2career': return `${r.course} · ${r.yearOfStudy} · ${r.college}`;
+    default: return [r.degree, r.domain, r.college].filter(Boolean).join(' · ');
+  }
+};
 
 const fmtDate = (d: string) => new Date(d).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 const fmtDay = (d: string) => new Date(d).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short' });
@@ -30,7 +47,7 @@ const StatusChip: React.FC<{ status: string; label: string }> = ({ status, label
 const Contact: React.FC<{ r: WrRow; compact?: boolean }> = ({ r, compact }) => (
   <div className={`wr-contact ${compact ? 'compact' : ''}`}>
     <a href={`tel:${r.phone.replace(/[^\d+]/g, '')}`} className="wr-cbtn" title={`Call ${r.phone}`} onClick={e => e.stopPropagation()}><i className="fa-solid fa-phone" aria-hidden="true" />{!compact && ' Call'}</a>
-    <a href={`mailto:${r.email}`} className="wr-cbtn" title={`Email ${r.email}`} onClick={e => e.stopPropagation()}><i className="fa-solid fa-envelope" aria-hidden="true" />{!compact && ' Email'}</a>
+    {r.email && <a href={`mailto:${r.email}`} className="wr-cbtn" title={`Email ${r.email}`} onClick={e => e.stopPropagation()}><i className="fa-solid fa-envelope" aria-hidden="true" />{!compact && ' Email'}</a>}
     <a href={`https://wa.me/${waNumber(r.phone)}`} target="_blank" rel="noopener noreferrer" className="wr-cbtn wa" title="WhatsApp" onClick={e => e.stopPropagation()}><i className="fa-brands fa-whatsapp" aria-hidden="true" />{!compact && ' WhatsApp'}</a>
     {r.kind === 'join_team' && r.profileUrl && /^https?:\/\//i.test(r.profileUrl) && (
       <a href={r.profileUrl} target="_blank" rel="noopener noreferrer nofollow" className="wr-cbtn" title="Open profile link" onClick={e => e.stopPropagation()}><i className="fa-solid fa-id-badge" aria-hidden="true" />{!compact && ' Profile'}</a>
@@ -128,7 +145,7 @@ const WebsiteRequests: React.FC = () => {
       <div className="wr-filters">
         <label className="wr-search">
           <i className="fa-solid fa-magnifying-glass" aria-hidden="true" />
-          <input value={search} onChange={e => setSearch(e.target.value)} placeholder={kind === 'join_team' ? 'Search name, email or phone' : 'Search company, HR name, email or phone'} aria-label="Search" />
+          <input value={search} onChange={e => setSearch(e.target.value)} placeholder={TAB[kind].search} aria-label="Search" />
         </label>
         <select value={filters.status || ''} onChange={e => set({ status: e.target.value || undefined })} aria-label="Status">
           <option value="">All statuses</option>
@@ -146,7 +163,7 @@ const WebsiteRequests: React.FC = () => {
             </select>
           </>
         )}
-        {kind === 'hire' && (
+        {kind !== 'join_team' && (
           <select value={filters.assignedTo || ''} onChange={e => set({ assignedTo: e.target.value || undefined })} aria-label="Assigned to">
             <option value="">Anyone assigned</option>
             <option value="none">Not assigned</option>
@@ -174,24 +191,45 @@ const WebsiteRequests: React.FC = () => {
               <thead>
                 {kind === 'join_team' ? (
                   <tr><th>Date</th><th>Name</th><th>Phone</th><th>Email</th><th>Role</th><th>Experience</th><th>Status</th><th>Assigned to</th></tr>
-                ) : (
+                ) : kind === 'hire' ? (
                   <tr><th>Date</th><th>Company</th><th>HR name</th><th>Phone</th><th>Email</th><th className="num">Positions</th><th>Location</th><th>Status</th><th>Assigned to</th></tr>
+                ) : kind === 'internship' ? (
+                  <tr><th>Date</th><th>Name</th><th>Phone</th><th>College</th><th>Course</th><th>Year</th><th>Mode</th><th>Status</th><th>Assigned to</th></tr>
+                ) : kind === 'campus2career' ? (
+                  <tr><th>Date</th><th>Name</th><th>Phone</th><th>College</th><th>Course</th><th>Year</th><th>Status</th><th>Assigned to</th></tr>
+                ) : (
+                  <tr><th>Date</th><th>Name</th><th>Phone</th><th>Degree</th><th>Domain</th><th>College</th><th>Status</th><th>Assigned to</th></tr>
                 )}
               </thead>
               <tbody>
                 {rows.map(r => (
                   <tr key={r.id} className={r.status === 'new' ? 'is-new' : ''} onClick={() => openRow(r.id)} tabIndex={0}
-                    onKeyDown={e => { if (e.key === 'Enter') openRow(r.id); }} aria-label={`Open ${r.name || r.company}`}>
+                    onKeyDown={e => { if (e.key === 'Enter') openRow(r.id); }} aria-label={`Open ${titleOf(r)}`}>
                     <td className="nowrap">{fmtDate(r.createdAt)}</td>
                     {kind === 'join_team' ? (
                       <>
                         <td className="strong">{r.name}</td><td className="nowrap">{r.phone}</td><td className="wr-ellipsis">{r.email}</td>
                         <td>{r.role}</td><td className="nowrap">{r.experience}</td>
                       </>
-                    ) : (
+                    ) : kind === 'hire' ? (
                       <>
                         <td className="strong">{r.company}</td><td>{r.hrName}</td><td className="nowrap">{r.phone}</td><td className="wr-ellipsis">{r.email}</td>
                         <td className="num">{r.positions}</td><td>{r.address}</td>
+                      </>
+                    ) : kind === 'internship' ? (
+                      <>
+                        <td className="strong">{r.name}</td><td className="nowrap">{r.phone}</td><td className="wr-ellipsis">{r.college}</td>
+                        <td>{r.course}</td><td className="nowrap">{r.yearOfStudy}</td><td className="nowrap">{MODE[r.mode || ''] || r.mode}</td>
+                      </>
+                    ) : kind === 'campus2career' ? (
+                      <>
+                        <td className="strong">{r.name}</td><td className="nowrap">{r.phone}</td><td className="wr-ellipsis">{r.college}</td>
+                        <td>{r.course}</td><td className="nowrap">{r.yearOfStudy}</td>
+                      </>
+                    ) : (
+                      <>
+                        <td className="strong">{r.name}</td><td className="nowrap">{r.phone}</td><td>{r.degree}</td>
+                        <td>{r.domain}</td><td className={r.college ? 'wr-ellipsis' : 'wr-ellipsis muted'}>{r.college || '—'}</td>
                       </>
                     )}
                     <td><StatusChip status={r.status} label={statusLabel(r.status)} /></td>
@@ -207,11 +245,11 @@ const WebsiteRequests: React.FC = () => {
               <li key={r.id} className={r.status === 'new' ? 'is-new' : ''}>
                 <button type="button" className="wr-card-main" onClick={() => openRow(r.id)}>
                   <div className="wr-card-top">
-                    <strong>{r.kind === 'join_team' ? r.name : r.company}</strong>
+                    <strong>{titleOf(r)}</strong>
                     <StatusChip status={r.status} label={statusLabel(r.status)} />
                   </div>
                   <div className="wr-card-sub">
-                    {r.kind === 'join_team' ? `${r.role} · ${r.experience}` : `${r.hrName} · ${r.positions} position${r.positions === 1 ? '' : 's'} · ${r.address}`}
+                    {subOf(r)}
                   </div>
                   <div className="wr-card-meta">{fmtDay(r.createdAt)} · {r.assignedTo?.name || 'Not assigned'}</div>
                 </button>
@@ -275,15 +313,18 @@ const DetailDrawer: React.FC<{
   };
 
   const isJoin = d?.kind === 'join_team';
+  const isHire = d?.kind === 'hire';
+  // The long text under the details: the applicant's message, the job description, or the project idea.
+  const longText = !d ? null : isJoin ? { h: 'Message', t: d.message } : isHire ? { h: 'Job description', t: d.jobDescription } : d.kind === 'project' ? { h: 'Project idea', t: d.message } : null;
   // On the page body, so no parent layout (zoom, transforms) can narrow or shift the panel.
   return createPortal(
     <div className="wr-drawer-backdrop" onClick={onClose}>
       <aside className="wr-drawer" role="dialog" aria-modal="true" aria-label="Website request" onClick={e => e.stopPropagation()}>
         <div className="wr-drawer-head">
           <div>
-            <div className="wr-drawer-kicker">{d ? (isJoin ? 'Join Our Team' : 'Hire From Us') : ''}</div>
-            <h2>{d ? (isJoin ? d.name : d.company) : error ? 'Not available' : 'Loading…'}</h2>
-            {d && <div className="wr-drawer-sub">{isJoin ? `${d.role} · ${d.experience}` : `${d.hrName} · ${d.positions} position${d.positions === 1 ? '' : 's'}`} · {fmtDate(d.createdAt)}</div>}
+            <div className="wr-drawer-kicker">{d ? TAB[d.kind].label : ''}</div>
+            <h2>{d ? titleOf(d) : error ? 'Not available' : 'Loading…'}</h2>
+            {d && <div className="wr-drawer-sub">{subOf(d)} · {fmtDate(d.createdAt)}</div>}
           </div>
           <button type="button" className="wr-x" onClick={onClose} aria-label="Close"><i className="fa-solid fa-xmark" aria-hidden="true" /></button>
         </div>
@@ -319,7 +360,7 @@ const DetailDrawer: React.FC<{
                   <dt>Experience</dt><dd>{d.experience}</dd>
                   <dt>Profile</dt><dd className="break">{d.profileUrl ? <a href={d.profileUrl} target="_blank" rel="noopener noreferrer nofollow">{d.profileUrl}</a> : <span className="muted">Not given</span>}</dd>
                 </>
-              ) : (
+              ) : isHire ? (
                 <>
                   <dt>HR name</dt><dd>{d.hrName}</dd>
                   <dt>Phone</dt><dd>{d.phone}</dd>
@@ -327,16 +368,32 @@ const DetailDrawer: React.FC<{
                   <dt>Positions</dt><dd>{d.positions}</dd>
                   <dt>Location</dt><dd>{d.address}</dd>
                 </>
+              ) : d.kind === 'project' ? (
+                <>
+                  <dt>Phone</dt><dd>{d.phone}</dd>
+                  <dt>Degree</dt><dd>{d.degree}</dd>
+                  <dt>Domain</dt><dd>{d.domain}</dd>
+                  <dt>College</dt><dd>{d.college || <span className="muted">Not given</span>}</dd>
+                </>
+              ) : (
+                <>
+                  <dt>Phone</dt><dd>{d.phone}</dd>
+                  <dt>Email</dt><dd className="break">{d.email}</dd>
+                  <dt>College</dt><dd>{d.college}</dd>
+                  <dt>Course</dt><dd>{d.course}</dd>
+                  <dt>Year of study</dt><dd>{d.yearOfStudy}</dd>
+                  {d.kind === 'internship' && <><dt>Mode</dt><dd>{d.mode === 'offline' ? 'Offline (classroom)' : d.mode === 'online' ? 'Online (recorded)' : d.mode}</dd></>}
+                </>
               )}
               {d.pageUrl && <><dt>Sent from</dt><dd className="break muted">{d.pageUrl}</dd></>}
             </dl>
 
-            <section className="wr-block">
-              <h3>{isJoin ? 'Message' : 'Job description'}</h3>
-              {(isJoin ? d.message : d.jobDescription)
-                ? <p className="wr-longtext">{isJoin ? d.message : d.jobDescription}</p>
-                : <p className="muted">No message.</p>}
-            </section>
+            {longText && (
+              <section className="wr-block">
+                <h3>{longText.h}</h3>
+                {longText.t ? <p className="wr-longtext">{longText.t}</p> : <p className="muted">{d.kind === 'project' ? 'No project idea given.' : 'No message.'}</p>}
+              </section>
+            )}
 
             <section className="wr-block">
               <h3>Notes</h3>
@@ -371,18 +428,15 @@ const DetailDrawer: React.FC<{
 /* ── Who is emailed ────────────────────────────────────────────────────────────────────────── */
 
 const AlertEmails: React.FC<{ meta: WrMeta; onClose: () => void; onSaved: (s: WrMeta['settings']) => void }> = ({ meta, onClose, onSaved }) => {
-  const [join, setJoin] = useState((meta.settings.joinTeamEmails || []).join('\n'));
-  const [hire, setHire] = useState((meta.settings.hireEmails || []).join('\n'));
+  const [boxes, setBoxes] = useState<Partial<Record<WrSettingsKey, string>>>(
+    () => Object.fromEntries(meta.kinds.map(k => [TAB[k].emails, (meta.settings[TAB[k].emails] || []).join('\n')])));
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const split = (s: string) => s.split(/[\s,;]+/).map(x => x.trim()).filter(Boolean);
   const save = async () => {
     setBusy(true); setError('');
     try {
-      onSaved(await websiteRequestApi.saveSettings({
-        ...(meta.kinds.includes('join_team') ? { joinTeamEmails: split(join) } : {}),
-        ...(meta.kinds.includes('hire') ? { hireEmails: split(hire) } : {}),
-      }));
+      onSaved(await websiteRequestApi.saveSettings(Object.fromEntries(meta.kinds.map(k => [TAB[k].emails, split(boxes[TAB[k].emails] || '')]))));
     } catch (e: any) { setError(e.message); }
     finally { setBusy(false); }
   };
@@ -390,12 +444,12 @@ const AlertEmails: React.FC<{ meta: WrMeta; onClose: () => void; onSaved: (s: Wr
     <Modal isOpen onClose={onClose} title="Alert emails" size="medium">
       <div className="wr-settings">
         <p className="muted">Every new form sends an email and an LMS alert. Put one email per line. Leave a box empty to email the people who can open that tab.</p>
-        {meta.kinds.includes('join_team') && (
-          <label><span>Join Our Team (HR)</span><textarea rows={3} value={join} onChange={e => setJoin(e.target.value)} placeholder="hr@codebegun.com" /></label>
-        )}
-        {meta.kinds.includes('hire') && (
-          <label><span>Hire From Us (placement team, sent right away)</span><textarea rows={3} value={hire} onChange={e => setHire(e.target.value)} placeholder="placements@codebegun.com" /></label>
-        )}
+        {meta.kinds.map(k => (
+          <label key={k}><span>{TAB[k].emailHint}</span>
+            <textarea rows={2} value={boxes[TAB[k].emails] || ''} onChange={e => setBoxes(b => ({ ...b, [TAB[k].emails]: e.target.value }))}
+              placeholder={k === 'join_team' ? 'hr@codebegun.com' : k === 'hire' ? 'placements@codebegun.com' : 'admissions@codebegun.com'} />
+          </label>
+        ))}
         {error && <div className="wr-error" role="alert">{error}</div>}
         <div className="wr-settings-actions">
           <button type="button" className="wr-btn ghost" onClick={onClose}>Cancel</button>

@@ -1,14 +1,18 @@
 /**
- * Website Requests (2026-12-03): "Join our team" and "Hire from us" from www.codebegun.com.
+ * Website Requests (2026-12-03): forms from www.codebegun.com that are worked here, not as leads —
+ * "Join our team", "Hire from us", and (2026-12-09) Internship, Campus2Career and Academic Projects.
  *
  * Public side: validate every field, drop bots (hidden "website" field), save the same submission
  * only once within 10 minutes, then tell HR / placement by email and the LMS bell. Saving never
  * waits on, or fails because of, an alert.
  *
- * LMS side: two tabs, each behind its own permission —
- *   view_job_applications  Join our team (HR)
- *   view_hiring_requests   Hire from us  (placement team)
- * Admins hold both. The server checks the permission on every call, list and single entry alike.
+ * LMS side: one tab per form, each behind its own permission —
+ *   view_job_applications        Join our team (HR)
+ *   view_hiring_requests         Hire from us  (placement team)
+ *   view_internship_requests     Internship
+ *   view_campus2career_requests  Campus2Career
+ *   view_project_requests        Academic Projects
+ * Admins hold them all. The server checks the permission on every call, list and single entry alike.
  *
  * Nothing here writes a name, email or phone number to the server log.
  */
@@ -16,7 +20,7 @@ import crypto from 'crypto';
 import mongoose from 'mongoose';
 import User from '../models/User';
 import {
-  WebsiteRequest, WebsiteRequestSettings, WebsiteRequestKind, JOIN_STATUSES, HIRE_STATUSES,
+  WebsiteRequest, WebsiteRequestSettings, WebsiteRequestKind, JOIN_STATUSES, HIRE_STATUSES, ENQUIRY_STATUSES, WEBSITE_REQUEST_KINDS,
 } from '../models/WebsiteRequest';
 import { permissionsOf } from '../middleware/roleGuard';
 import { createNotifications } from '../notifications/notificationService';
@@ -27,20 +31,36 @@ export class WebsiteRequestError extends Error {
   constructor(message: string, public status = 400, public fields?: Record<string, string>) { super(message); }
 }
 
-export const KINDS: WebsiteRequestKind[] = ['join_team', 'hire'];
-export const PERMISSION: Record<WebsiteRequestKind, string> = { join_team: 'view_job_applications', hire: 'view_hiring_requests' };
-export const STATUSES: Record<WebsiteRequestKind, readonly string[]> = { join_team: JOIN_STATUSES, hire: HIRE_STATUSES };
+export const KINDS: WebsiteRequestKind[] = WEBSITE_REQUEST_KINDS;
+export const PERMISSION: Record<WebsiteRequestKind, string> = {
+  join_team: 'view_job_applications', hire: 'view_hiring_requests',
+  internship: 'view_internship_requests', campus2career: 'view_campus2career_requests', project: 'view_project_requests',
+};
+export const STATUSES: Record<WebsiteRequestKind, readonly string[]> = {
+  join_team: JOIN_STATUSES, hire: HIRE_STATUSES, internship: ENQUIRY_STATUSES, campus2career: ENQUIRY_STATUSES, project: ENQUIRY_STATUSES,
+};
 export const STATUS_LABEL: Record<string, string> = {
   new: 'New', contacted: 'Contacted', shortlisted: 'Shortlisted', interview: 'Interview', selected: 'Selected', rejected: 'Rejected',
   profiles_shared: 'Profiles shared', interviews: 'Interviews', closed: 'Closed', not_interested: 'Not interested',
+  follow_up: 'Follow up', enrolled: 'Enrolled',
 };
-const KIND_LABEL: Record<WebsiteRequestKind, string> = { join_team: 'Join Our Team', hire: 'Hire From Us' };
-export const TAB_SLUG: Record<WebsiteRequestKind, string> = { join_team: 'join-team', hire: 'hire-from-us' };
+const KIND_LABEL: Record<WebsiteRequestKind, string> = {
+  join_team: 'Join Our Team', hire: 'Hire From Us', internship: 'Internship', campus2career: 'Campus2Career', project: 'Academic Projects',
+};
+export const TAB_SLUG: Record<WebsiteRequestKind, string> = {
+  join_team: 'join-team', hire: 'hire-from-us', internship: 'internship', campus2career: 'campus2career', project: 'academic-projects',
+};
+/** Where each tab's alert emails are kept (models/WebsiteRequest WebsiteRequestSettings). */
+export const SETTINGS_KEY: Record<WebsiteRequestKind, 'joinTeamEmails' | 'hireEmails' | 'internshipEmails' | 'campus2careerEmails' | 'projectEmails'> = {
+  join_team: 'joinTeamEmails', hire: 'hireEmails', internship: 'internshipEmails', campus2career: 'campus2careerEmails', project: 'projectEmails',
+};
+/** The student forms: same handling (statuses, filters, alert wording). */
+export const isEnquiry = (k: WebsiteRequestKind) => k === 'internship' || k === 'campus2career' || k === 'project';
 
 export const ROLES = ['Technical Trainer', 'Teaching Assistant', 'Career Counsellor', 'Placement / HR', 'Operations', 'Other'];
 export const EXPERIENCE = ['Fresher', '1-3 years', '3-6 years', '6-10 years', '10+ years'];
 
-export const isKind = (k: unknown): k is WebsiteRequestKind => k === 'join_team' || k === 'hire';
+export const isKind = (k: unknown): k is WebsiteRequestKind => typeof k === 'string' && (KINDS as string[]).includes(k);
 
 /* ── Validation ─────────────────────────────────────────────────────────────────────────────── */
 
@@ -126,6 +146,68 @@ export function validateHire(b: any) {
   return { errors, data: { company, hrName, positions, email: mail, phone: tel, address, jobDescription, pageUrl } };
 }
 
+/** A 10-digit Indian mobile, with or without +91 / 91 / 0 and spaces — the student forms show "+91". */
+function mobile(b: any, errors: Fields) {
+  const v = required(b, 'phone', 1, 20, errors, 'Mobile number');
+  if (errors.phone) return v;
+  let d = v.replace(/[\s\-()]/g, '');
+  if (!/^\+?\d+$/.test(d)) { errors.phone = 'Enter a valid 10-digit mobile number.'; return v; }
+  d = d.replace(/^\+/, '');
+  if (d.length === 12 && d.startsWith('91')) d = d.slice(2);
+  else if (d.length === 11 && d.startsWith('0')) d = d.slice(1);
+  if (!/^[6-9]\d{9}$/.test(d)) { errors.phone = 'Enter a valid 10-digit mobile number.'; return v; }
+  return `+91 ${d}`;
+}
+
+/** Internship → "Start your internship" on /internship-program. */
+export function validateInternship(b: any) {
+  const errors: Fields = {};
+  const name = required(b, 'name', 2, 100, errors, 'Full name');
+  const tel = mobile(b, errors);
+  const mail = email(b, errors);
+  const college = required(b, 'college', 2, 150, errors, 'College');
+  const course = required(b, 'course', 1, 100, errors, 'Course');
+  const yearOfStudy = required(b, 'yearOfStudy', 1, 40, errors, 'Year of study');
+  // "online", "Online (recorded) · ₹3,999", "offline", "Offline (classroom)…" — the radio's value or its label.
+  const modeRaw = required(b, 'mode', 1, 60, errors, 'Mode').toLowerCase();
+  const mode = /offline|classroom/.test(modeRaw) ? 'offline' : /online|recorded/.test(modeRaw) ? 'online' : '';
+  if (!errors.mode && !mode) errors.mode = 'Choose online or offline.';
+  const pageUrl = optional(b, 'pageUrl', 500, errors, 'Page link');
+  return { errors, data: { name, phone: tel, email: mail, college, course, yearOfStudy, mode, pageUrl } };
+}
+
+/** Campus2Career → "Request a callback" on a /campus2career/<course> page. */
+export function validateCampus2Career(b: any) {
+  const errors: Fields = {};
+  const name = required(b, 'name', 2, 100, errors, 'Full name');
+  const tel = mobile(b, errors);
+  const mail = email(b, errors);
+  const college = required(b, 'college', 2, 150, errors, 'College');
+  const yearOfStudy = required(b, 'yearOfStudy', 1, 40, errors, 'Year of study');
+  const course = required(b, 'course', 1, 100, errors, 'Course');
+  const pageUrl = optional(b, 'pageUrl', 500, errors, 'Page link');
+  return { errors, data: { name, phone: tel, email: mail, college, yearOfStudy, course, pageUrl } };
+}
+
+/** Academic Projects → "Tell us about your project" on /academic-projects. No email on this form. */
+export function validateProject(b: any) {
+  const errors: Fields = {};
+  const name = required(b, 'name', 2, 100, errors, 'Full name');
+  const tel = mobile(b, errors);
+  const degree = required(b, 'degree', 1, 60, errors, 'Degree');
+  const domain = required(b, 'domain', 1, 80, errors, 'Domain');
+  const college = optional(b, 'college', 150, errors, 'College');
+  // The form calls it "Your project idea": sent as projectIdea (or message).
+  const message = optional({ projectIdea: b?.projectIdea ?? b?.message }, 'projectIdea', 3000, errors, 'Project idea');
+  const pageUrl = optional(b, 'pageUrl', 500, errors, 'Page link');
+  return { errors, data: { name, phone: tel, email: '', degree, domain, college, message, pageUrl } };
+}
+
+/** Every form's checks, by kind. */
+export const VALIDATE: Record<WebsiteRequestKind, (b: any) => { errors: Fields; data: Record<string, any> }> = {
+  join_team: validateJoin, hire: validateHire, internship: validateInternship, campus2career: validateCampus2Career, project: validateProject,
+};
+
 /* ── Public submit ──────────────────────────────────────────────────────────────────────────── */
 
 const DEDUPE_MS = 10 * 60_000;
@@ -142,7 +224,7 @@ function dedupeKeyOf(kind: WebsiteRequestKind, data: Record<string, unknown>) {
  * form, email, phone and every other field arrived again within 10 minutes).
  */
 export async function submit(tenantId: string, kind: WebsiteRequestKind, body: any): Promise<{ id: string; isNew: boolean }> {
-  const { errors, data } = kind === 'join_team' ? validateJoin(body) : validateHire(body);
+  const { errors, data } = VALIDATE[kind](body);
   if (Object.keys(errors).length) throw new WebsiteRequestError('Please check the form.', 400, errors);
   const dedupeKey = dedupeKeyOf(kind, data);
   const lockKey = `${tenantId}:${dedupeKey}`;
@@ -201,7 +283,19 @@ export const outbound = {
     createNotifications(tenantId, userIds, 'general', title, body, link),
 };
 
+const MODE_LABEL: Record<string, string> = { online: 'Online (recorded)', offline: 'Offline (classroom)' };
+
 function detailRows(doc: any): [string, string][] {
+  if (doc.kind === 'internship') {
+    return [['Name', doc.name], ['Phone', doc.phone], ['Email', doc.email], ['College', doc.college], ['Course', doc.course],
+      ['Year of study', doc.yearOfStudy], ['Mode', MODE_LABEL[doc.mode] || doc.mode || '-']];
+  }
+  if (doc.kind === 'campus2career') {
+    return [['Name', doc.name], ['Phone', doc.phone], ['Email', doc.email], ['College', doc.college], ['Year of study', doc.yearOfStudy], ['Course', doc.course]];
+  }
+  if (doc.kind === 'project') {
+    return [['Name', doc.name], ['Phone', doc.phone], ['Degree', doc.degree], ['Domain', doc.domain], ['College', doc.college || '-'], ['Project idea', doc.message || '-']];
+  }
   if (doc.kind === 'join_team') {
     return [['Name', doc.name], ['Role', doc.role], ['Experience', doc.experience], ['Phone', doc.phone], ['Email', doc.email],
       ['Profile', doc.profileUrl || '-'], ['Message', doc.message || '-']];
@@ -210,10 +304,19 @@ function detailRows(doc: any): [string, string][] {
     ['Phone', doc.phone], ['Email', doc.email], ['Job description', doc.jobDescription]];
 }
 
+/** The alert's subject and first line, per form. */
+function alertWords(doc: any): { subject: string; lead: string } {
+  switch (doc.kind as WebsiteRequestKind) {
+    case 'join_team': return { subject: `New job application: ${doc.role} (${doc.name})`, lead: 'Someone applied through "Join our team" on the website.' };
+    case 'hire': return { subject: `New hiring request: ${doc.company} (${doc.positions} position${doc.positions === 1 ? '' : 's'})`, lead: 'A company asked to hire from us through the website. The website promises a reply within 24 hours.' };
+    case 'internship': return { subject: `New internship application: ${doc.name} (${doc.course}, ${MODE_LABEL[doc.mode] || doc.mode})`, lead: 'A student applied through "Start your internship" on the website. Call them to help pick a track and mode.' };
+    case 'campus2career': return { subject: `New Campus2Career enquiry: ${doc.name} (${doc.course})`, lead: 'A student asked for a callback about Campus2Career on the website.' };
+    default: return { subject: `New academic project enquiry: ${doc.name} (${doc.domain})`, lead: 'A student asked for project guidance on the website. Call them to discuss the topic, plan and fee.' };
+  }
+}
+
 function alertEmail(doc: any, link: string) {
-  const isJoin = doc.kind === 'join_team';
-  const subject = isJoin ? `New job application: ${doc.role} (${doc.name})` : `New hiring request: ${doc.company} (${doc.positions} position${doc.positions === 1 ? '' : 's'})`;
-  const lead = isJoin ? 'Someone applied through "Join our team" on the website.' : 'A company asked to hire from us through the website. The website promises a reply within 24 hours.';
+  const { subject, lead } = alertWords(doc);
   const rows = detailRows(doc).map(([k, v]) =>
     `<tr><td style="padding:6px 12px 6px 0;color:#475569;vertical-align:top;white-space:nowrap">${escapeHtml(k)}</td><td style="padding:6px 0;white-space:pre-wrap">${escapeHtml(v)}</td></tr>`).join('');
   const html = `<!DOCTYPE html><html><body style="margin:0;background:#F4F8FC;font-family:Arial,Helvetica,sans-serif;color:#102A4F">
@@ -244,8 +347,15 @@ export async function alertNew(tenantId: string, id: string): Promise<void> {
     const team = people.filter((p) => !p.isAdmin);
     const told = team.length ? team : people;
     const link = `/website-requests?tab=${TAB_SLUG[kind]}&open=${id}`;
-    const title = kind === 'join_team' ? `🧑‍💼 New job application: ${doc.role}` : `🏢 New hiring request: ${doc.company}`;
-    const body = kind === 'join_team' ? `${doc.name} · ${doc.experience}` : `${doc.positions} position${doc.positions === 1 ? '' : 's'} · ${doc.address}. Reply within 24 hours.`;
+    const title = kind === 'join_team' ? `🧑‍💼 New job application: ${doc.role}`
+      : kind === 'hire' ? `🏢 New hiring request: ${doc.company}`
+      : kind === 'internship' ? `🎓 New internship application: ${doc.name}`
+      : kind === 'campus2career' ? `🚀 New Campus2Career enquiry: ${doc.name}`
+      : `🧪 New academic project enquiry: ${doc.name}`;
+    const body = kind === 'join_team' ? `${doc.name} · ${doc.experience}`
+      : kind === 'hire' ? `${doc.positions} position${doc.positions === 1 ? '' : 's'} · ${doc.address}. Reply within 24 hours.`
+      : kind === 'project' ? `${doc.degree} · ${doc.domain}${doc.college ? ` · ${doc.college}` : ''}`
+      : `${doc.course} · ${doc.college} · ${doc.yearOfStudy}`;
 
     let bell = 'nobody to tell';
     if (told.length) {
@@ -254,7 +364,7 @@ export async function alertNew(tenantId: string, id: string): Promise<void> {
     }
 
     const settings: any = await WebsiteRequestSettings.findOne({ tenantId }).lean();
-    const typed: string[] = (kind === 'join_team' ? settings?.joinTeamEmails : settings?.hireEmails) || [];
+    const typed: string[] = settings?.[SETTINGS_KEY[kind]] || [];
     const to = typed.length ? typed : told.map((p) => p.email).filter(Boolean);
     let email = 'no address';
     if (to.length) {
@@ -302,7 +412,7 @@ function filterOf(tenantId: string, kind: WebsiteRequestKind, f: ListFilters) {
   const s = String(f.q || '').trim().slice(0, 100);
   if (s) {
     const re = new RegExp(esc(s), 'i');
-    const or: any[] = [{ name: re }, { company: re }, { hrName: re }, { email: re }, { phone: re }];
+    const or: any[] = [{ name: re }, { company: re }, { hrName: re }, { email: re }, { phone: re }, { college: re }, { course: re }, { domain: re }];
     const digits = s.replace(/\D/g, '');
     // "98765 43210" finds "+91 9876543210": digits in any spacing.
     if (digits.length >= 4) or.push({ phone: new RegExp(digits.split('').join('[^0-9]*')) });
@@ -311,7 +421,7 @@ function filterOf(tenantId: string, kind: WebsiteRequestKind, f: ListFilters) {
   return q;
 }
 
-const LIST_FIELDS = 'kind status assignedTo email phone name role experience profileUrl company hrName positions address createdAt';
+const LIST_FIELDS = 'kind status assignedTo email phone name role experience profileUrl company hrName positions address college course yearOfStudy mode degree domain createdAt';
 
 function row(d: any, names: Map<string, string>) {
   return {
@@ -320,7 +430,9 @@ function row(d: any, names: Map<string, string>) {
     email: d.email || '', phone: d.phone || '',
     ...(d.kind === 'join_team'
       ? { name: d.name || '', role: d.role || '', experience: d.experience || '', profileUrl: d.profileUrl || '' }
-      : { company: d.company || '', hrName: d.hrName || '', positions: d.positions || 0, address: d.address || '' }),
+      : d.kind === 'hire'
+        ? { company: d.company || '', hrName: d.hrName || '', positions: d.positions || 0, address: d.address || '' }
+        : { name: d.name || '', college: d.college || '', course: d.course || '', yearOfStudy: d.yearOfStudy || '', mode: d.mode || '', degree: d.degree || '', domain: d.domain || '' }),
   };
 }
 
@@ -391,7 +503,9 @@ export async function update(tenantId: string, d: any, actor: Actor, b: any) {
     $set: set, $push: { history: { $each: changes.map((change) => ({ by: actor.id, byName: actor.name, change, at: new Date() })) } },
   });
   if (notify) {
-    const what = kind === 'join_team' ? `${d.name}'s job application (${d.role})` : `the hiring request from ${d.company}`;
+    const what = kind === 'join_team' ? `${d.name}'s job application (${d.role})`
+      : kind === 'hire' ? `the hiring request from ${d.company}`
+      : `${d.name}'s ${KIND_LABEL[kind]} enquiry`;
     await outbound.bell(tenantId, [notify], `📌 ${actor.name} assigned you a website request`, `Take it forward: ${what}.`,
       `/website-requests?tab=${TAB_SLUG[kind]}&open=${d._id}`).catch((e: any) => console.error('[website-requests] assign bell failed', e?.message));
   }
@@ -423,14 +537,17 @@ export async function csv(tenantId: string, kind: WebsiteRequestKind, f: ListFil
   const rows: any[] = await WebsiteRequest.find(filterOf(tenantId, kind, f)).sort({ createdAt: -1 }).limit(10_000).lean();
   const names = await namesFor(rows.map((r) => r.assignedTo));
   const notes = (r: any) => (r.notes || []).map((n: any) => `${n.byName}: ${n.text}`).join(' | ');
-  const head = kind === 'join_team'
-    ? ['Date', 'Name', 'Phone', 'Email', 'Role', 'Experience', 'Profile link', 'Message', 'Status', 'Assigned to', 'Notes', 'Page']
-    : ['Date', 'Company', 'HR name', 'Phone', 'Email', 'Positions', 'Location', 'Job description', 'Status', 'Assigned to', 'Notes', 'Page'];
+  const COLS: Record<WebsiteRequestKind, [string, (r: any) => unknown][]> = {
+    join_team: [['Name', (r) => r.name], ['Phone', (r) => r.phone], ['Email', (r) => r.email], ['Role', (r) => r.role], ['Experience', (r) => r.experience], ['Profile link', (r) => r.profileUrl], ['Message', (r) => r.message]],
+    hire: [['Company', (r) => r.company], ['HR name', (r) => r.hrName], ['Phone', (r) => r.phone], ['Email', (r) => r.email], ['Positions', (r) => r.positions], ['Location', (r) => r.address], ['Job description', (r) => r.jobDescription]],
+    internship: [['Name', (r) => r.name], ['Phone', (r) => r.phone], ['Email', (r) => r.email], ['College', (r) => r.college], ['Course', (r) => r.course], ['Year of study', (r) => r.yearOfStudy], ['Mode', (r) => MODE_LABEL[r.mode] || r.mode]],
+    campus2career: [['Name', (r) => r.name], ['Phone', (r) => r.phone], ['Email', (r) => r.email], ['College', (r) => r.college], ['Year of study', (r) => r.yearOfStudy], ['Course', (r) => r.course]],
+    project: [['Name', (r) => r.name], ['Phone', (r) => r.phone], ['Degree', (r) => r.degree], ['Domain', (r) => r.domain], ['College', (r) => r.college], ['Project idea', (r) => r.message]],
+  };
+  const head = ['Date', ...COLS[kind].map(([h]) => h), 'Status', 'Assigned to', 'Notes', 'Page'];
   const lines = rows.map((r) => {
     const who = r.assignedTo ? names.get(String(r.assignedTo)) || '' : '';
-    const cells = kind === 'join_team'
-      ? [fmtIst(r.createdAt), r.name, r.phone, r.email, r.role, r.experience, r.profileUrl, r.message, STATUS_LABEL[r.status] || r.status, who, notes(r), r.pageUrl]
-      : [fmtIst(r.createdAt), r.company, r.hrName, r.phone, r.email, r.positions, r.address, r.jobDescription, STATUS_LABEL[r.status] || r.status, who, notes(r), r.pageUrl];
+    const cells = [fmtIst(r.createdAt), ...COLS[kind].map(([, f]) => f(r)), STATUS_LABEL[r.status] || r.status, who, notes(r), r.pageUrl];
     return cells.map(csvCell).join(',');
   });
   // The BOM makes Excel read the file as UTF-8 (names in Telugu, ₹, dashes).
@@ -441,10 +558,7 @@ export async function csv(tenantId: string, kind: WebsiteRequestKind, f: ListFil
 
 export async function getSettings(tenantId: string, kinds: WebsiteRequestKind[]) {
   const s: any = await WebsiteRequestSettings.findOne({ tenantId }).lean();
-  return {
-    ...(kinds.includes('join_team') ? { joinTeamEmails: s?.joinTeamEmails || [] } : {}),
-    ...(kinds.includes('hire') ? { hireEmails: s?.hireEmails || [] } : {}),
-  };
+  return Object.fromEntries(kinds.map((k) => [SETTINGS_KEY[k], s?.[SETTINGS_KEY[k]] || []]));
 }
 
 function cleanEmails(v: unknown, label: string): string[] {
@@ -460,13 +574,11 @@ function cleanEmails(v: unknown, label: string): string[] {
 export async function saveSettings(tenantId: string, kinds: WebsiteRequestKind[], actor: Actor, b: any) {
   const set: any = {};
   const changes: string[] = [];
-  if (b?.joinTeamEmails !== undefined) {
-    if (!kinds.includes('join_team')) throw new WebsiteRequestError('You do not have access to Join Our Team.', 403);
-    set.joinTeamEmails = cleanEmails(b.joinTeamEmails, 'Join Our Team'); changes.push('Join Our Team alert emails');
-  }
-  if (b?.hireEmails !== undefined) {
-    if (!kinds.includes('hire')) throw new WebsiteRequestError('You do not have access to Hire From Us.', 403);
-    set.hireEmails = cleanEmails(b.hireEmails, 'Hire From Us'); changes.push('Hire From Us alert emails');
+  for (const k of KINDS) {
+    const key = SETTINGS_KEY[k];
+    if (b?.[key] === undefined) continue;
+    if (!kinds.includes(k)) throw new WebsiteRequestError(`You do not have access to ${KIND_LABEL[k]}.`, 403);
+    set[key] = cleanEmails(b[key], KIND_LABEL[k]); changes.push(`${KIND_LABEL[k]} alert emails`);
   }
   if (!changes.length) return getSettings(tenantId, kinds);
   await WebsiteRequestSettings.updateOne({ tenantId }, {

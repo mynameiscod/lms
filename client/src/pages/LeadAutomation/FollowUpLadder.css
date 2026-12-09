@@ -1,0 +1,54 @@
+/* CRM automation → Follow-up ladder (2026-12-09). CodeBegun navy #051D64 + teal #359AAD. */
+.ful { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 18px 20px; margin-bottom: 20px; }
+.ful.on { border-color: #9fd3dd; box-shadow: 0 0 0 3px rgba(53, 154, 173, .08); }
+.ful-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 12px; }
+.ful-head h2 { font-size: 17px; font-weight: 800; color: #051D64; margin: 0 0 3px; display: flex; gap: 8px; align-items: center; }
+.ful-head p { margin: 0; color: #475569; font-size: 13.5px; max-width: 620px; }
+.ful-switch { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; position: relative; font-size: 14px; }
+.ful-switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.ful-switch-ui { width: 44px; height: 24px; border-radius: 999px; background: #cbd5e1; position: relative; transition: background .15s; flex: none; }
+.ful-switch-ui::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.ful-switch input:checked + .ful-switch-ui { background: #051D64; }
+.ful-switch input:checked + .ful-switch-ui::after { transform: translateX(20px); }
+.ful-switch input:focus-visible + .ful-switch-ui { outline: 2px solid #359AAD; outline-offset: 2px; }
+
+.ful-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; }
+.ful-block h3 { font-size: 14px; font-weight: 800; margin: 0 0 3px; color: #0f172a; }
+.ful-block h3.mt { margin-top: 16px; }
+.ful-hint { font-size: 12.5px; color: #64748b; margin: 0 0 8px; }
+.ful-hint.warn { color: #b45309; font-weight: 600; }
+.ful-stage { margin-bottom: 8px; }
+.ful-stage-name { display: block; font-size: 12px; font-weight: 700; color: #475569; margin-bottom: 4px; }
+.ful-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.ful-chip { display: inline-flex; align-items: center; gap: 6px; border: 1.5px solid #e2e8f0; border-radius: 999px; padding: 4px 11px; font-size: 13px; cursor: pointer; background: #fff; }
+.ful-chip.on { border-color: #359AAD; background: #e6f4f6; color: #0f3d47; font-weight: 600; }
+.ful-chip input { accent-color: #1f6f7d; }
+
+.ful-steps { list-style: none; margin: 0 0 6px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.ful-steps li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13.5px; }
+.ful-step-n { min-width: 96px; font-weight: 700; color: #334155; }
+.ful-arrow { color: #64748b; }
+.ful-steps select { width: auto; min-width: 128px; }
+.ful-num { width: 72px; }
+.ful-x { border: 1px solid #e2e8f0; background: #fff; border-radius: 7px; width: 28px; height: 28px; color: #64748b; cursor: pointer; }
+.ful-x:disabled { opacity: .35; cursor: default; }
+.ful-final { color: #b91c1c; }
+.ful-final b { color: #b91c1c; }
+.ful-summary { font-size: 12.5px; color: #1f6f7d; font-weight: 600; margin: 8px 0 0; }
+.ful-lost { display: flex; gap: 10px; flex-wrap: wrap; }
+.ful-lost label, .ful-reason { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; font-weight: 600; color: #475569; }
+.ful-lost label { flex: 1 1 180px; }
+.ful-reason { margin-top: 8px; }
+.ful-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 16px; border-top: 1px solid #f1f5f9; padding-top: 14px; }
+
+@media (max-width: 860px) {
+  .ful-grid { grid-template-columns: minmax(0, 1fr); }
+}
+/* Phones: "3rd no answer" on its own line, then the step's controls in one row. */
+@media (max-width: 560px) {
+  .ful-steps li { gap: 6px; }
+  .ful-step-n { flex-basis: 100%; min-width: 0; }
+  .ful-steps li:not(.ful-final) .ful-arrow { display: none; }
+  .ful-steps select { flex: 1 1 auto; min-width: 0; }
+  .ful-final .ful-step-n { flex-basis: auto; }
+}

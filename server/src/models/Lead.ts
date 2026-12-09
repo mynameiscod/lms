@@ -184,6 +184,8 @@ export interface ILead extends Document {
   stageEnteredAt?: Date;
   lastContactedAt?: Date;
   lastCallOutcome?: string;
+  /** Follow-up ladder (services/leadFollowUpLadderService): unanswered attempts in a row, of how many steps. */
+  noAnswer?: { count: number; of: number; lastAt?: Date };
   milestones?: Partial<Record<'contactingAt' | 'connectedAt' | 'qualifiedAt' | 'demoAt' | 'demoAttendedAt' | 'seatReservedAt' | 'enrolledAt' | 'nurtureAt' | 'lostAt', Date>>;
   nurture?: { reactivateAt?: Date };
   assignedTo?: mongoose.Types.ObjectId;
@@ -441,6 +443,8 @@ const LeadSchema: Schema = new Schema(
     // without loading every activity.
     lastContactedAt: { type: Date },
     lastCallOutcome: { type: String, trim: true },
+    // Follow-up ladder: unanswered attempts in a row (reset when the lead answers), and the ladder length then.
+    noAnswer: { count: { type: Number, default: 0 }, of: { type: Number, default: 0 }, lastAt: { type: Date } },
     // First time the lead reached each milestone. Set once, never overwritten — funnel
     // reports and Meta events count from these, so a reopened lead is not counted twice.
     milestones: {

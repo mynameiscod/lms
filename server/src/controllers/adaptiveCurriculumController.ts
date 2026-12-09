@@ -24,6 +24,7 @@ import LearningCurriculum from '../models/LearningCurriculum';
 import LearningContentLibrary from '../models/LearningContentLibrary';
 import StudentCurriculumAssignment from '../models/StudentCurriculumAssignment';
 import User from '../models/User';
+import { permissionsOf } from '../middleware/roleGuard';
 
 const tenantOf = (req: Request): string => String((req as any).tenantId || (req as any).user?.tenantId || '');
 const userIdOf = (req: Request): string => String((req as any).user?.id || (req as any).user?._id || '');
@@ -35,12 +36,14 @@ const userIdOf = (req: Request): string => String((req as any).user?.id || (req 
  * enough on its own, because a skill-by-skill weakness profile is more sensitive than the
  * enrollment record beside it.
  */
-function mayViewStudent(req: Request, studentId: string): boolean {
+async function mayViewStudent(req: Request, studentId: string): Promise<boolean> {
   if (userIdOf(req) === String(studentId)) return true;
-  const perms: string[] = (req as any).user?.permissions || [];
-  return perms.includes('view_student_skill_profile')
-    || perms.includes('manage_student_skill_profile')
-    || perms.includes('manage_curriculum');
+  // Read from the person's role (req.user carries no permissions), with keys the Roles screen offers.
+  // Until 2026-12-09 this checked three keys that did not exist, so no staff member could ever see a plan.
+  const user = (req as any).user;
+  if (!user) return false;
+  const perms = await permissionsOf(user);
+  return perms.includes('view_student_skill_profile') || perms.includes('manage_learning_plans');
 }
 
 const fail = (res: Response, code: number, message: string) =>
@@ -61,7 +64,7 @@ export const getDirection = async (req: Request, res: Response) => {
   try {
     const tenantId = tenantOf(req);
     const studentId = String(req.params.studentId);
-    if (!mayViewStudent(req, studentId)) return fail(res, 403, 'Not your plan.');
+    if (!(await mayViewStudent(req, studentId))) return fail(res, 403, 'Not your plan.');
 
     const user = await User.findOne({ _id: studentId, tenantId }).select('passport').lean() as any;
     if (!user) return fail(res, 404, 'Student not found.');
@@ -91,7 +94,7 @@ export const getPlan = async (req: Request, res: Response) => {
   try {
     const tenantId = tenantOf(req);
     const studentId = String(req.params.studentId);
-    if (!mayViewStudent(req, studentId)) return fail(res, 403, 'Not your plan.');
+    if (!(await mayViewStudent(req, studentId))) return fail(res, 403, 'Not your plan.');
 
     const assignment = await getActiveAssignment(tenantId, studentId, String(req.params.curriculumId)) as any;
     if (!assignment) {
@@ -115,7 +118,7 @@ export const generatePlan = async (req: Request, res: Response) => {
   try {
     const tenantId = tenantOf(req);
     const studentId = String(req.params.studentId);
-    if (!mayViewStudent(req, studentId)) return fail(res, 403, 'Not your plan.');
+    if (!(await mayViewStudent(req, studentId))) return fail(res, 403, 'Not your plan.');
 
     const result = await generateAssignment({
       tenantId, studentId,
@@ -145,7 +148,7 @@ export const replanPlan = async (req: Request, res: Response) => {
   try {
     const tenantId = tenantOf(req);
     const studentId = String(req.params.studentId);
-    if (!mayViewStudent(req, studentId)) return fail(res, 403, 'Not your plan.');
+    if (!(await mayViewStudent(req, studentId))) return fail(res, 403, 'Not your plan.');
 
     const outcome = await replanOnRequest({
       tenantId, studentId, curriculumId: String(req.params.curriculumId),
@@ -162,7 +165,7 @@ export const checkReplan = async (req: Request, res: Response) => {
   try {
     const tenantId = tenantOf(req);
     const studentId = String(req.params.studentId);
-    if (!mayViewStudent(req, studentId)) return fail(res, 403, 'Not your plan.');
+    if (!(await mayViewStudent(req, studentId))) return fail(res, 403, 'Not your plan.');
 
     const need = await assessReplanNeed(tenantId, studentId, String(req.params.curriculumId));
     res.json({ success: true, ...need });
@@ -176,7 +179,7 @@ export const checkReplan = async (req: Request, res: Response) => {
 export const getHistory = async (req: Request, res: Response) => {
   try {
     const studentId = String(req.params.studentId);
-    if (!mayViewStudent(req, studentId)) return fail(res, 403, 'Not your plan.');
+    if (!(await mayViewStudent(req, studentId))) return fail(res, 403, 'Not your plan.');
     const rows = await planHistory(tenantOf(req), studentId, String(req.params.curriculumId));
     res.json({ success: true, versions: rows });
   } catch (e: any) {
@@ -192,8 +195,8 @@ export const getHistory = async (req: Request, res: Response) => {
  */
 export const getContentGaps = async (req: Request, res: Response) => {
   try {
-    const perms: string[] = (req as any).user?.permissions || [];
-    if (!perms.includes('manage_curriculum') && !perms.includes('manage_learning_content')) {
+    const perms: string[] = (req as any).user ? await permissionsOf((req as any).user) : [];
+    if (!perms.includes('manage_learning_plans') && !perms.includes('manage_passport')) {
       return fail(res, 403, 'You do not have permission to view content coverage.');
     }
     const tenantId = tenantOf(req);
@@ -355,7 +358,7 @@ export const getTopic = async (req: Request, res: Response) => {
     const tenantId = tenantOf(req);
     const studentId = String(req.params.studentId);
     const topicCode = String(req.params.topicCode);
-    if (!mayViewStudent(req, studentId)) return fail(res, 403, 'Not allowed.');
+    if (!(await mayViewStudent(req, studentId))) return fail(res, 403, 'Not allowed.');
 
     const assignment = await StudentCurriculumAssignment.findOne({
       tenantId, studentId: new mongoose.Types.ObjectId(studentId), status: 'ACTIVE',

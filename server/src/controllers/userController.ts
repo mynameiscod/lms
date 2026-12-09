@@ -108,6 +108,22 @@ async function targetInOwnTenant(req: AuthenticatedRequest, userId: string) {
   return u;
 }
 
+/**
+ * May the caller change this person's profile or photo? Their own, always. Someone else's only in the
+ * same institute and with a user-management permission (until 2026-12-09 any staff member could, and a
+ * changed phone number redirects WhatsApp login codes).
+ */
+export async function mayEditProfileOf(req: AuthenticatedRequest, userId: string): Promise<boolean> {
+  const me: any = req.user;
+  if (!me) return false;
+  if (String(me.id) === String(userId)) return true;
+  if (me.role === 'STUDENT' || me.role === 'GUEST') return false;
+  if (!(await targetInOwnTenant(req, userId))) return false;
+  if (me.role === 'SUPER_ADMIN' || (me.role === 'TENANT_ADMIN' && !me.customRoleId)) return true;
+  const perms = await permissionsOf({ role: me.role, customRoleId: me.customRoleId, tenantId: me.tenantId });
+  return perms.includes('manage_tenant_users') || perms.includes('manage_tenant');
+}
+
 const stripSecrets = (u: any) => {
   if (!u) return u;
   const o = typeof u.toObject === 'function' ? u.toObject() : { ...u };
@@ -848,9 +864,7 @@ export const updateProfile = async (req: AuthenticatedRequest, res: Response) =>
     const { phone, bio, avatar, linkedin, github, profileComplete } = req.body;
     // Your own profile, or same-institute staff (students never edit someone else). A changed phone
     // number redirects WhatsApp login codes, so this must not be open to any logged-in user.
-    const self = String((req.user as any)?.id) === String(userId);
-    const callerRole = (req.user as any)?.role;
-    if (!self && (callerRole === 'STUDENT' || callerRole === 'GUEST' || !(await targetInOwnTenant(req, userId)))) {
+    if (!(await mayEditProfileOf(req, userId))) {
       return res.status(404).json({ success: false, message: 'User not found' });
     }
 

@@ -19,7 +19,8 @@ import {
   bulkUploadStudents,
   downloadBulkTemplate,
   getMyPermissions,
-  exportUsers
+  exportUsers,
+  mayEditProfileOf,
 } from '../controllers/userController';
 import { tenantMiddleware } from '../middleware/tenantMiddleware';
 import { authMiddleware } from '../middleware/auth';
@@ -109,6 +110,11 @@ router.post('/:userId/avatar', avatarUpload.single('avatar'), async (req: any, r
   try {
     if (!req.file) {
       return res.status(400).json({ success: false, message: 'No file uploaded' });
+    }
+    // Your own photo, or someone in your institute when you manage users (was open to any login, any institute).
+    if (!(await mayEditProfileOf(req, req.params.userId))) {
+      fs.unlink(req.file.path, () => undefined);
+      return res.status(404).json({ success: false, message: 'User not found' });
     }
     const avatarUrl = `/uploads/avatars/${req.file.filename}`;
     const User = require('../models/User').default;

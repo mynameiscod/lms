@@ -366,6 +366,7 @@ export const PERMISSION_GROUPS: Record<string, { label: string; permissions: { k
     label: 'Learning Plans',
     permissions: [
       { key: 'manage_learning_plans', label: 'Content Library, Curriculum Builder, Enrollments & Batch Offerings' },
+      { key: 'view_student_skill_profile', label: "See a student's skill profile and adaptive plan (their weak skills) — sensitive" },
     ]
   },
   liveClasses: {
@@ -459,6 +460,7 @@ export const FEATURE_PERMISSIONS = [
   'view_employees', 'manage_employees', 'view_employee_sensitive', 'review_employee_activity', 'manage_hr_letters', 'approve_hr_letters', 'manage_incentives', 'approve_incentives',
   'view_expenses', 'approve_expenses', 'manage_expenses', 'use_employee_portal',
   'view_college_data', 'manage_college_data', 'send_college_messages', 'export_college_data',
+  'view_student_skill_profile',
 ];
 
 // Flatten all permission keys

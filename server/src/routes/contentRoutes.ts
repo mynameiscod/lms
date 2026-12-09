@@ -18,6 +18,9 @@ import { tenantResolver } from '../middleware/tenantResolver';
 
 const router = express.Router();
 
+/** Staff who author content (until 2026-12-09 any signed-in user, students included, could create it). */
+const contentStaff = roleGuard(['create_courses', 'edit_courses', 'manage_own_courses', 'create_lessons', 'manage_tenant']);
+
 // Ensure uploads/content directory exists
 const uploadsDir = 'uploads/content';
 if (!fs.existsSync(uploadsDir)) {
@@ -71,6 +74,7 @@ router.post(
   '/admin',
   authMiddleware,
   tenantResolver,
+  contentStaff,
   upload.array('attachments', 5),
   createContent
 );
@@ -80,6 +84,7 @@ router.get(
   '/admin',
   authMiddleware,
   tenantResolver,
+  contentStaff,
   getAllContent
 );
 
@@ -88,6 +93,7 @@ router.put(
   '/admin/:id',
   authMiddleware,
   tenantResolver,
+  contentStaff,
   upload.array('attachments', 5),
   updateContent
 );
@@ -97,6 +103,7 @@ router.delete(
   '/admin/:id',
   authMiddleware,
   tenantResolver,
+  contentStaff,
   deleteContent
 );
 

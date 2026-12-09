@@ -4,6 +4,20 @@ import Content, { IContent } from '../models/Content';
 import User from '../models/User';
 import Course from '../models/Course';
 import { AuthRequest } from '../types/express';
+import { permissionsOf } from '../middleware/roleGuard';
+
+/**
+ * The author may change their own content; so may an institute admin or anyone holding the given
+ * permission. (Until 2026-12-09 this compared the role to 'ADMIN', a role that does not exist, so
+ * nobody but the author could edit or delete.)
+ */
+async function mayChangeContent(user: any, authorId: any, perm: 'edit_courses' | 'delete_courses'): Promise<boolean> {
+  if (!user) return false;
+  if (String(authorId) === String(user.id)) return true;
+  if (user.role === 'SUPER_ADMIN' || (user.role === 'TENANT_ADMIN' && !user.customRoleId)) return true;
+  const perms = await permissionsOf(user);
+  return perms.includes(perm) || perms.includes('manage_tenant');
+}
 
 // CREATE - Admin creates new content
 export const createContent = async (req: AuthRequest, res: Response) => {
@@ -204,7 +218,7 @@ export const getContentById = async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
 
-    const content = await Content.findById(id);
+    const content = await Content.findOne({ _id: id, tenant: req.user?.tenantId });
 
     if (!content) {
       return res.status(404).json({
@@ -237,7 +251,7 @@ export const updateContent = async (req: AuthRequest, res: Response) => {
     const { id } = req.params;
     const { title, description, content, dueDate, priority, tags, visibility, code, language } = req.body;
 
-    const existingContent = await Content.findById(id);
+    const existingContent = await Content.findOne({ _id: id, tenant: req.user?.tenantId });
 
     if (!existingContent) {
       return res.status(404).json({
@@ -247,7 +261,7 @@ export const updateContent = async (req: AuthRequest, res: Response) => {
     }
 
     // Check authorization - only admin or creator can edit
-    if (existingContent.author.userId.toString() !== req.user?.id.toString() && req.user?.role !== 'ADMIN') {
+    if (!(await mayChangeContent(req.user, existingContent.author.userId, 'edit_courses'))) {
       return res.status(403).json({
         success: false,
         message: 'Unauthorized - you can only edit your own content',
@@ -310,7 +324,7 @@ export const deleteContent = async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
 
-    const content = await Content.findById(id);
+    const content = await Content.findOne({ _id: id, tenant: req.user?.tenantId });
 
     if (!content) {
       return res.status(404).json({
@@ -320,7 +334,7 @@ export const deleteContent = async (req: AuthRequest, res: Response) => {
     }
 
     // Check authorization
-    if (content.author.userId.toString() !== req.user?.id.toString() && req.user?.role !== 'ADMIN') {
+    if (!(await mayChangeContent(req.user, content.author.userId, 'delete_courses'))) {
       return res.status(403).json({
         success: false,
         message: 'Unauthorized - you can only delete your own content',

@@ -232,6 +232,9 @@ export const PERMISSION_GROUPS: Record<string, { label: string; permissions: { k
       { key: 'manage_placement', label: 'Manage Placement Drives & Partners' },
       { key: 'manage_placement_status', label: 'Update Student Placement Status' },
       { key: 'view_placement', label: 'View Placement Drives & Apply' },
+      // Students' details (phone, email, marks, resume) go out to a Google Sheet: placement staff have it
+      // through manage_placement; a super admin can give it to any role (owner decision 2026-12-09).
+      { key: 'manage_sheet_sync', label: 'Google Sheets Sync — send student details to Google Sheets' },
     ]
   },
   aiSpend: {
@@ -456,7 +459,7 @@ export const FEATURE_PERMISSIONS = [
   'manage_practice_pass', 'manage_problem_bank', 'manage_visualizer', 'manage_project_studio', 'manage_learning_plans',
   'manage_live_classes', 'manage_skill_assessment', 'manage_leave_requests', 'manage_concerns', 'view_activity_logs',
   'chat_whatsapp', 'manage_event_apis', 'view_admin_dashboard', 'manage_placement_desk', 'view_placement_desk',
-  'manage_talent_pool', 'view_talent_pool',
+  'manage_talent_pool', 'view_talent_pool', 'manage_sheet_sync',
   'view_employees', 'manage_employees', 'view_employee_sensitive', 'review_employee_activity', 'manage_hr_letters', 'approve_hr_letters', 'manage_incentives', 'approve_incentives',
   'view_expenses', 'approve_expenses', 'manage_expenses', 'use_employee_portal',
   'view_college_data', 'manage_college_data', 'send_college_messages', 'export_college_data',
@@ -471,6 +474,8 @@ export const FEATURE_PERMISSIONS = [
 export const SUPER_ADMIN_GRANTED = [
   'manage_job_openings', 'manage_thinking_bank', 'manage_demo_accounts', 'manage_skill_catalogue', 'view_member_activity',
   'manage_careerpilot_limits', 'manage_lms_demo', 'manage_question_books',
+  // Students' personal details leave the platform: only a super admin decides which roles may (2026-12-09).
+  'manage_sheet_sync',
 ];
 
 /**

@@ -1,5 +1,6 @@
 import { computeProfileCompleteness } from '../utils/profileCompleteness';
 import mongoose, { Schema, Document } from 'mongoose';
+import { normalizeExternalUrl, urlIsOn } from '../utils/externalUrl';
 
 export interface IStudentProfile extends Document {
   userId: mongoose.Types.ObjectId;
@@ -151,27 +152,28 @@ const StudentProfileSchema: Schema = new Schema(
     
     // 2. Professional Profiles
     professionalProfiles: {
-      linkedInUrl: { 
-        type: String, 
+      // Saved with https:// in front: a typed "linkedin.com/in/x" opened as a page of the LMS.
+      linkedInUrl: {
+        type: String,
         trim: true,
+        set: normalizeExternalUrl,
         validate: {
-          validator: function(v: string) {
-            return !v || v.includes('linkedin.com');
-          },
-          message: 'Please enter a valid LinkedIn URL'
+          // Lenient on purpose: a link saved years ago must never block the student saving the rest of
+          // their profile. The edit form checks the address properly before saving.
+          validator: (v: string) => !v || urlIsOn(v, 'linkedin.com') || String(v).includes('linkedin.com'),
+          message: 'Please enter a valid LinkedIn URL, like linkedin.com/in/your-name'
         }
       },
-      githubUrl: { 
-        type: String, 
+      githubUrl: {
+        type: String,
         trim: true,
+        set: normalizeExternalUrl,
         validate: {
-          validator: function(v: string) {
-            return !v || v.includes('github.com');
-          },
-          message: 'Please enter a valid GitHub URL'
+          validator: (v: string) => !v || urlIsOn(v, 'github.com') || String(v).includes('github.com'),
+          message: 'Please enter a valid GitHub URL, like github.com/your-name'
         }
       },
-      portfolioUrl: { type: String, trim: true },
+      portfolioUrl: { type: String, trim: true, set: normalizeExternalUrl },
       resumeUrl: { type: String },
     },
     

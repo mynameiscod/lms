@@ -68,6 +68,8 @@ import hackathonExamRoutes from './hackathonExamRoutes';
 import metaLeadAdsRoutes from './metaLeadAdsRoutes';
 import metaCrmRoutes from './metaCrmRoutes';
 import googleSheetRoutes from './googleSheetRoutes';
+import googleSheetsRoutes from './googleSheetsRoutes';
+import sheetSyncRoutes from './sheetSyncRoutes';
 import leadScoringRoutes from './leadScoringRoutes';
 import leadSourceConfigRoutes from './leadSourceConfigRoutes';
 import leadDispositionRoutes from './leadDispositionRoutes';
@@ -375,6 +377,9 @@ router.use('/sales-content', salesContentRoutes);
 router.use('/lead-ai', leadAIRoutes);
 router.use('/lost-reasons', lostReasonRoutes);
 router.use('/google-sheet-integrations', googleSheetRoutes);
+// Google Sheets Sync: students' chosen details to a Google Sheet (2026-12-09)
+router.use('/google-sheets', googleSheetsRoutes);
+router.use('/sheet-syncs', sheetSyncRoutes);
 router.use('/lead-scoring', leadScoringRoutes);
 router.use('/lead-source-config', leadSourceConfigRoutes);
 router.use('/interview-module', interviewTemplateRoutes);

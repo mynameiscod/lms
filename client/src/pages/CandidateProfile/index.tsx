@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { candidateProofApi, ProofProfile, ProofContact } from '../../api/candidateProofApi';
+import { externalUrl } from '../../utils/externalUrl';
 
 const NAVY = '#051D64', TEAL = '#359AAD';
 const scoreColor = (n?: number) => (n == null ? '#94a3b8' : n >= 80 ? '#16a34a' : n >= 60 ? '#d97706' : '#dc2626');
@@ -121,7 +122,7 @@ const CandidateProfile: React.FC = () => {
               <div key={i} style={{ padding: '10px 0', borderTop: i ? '1px solid #eef2f7' : 'none' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
                   <b style={{ color: NAVY, fontSize: 14.5 }}>{pr.title}</b>
-                  {pr.githubUrl && <a href={pr.githubUrl} target="_blank" rel="noreferrer" style={{ color: TEAL, fontSize: 12.5, fontWeight: 700, textDecoration: 'none' }}>🐙 Code →</a>}
+                  {pr.githubUrl && <a href={externalUrl(pr.githubUrl)} target="_blank" rel="noreferrer" style={{ color: TEAL, fontSize: 12.5, fontWeight: 700, textDecoration: 'none' }}>🐙 Code →</a>}
                 </div>
                 {pr.techStack?.length ? <div style={{ marginTop: 5 }}>{pr.techStack.map(chip)}</div> : null}
               </div>
@@ -134,8 +135,8 @@ const CandidateProfile: React.FC = () => {
           <Section title="Verified links &amp; certificates">
             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
               {profile.resume?.url && <a href={profile.resume.url} target="_blank" rel="noreferrer" style={btn}>📄 Resume{profile.resume.score ? ` · ${profile.resume.score}/100` : ''}</a>}
-              {profile.career?.githubUrl && <a href={profile.career.githubUrl} target="_blank" rel="noreferrer" style={btn}>🐙 GitHub{profile.career.githubScore ? ` · ${profile.career.githubScore}/100` : ''}</a>}
-              {profile.career?.linkedinUrl && <a href={profile.career.linkedinUrl} target="_blank" rel="noreferrer" style={btn}>🔗 LinkedIn</a>}
+              {profile.career?.githubUrl && <a href={externalUrl(profile.career.githubUrl)} target="_blank" rel="noreferrer" style={btn}>🐙 GitHub{profile.career.githubScore ? ` · ${profile.career.githubScore}/100` : ''}</a>}
+              {profile.career?.linkedinUrl && <a href={externalUrl(profile.career.linkedinUrl)} target="_blank" rel="noreferrer" style={btn}>🔗 LinkedIn</a>}
               {profile.certificates.map((ct, i) => <span key={i} style={{ ...btn, cursor: 'default' }}>🎓 {ct.title}</span>)}
             </div>
           </Section>

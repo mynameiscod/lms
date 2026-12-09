@@ -4,17 +4,17 @@
   "description": "Admissions CRM for telecallers",
   "icons": [
     {
-      "src": "assets/logo.png",
-      "sizes": "64x64 32x32 24x24 16x16",
-      "type": "image/png"
+      "src": "favicon.ico",
+      "sizes": "64x64 48x48 32x32 16x16",
+      "type": "image/x-icon"
     },
     {
-      "src": "assets/logo.png",
+      "src": "logo192.png",
       "type": "image/png",
       "sizes": "192x192"
     },
     {
-      "src": "assets/logo.png",
+      "src": "logo512.png",
       "type": "image/png",
       "sizes": "512x512",
       "purpose": "any maskable"
@@ -26,14 +26,22 @@
   "orientation": "portrait-primary",
   "theme_color": "#1e3a5f",
   "background_color": "#f3f4f6",
-  "categories": ["productivity", "business"],
+  "categories": [
+    "productivity",
+    "business"
+  ],
   "shortcuts": [
     {
       "name": "My Lead Queue",
       "short_name": "Queue",
       "description": "Open your telecaller lead queue",
       "url": "/telecaller-console",
-      "icons": [{ "src": "assets/logo.png", "sizes": "192x192" }]
+      "icons": [
+        {
+          "src": "logo192.png",
+          "sizes": "192x192"
+        }
+      ]
     }
   ]
 }

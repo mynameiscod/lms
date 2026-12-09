@@ -19,7 +19,9 @@ import ProfileView from './ProfileView';
 import { confirmDialog } from '../../components/feedback/appFeedback';
 import { useProfileGate } from '../../contexts/ProfileGateContext';
 import { AgreementConsentList, PendingAgreementsCard, usePendingAgreements, allAgreed, SignedRecordModal } from '../../components/agreements/AgreementConsent';
+import { externalUrl } from '../../utils/externalUrl';
 import { acceptAll, agreementsApi, Consent, SignedRecord } from '../../api/agreementsApi';
+import { resumeViewerLink } from '../../utils/resumeLink';
 
 interface OAuthStatus {
   github: { connected: boolean; username?: string; profileUrl?: string; connectedAt?: string };
@@ -337,6 +339,10 @@ const StudentProfilePage: React.FC = () => {
    * Returns whether it saved.
    */
   const handleSave = async (toView = false): Promise<boolean> => {
+    if (currentStep === 2) {
+      const linkErrors = validateStep(2);
+      if (Object.keys(linkErrors).length) { setValidationErrors(linkErrors); setError('Please fix the links below.'); return false; }
+    }
     try {
       setSaving(true);
       setError(null);
@@ -411,7 +417,7 @@ const StudentProfilePage: React.FC = () => {
       const errors = validateStep(currentStep);
       if (Object.keys(errors).length > 0) {
         setValidationErrors(errors);
-        setError('Please fill in all required fields before proceeding.');
+        setError(currentStep === 2 ? 'Please fix the links below.' : 'Please fill in all required fields before proceeding.');
         window.scrollTo(0, 0);
         return;
       }
@@ -438,6 +444,17 @@ const StudentProfilePage: React.FC = () => {
         if (!p?.country?.trim()) errors['personalInfo.country'] = 'Country is required';
         if (!p?.state?.trim()) errors['personalInfo.state'] = 'State is required';
         if (!p?.city?.trim()) errors['personalInfo.city'] = 'City is required';
+        break;
+      }
+      case 2: {
+        // A link must be the site itself, so it opens their profile (a typed "linkedin.com/in/x" is fine).
+        const pp: any = profile.professionalProfiles || {};
+        const onSite = (v: string, domain: string) => {
+          try { const h = new URL(externalUrl(v)).hostname.toLowerCase(); return h === domain || h.endsWith(`.${domain}`); } catch { return false; }
+        };
+        if (pp.linkedInUrl?.trim() && !onSite(pp.linkedInUrl, 'linkedin.com')) errors['professionalProfiles.linkedInUrl'] = 'Enter your LinkedIn profile link, like linkedin.com/in/your-name';
+        if (pp.githubUrl?.trim() && !onSite(pp.githubUrl, 'github.com')) errors['professionalProfiles.githubUrl'] = 'Enter your GitHub profile link, like github.com/your-name';
+        if (pp.portfolioUrl?.trim()) { try { new URL(externalUrl(pp.portfolioUrl)); } catch { errors['professionalProfiles.portfolioUrl'] = 'Enter a website address, like yourname.dev'; } }
         break;
       }
       case 3: {
@@ -913,7 +930,7 @@ const StudentProfilePage: React.FC = () => {
                     placeholder="https://linkedin.com/in/yourprofile"
                   />
                 </div>
-                <small className="field-hint">Your LinkedIn profile helps employers connect with you</small>
+                {validationErrors['professionalProfiles.linkedInUrl'] ? <small className="error-text">{validationErrors['professionalProfiles.linkedInUrl']}</small> : <small className="field-hint">Your LinkedIn profile helps employers connect with you</small>}
               </div>
 
               <div className="form-group full-width">
@@ -926,7 +943,7 @@ const StudentProfilePage: React.FC = () => {
                     placeholder="https://github.com/yourusername"
                   />
                 </div>
-                <small className="field-hint">Showcase your coding projects and contributions</small>
+                {validationErrors['professionalProfiles.githubUrl'] ? <small className="error-text">{validationErrors['professionalProfiles.githubUrl']}</small> : <small className="field-hint">Showcase your coding projects and contributions</small>}
               </div>
 
               <div className="form-group full-width">
@@ -939,7 +956,7 @@ const StudentProfilePage: React.FC = () => {
                     placeholder="https://yourportfolio.com"
                   />
                 </div>
-                <small className="field-hint">Personal website or portfolio to showcase your work</small>
+                {validationErrors['professionalProfiles.portfolioUrl'] ? <small className="error-text">{validationErrors['professionalProfiles.portfolioUrl']}</small> : <small className="field-hint">Personal website or portfolio to showcase your work</small>}
               </div>
 
               <div className="form-group full-width">
@@ -957,7 +974,7 @@ const StudentProfilePage: React.FC = () => {
                   </label>
                   {profile.professionalProfiles?.resumeUrl && !resume && (
                     <a 
-                      href={profile.professionalProfiles.resumeUrl} 
+                      href={resumeViewerLink(profile.professionalProfiles.resumeUrl, [profile.personalInfo?.firstName, profile.personalInfo?.surname].filter((v: any) => v && v !== '-').join(' '))}
                       target="_blank" 
                       rel="noopener noreferrer"
                       className="view-resume-link"

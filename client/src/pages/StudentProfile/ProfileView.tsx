@@ -1,6 +1,8 @@
 import React from 'react';
 import { StudentProfileData } from '../../api/studentProfileAPI';
 import './ProfileView.css';
+import { externalUrl } from '../../utils/externalUrl';
+import { resumeViewerLink } from '../../utils/resumeLink';
 
 /**
  * The saved profile, read-only.
@@ -79,9 +81,9 @@ const ProfileView: React.FC<Props> = ({ profile, photoUrl, onEdit, message }) =>
 
   const skills: string[] = [...(tech.programmingLanguages || []), ...(tech.technologies || [])];
   const links = [
-    { key: 'linkedin', href: pro.linkedInUrl, icon: 'bi-linkedin', label: 'LinkedIn' },
-    { key: 'github', href: pro.githubUrl, icon: 'bi-github', label: 'GitHub' },
-    { key: 'portfolio', href: pro.portfolioUrl, icon: 'bi-globe2', label: 'Portfolio' },
+    { key: 'linkedin', href: externalUrl(pro.linkedInUrl), icon: 'bi-linkedin', label: 'LinkedIn' },
+    { key: 'github', href: externalUrl(pro.githubUrl), icon: 'bi-github', label: 'GitHub' },
+    { key: 'portfolio', href: externalUrl(pro.portfolioUrl), icon: 'bi-globe2', label: 'Portfolio' },
   ];
   const linkCount = links.filter(l => l.href).length;
 
@@ -158,7 +160,7 @@ const ProfileView: React.FC<Props> = ({ profile, photoUrl, onEdit, message }) =>
               : <button key={l.key} type="button" className={`spv-link empty ${l.key}`} onClick={() => onEdit(2)}><i className={`bi ${l.icon}`} /><span><b>{l.label}</b><small>Add your {l.label} link</small></span><i className="bi bi-plus-lg go" /></button>)}
           </div>
           <Field label="Resume" step={2} onEdit={onEdit} wide
-                 value={pro.resumeUrl ? <a href={pro.resumeUrl} target="_blank" rel="noopener noreferrer" className="spv-resume"><i className="bi bi-file-earmark-pdf" /> View resume</a> : ''} />
+                 value={pro.resumeUrl ? <a href={resumeViewerLink(pro.resumeUrl, name === 'Your profile' ? '' : name)} target="_blank" rel="noopener noreferrer" className="spv-resume"><i className="bi bi-file-earmark-pdf" /> View resume</a> : ''} />
         </Section>
 
         <Section title="Education" sub="Your qualifications" icon="bi-mortarboard" tone="violet" step={3} onEdit={onEdit}>

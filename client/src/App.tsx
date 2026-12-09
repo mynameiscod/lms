@@ -65,6 +65,7 @@ const NotFoundPage = lazy(() => import('./pages/NotFound'));
 const WeeklyReportsPage = lazy(() => import('./pages/WeeklyReports'));
 const StudentProfileDetail = lazy(() => import('./pages/AdminStudentProfiles/StudentProfileDetail'));
 const PlacementDrivesPage = lazy(() => import('./pages/PlacementDrives'));
+const SheetSyncPage = lazy(() => import('./pages/SheetSync'));
 const PlacementProgramRegister = lazy(() => import('./pages/PlacementProgram/Register'));
 const PlacementProgramPortal = lazy(() => import('./pages/PlacementProgram/Portal'));
 const PlacementProgramAdmin = lazy(() => import('./pages/PlacementProgramAdmin'));
@@ -299,6 +300,7 @@ const StudentCodeSnippets = lazy(() => import('./pages/CodeSnippets').then(m => 
 const GradeSubmissions = lazy(() => import('./pages/CodeSnippets').then(m => ({ default: m.GradeSubmissions })));
 const CertificatePage = lazy(() => import('./pages/Certificate/CertificatePage'));
 const CertificateVerify = lazy(() => import('./pages/CertificateVerify'));
+const ResumeFileView = lazy(() => import('./pages/ResumeFileView'));
 const CandidateProfile = lazy(() => import('./pages/CandidateProfile'));
 const CertificatesAdmin = lazy(() => import('./pages/CertificatesAdmin'));
 const AiSpend = lazy(() => import('./pages/AiSpend'));
@@ -672,6 +674,8 @@ const AppRoutes: React.FC = () => {
       <Route path="/verify/:code" element={<CertificateVerify />} />
       <Route path="/candidate/:token" element={<CandidateProfile />} />
       <Route path="/resume/view/:token" element={<PublicResumeView />} />
+      {/* An uploaded resume in an LMS page: the tab shows the student's name and the CodeBegun logo. */}
+      <Route path="/resume/file" element={<ResumeFileView />} />
       <Route path="/quiz/:token" element={<QuizSession />} />
       <Route path="/assessment/:tenantId" element={<AssessmentLanding />} />
       <Route path="/assessment/:tenantId/register" element={<AssessmentRegister />} />
@@ -1896,6 +1900,17 @@ const AppRoutes: React.FC = () => {
           <ProtectedRoute requiredRoles={['SUPER_ADMIN', 'TENANT_ADMIN', 'STAFF', 'PLACEMENT_OFFICER']}>
             <Layout>
               <PlacementDrivesPage />
+            </Layout>
+          </ProtectedRoute>
+        }
+      />
+      {/* Google Sheets Sync: students' chosen details to a Google Sheet for a drive (2026-12-09). */}
+      <Route
+        path="/drives/sheets-sync"
+        element={
+          <ProtectedRoute requiredRoles={['SUPER_ADMIN', 'TENANT_ADMIN']} requiredPermissions={['manage_sheet_sync', 'manage_placement']}>
+            <Layout>
+              <SheetSyncPage />
             </Layout>
           </ProtectedRoute>
         }

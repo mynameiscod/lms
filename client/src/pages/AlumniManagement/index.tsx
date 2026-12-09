@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { alumniApi } from '../../api';
 import './AlumniManagement.css';
+import { externalUrl } from '../../utils/externalUrl';
 
 interface Alumni {
   _id: string;
@@ -177,7 +178,7 @@ const AlumniManagement: React.FC = () => {
                     <span className="badge bg-success am-badge">Mentor</span>
                   )}
                   {a.linkedInUrl && (
-                    <a href={a.linkedInUrl} target="_blank" rel="noreferrer" className="badge am-badge-li">LinkedIn ↗</a>
+                    <a href={externalUrl(a.linkedInUrl)} target="_blank" rel="noreferrer" className="badge am-badge-li">LinkedIn ↗</a>
                   )}
                 </div>
               </div>

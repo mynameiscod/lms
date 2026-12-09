@@ -2,6 +2,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { alumniApi } from '../../api';
 import { Spinner, Alert } from '../../components/common';
 import './AlumniDirectory.css';
+import { externalUrl } from '../../utils/externalUrl';
 
 interface AlumniProfile {
   _id: string;
@@ -142,7 +143,7 @@ const AlumniDirectoryPage: React.FC = () => {
                 <div style={{ fontSize: 12.5, color: '#334155', marginTop: 2 }}>{s.currentRole ? `${s.currentRole} · ` : ''}<b>{s.currentCompany || '—'}</b>{s.ctcPackage ? ` · ₹${s.ctcPackage} LPA` : ''}</div>
                 <div style={{ fontSize: 11.5, color: '#94a3b8', marginTop: 2 }}>{s.department ? `${s.department} · ` : ''}Batch of {s.graduationYear}</div>
                 {(s.story || s.testimonial) && <div style={{ fontSize: 12.5, color: '#475569', marginTop: 8, fontStyle: 'italic', display: '-webkit-box', WebkitLineClamp: 4, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>"{s.story || s.testimonial}"</div>}
-                {s.linkedInUrl && <a href={s.linkedInUrl} target="_blank" rel="noreferrer" style={{ fontSize: 12, color: '#2563eb', fontWeight: 600, marginTop: 6, display: 'inline-block' }}>LinkedIn ↗</a>}
+                {s.linkedInUrl && <a href={externalUrl(s.linkedInUrl)} target="_blank" rel="noreferrer" style={{ fontSize: 12, color: '#2563eb', fontWeight: 600, marginTop: 6, display: 'inline-block' }}>LinkedIn ↗</a>}
               </div>
             ))}
           </div>
@@ -235,7 +236,7 @@ const AlumniDirectoryPage: React.FC = () => {
 
             <div className="alumni-card-actions">
               {a.linkedInUrl && (
-                <a href={a.linkedInUrl} target="_blank" rel="noopener noreferrer" className="alumni-btn alumni-btn-outline">
+                <a href={externalUrl(a.linkedInUrl)} target="_blank" rel="noopener noreferrer" className="alumni-btn alumni-btn-outline">
                   <i className="fa-brands fa-linkedin" /> LinkedIn
                 </a>
               )}

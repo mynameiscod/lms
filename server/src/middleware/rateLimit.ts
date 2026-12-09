@@ -242,6 +242,12 @@ export const POLICIES = {
     max: 600, windowMs: 15 * 60_000,
     message: 'Too many attempts to open this class from this network.',
   },
+  /** College Data intake API — per key. */
+  collegeDataApi: {
+    max: 120, windowMs: 15 * 60_000,
+    message: 'Too many calls with this API key. Send up to 1000 contacts per call.',
+    keyBy: (req) => String(req.headers['x-api-key'] || '').slice(0, 20) || null,
+  },
   eventSubmit: {
     max: 300, windowMs: 15 * 60_000,
     message: 'Too many registrations from this network.',

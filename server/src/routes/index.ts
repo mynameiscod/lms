@@ -154,6 +154,7 @@ import * as callyzer from '../services/callyzerService';
 import { sendFileWithRanges } from '../services/bunnyStorageService';
 import leadArchiveRoutes from './leadArchiveRoutes';
 import eventApiRoutes, { publicEventRoutes } from './eventApiRoutes';
+import collegeDataRoutes, { publicCollegeDataRoutes } from './collegeDataRoutes';
 import tenantIntegrationsRoutes from './tenantIntegrationsRoutes';
 import practicePassRoutes from './practicePassRoutes';
 import projectStudioRoutes from './projectStudioRoutes';
@@ -282,6 +283,7 @@ router.use('/public/assessment', publicAssessmentRoutes); // specific first
 router.use('/public/certificate', publicCertificateRoutes); // certificate verification (specific, before generic /public)
 router.get('/public/partner-unsubscribe/:token', partnerUnsubscribe); // one-click opt-out (public, signed token) — before the generic /public mount
 router.use('/public/proof', publicProofRoutes); // HR-facing candidate proof profile (specific, before generic /public)
+router.use('/public/college-data', publicCollegeDataRoutes); // College Data intake API (X-Api-Key)
 router.use('/public/events', publicEventRoutes); // Event APIs: what the website calls (live events, fields, registrations)
 router.use('/public/letters', publicLetterRoutes); // HR letters: the person opens their letter, accepts or declines (no auth)
 router.use('/public/placement-program', publicPlacementProgramRoutes); // ad landing form (specific, before generic /public)
@@ -400,6 +402,7 @@ router.use('/employee-portal', employeePortalRoutes); // an employee's own profi
 router.use('/employee-activity', employeeActivityRoutes); // daily activity review
 router.use('/hr-letters', hrLetterRoutes); // HR letters: offer letters prepared, approved, sent and signed
 router.use('/employee-expenses', employeeExpenseRoutes); // employee claims: approval, payment
+router.use('/college-data', collegeDataRoutes); // College Data: colleges, student contacts, imports, WhatsApp sends
 router.use('/incentives', incentiveRoutes); // sales incentive programs: plans, teams, people, admissions, approvals
 router.use('/company-expenses', companyExpenseRoutes); // the company expense ledger: bills, recurring, salaries, reports
 router.use('/practice-pass', practicePassRoutes); // daily practice attendance + placement hold

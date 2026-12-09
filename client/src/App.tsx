@@ -110,6 +110,7 @@ const EmployeeProfile = lazy(() => import('./pages/Employees/EmployeeProfile'));
 const EmployeeSettings = lazy(() => import('./pages/Employees/EmployeeSettings'));
 const LettersHome = lazy(() => import('./pages/Employees/Letters'));
 const IncentivesHome = lazy(() => import('./pages/Employees/Incentives'));
+const CollegeData = lazy(() => import('./pages/CollegeData'));
 const LetterDetail = lazy(() => import('./pages/Employees/Letters/LetterDetail'));
 const LetterPublic = lazy(() => import('./pages/Employees/Letters/LetterPublic'));
 const ActivityReview = lazy(() => import('./pages/Employees/ActivityReview'));
@@ -690,7 +691,7 @@ const AppRoutes: React.FC = () => {
       <Route
         path="/assessment-admin"
         element={
-          <ProtectedRoute requiredRoles={['TENANT_ADMIN', 'SUPER_ADMIN', 'INSTRUCTOR', 'MANAGER']}>
+          <ProtectedRoute requiredRoles={['TENANT_ADMIN', 'SUPER_ADMIN', 'INSTRUCTOR', 'MANAGER']} requiredPermissions={['manage_skill_assessment', 'create_quiz', 'edit_quiz']}>
             <Layout>
               <AssessmentAdmin />
             </Layout>
@@ -701,7 +702,7 @@ const AppRoutes: React.FC = () => {
       <Route
         path="/assessment-candidates"
         element={
-          <ProtectedRoute requiredRoles={['TENANT_ADMIN', 'SUPER_ADMIN', 'INSTRUCTOR', 'MANAGER']}>
+          <ProtectedRoute requiredRoles={['TENANT_ADMIN', 'SUPER_ADMIN', 'INSTRUCTOR', 'MANAGER']} requiredPermissions={['manage_skill_assessment', 'create_quiz', 'edit_quiz', 'manage_leads']}>
             <Layout>
               <AssessmentCandidates />
             </Layout>
@@ -901,7 +902,7 @@ const AppRoutes: React.FC = () => {
         <ProtectedRoute requiredRoles={['TENANT_ADMIN', 'SUPER_ADMIN']} requiredPermissions={['manage_passport', 'manage_passport_content']}><Layout><PassportAdminRoadmapV2 /></Layout></ProtectedRoute>
       } />
       <Route path="/admin/passport/career-tracks" element={
-        <ProtectedRoute requiredRoles={['TENANT_ADMIN', 'SUPER_ADMIN']}><Layout><PassportAdminCareerTracks /></Layout></ProtectedRoute>
+        <ProtectedRoute requiredRoles={['TENANT_ADMIN', 'SUPER_ADMIN']} requiredPermissions={['manage_passport', 'manage_passport_content']}><Layout><PassportAdminCareerTracks /></Layout></ProtectedRoute>
       } />
       <Route path="/admin/passport/question-bank" element={
         <ProtectedRoute requiredRoles={['TENANT_ADMIN', 'SUPER_ADMIN']} requiredPermissions={['manage_passport', 'manage_passport_assessment']}><Layout><PassportAdminQuestionBank /></Layout></ProtectedRoute>
@@ -1107,6 +1108,7 @@ const AppRoutes: React.FC = () => {
       <Route path="/employees/new" element={<ProtectedRoute requiredRoles={['SUPER_ADMIN', 'TENANT_ADMIN']} requiredPermissions={['manage_employees']}><Layout><EmployeeProfile /></Layout></ProtectedRoute>} />
       <Route path="/employees/:id" element={<ProtectedRoute requiredRoles={['SUPER_ADMIN', 'TENANT_ADMIN']} requiredPermissions={['view_employees', 'manage_employees']}><Layout><EmployeeProfile /></Layout></ProtectedRoute>} />
       <Route path="/employees/letters" element={<ProtectedRoute requiredRoles={['SUPER_ADMIN', 'TENANT_ADMIN']} requiredPermissions={['manage_hr_letters', 'approve_hr_letters']}><Layout><LettersHome /></Layout></ProtectedRoute>} />
+      <Route path="/college-data" element={<ProtectedRoute requiredRoles={['SUPER_ADMIN', 'TENANT_ADMIN']} requiredPermissions={['view_college_data', 'manage_college_data', 'send_college_messages', 'export_college_data']}><Layout><CollegeData /></Layout></ProtectedRoute>} />
       <Route path="/employees/incentives" element={<ProtectedRoute requiredRoles={['SUPER_ADMIN', 'TENANT_ADMIN']} requiredPermissions={['manage_incentives', 'approve_incentives']}><Layout><IncentivesHome /></Layout></ProtectedRoute>} />
       <Route path="/employees/letters/:id" element={<ProtectedRoute requiredRoles={['SUPER_ADMIN', 'TENANT_ADMIN']} requiredPermissions={['manage_hr_letters', 'approve_hr_letters']}><Layout><LetterDetail /></Layout></ProtectedRoute>} />
       <Route path="/employee-settings" element={<ProtectedRoute requiredRoles={['SUPER_ADMIN', 'TENANT_ADMIN']} requiredPermissions={['manage_employees']}><Layout><EmployeeSettings /></Layout></ProtectedRoute>} />
@@ -1769,7 +1771,7 @@ const AppRoutes: React.FC = () => {
       <Route
         path="/admin/question-books"
         element={
-          <ProtectedRoute requiredRoles={['SUPER_ADMIN', 'TENANT_ADMIN', 'INSTRUCTOR', 'STAFF']}>
+          <ProtectedRoute requiredRoles={['SUPER_ADMIN', 'TENANT_ADMIN', 'INSTRUCTOR', 'STAFF']} requiredPermissions={['manage_question_books', 'manage_interview_hub', 'manage_interviews', 'manage_tenant']}>
             <Layout>
               <QuestionBooksAdmin />
             </Layout>
@@ -1993,7 +1995,7 @@ const AppRoutes: React.FC = () => {
       <Route
         path="/quiz-management"
         element={
-          <ProtectedRoute requiredRoles={['SUPER_ADMIN', 'TENANT_ADMIN', 'INSTRUCTOR']}>
+          <ProtectedRoute requiredRoles={['SUPER_ADMIN', 'TENANT_ADMIN', 'INSTRUCTOR']} requiredPermissions={['create_quiz', 'edit_quiz']}>
             <Layout>
               <QuizManagementPage />
             </Layout>
@@ -2026,7 +2028,7 @@ const AppRoutes: React.FC = () => {
       <Route
         path="/question-bank"
         element={
-          <ProtectedRoute requiredRoles={['SUPER_ADMIN', 'TENANT_ADMIN', 'INSTRUCTOR']}>
+          <ProtectedRoute requiredRoles={['SUPER_ADMIN', 'TENANT_ADMIN', 'INSTRUCTOR']} requiredPermissions={['create_question', 'edit_question']}>
             <Layout>
               <QuestionManagementPage />
             </Layout>
@@ -2096,7 +2098,7 @@ const AppRoutes: React.FC = () => {
       <Route
         path="/weekly-reports"
         element={
-          <ProtectedRoute requiredRoles={['SUPER_ADMIN', 'TENANT_ADMIN', 'INSTRUCTOR']}>
+          <ProtectedRoute requiredRoles={['SUPER_ADMIN', 'TENANT_ADMIN', 'INSTRUCTOR']} requiredPermissions={['view_reports', 'view_analytics', 'manage_tenant']}>
             <Layout>
               <WeeklyReportsPage />
             </Layout>
@@ -2196,7 +2198,7 @@ const AppRoutes: React.FC = () => {
       <Route
         path="/admin/assignments/reports"
         element={
-          <ProtectedRoute requiredRoles={['SUPER_ADMIN', 'TENANT_ADMIN', 'INSTRUCTOR']}>
+          <ProtectedRoute requiredRoles={['SUPER_ADMIN', 'TENANT_ADMIN', 'INSTRUCTOR']} requiredPermissions={['view_reports', 'grade_assignments']}>
             <Layout>
               <AssignmentReports />
             </Layout>
@@ -2330,7 +2332,7 @@ const AppRoutes: React.FC = () => {
       <Route
         path="/placement-desk"
         element={
-          <ProtectedRoute requiredRoles={['SUPER_ADMIN', 'TENANT_ADMIN', 'STAFF', 'INSTRUCTOR']}>
+          <ProtectedRoute requiredRoles={['SUPER_ADMIN', 'TENANT_ADMIN', 'STAFF', 'INSTRUCTOR']} requiredPermissions={['manage_placement_desk', 'view_placement_desk', 'manage_tenant']}>
             <Layout>
               <PlacementDesk />
             </Layout>
@@ -2906,7 +2908,7 @@ const AppRoutes: React.FC = () => {
       <Route
         path="/registrations"
         element={
-          <ProtectedRoute requiredRoles={['SUPER_ADMIN', 'TENANT_ADMIN', 'INSTRUCTOR']}>
+          <ProtectedRoute requiredRoles={['SUPER_ADMIN', 'TENANT_ADMIN', 'INSTRUCTOR']} requiredPermissions={['create_quiz', 'edit_quiz']}>
             <Layout><AllRegistrations /></Layout>
           </ProtectedRoute>
         }

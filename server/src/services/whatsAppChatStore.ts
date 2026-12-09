@@ -98,6 +98,8 @@ export async function recordInbound(tenantId: string, m: any, contactName: strin
   ).select('linkedAt').lean();
   // Which records share the number (for inbox filters), then live update + the bell. None of it may lose the message.
   await refreshLinks(tenantId, phone, thread?.linkedAt);
+  // College Data: record the reply on the contact; "STOP" opts them out of college sends. Never throws.
+  await import('./collegeDataService').then((m) => m.onInboundWhatsApp(tenantId, phone, parsed.body || '')).catch(() => undefined);
   emitWaThread(tenantId, { phone, reason: 'in' });
   await notifyInbound(tenantId, phone, preview(parsed.kind, parsed.body)).catch((e) => console.warn('[wa-chat] notify failed', e?.message));
   return { doc, botText: parsed.botText };

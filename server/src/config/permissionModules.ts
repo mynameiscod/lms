@@ -52,6 +52,7 @@ export const GROUP_MODULE: Record<string, ModuleKey> = {
   employees: 'employees',
   employee_portal: 'employees',
   expenses: 'expenses',
+  college_data: 'leads',
 };
 
 /** Permissions that belong to a narrower module than their group's. */

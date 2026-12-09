@@ -29,6 +29,7 @@ import { startArchiveQuizScheduler } from './jobs/archiveQuizCron';
 import { startDueReminderScheduler } from './jobs/dueReminderCron';
 import { startReferralScheduler } from './services/referralService';
 import { startIncentiveScheduler } from './services/incentiveService';
+import { startCollegeCampaignScheduler } from './services/collegeCampaignService';
 import { startSalesTeamScheduler } from './services/salesTeamService';
 import { registerUserSocket } from './realtime/userSocket';
 import { startAssessmentMissedSweep } from './jobs/assessmentMissedSweepCron';
@@ -418,6 +419,9 @@ const startServer = async () => {
 
     // Sales incentives: enrolled leads → admissions, fee checks, hold → confirmed (every 15 min)
     startIncentiveScheduler();
+
+    // College Data: scheduled WhatsApp sends, first batch / daily limit (every minute)
+    startCollegeCampaignScheduler();
 
     // Sales Teams: lead-assigned alerts (every minute), daily reports at 9 PM IST
     startSalesTeamScheduler();

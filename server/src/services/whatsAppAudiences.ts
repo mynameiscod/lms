@@ -261,8 +261,38 @@ const studentLifecycleSource: AudienceSource = {
   },
 };
 
+/** College Data contacts (docs/design/college-data.md). Opted-out contacts are never included. Prefer the College Data → Send screen: it adds the first-batch check, daily limit and contact history. */
+const collegeDataSource: AudienceSource = {
+  key: 'college_data',
+  label: 'College Data contacts',
+  description: 'Students from the College Data store, by college and passout year (opted-out contacts are left out)',
+  async filters(tenantId) {
+    const { DataCollege, CollegeContact } = await import('../models/CollegeData');
+    const t = oid(tenantId);
+    const [colleges, byCollege, byYear] = await Promise.all([
+      DataCollege.find({ tenantId: t, archived: false }).select('name').sort({ name: 1 }).lean(),
+      CollegeContact.aggregate([{ $match: { tenantId: t, 'optedOut.at': null } }, { $group: { _id: '$collegeId', n: { $sum: 1 } } }]),
+      CollegeContact.aggregate([{ $match: { tenantId: t, 'optedOut.at': null, passoutYear: { $ne: null } } }, { $group: { _id: '$passoutYear', n: { $sum: 1 } } }, { $sort: { _id: -1 } }]),
+    ]);
+    const c = countMap(byCollege);
+    return [
+      { key: 'collegeIds', label: 'College', options: colleges.map((x: any) => ({ value: String(x._id), label: x.name, count: c.get(String(x._id)) || 0 })) },
+      { key: 'years', label: 'Passout year', options: byYear.map((y: any) => ({ value: String(y._id), label: String(y._id), count: y.n })) },
+    ];
+  },
+  async resolve(tenantId, pick) {
+    const { CollegeContact } = await import('../models/CollegeData');
+    const q: any = { tenantId: oid(tenantId), 'optedOut.at': null };
+    if (picked(pick, 'collegeIds').length) q.collegeId = { $in: oids(picked(pick, 'collegeIds')) };
+    const years = picked(pick, 'years').map(Number).filter(Boolean);
+    if (years.length) q.passoutYear = { $in: years };
+    const rows = await CollegeContact.find(q).select('name phone').limit(50_000).lean();
+    return rows.map((r: any) => ({ phone: r.phone, name: r.name || '' }));
+  },
+};
+
 /** The order here is the order on screen. Add a new module's people here. */
-export const AUDIENCE_SOURCES: AudienceSource[] = [hackathons, battles, events, placement, careerPilot, inactiveStudentsSource, agreementPendingSource, studentLifecycleSource];
+export const AUDIENCE_SOURCES: AudienceSource[] = [hackathons, battles, events, placement, careerPilot, inactiveStudentsSource, agreementPendingSource, studentLifecycleSource, collegeDataSource];
 
 export const getAudienceSource = (key: string) => AUDIENCE_SOURCES.find((s) => s.key === key);
 

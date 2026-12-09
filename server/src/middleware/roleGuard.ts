@@ -144,6 +144,15 @@ export const PERMISSION_GROUPS: Record<string, { label: string; permissions: { k
       { key: 'view_website_performance', label: 'Website performance: page speed (Core Web Vitals), JavaScript errors, and their alerts' },
     ]
   },
+  college_data: {
+    label: 'College Data',
+    permissions: [
+      { key: 'view_college_data', label: 'College Data: see colleges, student contacts, contact history and reports' },
+      { key: 'manage_college_data', label: 'College Data: add colleges, import contacts (Excel, paste, JSON, API keys), edit, undo uploads, log contact, convert to lead' },
+      { key: 'send_college_messages', label: 'College Data: send WhatsApp to college contacts (schedule, continue, pause, cancel)' },
+      { key: 'export_college_data', label: 'College Data: download contacts as CSV (every download is recorded)' },
+    ]
+  },
   // What the public website shows, given to roles on its own (2026-12-01; was inside Lead Management).
   website: {
     label: 'Website',
@@ -449,6 +458,7 @@ export const FEATURE_PERMISSIONS = [
   'manage_talent_pool', 'view_talent_pool',
   'view_employees', 'manage_employees', 'view_employee_sensitive', 'review_employee_activity', 'manage_hr_letters', 'approve_hr_letters', 'manage_incentives', 'approve_incentives',
   'view_expenses', 'approve_expenses', 'manage_expenses', 'use_employee_portal',
+  'view_college_data', 'manage_college_data', 'send_college_messages', 'export_college_data',
 ];
 
 // Flatten all permission keys

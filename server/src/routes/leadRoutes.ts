@@ -36,7 +36,7 @@ import {
   getStaleFollowupLeads,
 } from '../controllers/leadController';
 import { authMiddleware } from '../middleware/auth';
-import { getLeadWebsiteVisits, deleteLeadWebsiteVisits, deleteWebsiteVisitorById } from '../controllers/websiteVisitsController';
+import { getLeadWebsiteVisits, deleteLeadWebsiteVisits, deleteWebsiteVisitorById, getLeadAttribution } from '../controllers/websiteVisitsController';
 import { getLeadLive } from '../controllers/leadLiveController';
 import { tenantResolver } from '../middleware/tenantResolver';
 import { roleGuard } from '../middleware/roleGuard';
@@ -111,6 +111,7 @@ router.get('/live', authMiddleware, tenantResolver, roleGuard(['view_leads', 'ma
 // Website visits (visitor tracking): the lead page's timeline; delete requests are admin-only.
 router.delete('/website-visitors/:visitorId', authMiddleware, tenantResolver, roleGuard(['manage_leads']), deleteWebsiteVisitorById);
 router.get('/:leadId/website-visits', authMiddleware, tenantResolver, roleGuard(['view_leads', 'manage_leads']), getLeadWebsiteVisits);
+router.get('/:leadId/attribution', authMiddleware, tenantResolver, roleGuard(['view_leads', 'manage_leads']), getLeadAttribution);
 router.delete('/:leadId/website-visits', authMiddleware, tenantResolver, roleGuard(['manage_leads']), deleteLeadWebsiteVisits);
 
 router.get('/', authMiddleware, tenantResolver, roleGuard(['view_leads', 'manage_leads']), getLeads);

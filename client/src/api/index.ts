@@ -2163,6 +2163,8 @@ export const leadApi = {
   getLive: async () => authenticatedFetch(`${API_BASE_URL}/leads/live`),
   /** Website visits linked to this lead (visitor tracking): summary, top interest, hot badge, timeline. */
   websiteVisits: async (leadId: string) => authenticatedFetch(`${API_BASE_URL}/leads/${leadId}/website-visits`),
+  /** Where the lead came from: channel, campaign, consent, conversion delivery, journey (OpenAI Ads PR C). */
+  attribution: async (leadId: string) => authenticatedFetch(`${API_BASE_URL}/leads/${leadId}/attribution`),
   /** A delete request: everything tracked on the website for this lead (admin). */
   deleteWebsiteVisits: async (leadId: string) => authenticatedFetch(`${API_BASE_URL}/leads/${leadId}/website-visits`, { method: 'DELETE' }),
   deleteLead: async (leadId: string) => {
@@ -3706,6 +3708,8 @@ export const websiteAnalyticsApi = {
   live: () => authenticatedFetch(`${API_BASE_URL}/website-analytics/live`),
   clicks: (q: { from?: string; to?: string; path?: string }) => authenticatedFetch(`${API_BASE_URL}/website-analytics/clicks${waQuery(q)}`),
   filters: () => authenticatedFetch(`${API_BASE_URL}/website-analytics/filters`),
+  /** Website & Advertising Funnel (OpenAI Ads PR C). */
+  adFunnel: (q: { from?: string; to?: string; course?: string; channel?: string; campaign?: string; landing?: string; device?: string }) => authenticatedFetch(`${API_BASE_URL}/website-analytics/ad-funnel${waQuery(q)}`),
   performance: (q: { from?: string; to?: string; device?: string; connection?: string }) => authenticatedFetch(`${API_BASE_URL}/website-analytics/performance${waQuery(q)}`),
   heatmapPages: () => authenticatedFetch(`${API_BASE_URL}/website-analytics/heatmap/pages`),
   heatmap: (q: { path: string; device: string; from?: string; to?: string }) => authenticatedFetch(`${API_BASE_URL}/website-analytics/heatmap${waQuery(q)}`),
@@ -3723,6 +3727,17 @@ export const websiteAnalyticsApi = {
     if (!r.ok) throw new Error('Could not load the screenshot');
     return URL.createObjectURL(await r.blob());
   },
+};
+
+/** ChatGPT Ads conversion delivery (server routes/openAiAdsRoutes.ts). The API key is write-only. */
+export const openAiAdsApi = {
+  status: () => authenticatedFetch(`${API_BASE_URL}/openai-ads/status`),
+  conversions: (q: { status?: string; page?: number }) => authenticatedFetch(`${API_BASE_URL}/openai-ads/conversions${waQuery({ status: q.status || '', page: String(q.page || 1) })}`),
+  validate: () => authenticatedFetch(`${API_BASE_URL}/openai-ads/validate`, { method: 'POST' }),
+  retryFailed: () => authenticatedFetch(`${API_BASE_URL}/openai-ads/retry-failed`, { method: 'POST' }),
+  retryOne: (id: string) => authenticatedFetch(`${API_BASE_URL}/openai-ads/conversions/${id}/retry`, { method: 'POST' }),
+  saveSettings: (b: { enabled?: boolean; validateOnly?: boolean; apiKey?: string; clearApiKey?: boolean; pixelId?: string }) =>
+    authenticatedFetch(`${API_BASE_URL}/openai-ads/settings`, { method: 'PUT', body: JSON.stringify(b) }),
 };
 
 export const websiteContentApi = {

@@ -5,6 +5,8 @@ import AuditLog from '../models/AuditLog';
 import { AuthenticatedRequest } from '../types';
 import { buildLeadScopeFilter } from '../middleware/leadScope';
 import { visitsForLead, deleteLeadVisitorData, deleteVisitorData, cleanTrackingId } from '../services/websiteTracking/link';
+import { leadJourney } from '../services/websiteTracking/adFunnel';
+import { permissionsOf } from '../middleware/roleGuard';
 
 /**
  * Website visits on the lead page (visitor tracking, phase 2). Same access as the lead itself
@@ -35,6 +37,27 @@ export async function getLeadWebsiteVisits(req: AuthenticatedRequest, res: Respo
     return res.json({ success: true, data });
   } catch (e: any) {
     return res.status(500).json({ success: false, message: 'Failed to load website visits', error: e.message });
+  }
+}
+
+/**
+ * GET /api/v1/leads/:leadId/attribution — "Where they came from": channel, campaign, consent,
+ * ChatGPT Ads conversion delivery and the visitor journey. Same access as the lead. Never returns
+ * click references; delivery attempts/errors and campaign ids only for view_ad_conversions /
+ * manage_ad_integrations (or an institute admin without a custom role).
+ */
+export async function getLeadAttribution(req: AuthenticatedRequest, res: Response) {
+  try {
+    const lead = await leadInScope(req);
+    if (!lead) return res.status(404).json({ success: false, message: 'Lead not found' });
+    const u: any = req.user;
+    const perms = await permissionsOf(u).catch(() => [] as string[]);
+    const canSeeDelivery = u?.role === 'SUPER_ADMIN' || (u?.role === 'TENANT_ADMIN' && !u?.customRoleId)
+      || perms.includes('view_ad_conversions') || perms.includes('manage_ad_integrations');
+    const data = await leadJourney(String(req.tenantId), String(lead._id), { canSeeDelivery });
+    return res.json({ success: true, data });
+  } catch (e: any) {
+    return res.status(500).json({ success: false, message: 'Failed to load where this lead came from' });
   }
 }
 

@@ -7,7 +7,8 @@
  *                adMeasurement === true. The enquiry itself never depends on consent.
  *   firstTouch   the visitor's first landing (kept by the website), never overwritten here
  *   lastTouch    the landing that led to this enquiry
- *   openai       { oppref, obref } — OpenAI's click / browser references. Stored ONLY with
+ *   openai       { oppref, obref? } — OpenAI's click reference from the landing URL's `oppref`
+ *                parameter (obref optional; no Pixel in the first release). Stored ONLY with
  *                adMeasurement consent, in their own collection (LeadAdIdentifier), never on the lead.
  *
  * The lead keeps `source: 'website'` (lead assignment rules and workflow triggers match on it); the

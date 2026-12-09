@@ -145,6 +145,17 @@ describe('website-lead', () => {
     expect(await WebVisitor.countDocuments({ tenantId: A._id, visitorId: 'v_abc123', leadId: lead._id })).toBe(1);
   });
 
+  it('a base64-style oppref (with + / = ~) is stored byte for byte, and is never taken from the stored URL', async () => {
+    const raw = 'gAAAA+b/12=_x-y~z';
+    const r = await enquire({ attribution: attribution({ openai: { oppref: raw }, lastTouch: { ...paidTouch, landingUrl: `https://www.codebegun.com/courses/java-full-stack?oppref=${encodeURIComponent(raw)}&utm_source=chatgpt` } }) });
+    expect(r.status).toBe(201);
+    const lead: any = await Lead.findOne({ tenantId: A._id }).lean();
+    expect((await LeadAdIdentifier.findOne({ leadId: lead._id }).lean() as any).oppref).toBe(raw);
+    expect(lead.attribution.lastTouch.landingUrl).toBe('https://www.codebegun.com/courses/java-full-stack?utm_source=chatgpt');
+    // A value the browser mangled (+ read as a space) is refused, not "repaired".
+    expect(cleanRef('gAAAA b/12=', 1024)).toBe('');
+  });
+
   it('without advertising consent the lead is created and nothing of OpenAI is kept', async () => {
     const r = await enquire({ attribution: attribution({ consent: { analytics: true, adMeasurement: false, version: '2026-12' } }) });
     expect(r.status).toBe(201);

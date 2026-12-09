@@ -12,9 +12,9 @@ export interface ILeadAdIdentifier extends Document {
   tenantId: mongoose.Types.ObjectId;
   leadId: mongoose.Types.ObjectId;
   provider: 'openai';
-  /** OpenAI's click reference, exactly as the website captured it. */
+  /** OpenAI's click reference: the landing URL's `oppref` parameter, exactly as the website captured it. */
   oppref?: string;
-  /** OpenAI's browser reference (the __obref cookie). */
+  /** Optional OpenAI browser reference (none in the first release: no Pixel). */
   obref?: string;
   /** The page the enquiry came from (utm_* only), for the conversion's source_url. */
   sourceUrl?: string;

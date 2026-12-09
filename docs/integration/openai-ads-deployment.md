@@ -2,6 +2,14 @@
 
 **For:** whoever deploys the LMS and switches the integration on. **Related:** website contract `docs/integration/openai-ads-website-contract.md`; OpenAI docs <https://developers.openai.com/ads/conversions-api>.
 
+**Measurement model (owner decision, December 2026): server-side only.**
+- No OpenAI browser Pixel is loaded on the website.
+- The website captures OpenAI's click reference from the landing URL's `oppref` parameter, only after explicit advertising measurement consent. It sends the reference unchanged with the enquiry.
+- The LMS sends `lead_created` through the Conversions API. The Pixel ID is still needed as the `pid` on each request: it names the OpenAI data source.
+- `obref` is optional and normally absent.
+- No raw or hashed contact details go to OpenAI. Automatic advanced matching is a Pixel feature, so it does not apply.
+- Website visitors and drop-offs stay in the LMS's own first-party analytics.
+
 Three pull requests, each backward compatible and safe to deploy on its own:
 
 | PR | What | Changes behaviour on deploy? |
@@ -19,7 +27,7 @@ All values can be set as environment variables (`.env`) or, better, in **Platfor
 | Key | Default | Notes |
 |---|---|---|
 | `OPENAI_ADS_CONVERSION_ENABLED` | `false` | `true` lets the worker send. Nothing is queued while `false`. |
-| `OPENAI_ADS_PIXEL_ID` | — | `MCqNyCjDhNdXTixTw8J4F2` (CodeBegun Student Enquiry data source) |
+| `OPENAI_ADS_PIXEL_ID` | — | `MCqNyCjDhNdXTixTw8J4F2` (CodeBegun Student Enquiry data source). Used only as the `pid` of Conversions API requests; the browser Pixel is not loaded. |
 | `OPENAI_ADS_CONVERSION_API_KEY` | — | **Secret.** The *Conversions API* key from Ads Manager → Conversions, not the Advertiser API key. Never commit, never paste into chat or tickets. Rotate it if it was ever shared. |
 | `OPENAI_ADS_CONVERSION_API_URL` | `https://bzr.openai.com/v1/events` | Must be an https `openai.com` address; anything else is refused, so the key cannot be sent elsewhere. |
 | `OPENAI_ADS_VALIDATE_ONLY` | `true` | Sends `validate_only: true`. OpenAI checks the events and does not store them. Set `false` only to go live. |
@@ -38,7 +46,7 @@ No migration script. Mongoose creates the indexes on start.
 | Collection | Purpose | Indexes | Retention |
 |---|---|---|---|
 | `leads.attribution` (new subdocument) | Channel, first/last touch, consent | `{tenantId, attribution.channel, createdAt}` (partial) | As the lead |
-| `lead_ad_identifiers` (new) | OpenAI `oppref` / `obref`, only with consent | unique `{tenantId, leadId, provider}`; TTL `expireAt` | **35 days**; removed earlier on withdrawal or lead deletion |
+| `lead_ad_identifiers` (new) | OpenAI `oppref` (from the landing URL) and optional `obref`, only with consent | unique `{tenantId, leadId, provider}`; TTL `expireAt` | **35 days**; removed earlier on withdrawal or lead deletion |
 | `ad_conversions` (new, PR B) | Conversion outbox and delivery log | unique `{provider, eventId}`, unique `{provider, tenantId, leadId, eventType}`, `{status, nextAttemptAt}`, `{status, lockedUntil}`; TTL on `createdAt` | 1 year |
 | `web_sessions.channel` (new field) | Visit's acquisition channel | — | As the visit (13 months) |
 
@@ -75,7 +83,7 @@ Delivery is at-least-once with OpenAI's deduplication (Pixel ID + event name + e
 ## 4. Activation sequence
 
 1. **Deploy PR A** (delivery code not present yet). Check that website enquiries still arrive (Leads screen) and `GET /api/health` is OK.
-2. **Website team ships** their side from the contract. Do this when the website is ready, in any order with step 3.
+2. **Website team ships** their side from the contract: `oppref` capture from the landing URL with consent, the `attribution` object on every form, funnel events, and **no OpenAI Pixel**. Do this when the website is ready, in any order with step 3.
 3. **Verify direct CRM leads**: submit each form (website enquiry, course call-back, book a demo) on the live site. Each lead appears with source *website*, and the counsellor is assigned as before.
 4. **Verify funnel events**: the website dashboard shows sessions; with the test tracking key, a batch with the new event types answers `202`.
 5. **Deploy PR B.** Nothing changes: delivery is off.
@@ -98,7 +106,7 @@ Delivery is at-least-once with OpenAI's deduplication (Pixel ID + event name + e
 
 | Symptom | Likely cause |
 |---|---|
-| Nothing queued for a ChatGPT-ad enquiry | Delivery off; visitor did not give advertising consent; website did not send `attribution.openai.oppref`; repeat enquiry; another institute |
+| Nothing queued for a ChatGPT-ad enquiry | Delivery off; visitor did not give advertising consent; website did not send `attribution.openai.oppref` (landing URL had no `?oppref=`, or the value was refused, e.g. a `+` read as a space); repeat enquiry; another institute |
 | `skipped`: "No advertising measurement consent" / "withdrawn" | As it says; correct behaviour |
 | `failed` HTTP 401/403 | Wrong key type (Advertiser key instead of Conversions key) or revoked key → set the new key, then *Retry failed* |
 | `failed` HTTP 400 | Event refused by OpenAI's validation; read `lastError` |
@@ -118,6 +126,6 @@ Delivery is at-least-once with OpenAI's deduplication (Pixel ID + event name + e
 
 ## 7. What is deliberately not done (first release)
 
-- No contact details, hashes, IP address or browser string go to OpenAI, and no automatic advanced matching on the CRM side.
-- Only `lead_created`. Appointment, admission and payment events are recorded in the CRM, but not sent to OpenAI. The outbox's `eventType` is ready for more.
+- No OpenAI browser Pixel; no contact details, hashes, IP address or browser string go to OpenAI; automatic advanced matching does not apply.
+- Conversions are server-side only (Conversions API). Only `lead_created`. Appointment, admission and payment events are recorded in the CRM, but not sent to OpenAI. The outbox's `eventType` is ready for more.
 - No conversion for organic ChatGPT referrals, Google/Meta ads, manual leads, repeat enquiries, or leads without a consented `oppref`.

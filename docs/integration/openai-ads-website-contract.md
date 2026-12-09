@@ -13,10 +13,10 @@ All enquiries go straight to the LMS CRM. No RevenuePilot, no other relay. **The
 1. **Every enquiry form** (website enquiry, course call-back, book a demo) posts to the LMS directly, as today, plus one new `attribution` object (§4).
 2. **Keep the first and the latest landing** of each visitor (campaign tags, landing URL, referrer) and send both with each enquiry (§4.3).
 3. **Ask for two separate consents:** analytics (first-party visitor tracking) and advertising measurement (OpenAI / Meta measurement). Advertising measurement is **off until the visitor turns it on** (§5).
-4. **ChatGPT Ads:** with advertising consent only, read OpenAI's click reference (`oppref`) and browser reference (`obref`) and send them unchanged in `attribution.openai` (§5.3).
+4. **ChatGPT Ads:** with advertising consent only, capture OpenAI's click reference from the landing URL (`?oppref=`), keep it up to 30 days, and send it unchanged in `attribution.openai.oppref` (§5.3). **No OpenAI Pixel** in this release.
 5. **Funnel events** (page views, course CTA, form start, OTP steps, failures) go through the website **server** to the LMS events API, as already built (§6).
 6. **Consent withdrawn:** tell the LMS from the website server (§7).
-7. **Do not** fire `lead_created` from the browser pixel. The LMS server is the only source of `lead_created`.
+7. **Do not** load the OpenAI Pixel or send any event to OpenAI from the browser. The LMS server is the only source of `lead_created`.
 
 ---
 
@@ -114,9 +114,9 @@ export interface AttributionTouch {
 }
 
 export interface OpenAiReferences {
-  /** OpenAI's click reference, exactly as captured. Do not trim, decode or change it. Max 1024. */
+  /** OpenAI's click reference from the landing URL's `oppref` parameter, read with readOppref() (§5.3). Never trimmed or changed. Max 1024. */
   oppref?: string;
-  /** OpenAI's browser reference (the __obref cookie), exactly as read. Max 256. */
+  /** Optional. OpenAI's browser reference; not available without the Pixel, so normally left out. Max 256. */
   obref?: string;
 }
 ```
@@ -178,61 +178,101 @@ Treat both `200` and `201` as success.
 
 ---
 
-## 5. Consent, and capturing OpenAI's references
+## 5. Consent, and capturing OpenAI's click reference
+
+**Decision for the first release (owner, December 2026): no OpenAI browser Pixel.** OpenAI measurement is server-side only. The LMS sends `lead_created` through OpenAI's Conversions API. The website's only part is to capture the click reference from the landing URL, with consent, and send it with the enquiry.
 
 ### 5.1 Two consents, separately
 
 | Consent | Covers | Default |
 |---|---|---|
 | `analytics` | First-party visitor tracking (§6), keeping first/latest touch in `localStorage` | As your banner decides. The events API refuses a batch with `analytics: false`. |
-| `adMeasurement` | The OpenAI pixel, reading `__oppref` / `__obref`, the Meta pixel, sending OpenAI references to the LMS | **Off.** On only after the visitor explicitly turns it on. |
+| `adMeasurement` | Capturing and keeping OpenAI's click reference (`oppref`), sending it to the LMS for OpenAI conversion measurement; the Meta pixel | **Off.** On only after the visitor explicitly turns it on. |
 
 The existing Meta field `adConsent` stays as it is. Send it with the same value as `adMeasurement` if one banner choice covers both.
 
 ### 5.2 Rules (from the owner, mandatory)
 
 - Enquiries and leads work with no consent at all.
-- Without `adMeasurement`: do not load the OpenAI pixel, do not read or send `oppref` / `obref`, and leave out `attribution.openai`.
-- **No hashed or raw contact details go to OpenAI** in this release, from the browser or from the server. **Automatic advanced matching must be off.** OpenAI's docs say it is on by default for web pixels and do not say how to turn it off. Until the LMS team confirms in OpenAI Ads Manager that it is off for pixel `MCqNyCjDhNdXTixTw8J4F2`, **do not load the OpenAI pixel on pages that contain a form.**
-- When the visitor withdraws advertising consent: call `oaiq("consent", false)` (OpenAI's docs say this also removes both cookies), stop sending references, and tell the LMS (§7).
+- **Do not load the OpenAI Pixel** (`oaiq` / `bzrcdn.openai.com`) on any page. No CSP entries for OpenAI are needed.
+- **Do not depend on the `__oppref` or `__obref` cookies.** Without the Pixel they are not set.
+- Without `adMeasurement`: do not store `oppref` anywhere, and leave out `attribution.openai`.
+- **No raw or hashed contact details go to OpenAI**, from the browser or from the server. Automatic advanced matching is a Pixel feature. OpenAI's help article says it is on by default outside Japan, with the toggle only for Japanese ad accounts. Not loading the Pixel is what keeps it off.
+- When the visitor withdraws advertising consent: delete the stored `oppref`, stop sending it, and tell the LMS (§7).
+- Keep using the first-party analytics (§6) for visitors and drop-offs, under `analytics` consent.
 
-### 5.3 Getting `oppref` and `obref`
+### 5.3 Capturing `oppref` from the landing URL
 
-From OpenAI's documentation:
+From OpenAI ([help article](https://help.openai.com/en/articles/20001409-measuring-conversions-for-chatgpt-ads), [Conversions API](https://developers.openai.com/ads/conversions-api)):
 
-- The measurement pixel captures `oppref` from the ad's landing URL and stores it in the first-party cookie **`__oppref`** for 30 days.
-- The pixel sets **`__obref`**, a random browser reference, for 365 days.
-- OpenAI says to pass `oppref` "without modification". `obref` goes unchanged too.
-- The name of the landing-URL query parameter is **not documented**. Read the cookies, not the URL.
+- The click reference "is appended to the end of the landing page URL" as the query parameter **`oppref`**, e.g. `https://www.codebegun.com/courses/java-full-stack?oppref=gAAAAAb123`.
+- "Pass the original string without modification."
+- Preserve it "through redirects and landing-page navigation". Any website redirect (http→https, `www`, trailing slash, locale) must keep the query string.
 
-Recommended website flow:
+**Read it exactly.** Do not use `URLSearchParams.get('oppref')`: it turns `+` into a space, which changes a base64-style token. The LMS refuses a value with spaces and stores nothing. Use this helper. It percent-decodes only and keeps `+`, `/`, `=`, `-`, `_` and `~` exactly as they appear.
 
 ```ts
-/** OpenAI pixel, consent off before init (OpenAI: "oaiq('consent', false) before init"). */
-function loadOpenAiPixel() {
-  // the snippet from OpenAI's docs injects https://bzrcdn.openai.com/sdk/oaiq.min.js
-  oaiq('consent', hasAdMeasurementConsent());
-  oaiq('init', { pixelId: 'MCqNyCjDhNdXTixTw8J4F2' });
-  // Do NOT call oaiq('measure', 'lead_created', …): the LMS server sends lead_created.
-}
-
-function readCookie(name: string): string | undefined {
-  const m = document.cookie.split('; ').find((c) => c.startsWith(`${name}=`));
-  return m ? m.slice(name.length + 1) : undefined;  // raw value, not decoded or trimmed
-}
-
-/** Only with advertising measurement consent. */
-function openAiReferences(): OpenAiReferences | undefined {
-  if (!hasAdMeasurementConsent()) return undefined;
-  const oppref = readCookie('__oppref');
-  const obref = readCookie('__obref');
-  return oppref || obref ? { ...(oppref ? { oppref } : {}), ...(obref ? { obref } : {}) } : undefined;
+/** The raw oppref from a URL's query string; undefined when absent or empty. */
+export function readOppref(href: string = window.location.href): string | undefined {
+  const query = href.split('#')[0].split('?')[1];
+  if (!query) return undefined;
+  for (const pair of query.split('&')) {
+    const eq = pair.indexOf('=');
+    if (eq > 0 && pair.slice(0, eq) === 'oppref') {
+      const raw = pair.slice(eq + 1);
+      try { return decodeURIComponent(raw) || undefined; } catch { return raw || undefined; }
+    }
+  }
+  return undefined;
 }
 ```
 
-`hasOppref` in a touch is a flag that the landing came from an OpenAI ad link, with no value attached. With consent, set it from the `__oppref` cookie appearing on that landing. Without consent, set it only if your own URL check can tell an OpenAI ad link without storing the reference (for example a `utm_source=chatgpt&utm_medium=paid` tag on the ad's URL). **Tag every ChatGPT ad URL with `utm_source=chatgpt&utm_medium=paid&utm_campaign=<name>`**, so CRM reports work even without consent.
+**Keep it, only with consent:**
 
-CSP for the pixel (from OpenAI's docs): `script-src https://bzrcdn.openai.com`, `connect-src https://bzr.openai.com https://bzrcdn.openai.com`, `img-src https://bzr.openai.com`.
+```ts
+const KEY = 'cb_openai_click';            // first-party localStorage
+const KEEP_MS = 30 * 24 * 3600 * 1000;    // the 30-day click-through window
+let pending: string | undefined;          // this page view only, never stored
+
+/** On every page load. */
+export function captureOpenAiClick() {
+  const oppref = readOppref();
+  if (!oppref) return;
+  if (hasAdMeasurementConsent()) save(oppref);
+  else pending = oppref;                  // kept in memory in case consent is given on this page
+}
+
+/** When the visitor turns advertising measurement on. */
+export function onAdMeasurementGranted() {
+  if (pending) { save(pending); pending = undefined; }
+}
+
+/** When the visitor turns it off: forget it, and tell the LMS from your server (§7). */
+export function onAdMeasurementWithdrawn() {
+  pending = undefined;
+  localStorage.removeItem(KEY);
+}
+
+function save(oppref: string) {           // the newest ad click replaces an older one
+  localStorage.setItem(KEY, JSON.stringify({ oppref, capturedAt: Date.now() }));
+}
+
+/** For attribution.openai — only with consent and within 30 days. */
+export function openAiReferences(): OpenAiReferences | undefined {
+  if (!hasAdMeasurementConsent()) return undefined;
+  try {
+    const v = JSON.parse(localStorage.getItem(KEY) || 'null');
+    if (v?.oppref && Date.now() - v.capturedAt <= KEEP_MS) return { oppref: v.oppref };
+  } catch { /* nothing stored */ }
+  localStorage.removeItem(KEY);
+  return undefined;
+}
+```
+
+- **`obref` is optional.** Without the Pixel there is no browser reference, so leave it out. The LMS sends it only if one is present.
+- **`hasOppref`** in a touch is a yes/no flag ("this landing URL had an `oppref`"), with no value attached. It may be sent with or without advertising consent; the LMS uses it for CRM reporting only.
+- The landing URL in `firstTouch`/`lastTouch` and in events may still contain `?oppref=…`. The LMS removes every non-`utm_*` parameter before storing. You may also remove it from the address bar after reading it (`history.replaceState`), so it is not copied or shared.
+- **Tag every ChatGPT ad URL** with `utm_source=chatgpt&utm_medium=paid&utm_campaign=<name>`, so CRM reports work even without consent.
 
 ---
 
@@ -400,7 +440,7 @@ POST /course-lead
       "utm_source": "chatgpt", "utm_medium": "paid", "utm_campaign": "java-dec",
       "hasOppref": true
     },
-    "openai": { "oppref": "<value of the __oppref cookie>", "obref": "<value of the __obref cookie>" }
+    "openai": { "oppref": "gAAAAAb123" }
   }
 }
 ```
@@ -469,11 +509,12 @@ X-Tracking-Key: <key>
 1. **Test key:** use the tracking test key for E7–E9 while developing. That data is kept 7 days and never appears in reports.
 2. **Enquiry with attribution:** submit each form with the `attribution` object. In the LMS lead, *Lead details* shows the acquisition channel (PR C UI). Until then, ask the LMS team to confirm `attribution.channel` on the lead.
 3. **Consent off:** decline advertising, submit, and check in the browser Network tab that the request has `adMeasurement: false` and **no** `openai` block, and that no request goes to `bzr.openai.com`.
-4. **Consent on:** accept advertising, land with an OpenAI test link, submit, and check `openai.oppref` equals the `__oppref` cookie byte for byte.
-5. **Repeat enquiry:** submit twice with the same phone; the second answers `200` with `isExisting: true`.
-6. **Withdrawal:** withdraw consent on the site and check the website server calls E8 and gets `200 { ok: true }`.
-7. **Events:** send each funnel type once with the test key and expect `202` with `accepted` equal to the number sent. Send `lead_created` and expect `400`.
-8. **No pixel `lead_created`:** check that the browser never calls `oaiq('measure', 'lead_created', …)`.
+4. **Consent on:** accept advertising, open a landing URL such as `/courses/java-full-stack?oppref=gAAAA+b/12=_x-y~z&utm_source=chatgpt&utm_medium=paid`, browse to another page, submit, and check `openai.oppref` is `gAAAA+b/12=_x-y~z` byte for byte (the `+` must not become a space).
+5. **Consent given late:** land with `?oppref=…` while advertising is off, turn it on on the same page, submit: `openai.oppref` is sent. Reload with advertising off: nothing is stored.
+6. **Repeat enquiry:** submit twice with the same phone; the second answers `200` with `isExisting: true`.
+7. **Withdrawal:** withdraw consent on the site; `localStorage` no longer holds `cb_openai_click`, and the website server calls E8 and gets `200 { ok: true }`.
+8. **Events:** send each funnel type once with the test key and expect `202` with `accepted` equal to the number sent. Send `lead_created` and expect `400`.
+9. **No OpenAI Pixel:** the Network tab shows no request to `bzrcdn.openai.com` or `bzr.openai.com` from the browser, on any page.
 
 The LMS sends `lead_created` to OpenAI in **validation-only mode** first (PR B). Nothing reaches OpenAI's reporting until the owner switches live delivery on.
 
@@ -481,5 +522,5 @@ The LMS sends `lead_created` to OpenAI in **validation-only mode** first (PR B).
 
 ## 13. Open items
 
-- OpenAI does not document the landing-URL parameter name for `oppref`, or how to turn off automatic advanced matching. See §5.2–5.3.
 - Course keys for the new courses are created by the LMS admin under Website → Courses (§10).
+- Resolved (December 2026): the landing-URL parameter is `oppref` (OpenAI help article). Automatic advanced matching does not apply, because the Pixel is not loaded.

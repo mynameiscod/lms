@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { leadApi, leadPipelineApi } from '../../api';
 import { useAuth } from '../../contexts/AuthContext';
 import { readPendingCall, clearPendingCall, snoozePendingCall, PENDING_CALL_EVENT, LEAD_ACTIVITY_EVENT, PendingCall } from '../../utils/pendingCall';
+import SendResourcesDialog from '../leads/SendResourcesDialog';
 import './callOutcomePrompt.css';
 
 /**
@@ -26,6 +27,7 @@ export default function CallOutcomePrompt() {
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  const [sendOpen, setSendOpen] = useState(false);
 
   const check = useCallback(() => {
     if (!isStaff || document.hidden) return;
@@ -90,6 +92,9 @@ export default function CallOutcomePrompt() {
             <button key={o.code} type="button" role="radio" aria-checked={outcome === o.code} className={`${outcome === o.code ? 'on' : ''}${o.code === 'connected' ? ' good' : ''}`} onClick={() => setOutcome(o.code)}>{o.label}</button>
           ))}
         </div>
+        <button type="button" className="cop-send" onClick={() => setSendOpen(true)}>
+          <i className="bi bi-send" aria-hidden="true" /> <span><b>Send details</b> brochure, placements, location, Instagram…</span> <i className="bi bi-chevron-right" aria-hidden="true" />
+        </button>
         <label className="cop-note">
           <span>Note <em>(optional)</em></span>
           <textarea value={note} onChange={e => setNote(e.target.value)} rows={2} maxLength={1000} placeholder="What did they say?" />
@@ -102,6 +107,7 @@ export default function CallOutcomePrompt() {
           <button type="button" className="cop-btn primary" disabled={busy || !outcome} onClick={save}>{busy ? 'Saving…' : 'Save'}</button>
         </div>
       </div>
+      {sendOpen && <SendResourcesDialog leadId={pending.leadId} onClose={() => setSendOpen(false)} />}
     </div>
   );
 }

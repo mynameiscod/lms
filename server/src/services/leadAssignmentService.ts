@@ -15,10 +15,15 @@
  *   - a lead waiting for Outpero's call is left until the result arrives (afterCall)
  *   - a lead whose AI call said not interested / wrong number / opt-out is NOT assigned
  *     (owner decision); admins see it unassigned and can assign it by hand
+ *   - gender preference (2026-12-08), when on: a female lead goes to a free male counsellor and a
+ *     male lead to a free female counsellor, rotating among them; if none is free, or the lead's
+ *     gender is unknown, the normal rotation decides. A preference, never a reason to wait.
  */
 import mongoose from 'mongoose';
 import Lead from '../models/Lead';
-import LeadAssignmentConfig, { ILeadAssignmentConfig, LeadAssignmentMode } from '../models/LeadAssignmentConfig';
+import LeadAssignmentConfig, { ILeadAssignmentConfig, LeadAssignmentMode, GenderPreference } from '../models/LeadAssignmentConfig';
+import Employee from '../models/Employee';
+import { guessGender, Gender } from './nameGender';
 import LeadScoringConfig from '../models/LeadScoringConfig';
 import { listCounsellors } from './leadCounsellorService';
 import { waitsForOutpero } from './outperoPolicyService';
@@ -52,9 +57,12 @@ export async function getAssignmentConfig(tenantId: string): Promise<ILeadAssign
 
 export interface AssignmentInput {
   mode: LeadAssignmentMode;
-  members: { userId: string; available?: boolean; maxPerDay?: number | null }[];
+  members: { userId: string; available?: boolean; maxPerDay?: number | null; gender?: string | null }[];
   rules: { name?: string; enabled?: boolean; sources?: string[]; courses?: string[]; members?: string[] }[];
+  genderPreference?: GenderPreference;
 }
+
+const GENDERS: Gender[] = ['male', 'female'];
 
 /** Validate and save. Only counsellors can be members; rules may only use members. */
 export async function saveAssignmentConfig(tenantId: string, input: AssignmentInput, userId: string): Promise<ILeadAssignmentConfig> {
@@ -67,7 +75,8 @@ export async function saveAssignmentConfig(tenantId: string, input: AssignmentIn
     seen.add(id); return true;
   }).map(m => {
     const cap = m.maxPerDay === null || m.maxPerDay === undefined || (m.maxPerDay as any) === '' ? null : Math.max(0, Math.floor(Number(m.maxPerDay)));
-    return { userId: oid(m.userId), available: m.available !== false, maxPerDay: Number.isFinite(cap as number) ? cap : null };
+    const gender = GENDERS.includes(m.gender as Gender) ? (m.gender as Gender) : null;
+    return { userId: oid(m.userId), available: m.available !== false, maxPerDay: Number.isFinite(cap as number) ? cap : null, gender };
   });
   const clean = (a?: string[]) => [...new Set((a || []).map(s => String(s || '').trim()).filter(Boolean))];
   const rules = (input.rules || []).map((r, i) => {
@@ -81,11 +90,13 @@ export async function saveAssignmentConfig(tenantId: string, input: AssignmentIn
     const empty = rules.find(r => r.enabled && !r.sources.length && !r.courses.length);
     if (empty) throw Object.assign(new Error(`"${empty.name}" needs a source or a course to match`), { status: 400 });
   }
+  const genderPreference: GenderPreference = input.genderPreference === 'opposite' ? 'opposite' : 'off';
   await getAssignmentConfig(tenantId); // make sure the document exists
+  const rulePointers = Array.from({ length: 50 }, (_, i) => [`rule:${i}`, `rule:${i}:to-male`, `rule:${i}:to-female`]).flat();
   const saved = await LeadAssignmentConfig.findOneAndUpdate(
     { tenantId: oid(tenantId) },
     // Rule positions may have changed, so rule counters start again; the main rotation keeps its place.
-    { $set: { mode: input.mode, members, rules, updatedBy: oid(userId) }, $unset: Object.fromEntries(Array.from({ length: 50 }, (_, i) => [`pointers.rule:${i}`, ''])) },
+    { $set: { mode: input.mode, members, rules, genderPreference, updatedBy: oid(userId) }, $unset: Object.fromEntries(rulePointers.map((k) => [`pointers.${k}`, ''])) },
     { new: true },
   );
   return saved!;
@@ -140,6 +151,27 @@ async function rotate(tenantId: string, key: string, order: string[], candidates
   return null;
 }
 
+/**
+ * Each member's gender for the preference: what the admin chose on Lead Assignment, else the
+ * gender on their Employee record (HR), else none — and a member with none takes any lead.
+ */
+export async function memberGenders(tenantId: string, config: ILeadAssignmentConfig): Promise<Map<string, Gender>> {
+  const out = new Map<string, Gender>();
+  const missing: string[] = [];
+  for (const m of config.members || []) {
+    if (m.gender === 'male' || m.gender === 'female') out.set(String(m.userId), m.gender);
+    else missing.push(String(m.userId));
+  }
+  if (missing.length) {
+    const hr: any[] = await Employee.find({ tenantId: oid(tenantId), userId: { $in: missing.map(oid) } }).select('userId gender').lean();
+    for (const e of hr) {
+      const g = String(e.gender || '').toLowerCase();
+      if (g === 'male' || g === 'female') out.set(String(e.userId), g);
+    }
+  }
+  return out;
+}
+
 function ruleMatches(rule: any, lead: any): boolean {
   if (!rule.enabled || !rule.members?.length) return false;
   if (rule.sources?.length && !rule.sources.includes(String(lead.source || ''))) return false;
@@ -163,7 +195,7 @@ export interface AssignOptions {
  */
 export async function assignLead(tenantId: string, leadId: string, opts: AssignOptions = {}): Promise<string | null> {
   try {
-    const lead: any = await Lead.findOne({ _id: leadId, tenantId }).select('assignedTo assignment source courseInterest outpero aiFeedback archivedAt createdBy').lean();
+    const lead: any = await Lead.findOne({ _id: leadId, tenantId }).select('name gender genderSource assignedTo assignment source courseInterest outpero aiFeedback archivedAt createdBy').lean();
     if (!lead || lead.archivedAt) return null;
     const existing = lead.assignedTo || lead.assignment?.assignedTo;
     if (existing) return String(existing);
@@ -175,25 +207,46 @@ export async function assignLead(tenantId: string, leadId: string, opts: AssignO
     if (config.mode === 'manual' || !config.members.length) return null;
     const order = config.members.map(m => String(m.userId));
 
+    // A lead saved before gender was guessed (or by a path that skips the model hooks) is guessed now.
+    const guessedNow = !lead.gender && lead.genderSource !== 'set';
+    const leadGender = guessedNow ? guessGender(String(lead.name || '')) : lead.gender;
+    let want: Gender | null = null;
+    let genders = new Map<string, Gender>();
+    if (config.genderPreference === 'opposite' && (leadGender === 'male' || leadGender === 'female')) {
+      want = leadGender === 'male' ? 'female' : 'male';
+      genders = await memberGenders(tenantId, config);
+    }
+    let preferred = false;
+    /** The pool's next counsellor — first among the preferred gender when that applies, each group with its own place. */
+    const pick = async (key: string, pool: string[]): Promise<string | null> => {
+      const free = await eligible(tenantId, config, pool);
+      if (want) {
+        const mine = free.filter(id => genders.get(id) === want);
+        const c = await rotate(tenantId, `${key}:to-${want}`, pool, mine);
+        if (c) { preferred = true; return c; }
+      }
+      return rotate(tenantId, key, pool, free);
+    };
+
     let chosen: string | null = null;
     let how = 'round robin';
     if (config.mode === 'rules') {
       const idx = config.rules.findIndex(r => ruleMatches(r, lead));
       if (idx >= 0) {
         const rule = config.rules[idx];
-        const pool = rule.members.map(String);
-        chosen = await rotate(tenantId, `rule:${idx}`, pool, await eligible(tenantId, config, pool));
+        chosen = await pick(`rule:${idx}`, rule.members.map(String));
         if (chosen) how = `rule "${rule.name}"`;
       }
     }
-    if (!chosen) chosen = await rotate(tenantId, 'all', order, await eligible(tenantId, config, order));
+    if (!chosen) chosen = await pick('all', order);
     if (!chosen) return null;
+    if (preferred) how += ' (gender preference)';
 
     const now = new Date();
     const res = await Lead.updateOne(
       { _id: leadId, tenantId, assignedTo: null, 'assignment.assignedTo': null },
       {
-        $set: { assignedTo: oid(chosen), 'assignment.assignedTo': oid(chosen), 'assignment.assignedAt': now },
+        $set: { assignedTo: oid(chosen), 'assignment.assignedTo': oid(chosen), 'assignment.assignedAt': now, ...(guessedNow && leadGender ? { gender: leadGender, genderSource: 'guessed' } : {}) },
         $push: { activities: { type: 'assignment', description: `Assigned automatically by ${how}${opts.afterCall ? ' after the AI call' : ''}`, createdBy: lead.createdBy, createdAt: now } },
       },
     );

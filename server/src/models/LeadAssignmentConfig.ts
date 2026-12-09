@@ -15,7 +15,15 @@ export interface IAssignmentMember {
   userId: mongoose.Types.ObjectId;
   available: boolean;         // off = on leave / not taking leads; skipped by every method
   maxPerDay?: number | null;  // optional daily cap (IST day); empty = no cap
+  gender?: 'male' | 'female' | null; // for the gender preference; empty = takes any lead
 }
+
+/**
+ * Gender preference (owner decision 2026-12-08): 'opposite' gives a female lead to a male
+ * counsellor and a male lead to a female counsellor when one is free, otherwise anyone in the
+ * normal rotation. A lead whose gender is unknown always uses the normal rotation.
+ */
+export type GenderPreference = 'off' | 'opposite';
 
 export interface IAssignmentRuleV2 {
   name: string;
@@ -30,6 +38,7 @@ export interface ILeadAssignmentConfig extends Document {
   mode: LeadAssignmentMode;
   members: IAssignmentMember[];
   rules: IAssignmentRuleV2[];
+  genderPreference: GenderPreference;
   /** Who got each pool's last lead, one entry per pool ("all" or "rule:<index>"). */
   pointers: Map<string, string>;
   updatedBy?: mongoose.Types.ObjectId;
@@ -41,6 +50,7 @@ const MemberSchema = new Schema<IAssignmentMember>({
   userId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
   available: { type: Boolean, default: true },
   maxPerDay: { type: Number, default: null, min: 0 },
+  gender: { type: String, enum: ['male', 'female', null], default: null },
 }, { _id: false });
 
 const RuleSchema = new Schema<IAssignmentRuleV2>({
@@ -56,6 +66,7 @@ const LeadAssignmentConfigSchema = new Schema<ILeadAssignmentConfig>({
   mode: { type: String, enum: ['manual', 'round_robin', 'rules'], default: 'manual' },
   members: { type: [MemberSchema], default: [] },
   rules: { type: [RuleSchema], default: [] },
+  genderPreference: { type: String, enum: ['off', 'opposite'], default: 'off' },
   pointers: { type: Map, of: String, default: {} },
   updatedBy: { type: Schema.Types.ObjectId, ref: 'User' },
 }, { timestamps: true });

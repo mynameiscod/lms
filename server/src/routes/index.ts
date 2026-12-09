@@ -83,6 +83,7 @@ import meetingRoutes from './meetingRoutes';
 import leadAssignmentRoutes from './leadAssignmentRoutes';
 import whatsappDripConfigRoutes from './whatsappDripConfigRoutes';
 import salesCallRecordingRoutes from './salesCallRecordingRoutes';
+import leadResourceRoutes from './leadResourceRoutes';
 import { playRecording } from '../controllers/salesCallRecordingController';
 import googleAdsRoutes from './googleAdsRoutes';
 import aiCallRoutes from './aiCallRoutes';
@@ -411,6 +412,7 @@ router.use('/interview-hub', interviewHubRoutes); // real interview experiences,
 router.use('/question-books', questionBookRoutes); // staff-written interview question books, read notebook-style
 router.use('/content-library', contentLibraryRoutes); // Problem Bundles: one library of every assessable item (additive)
 router.use('/sales-call-recordings', salesCallRecordingRoutes);
+router.use('/lead-resources', leadResourceRoutes); // one-click Send on a lead: brochures, PDFs, links
 router.use('/google-leads', googleAdsRoutes);
 router.use('/ai-calls', aiCallRoutes);
 router.use('/public-quizzes', adminPublicQuizRoutes);

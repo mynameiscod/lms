@@ -33,6 +33,10 @@
 .las-order { white-space: nowrap; display: flex; align-items: center; gap: 6px; }
 .las-order span { min-width: 16px; text-align: center; font-weight: 700; color: #475569; }
 .las-cap { width: 100px; }
+.las-gender { width: 112px; }
+.las-modes.las-modes-2 { grid-template-columns: repeat(2, 1fr); }
+.las-gender-notes { margin: 12px 0 0; padding-left: 18px; color: #475569; font-size: 13px; line-height: 1.7; }
+.las-gender-notes li.warn { color: #b45309; font-weight: 600; }
 .las-add { margin-top: 12px; max-width: 320px; }
 
 .las-rule { border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px 14px; margin-top: 10px; background: #f8fafc; }
@@ -49,6 +53,17 @@
 @media (max-width: 720px) {
   .las-page { padding: 16px; }
   .las-head { flex-direction: column; }
-  .las-modes { grid-template-columns: 1fr; }
+  .las-modes, .las-modes.las-modes-2 { grid-template-columns: 1fr; }
   .las-table th:nth-child(1), .las-table td:nth-child(1) { display: none; }
+  /* Each counsellor becomes a small card: name, then gender + cap, then the switch + Remove. */
+  .las-table thead { display: none; }
+  .las-page .las-table, .las-table tbody { display: block; width: 100%; max-width: 100%; min-width: 0; } /* beats .admin-core-surface table { min-width: 680px } */
+  .las-table tr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px 12px; padding: 12px 0; border-bottom: 1px solid #f1f5f9; align-items: center; }
+  .las-table td { padding: 0; border: 0; }
+  .las-table td:nth-child(2) { grid-column: 1 / -1; }
+  .las-table td:nth-child(3) { order: 1; } .las-table td:nth-child(5) { order: 2; }
+  .las-table td:nth-child(4) { order: 3; display: flex; align-items: center; gap: 8px; }
+  .las-table td:nth-child(4)::before { content: attr(data-label); font-size: 12px; color: #64748b; }
+  .las-table td:nth-child(6) { order: 4; text-align: right; }
+  .las-gender, .las-cap { width: 100%; }
 }

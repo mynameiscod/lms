@@ -30,6 +30,8 @@
 .ldv-btn-primary:hover { background: #4338ca; }
 .ldv-btn-primary:disabled { opacity: 0.6; }
 .ldv-btn-accent { border-color: #c7cbff; color: var(--ldv-accent); justify-content: center; }
+.ldv-btn-send { border-color: #b7dfe6; color: #1f6f7d; background: #f2fafb; }
+.ldv-btn-send:hover { background: #e6f4f6; }
 .ldv-dd { position: relative; }
 .ldv-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; background: var(--ldv-surface); border: 1px solid var(--ldv-line); border-radius: 10px; box-shadow: 0 12px 32px rgba(17, 24, 39, 0.12); padding: 6px; min-width: 220px; max-height: 360px; overflow: auto; display: flex; flex-direction: column; }
 .ldv-menu button { border: 0; background: none; text-align: left; padding: 7px 10px; border-radius: 6px; color: var(--ldv-ink-2); font-size: 0.88rem; display: flex; align-items: center; gap: 8px; text-transform: capitalize; }
@@ -208,3 +210,8 @@
 }
 
 .ldv-prio-why { display: block; font-size: 0.74rem; font-weight: 500; color: var(--ldv-muted); margin-top: 2px; overflow-wrap: anywhere; }
+
+/* Gender (Lead Information): an inline select that reads like the other values. */
+.ldv-gender { border: 1px solid transparent; background: transparent; font: inherit; font-size: .92em; color: inherit; padding: 1px 4px; margin-left: -5px; border-radius: 6px; cursor: pointer; max-width: 100%; }
+.ldv-gender:hover, .ldv-gender:focus { border-color: #cbd5e1; background: #fff; outline: none; }
+.ldv-gender:focus-visible { box-shadow: 0 0 0 2px #a5b4fc; }

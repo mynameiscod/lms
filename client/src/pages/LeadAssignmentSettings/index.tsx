@@ -7,7 +7,8 @@ import './LeadAssignmentSettings.css';
  * Replaced Lead Distribution and the Assignment tab of Lead Scoring. Applies to every lead source.
  */
 type Mode = 'manual' | 'round_robin' | 'rules';
-interface Member { userId: string; available: boolean; maxPerDay: number | null }
+type G = 'male' | 'female' | null;
+interface Member { userId: string; available: boolean; maxPerDay: number | null; gender: G; genderFromHr?: boolean }
 interface Rule { name: string; enabled: boolean; sources: string[]; courses: string[]; members: string[] }
 interface Counsellor { _id: string; firstName?: string; lastName?: string; email: string; roleName?: string }
 
@@ -21,10 +22,12 @@ const MODES: { key: Mode; title: string; text: string }[] = [
   { key: 'round_robin', title: 'Round robin', text: 'New leads rotate between the counsellors below, one after another.' },
   { key: 'rules', title: 'Rules', text: 'Leads matching a rule (source or course) go to that rule’s counsellors; the rest rotate between everyone below.' },
 ];
+const toMember = (m: any): Member => ({ userId: m.userId, available: m.available !== false, maxPerDay: m.maxPerDay ?? null, gender: m.gender === 'male' || m.gender === 'female' ? m.gender : null, genderFromHr: !!m.genderFromHr });
 const name = (c?: Counsellor) => (c ? `${c.firstName || ''} ${c.lastName || ''}`.trim() || c.email : 'Unknown');
 
 const LeadAssignmentSettings: React.FC = () => {
   const [mode, setMode] = useState<Mode>('manual');
+  const [genderPref, setGenderPref] = useState<'off' | 'opposite'>('off');
   const [members, setMembers] = useState<Member[]>([]);
   const [rules, setRules] = useState<Rule[]>([]);
   const [counsellors, setCounsellors] = useState<Counsellor[]>([]);
@@ -40,7 +43,8 @@ const LeadAssignmentSettings: React.FC = () => {
     ]).then(([r, s]: any[]) => {
       const d = r?.data || {};
       setMode(d.mode || 'manual');
-      setMembers((d.members || []).map((m: any) => ({ userId: m.userId, available: m.available !== false, maxPerDay: m.maxPerDay ?? null })));
+      setGenderPref(d.genderPreference === 'opposite' ? 'opposite' : 'off');
+      setMembers((d.members || []).map(toMember));
       setRules(d.rules || []);
       setCounsellors(d.counsellors || []);
       const known = (s?.data || []).map((x: any) => (typeof x === 'string' ? x : x._id || x.source)).filter(Boolean);
@@ -68,13 +72,19 @@ const LeadAssignmentSettings: React.FC = () => {
   const save = async () => {
     setSaving(true); setMsg(null);
     try {
-      const r: any = await leadAssignmentApi.save({ mode, members, rules });
+      const r: any = await leadAssignmentApi.save({ mode, members, rules, genderPreference: genderPref });
       const d = r?.data || {};
-      setMembers(d.members || members); setRules(d.rules || rules);
+      setMembers(d.members ? d.members.map(toMember) : members); setRules(d.rules || rules);
       setMsg({ type: 'success', text: 'Saved. New leads from every source now follow this setting.' });
     } catch (e: any) { setMsg({ type: 'danger', text: e.message || 'Could not save' }); }
     finally { setSaving(false); }
   };
+
+  // The preference needs counsellors of both genders who are taking leads.
+  const active = members.filter(m => m.available);
+  const men = active.filter(m => m.gender === 'male').length;
+  const women = active.filter(m => m.gender === 'female').length;
+  const unmarked = members.filter(m => !m.gender).length;
 
   if (loading) return <div className="las-page"><div className="las-muted">Loading…</div></div>;
 
@@ -110,7 +120,7 @@ const LeadAssignmentSettings: React.FC = () => {
           {members.length === 0 && <div className="las-empty">No counsellors yet. Add at least one below.</div>}
           {members.length > 0 && (
             <table className="las-table">
-              <thead><tr><th>Order</th><th>Counsellor</th><th>Taking leads</th><th>Daily cap</th><th /></tr></thead>
+              <thead><tr><th>Order</th><th>Counsellor</th><th>Gender</th><th>Taking leads</th><th>Daily cap</th><th /></tr></thead>
               <tbody>
                 {members.map((m, i) => (
                   <tr key={m.userId} className={m.available ? '' : 'off'}>
@@ -124,6 +134,16 @@ const LeadAssignmentSettings: React.FC = () => {
                       <div className="las-muted small">{byId.get(m.userId)?.roleName || (byId.has(m.userId) ? '' : 'No longer a counsellor — will be skipped')}</div>
                     </td>
                     <td>
+                      <select className="form-select form-select-sm las-gender" value={m.gender || ''}
+                        onChange={e => setMember(m.userId, { gender: (e.target.value || null) as G, genderFromHr: false })}
+                        aria-label={`Gender of ${name(byId.get(m.userId))}`}>
+                        <option value="">Not set</option>
+                        <option value="male">Male</option>
+                        <option value="female">Female</option>
+                      </select>
+                      {m.genderFromHr && <div className="las-muted small">From HR record</div>}
+                    </td>
+                    <td data-label="Taking leads">
                       <div className="form-check form-switch m-0">
                         <input className="form-check-input" type="checkbox" role="switch" checked={m.available}
                           onChange={e => setMember(m.userId, { available: e.target.checked })} aria-label={`${name(byId.get(m.userId))} taking leads`} />
@@ -142,13 +162,41 @@ const LeadAssignmentSettings: React.FC = () => {
           )}
           {notAdded.length > 0 && (
             <div className="las-add">
-              <select className="form-select form-select-sm" value="" onChange={e => e.target.value && setMembers(ms => [...ms, { userId: e.target.value, available: true, maxPerDay: null }])} aria-label="Add counsellor">
+              <select className="form-select form-select-sm" value="" onChange={e => e.target.value && setMembers(ms => [...ms, { userId: e.target.value, available: true, maxPerDay: null, gender: null }])} aria-label="Add counsellor">
                 <option value="">+ Add counsellor…</option>
                 {notAdded.map(c => <option key={c._id} value={c._id}>{name(c)}{c.roleName ? ` — ${c.roleName}` : ''}</option>)}
               </select>
             </div>
           )}
           <p className="las-muted small mt-2">Only counsellors appear here: Super Admin, System Admin and roles with “BDM” in the name.</p>
+        </section>
+      )}
+
+      {mode !== 'manual' && (
+        <section className="las-card">
+          <h2>Gender preference</h2>
+          <p className="las-muted">The lead’s gender is guessed from their name. Counsellors can correct it on the lead page.</p>
+          <div className="las-modes las-modes-2" role="radiogroup" aria-label="Gender preference">
+            <label className={`las-mode${genderPref === 'off' ? ' on' : ''}`}>
+              <input type="radio" name="genderPref" checked={genderPref === 'off'} onChange={() => setGenderPref('off')} />
+              <span className="las-mode-title">Off</span>
+              <span className="las-mode-text">Gender plays no part. Leads follow the rotation above.</span>
+            </label>
+            <label className={`las-mode${genderPref === 'opposite' ? ' on' : ''}`}>
+              <input type="radio" name="genderPref" checked={genderPref === 'opposite'} onChange={() => setGenderPref('opposite')} />
+              <span className="las-mode-title">Opposite gender first</span>
+              <span className="las-mode-text">Female leads go to male counsellors, and male leads to female counsellors, taking turns within each group.</span>
+            </label>
+          </div>
+          {genderPref === 'opposite' && (
+            <ul className="las-gender-notes">
+              <li>If no counsellor of that gender is free (switched off or at their daily cap), the lead goes to the next person in the normal rotation. It never waits.</li>
+              <li>When the name doesn’t show the gender (Sai, Kiran, emoji names), the normal rotation decides.</li>
+              {mode === 'rules' && <li>A lead matching a rule stays with that rule’s counsellors. The preference applies among them.</li>}
+              {(men === 0 || women === 0) && <li className="warn">Set the gender of counsellors taking leads above: right now {men} male and {women} female, so the preference has nobody to send some leads to.</li>}
+              {unmarked > 0 && men > 0 && women > 0 && <li>{unmarked} counsellor{unmarked === 1 ? ' has' : 's have'} no gender set. They get leads only through the normal rotation.</li>}
+            </ul>
+          )}
         </section>
       )}
 

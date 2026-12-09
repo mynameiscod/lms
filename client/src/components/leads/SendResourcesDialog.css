@@ -1,0 +1,72 @@
+/* One-click Send (2026-12-08). On the page body (outside #root), above the admin log button
+   (z 9000) and the call-outcome box (z 99990); above 1024px it takes the app's 75% zoom itself. */
+.srd-backdrop { position: fixed; inset: 0; background: rgba(15, 23, 42, .5); z-index: 99995; display: flex; align-items: center; justify-content: center; padding: 16px; }
+.srd { width: 100%; max-width: 560px; max-height: 92dvh; background: #fff; border-radius: 18px; box-shadow: 0 24px 60px rgba(15, 23, 42, .25); display: flex; flex-direction: column; overflow: hidden; color: #0f172a; font-family: inherit; }
+.srd-head { display: flex; align-items: flex-start; gap: 14px; padding: 20px 22px 14px; border-bottom: 1px solid #eef2f7; }
+.srd-icon { width: 46px; height: 46px; border-radius: 12px; background: #e6f4f6; color: #359AAD; display: grid; place-items: center; font-size: 21px; flex: none; }
+.srd-titles { flex: 1; min-width: 0; }
+.srd-titles h3 { margin: 2px 0 2px; font-size: 19px; font-weight: 800; color: #051D64; overflow-wrap: anywhere; }
+.srd-titles p { margin: 0; font-size: 13.5px; color: #475569; }
+.srd-x { border: 0; background: #f1f5f9; width: 36px; height: 36px; border-radius: 10px; color: #334155; cursor: pointer; flex: none; }
+.srd-x:hover { background: #e2e8f0; }
+.srd-body { padding: 16px 22px; display: flex; flex-direction: column; gap: 16px; overflow-y: auto; flex: 1; min-height: 0; overscroll-behavior: contain; }
+.srd-body > * { flex-shrink: 0; }
+.srd-loading { color: #64748b; font-size: 14px; display: flex; gap: 8px; align-items: center; }
+
+.srd-note { display: flex; gap: 10px; align-items: flex-start; border-radius: 12px; padding: 10px 12px; font-size: 13.5px; line-height: 1.45; }
+.srd-note > i { font-size: 16px; margin-top: 1px; }
+.srd-note.ok { background: #ecfdf5; color: #065f46; }
+.srd-note.warn { background: #fff7ed; color: #9a3412; }
+.srd-note.bad { background: #fef2f2; color: #991b1b; }
+.srd-note a { color: inherit; font-weight: 700; }
+.srd-own { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; border: 0; background: #16a34a; color: #fff; border-radius: 9px; padding: 7px 12px; font-size: 13.5px; font-weight: 700; cursor: pointer; }
+.srd-own:hover { background: #15803d; }
+
+.srd-group h4 { margin: 0 0 8px; font-size: 14.5px; font-weight: 800; color: #0f172a; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.srd-group h4 small { font-size: 12.5px; font-weight: 600; color: #1f6f7d; background: #e6f4f6; border-radius: 999px; padding: 1px 9px; }
+.srd-brochure { display: flex; gap: 10px; align-items: stretch; flex-wrap: wrap; }
+.srd-brochure select { flex: 1 1 220px; min-width: 0; min-height: 44px; border: 1.5px solid #e2e8f0; border-radius: 12px; padding: 0 12px; font-size: 14px; color: #0f172a; background: #fff; }
+.srd-chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.srd-chip { display: flex; align-items: center; gap: 9px; min-height: 48px; border: 1.5px solid #e2e8f0; background: #fff; border-radius: 12px; padding: 8px 12px; font-size: 14px; font-weight: 700; color: #0f172a; cursor: pointer; text-align: left; transition: border-color .15s, background .15s; }
+.srd-chip > i { font-size: 18px; color: #051D64; flex: none; }
+.srd-chip > span:not(.spinner-border) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.srd-chip:hover:not(:disabled) { border-color: #359AAD; background: #f4fbfc; }
+.srd-chip:disabled { cursor: progress; opacity: .8; }
+.srd-chip:focus-visible, .srd-send-brochure:focus-visible, .srd-btn:focus-visible { outline: 2px solid #359AAD; outline-offset: 2px; }
+/* Picked = teal; a picked chip is what the Send button sends. */
+.srd-chip > i.srd-tick { font-size: 17px; color: #94a3b8; }
+.srd-chip.on { border-color: #359AAD; background: #e6f4f6; }
+.srd-chip.on > i.srd-tick { color: #359AAD; }
+.srd-chip-text { display: flex; flex-direction: column; gap: 1px; }
+.srd-state { font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; gap: 4px; color: #64748b; }
+.srd-state.sent { color: #15803d; }
+.srd-state.failed { color: #b91c1c; }
+.srd-state .spinner-border { width: 11px; height: 11px; border-width: 2px; }
+
+/* The brochure's own Send. */
+.srd-send-brochure { flex: 0 0 auto; min-height: 44px; min-width: 112px; border: 0; border-radius: 12px; padding: 0 18px; background: #051D64; color: #fff; font-size: 14.5px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; }
+.srd-send-brochure:hover:not(:disabled) { background: #0a2a85; }
+.srd-send-brochure.sent { background: #dcfce7; color: #15803d; }
+.srd-send-brochure.failed { background: #b91c1c; }
+.srd-send-brochure:disabled { cursor: default; }
+.srd-send-brochure:disabled:not(.sent) { opacity: .6; }
+.srd-again, .srd-pickall { border: 0; background: none; padding: 0; color: #1f6f7d; font-size: 13px; font-weight: 700; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.srd-again { margin-top: 8px; }
+.srd-again:disabled { opacity: .5; cursor: default; }
+.srd-pickall { margin-left: auto; text-decoration: none; }
+
+.srd-foot { display: flex; align-items: center; gap: 10px; padding: 14px 22px; border-top: 1px solid #eef2f7; background: #fbfcfe; }
+.srd-grow { flex: 1; }
+.srd-btn { border: 1.5px solid #e2e8f0; background: #fff; color: #0f172a; border-radius: 11px; padding: 10px 18px; font-size: 14.5px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
+.srd-btn.primary { background: #051D64; border-color: #051D64; color: #fff; }
+.srd-btn.primary:hover:not(:disabled) { background: #0a2a85; }
+.srd-btn:disabled { opacity: .55; cursor: not-allowed; }
+
+@media (max-width: 480px) {
+  .srd-backdrop { padding: 0; align-items: flex-end; }
+  .srd { border-radius: 18px 18px 0 0; max-height: 94dvh; }
+  .srd-chips { grid-template-columns: 1fr 1fr; }
+}
+@media (min-width: 1025px) {
+  .srd { zoom: .75; max-height: calc(92dvh / .75); }
+}

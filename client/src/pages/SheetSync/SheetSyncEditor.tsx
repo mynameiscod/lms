@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { sheetSyncApi, syncError, pickSheet, emptyCriteria, Criteria, Column, GoogleStatus, Options, Share, Sync, DriveStatus } from '../../api/sheetSyncApi';
+import { sheetSyncApi, syncError, pickSheet, emptyCriteria, Criteria, Column, GoogleStatus, Options, Share, Sync, DriveStatus, MissingInfo } from '../../api/sheetSyncApi';
 
 /**
  * New / edit a Google Sheets Sync — the four steps of the design on one page, with the summary on the
@@ -20,6 +20,10 @@ const STATUSES: { key: DriveStatus; label: string }[] = [
 const INTERVALS = [15, 30, 60, 180, 720, 1440];
 const intervalLabel = (m: number) => (m < 60 ? `${m} minutes` : m === 60 ? 'hour' : m === 1440 ? 'day' : `${m / 60} hours`);
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MISSING_LABEL: Record<string, string> = { tenthPercent: '10th %', twelfthPercent: '12th %', graduationPercent: 'graduation %', graduationYear: 'passed out year', branch: 'branch' };
+/** "2025, 2026 2027" → [2025, 2026, 2027]. Unfinished ("20") or impossible years are left out, not errors. */
+export const parseYears = (text: string): number[] =>
+  [...new Set(text.split(/[\s,;/]+/).filter((t) => /^\d{4}$/.test(t)).map(Number).filter((y) => y > 1950 && y < 2100))];
 
 /**
  * Pick several (batches, courses): a tick list with search, Select all / Clear and a count — the old
@@ -74,6 +78,7 @@ export function criteriaSummary(c: Criteria, o: Options | null): string {
     c.minTenth != null && `10th ≥ ${c.minTenth}%`, c.minTwelfth != null && `12th ≥ ${c.minTwelfth}%`, c.minGraduation != null && `Graduation ≥ ${c.minGraduation}%`,
     c.graduationYears.length && `Passed out ${c.graduationYears.join(', ')}`, c.branches.length && `Branch ${c.branches.join(', ')}`,
   ].filter(Boolean);
+  if (extra.length && c.includeMissing) extra.push('incl. empty fields');
   return extra.length ? `${base} · ${extra.join(' · ')}` : base;
 }
 
@@ -93,7 +98,7 @@ const SheetSyncEditor: React.FC<Props> = ({ options, google, sync, onCancel, onS
   const [colSearch, setColSearch] = useState('');
   const [showOrder, setShowOrder] = useState(false);
   const [showFilters, setShowFilters] = useState(!!sync && (sync.criteria.minTenth != null || sync.criteria.minTwelfth != null || sync.criteria.minGraduation != null || sync.criteria.graduationYears.length > 0 || sync.criteria.branches.length > 0));
-  const [preview, setPreview] = useState<{ count: number } | null>(null);
+  const [preview, setPreview] = useState<{ count: number; missing?: MissingInfo } | null>(null);
   const [previewErr, setPreviewErr] = useState('');
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState('');
@@ -101,7 +106,12 @@ const SheetSyncEditor: React.FC<Props> = ({ options, google, sync, onCancel, onS
   const [studentHits, setStudentHits] = useState<{ _id: string; name: string; email: string }[]>([]);
   const [pickedStudents, setPickedStudents] = useState<Record<string, string>>({});
 
+  const [yearsText, setYearsText] = useState((sync?.criteria.graduationYears || []).join(', '));
+
   const setC = (patch: Partial<Criteria>) => setCriteria((c) => ({ ...c, ...patch }));
+  const filtersOn = criteria.minTenth != null || criteria.minTwelfth != null || criteria.minGraduation != null || criteria.graduationYears.length > 0 || criteria.branches.length > 0;
+  const missingN = preview?.missing?.students || 0;
+  const missingText = Object.entries(preview?.missing?.byField || {}).filter(([, n]) => n).map(([k, n]) => `${MISSING_LABEL[k] || k} (${n})`).join(', ');
   const chosen = new Set(columns.map((c) => c.field));
   // "b.tech", "B Tech %", "phone" all find their column: compared without spaces and dots, labels and other names alike.
   const squash = (t: string) => t.toLowerCase().replace(/[^a-z0-9%]/g, '');
@@ -120,7 +130,7 @@ const SheetSyncEditor: React.FC<Props> = ({ options, google, sync, onCancel, onS
   useEffect(() => {
     if (!criteriaReady) { setPreview(null); setPreviewErr(''); return; }
     const t = setTimeout(() => {
-      sheetSyncApi.preview(criteria, columns.length ? columns : options.defaultColumns).then((p) => { setPreview({ count: p.count }); setPreviewErr(''); }).catch((e) => setPreviewErr(syncError(e)));
+      sheetSyncApi.preview(criteria, columns.length ? columns : options.defaultColumns).then((p) => { setPreview({ count: p.count, missing: p.missing }); setPreviewErr(''); }).catch((e) => setPreviewErr(syncError(e)));
     }, 450);
     return () => clearTimeout(t);
   }, [previewKey]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -314,11 +324,27 @@ const SheetSyncEditor: React.FC<Props> = ({ options, google, sync, onCancel, onS
                       </label>
                     ))}
                     <label className="ss-filter"><span>Passed out (years)</span>
-                      <input className="ss-input sm" value={criteria.graduationYears.join(', ')} onChange={(e) => setC({ graduationYears: e.target.value.split(/[\s,]+/).map(Number).filter((y) => y > 1950 && y < 2100) })} placeholder="2025, 2026" />
+                      {/* The box keeps what was typed ("20", "2025, 20…"); only whole years reach the filter. Parsing the
+                          box itself on every key threw away the first digits, so nothing could be typed. */}
+                      <input className="ss-input sm" inputMode="numeric" value={yearsText}
+                        onChange={(e) => { setYearsText(e.target.value); setC({ graduationYears: parseYears(e.target.value) }); }}
+                        onBlur={() => setYearsText(criteria.graduationYears.join(', '))} placeholder="2025, 2026" />
                     </label>
                     <label className="ss-filter wide"><span>Branch contains</span>
                       <input className="ss-input sm" value={criteria.branches.join(', ')} onChange={(e) => setC({ branches: e.target.value.split(',').map((b) => b.trimStart()) })} onBlur={() => setC({ branches: criteria.branches.map((b) => b.trim()).filter(Boolean) })} placeholder="CSE, IT, ECE" />
                     </label>
+                  </div>
+                )}
+                {/* Students who never filled a filtered field: left out by default, counted, and one switch to keep them. */}
+                {filtersOn && (
+                  <div className={`ss-missing${missingN ? ' has' : ''}`}>
+                    <p>
+                      <i className={`bi ${missingN ? 'bi-exclamation-circle' : 'bi-check-circle'}`} aria-hidden="true" />
+                      <span>{!preview ? 'Checking for empty profile fields…'
+                        : !missingN ? 'Every matching student has these fields filled in.'
+                          : <><b>{missingN} student{missingN === 1 ? '' : 's'}</b> {criteria.includeMissing ? 'included even though' : 'left out because'} {missingN === 1 ? 'their profile has' : 'their profiles have'} an empty field: {missingText}.</>}</span>
+                    </p>
+                    <label className="ss-switch"><input type="checkbox" checked={!!criteria.includeMissing} onChange={(e) => setC({ includeMissing: e.target.checked })} /><span className="ss-switch-ui" aria-hidden="true" /> Include students with empty fields</label>
                   </div>
                 )}
               </section>

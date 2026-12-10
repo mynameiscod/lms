@@ -113,6 +113,29 @@ it('filters on top: minimum graduation %, graduation year, branch', async () => 
   expect(b.rows.map((x) => x[0])).toEqual(['Ravi Kumar']);
 });
 
+it('empty profile fields: left out and counted by default; the switch keeps them; failing a filter is not "empty"', async () => {
+  // Ravi has a 12th %, Sita has none, Arjun (placement batch) has no profile at all.
+  const both = [batchA, batchP];
+  const off = await svc.buildRows(TID, svc.cleanCriteria({ kind: 'batch', batchIds: both, minTwelfth: 60 }), svc.cleanColumns(COLS));
+  expect(off.rows.map((x) => x[0])).toEqual(['Ravi Kumar']);
+  expect(off.missing).toEqual({ students: 2, included: false, byField: { twelfthPercent: 2 } });
+
+  const on = await svc.buildRows(TID, svc.cleanCriteria({ kind: 'batch', batchIds: both, minTwelfth: 60, includeMissing: true }), svc.cleanColumns(COLS));
+  expect(on.count).toBe(3);
+  expect(on.missing).toMatchObject({ students: 2, included: true });
+
+  // Sita's graduation % is 58: she FAILS that filter, so she is out and not counted as empty.
+  const two = await svc.buildRows(TID, svc.cleanCriteria({ kind: 'batch', batchIds: both, minTwelfth: 60, minGraduation: 60, includeMissing: true }), svc.cleanColumns(COLS));
+  expect(two.rows.map((x) => x[0]).sort()).toEqual(['Arjun K', 'Ravi Kumar'].sort());
+  expect(two.missing).toEqual({ students: 1, included: true, byField: { twelfthPercent: 1, graduationPercent: 1 } });
+
+  // No filters set: nobody is "missing" anything.
+  const none = await svc.buildRows(TID, svc.cleanCriteria({ kind: 'batch', batchIds: both }), svc.cleanColumns(COLS));
+  expect(none.missing.students).toBe(0);
+  // The choice is saved with the sync's criteria.
+  expect(svc.cleanCriteria({ kind: 'batch', batchIds: both, includeMissing: 'yes' }).includeMissing).toBe(false);
+});
+
 it('by drive: its applicants, narrowed to the chosen statuses, with a Drive Status column', async () => {
   const d = await PlacementDrive.collection.insertOne({ tenantId: T, companyName: 'Infosys', role: 'SE', applicants: [ravi, sita, arjun], applicantStatuses: { [String(ravi)]: 'shortlisted', [String(sita)]: 'rejected' }, isActive: true } as any);
   const all = await svc.buildRows(TID, svc.cleanCriteria({ kind: 'drive', driveId: d.insertedId }), svc.cleanColumns([{ field: 'fullName' }, { field: 'driveStatus' }]));

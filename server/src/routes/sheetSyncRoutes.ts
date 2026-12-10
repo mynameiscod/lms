@@ -3,7 +3,7 @@
  *
  *   GET    /options              columns, batches, courses, drives to choose from
  *   GET    /students?q= | ?ids=  students by name / email (Individual), or by id (names when editing)
- *   POST   /preview              { criteria, columns } → how many students, the first rows
+ *   POST   /preview              { criteria, columns } → how many students, how many left out for empty fields, the first rows
  *   POST   /excel                { criteria, columns } → the same rows as an .xlsx download
  *   GET    /                     the institute's syncs
  *   POST   /                     create (creates or checks the sheet, shares it, writes it)
@@ -57,7 +57,7 @@ router.post('/preview', async (req: AuthenticatedRequest, res: Response) => {
     const criteria = svc.cleanCriteria(req.body?.criteria);
     const columns = svc.cleanColumns(req.body?.columns);
     const r = await svc.buildRows(T(req), criteria, columns);
-    res.json({ success: true, data: { count: r.count, header: r.header, rows: r.rows.slice(0, 5) } });
+    res.json({ success: true, data: { count: r.count, missing: r.missing, header: r.header, rows: r.rows.slice(0, 5) } });
   } catch (e) { fail(res, e, 'preview'); }
 });
 

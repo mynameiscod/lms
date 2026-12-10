@@ -124,6 +124,13 @@
 .ss-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; margin-top: 10px; }
 .ss-filter { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; font-weight: 600; color: #475569; }
 .ss-filter.wide { grid-column: 1 / -1; }
+/* Students with an empty filtered field: the count, and the switch to keep them. */
+.ss-missing { margin-top: 12px; padding: 10px 12px; border: 1px solid #e2e8f0; border-radius: 10px; background: #f8fafc; display: flex; flex-direction: column; gap: 8px; font-size: 13px; color: #475569; }
+.ss-missing.has { background: #fffbeb; border-color: #fde68a; color: #78350f; }
+.ss-missing p { margin: 0; display: flex; gap: 8px; align-items: flex-start; line-height: 1.45; }
+.ss-missing p > i { flex: none; margin-top: 1px; color: #359AAD; }
+.ss-missing.has p > i { color: #b45309; }
+.ss-missing .ss-switch { font-weight: 600; color: #1e293b; }
 
 .ss-radios { display: flex; gap: 18px; flex-wrap: wrap; font-size: 14px; }
 .ss-radios label { display: flex; align-items: center; gap: 7px; cursor: pointer; }

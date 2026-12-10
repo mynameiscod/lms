@@ -1,5 +1,5 @@
 /**
- * Landing-page leads (2026-12-10) — POST /api/v1/public/:tenantSlug/landing-leads
+ * Landing-page leads (2026-12-10) — POST /api/v1/public/:tenantSlug/landing-page-leads
  *
  * For ad landing pages run by the agency that manages CodeBegun's Meta ads, starting with
  * apply.codebegun.com. Separate from the website's own forms (website-lead) so nothing there moves.

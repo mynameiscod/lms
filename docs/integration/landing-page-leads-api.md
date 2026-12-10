@@ -5,7 +5,7 @@ For the team that runs CodeBegun's Meta ads and landing pages. One call per form
 ## Endpoint
 
 ```
-POST https://platform.codebegun.com/api/v1/public/codebegun/landing-leads
+POST https://platform.codebegun.com/api/v1/public/codebegun/landing-page-leads
 Content-Type: application/json
 ```
 
@@ -66,7 +66,7 @@ Please tell us before changing these labels. A changed label is still saved, but
 ## Example
 
 ```js
-const res = await fetch('https://platform.codebegun.com/api/v1/public/codebegun/landing-leads', {
+const res = await fetch('https://platform.codebegun.com/api/v1/public/codebegun/landing-page-leads', {
   method: 'POST',
   headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify(payload),

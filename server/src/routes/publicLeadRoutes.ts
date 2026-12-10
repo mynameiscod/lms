@@ -60,8 +60,8 @@ router.post('/form/:tenantSlug', multipart, submitPublicLeadForm);
 router.post('/:tenantSlug/website-lead', multipart, submitWebsiteLead);
 
 // Ad landing pages (apply.codebegun.com …): one source per page, answers into the lead's fields.
-// POST /api/v1/public/:tenantSlug/landing-leads — services/landingLeadService.ts
-router.post('/:tenantSlug/landing-leads', rateLimit('landingLead'), submitLandingLeadHandler);
+// POST /api/v1/public/:tenantSlug/landing-page-leads — services/landingLeadService.ts
+router.post('/:tenantSlug/landing-page-leads', rateLimit('landingLead'), submitLandingLeadHandler);
 
 // Website visitor events from the website's server relay (no browser, no CORS): key → limit → batch.
 router.post('/:tenantSlug/website-events', requireTrackingKey, rateLimit('websiteEvents'), receiveWebsiteEvents);

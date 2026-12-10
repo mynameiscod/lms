@@ -1,7 +1,7 @@
 import { Request, Response } from 'express';
 import { submitLandingLead, LandingLeadError } from '../services/landingLeadService';
 
-/** POST /api/v1/public/:tenantSlug/landing-leads — see services/landingLeadService.ts. */
+/** POST /api/v1/public/:tenantSlug/landing-page-leads — see services/landingLeadService.ts. */
 export const submitLandingLeadHandler = async (req: Request, res: Response) => {
   try {
     const r = await submitLandingLead(req.params.tenantSlug, req);
@@ -13,7 +13,7 @@ export const submitLandingLeadHandler = async (req: Request, res: Response) => {
     });
   } catch (e: any) {
     if (e instanceof LandingLeadError) return res.status(e.status).json({ success: false, message: e.message });
-    console.error('[landing-leads]', e?.message);
+    console.error('[landing-page-leads]', e?.message);
     return res.status(500).json({ success: false, message: 'Something went wrong. Please try again.' });
   }
 };

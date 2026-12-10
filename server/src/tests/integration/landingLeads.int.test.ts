@@ -36,7 +36,7 @@ const form = (over: any = {}) => ({
   consent: true, honeypot: '', utm_source: 'meta', utm_medium: 'paid_social', utm_campaign: 'java-dec-2026', utm_content: 'reel-1', utm_term: 'hyd-18-24',
   pageUrl: 'https://apply.codebegun.com/?utm_source=meta', ...over,
 });
-const post = (body: any) => request(app).post('/api/v1/public/cbland/landing-leads').set('X-Forwarded-For', `10.9.0.${++ipN}`).send(body);
+const post = (body: any) => request(app).post('/api/v1/public/cbland/landing-page-leads').set('X-Forwarded-For', `10.9.0.${++ipN}`).send(body);
 const leadByPhone = async (phone: string): Promise<any> => Lead.findOne({ tenantId: T, phone: `+91${phone.replace(/\D/g, '').slice(-10)}` }).lean();
 const cf = (l: any) => (l.customFields instanceof Map ? Object.fromEntries(l.customFields) : l.customFields || {});
 const ownerSoon = async (id: any) => {
@@ -181,7 +181,7 @@ describe('repeat, test mode, bots and checks', () => {
   });
 
   it('an unknown institute is a 404', async () => {
-    const r = await request(app).post('/api/v1/public/nobody/landing-leads').send(form());
+    const r = await request(app).post('/api/v1/public/nobody/landing-page-leads').send(form());
     expect(r.status).toBe(404);
   });
 

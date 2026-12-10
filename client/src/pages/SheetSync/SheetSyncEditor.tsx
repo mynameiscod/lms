@@ -20,6 +20,9 @@ const STATUSES: { key: DriveStatus; label: string }[] = [
 const INTERVALS = [15, 30, 60, 180, 720, 1440];
 const intervalLabel = (m: number) => (m < 60 ? `${m} minutes` : m === 60 ? 'hour' : m === 1440 ? 'day' : `${m / 60} hours`);
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/** "2025, 2026 2027" → [2025, 2026, 2027]. Unfinished ("20") or impossible years are left out, not errors. */
+export const parseYears = (text: string): number[] =>
+  [...new Set(text.split(/[\s,;/]+/).filter((t) => /^\d{4}$/.test(t)).map(Number).filter((y) => y > 1950 && y < 2100))];
 
 /**
  * Pick several (batches, courses): a tick list with search, Select all / Clear and a count — the old
@@ -100,6 +103,8 @@ const SheetSyncEditor: React.FC<Props> = ({ options, google, sync, onCancel, onS
   const [studentQ, setStudentQ] = useState('');
   const [studentHits, setStudentHits] = useState<{ _id: string; name: string; email: string }[]>([]);
   const [pickedStudents, setPickedStudents] = useState<Record<string, string>>({});
+
+  const [yearsText, setYearsText] = useState((sync?.criteria.graduationYears || []).join(', '));
 
   const setC = (patch: Partial<Criteria>) => setCriteria((c) => ({ ...c, ...patch }));
   const chosen = new Set(columns.map((c) => c.field));
@@ -314,7 +319,11 @@ const SheetSyncEditor: React.FC<Props> = ({ options, google, sync, onCancel, onS
                       </label>
                     ))}
                     <label className="ss-filter"><span>Passed out (years)</span>
-                      <input className="ss-input sm" value={criteria.graduationYears.join(', ')} onChange={(e) => setC({ graduationYears: e.target.value.split(/[\s,]+/).map(Number).filter((y) => y > 1950 && y < 2100) })} placeholder="2025, 2026" />
+                      {/* The box keeps what was typed ("20", "2025, 20…"); only whole years reach the filter. Parsing the
+                          box itself on every key threw away the first digits, so nothing could be typed. */}
+                      <input className="ss-input sm" inputMode="numeric" value={yearsText}
+                        onChange={(e) => { setYearsText(e.target.value); setC({ graduationYears: parseYears(e.target.value) }); }}
+                        onBlur={() => setYearsText(criteria.graduationYears.join(', '))} placeholder="2025, 2026" />
                     </label>
                     <label className="ss-filter wide"><span>Branch contains</span>
                       <input className="ss-input sm" value={criteria.branches.join(', ')} onChange={(e) => setC({ branches: e.target.value.split(',').map((b) => b.trimStart()) })} onBlur={() => setC({ branches: criteria.branches.map((b) => b.trim()).filter(Boolean) })} placeholder="CSE, IT, ECE" />

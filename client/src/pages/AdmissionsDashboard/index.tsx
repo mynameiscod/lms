@@ -18,7 +18,7 @@ const pc = (n?: number | null) => (n === null || n === undefined ? '—' : `${n}
 /** Hours up to two days, then days. */
 const fmtHours = (h?: number | null) => (h === null || h === undefined ? '—' : h < 48 ? `${h} h` : `${Math.round((h / 24) * 10) / 10} days`);
 const initials = (n = '') => n.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?';
-const SOURCE_LABEL: Record<string, string> = { meta_form: 'Meta Ads', google_ads: 'Google Ads', website: 'Website', whatsapp: 'WhatsApp', walkin: 'Walk-in', referral: 'Referral', assessment: 'Assessment', google_sheet: 'Google Sheet', other: 'Other' };
+const SOURCE_LABEL: Record<string, string> = { meta_form: 'Meta Ads', google_ads: 'Google Ads', website: 'Website', whatsapp: 'WhatsApp', walkin: 'Walk-in', apply_page: 'Apply page', referral: 'Referral', assessment: 'Assessment', google_sheet: 'Google Sheet', other: 'Other' };
 const SERIES_BLUE = '#2a78d6';
 const AGE_RAMP = ['#86b6ef', '#5598e7', '#1c5cab', '#0d366b']; // young → old (validated ordinal ramp)
 const FUNNEL_ROWS: { key: string; label: string; icon: string }[] = [

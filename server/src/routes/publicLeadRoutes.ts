@@ -11,6 +11,7 @@ import {
 } from '../controllers/websiteContentController';
 import { submitJobApplication, submitHiringRequest, submitInternshipApplication, submitCampus2CareerEnquiry, submitProjectEnquiry } from '../controllers/websiteRequestController';
 import { submitPublicLeadForm, getPublicFormConfig, submitWebsiteLead } from '../controllers/publicLeadController';
+import { submitLandingLeadHandler } from '../controllers/landingLeadController';
 import { requireTrackingKey, receiveWebsiteEvents, deleteWebsiteVisitor } from '../controllers/websiteEventsController';
 import { registerForWeeklyQuizFromWebsite, getQuizByToken, startQuizSession, submitQuizByToken, quizHeartbeat } from '../controllers/publicQuizController';
 
@@ -57,6 +58,10 @@ router.post('/form/:tenantSlug', multipart, submitPublicLeadForm);
 // Simple hot-lead capture for website contact/enquiry forms (no config needed)
 // POST /api/v1/public/:tenantSlug/website-lead
 router.post('/:tenantSlug/website-lead', multipart, submitWebsiteLead);
+
+// Ad landing pages (apply.codebegun.com …): one source per page, answers into the lead's fields.
+// POST /api/v1/public/:tenantSlug/landing-page-leads — services/landingLeadService.ts
+router.post('/:tenantSlug/landing-page-leads', rateLimit('landingLead'), submitLandingLeadHandler);
 
 // Website visitor events from the website's server relay (no browser, no CORS): key → limit → batch.
 router.post('/:tenantSlug/website-events', requireTrackingKey, rateLimit('websiteEvents'), receiveWebsiteEvents);

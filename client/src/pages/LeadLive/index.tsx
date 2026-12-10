@@ -33,7 +33,7 @@ const ago = (iso: string, now: number) => {
 };
 const waitText = (m: number) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`);
 const ACTION: Record<string, string> = { call: 'called', note: 'added a note on', whatsapp: 'messaged', email: 'emailed', meeting: 'met', status_change: 'moved' };
-const SOURCE: Record<string, string> = { facebook: 'Meta', meta: 'Meta', instagram: 'Instagram', website: 'Website', whatsapp: 'WhatsApp', google: 'Google', google_ads: 'Google Ads', referral: 'Referral', walkin: 'Walk-in', phone: 'Phone', manual: 'Added by hand', other: 'Other' };
+const SOURCE: Record<string, string> = { facebook: 'Meta', meta: 'Meta', instagram: 'Instagram', website: 'Website', whatsapp: 'WhatsApp', google: 'Google', google_ads: 'Google Ads', referral: 'Referral', walkin: 'Walk-in', apply_page: 'Apply page', phone: 'Phone', manual: 'Added by hand', other: 'Other' };
 const src = (s: string) => SOURCE[s] || (s ? s.charAt(0).toUpperCase() + s.slice(1).replace(/_/g, ' ') : 'Other');
 
 /** A short two-tone beep (no audio file). Browsers play it only after the person has clicked the page once. */

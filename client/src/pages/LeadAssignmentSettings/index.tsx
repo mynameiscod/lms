@@ -14,7 +14,7 @@ interface Counsellor { _id: string; firstName?: string; lastName?: string; email
 
 const SOURCE_LABEL: Record<string, string> = {
   meta_form: 'Meta Ads', meta_ads: 'Meta Ads', facebook: 'Facebook', instagram: 'Instagram', google_ads: 'Google Ads', website: 'Website',
-  whatsapp: 'WhatsApp', walkin: 'Walk-in', referral: 'Referral', phone: 'Phone', google_sheet: 'Google Sheet', linkedin: 'LinkedIn',
+  whatsapp: 'WhatsApp', walkin: 'Walk-in', apply_page: 'Apply page', referral: 'Referral', phone: 'Phone', google_sheet: 'Google Sheet', linkedin: 'LinkedIn',
   youtube: 'YouTube', assessment: 'Assessment', other: 'Other',
 };
 const MODES: { key: Mode; title: string; text: string }[] = [

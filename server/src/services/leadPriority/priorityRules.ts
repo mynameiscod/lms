@@ -91,6 +91,10 @@ const WARM_BRANCHES = [' ece ', ' eee ', ' mech', ' civil', ' electrical', ' ele
 export function readDegree(text: string): { status: 'pass' | 'warm' | 'fail' | 'unknown'; degree: string | null; branch: string | null } {
   if (!text.trim()) return { status: 'unknown', degree: null, branch: null };
   const w = words(text); const c = compact(text);
+  // The landing pages' own answers (2026-12-10): "Non-engineering" would otherwise read as
+  // engineering, and "other engineering branch" as a B.Tech with no branch given (which counts).
+  if (w.includes(' non engineering')) return { status: 'fail', degree: 'Non-engineering', branch: 'Non-computer' };
+  if (w.includes(' other engineering')) return { status: 'fail', degree: 'B.Tech / B.E', branch: 'Non-computer' };
   const has = (list: string[]) => list.some((x) => w.includes(x));
   const computer = has(COMPUTER);
   const nonComputer = has(NON_COMPUTER);

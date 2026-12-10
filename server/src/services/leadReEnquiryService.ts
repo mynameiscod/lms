@@ -24,13 +24,13 @@ export const RE_ENQUIRY_QUIET_MS = 10 * 60 * 1000;
 const MAX_HISTORY = 20;
 
 export interface ReEnquiryInput {
-  channel: 'meta_form' | 'website' | 'enquiry_form';
+  channel: 'meta_form' | 'website' | 'enquiry_form' | 'landing_page';
   note?: string;
   adId?: string; adName?: string; campaignName?: string; formId?: string;
   at?: Date;
 }
 
-const channelLabel = (c: ReEnquiryInput['channel']) => (c === 'meta_form' ? 'a Meta ad form' : c === 'website' ? 'the website' : 'an enquiry form');
+const channelLabel = (c: ReEnquiryInput['channel']) => (c === 'meta_form' ? 'a Meta ad form' : c === 'website' ? 'the website' : c === 'landing_page' ? 'a landing page' : 'an enquiry form');
 
 /** "after 31 days" / "again today": how long since the last time we heard from them. */
 export const gapText = (since: Date | undefined, now: Date): string => {

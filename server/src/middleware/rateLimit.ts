@@ -137,6 +137,11 @@ export const POLICIES = {
   websiteCampus2CareerEnquiry: { max: 20, windowMs: 60 * 60_000, message: 'Please try again in a few minutes.' },
   websiteProjectEnquiry: { max: 20, windowMs: 60 * 60_000, message: 'Please try again in a few minutes.' },
   /**
+   * Ad landing pages (landing-leads, 2026-12-10): 60 per 10 minutes per address. Generous on
+   * purpose — paid traffic is mostly mobile data, where many visitors share one carrier address.
+   */
+  landingLead: { max: 60, windowMs: 10 * 60_000, message: 'Too many tries. Please wait a few minutes and try again.' },
+  /**
    * The website relay's visitor-event batches (website-events): 300 a minute, counted per
    * tracking key (a fingerprint of it, never the key) — one server calls, so its address says nothing.
    */

@@ -37,11 +37,11 @@ const RANGE_LABEL: Record<RangeKey, string> = {
 };
 const SOURCE_LABEL: Record<string, string> = {
   meta_form: 'Meta Ads', meta_ads: 'Meta Ads', facebook: 'Facebook', instagram: 'Instagram', google_ads: 'Google Ads', website: 'Website',
-  whatsapp: 'WhatsApp', walkin: 'Walk-in', referral: 'Referral', phone: 'Phone', google_sheet: 'Google Sheet', linkedin: 'LinkedIn', youtube: 'YouTube', assessment: 'Assessment', other: 'Other',
+  whatsapp: 'WhatsApp', walkin: 'Walk-in', apply_page: 'Apply page', referral: 'Referral', phone: 'Phone', google_sheet: 'Google Sheet', linkedin: 'LinkedIn', youtube: 'YouTube', assessment: 'Assessment', other: 'Other',
 };
 const SOURCE_ICON: Record<string, string> = {
   meta_form: 'bi-meta', meta_ads: 'bi-meta', facebook: 'bi-facebook', instagram: 'bi-instagram', google_ads: 'bi-google', website: 'bi-globe',
-  whatsapp: 'bi-whatsapp', walkin: 'bi-door-open', referral: 'bi-people', phone: 'bi-telephone', google_sheet: 'bi-table', linkedin: 'bi-linkedin', youtube: 'bi-youtube', assessment: 'bi-clipboard-check',
+  whatsapp: 'bi-whatsapp', walkin: 'bi-door-open', apply_page: 'bi-window', referral: 'bi-people', phone: 'bi-telephone', google_sheet: 'bi-table', linkedin: 'bi-linkedin', youtube: 'bi-youtube', assessment: 'bi-clipboard-check',
 };
 
 const istIso = (d: Date) => new Date(d.getTime() + 330 * 60_000).toISOString().slice(0, 10);

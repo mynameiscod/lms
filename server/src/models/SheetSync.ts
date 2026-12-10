@@ -21,6 +21,8 @@ export interface ISheetCriteria {
   minGraduation?: number | null;
   graduationYears: number[];
   branches: string[];
+  /** A student whose profile leaves a filtered field empty: left out (false, the default) or kept. */
+  includeMissing?: boolean;
 }
 
 export interface ISheetColumn { field: string; label: string }
@@ -60,6 +62,7 @@ const SheetSyncSchema = new Schema<ISheetSync>({
     minGraduation: { type: Number, default: null, min: 0, max: 100 },
     graduationYears: { type: [Number], default: [] },
     branches: { type: [String], default: [] },
+    includeMissing: { type: Boolean, default: false },
   },
   columns: { type: [{ field: { type: String, required: true }, label: { type: String, required: true, maxlength: 80 }, _id: false }], default: [] },
   sheet: {

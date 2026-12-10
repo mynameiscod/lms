@@ -18,8 +18,12 @@ export interface Criteria {
   driveId: string | null; driveStatuses: DriveStatus[];
   minTenth: number | null; minTwelfth: number | null; minGraduation: number | null;
   graduationYears: number[]; branches: string[];
+  /** Keep students whose profile leaves a filtered field empty (default: leave them out). */
+  includeMissing?: boolean;
 }
 export interface Column { field: string; label: string }
+/** Students with a filtered field empty in their profile: how many, and which fields. */
+export interface MissingInfo { students: number; included: boolean; byField: Partial<Record<'tenthPercent' | 'twelfthPercent' | 'graduationPercent' | 'graduationYear' | 'branch', number>> }
 export interface ColumnDef extends Column { group: string; aliases?: string[] }
 export interface Share { email: string; role: 'writer' | 'reader'; error?: string }
 export interface Sync {
@@ -36,7 +40,7 @@ export interface Options {
 }
 export interface GoogleStatus { configured: boolean; pickerReady: boolean; connected: boolean; email: string; connectedAt: string | null; problem: string }
 
-export const emptyCriteria = (): Criteria => ({ kind: 'batch', batchIds: [], courseIds: [], userIds: [], driveId: null, driveStatuses: [], minTenth: null, minTwelfth: null, minGraduation: null, graduationYears: [], branches: [] });
+export const emptyCriteria = (): Criteria => ({ kind: 'batch', batchIds: [], courseIds: [], userIds: [], driveId: null, driveStatuses: [], minTenth: null, minTwelfth: null, minGraduation: null, graduationYears: [], branches: [], includeMissing: false });
 
 export const googleApi = {
   status: (): Promise<GoogleStatus> => axios.get('/api/v1/google-sheets/status', h()).then(d),
@@ -50,7 +54,7 @@ const B = '/api/v1/sheet-syncs';
 export const sheetSyncApi = {
   options: (): Promise<Options> => axios.get(`${B}/options`, h()).then(d),
   students: (q: string, ids: string[] = []): Promise<{ _id: string; name: string; email: string }[]> => axios.get(`${B}/students`, { ...h(), params: ids.length ? { ids: ids.join(',') } : { q } }).then(d),
-  preview: (criteria: Criteria, columns: Column[]): Promise<{ count: number; header: string[]; rows: any[][] }> => axios.post(`${B}/preview`, { criteria, columns }, h()).then(d),
+  preview: (criteria: Criteria, columns: Column[]): Promise<{ count: number; missing?: MissingInfo; header: string[]; rows: any[][] }> => axios.post(`${B}/preview`, { criteria, columns }, h()).then(d),
   excel: async (name: string, criteria: Criteria, columns: Column[]) => {
     const r = await axios.post(`${B}/excel`, { name, criteria, columns }, { ...h(), responseType: 'blob' });
     const url = URL.createObjectURL(r.data);

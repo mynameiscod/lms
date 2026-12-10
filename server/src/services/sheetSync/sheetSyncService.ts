@@ -64,6 +64,9 @@ export function cleanColumns(cols: any): ISheetColumn[] {
   return out;
 }
 
+/** The filtered profile fields a student may have left empty. */
+export type MissingField = 'tenthPercent' | 'twelfthPercent' | 'graduationPercent' | 'graduationYear' | 'branch';
+
 const STATUSES = ['applied', 'shortlisted', 'selected', 'rejected', 'placed'];
 const pct = (v: any) => (v === null || v === undefined || v === '' || Number.isNaN(Number(v)) ? null : Math.max(0, Math.min(100, Number(v))));
 
@@ -80,6 +83,7 @@ export function cleanCriteria(c: any): ISheetCriteria {
     minTenth: pct(c.minTenth), minTwelfth: pct(c.minTwelfth), minGraduation: pct(c.minGraduation),
     graduationYears: [...new Set((Array.isArray(c.graduationYears) ? c.graduationYears : []).map(Number).filter((y: number) => y > 1950 && y < 2100))],
     branches: [...new Set((Array.isArray(c.branches) ? c.branches : []).map((b: any) => String(b).trim()).filter(Boolean))].slice(0, 50),
+    includeMissing: c.includeMissing === true,
   };
   if (kind === 'batch' && !out.batchIds.length) throw new SheetSyncError('Choose at least one batch.');
   if (kind === 'course' && !out.courseIds.length) throw new SheetSyncError('Choose at least one course.');
@@ -141,13 +145,27 @@ export async function buildRows(tenantId: string, criteria: ISheetCriteria, colu
     courseOf = new Map(users.map((u) => [String(u._id), bCourse.get(String(u.batchId)) || '']));
   }
   const base = (process.env.FRONTEND_URL || '').replace(/\/+$/, '');
+  // Each filter that is set: a student who fails it is out. A student who has NOT FILLED that field
+  // in their profile is "missing" — left out by default and counted, or kept with includeMissing.
+  const empty = (x: any) => x === null || x === undefined || String(x).trim() === '';
+  const checks: { key: MissingField; value: (v: any) => any; pass: (x: any) => boolean }[] = [];
+  if (criteria.minTenth != null) checks.push({ key: 'tenthPercent', value: (v) => v.tenthPercent, pass: (x) => Number(x) >= criteria.minTenth! });
+  if (criteria.minTwelfth != null) checks.push({ key: 'twelfthPercent', value: (v) => v.twelfthPercent, pass: (x) => Number(x) >= criteria.minTwelfth! });
+  if (criteria.minGraduation != null) checks.push({ key: 'graduationPercent', value: (v) => v.graduationPercent, pass: (x) => Number(x) >= criteria.minGraduation! });
+  if (criteria.graduationYears.length) checks.push({ key: 'graduationYear', value: (v) => v.graduationYear, pass: (x) => criteria.graduationYears.includes(Number(x)) });
+  if (criteria.branches.length) checks.push({ key: 'branch', value: (v) => v.branch, pass: (x) => criteria.branches.some((b) => String(x).toLowerCase().includes(b.toLowerCase())) });
+  const missing = { students: 0, included: !!criteria.includeMissing, byField: {} as Partial<Record<MissingField, number>> };
   let list = [...views.values()].filter((v) => {
-    if (criteria.minTenth != null && !(Number(v.tenthPercent) >= criteria.minTenth)) return false;
-    if (criteria.minTwelfth != null && !(Number(v.twelfthPercent) >= criteria.minTwelfth)) return false;
-    if (criteria.minGraduation != null && !(Number(v.graduationPercent) >= criteria.minGraduation)) return false;
-    if (criteria.graduationYears.length && !criteria.graduationYears.includes(Number(v.graduationYear))) return false;
-    if (criteria.branches.length && !criteria.branches.some((b) => String(v.branch || '').toLowerCase().includes(b.toLowerCase()))) return false;
-    return true;
+    const gaps: MissingField[] = [];
+    for (const c of checks) {
+      const x = c.value(v);
+      if (empty(x)) gaps.push(c.key);
+      else if (!c.pass(x)) return false;
+    }
+    if (!gaps.length) return true;
+    missing.students++;
+    for (const k of gaps) missing.byField[k] = (missing.byField[k] || 0) + 1;
+    return !!criteria.includeMissing;
   });
   list = list.sort((a, b) => a.fullName.localeCompare(b.fullName));
   const cell = (v: any, field: string): string | number => {
@@ -167,7 +185,7 @@ export async function buildRows(tenantId: string, criteria: ISheetCriteria, colu
       default: { const x = (v as any)[field]; return x === null || x === undefined ? '' : x; }
     }
   };
-  return { header: cols.map((c) => c.label), rows: list.map((v) => cols.map((c) => cell(v, c.field))), count: list.length };
+  return { header: cols.map((c) => c.label), rows: list.map((v) => cols.map((c) => cell(v, c.field))), count: list.length, missing };
 }
 
 /* ── Sharing ─────────────────────────────────────────────────────────────── */

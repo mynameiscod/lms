@@ -2171,10 +2171,10 @@ export const leadApi = {
     });
   },
   /** Full stage change: stage → sub-stage → reason (+ details, note, next follow-up). 202 = waiting for approval. */
-  changeStageFull: async (leadId: string, payload: { stageId: string; subStageId?: string; reasonId?: string; reasonDetail?: string; reason?: string; note?: string; nextFollowUp?: string; mentions?: string[] }) => {
+  changeStageFull: async (leadId: string, payload: { stageId: string; subStageId?: string; reasonId?: string; reasonDetail?: string; reason?: string; note?: string; nextFollowUp?: string; mentions?: string[]; overrideNoContact?: boolean }) => {
     return authenticatedFetch(`${API_BASE_URL}/leads/${leadId}/stage`, { method: 'PATCH', body: JSON.stringify(payload) });
   },
-  bulkChangeStage: async (payload: { leadIds: string[]; stageId: string; subStageId?: string; reasonId?: string; reasonDetail?: string; reason?: string; note?: string }) => {
+  bulkChangeStage: async (payload: { leadIds: string[]; stageId: string; subStageId?: string; reasonId?: string; reasonDetail?: string; reason?: string; note?: string; overrideNoContact?: boolean }) => {
     return authenticatedFetch(`${API_BASE_URL}/leads/bulk/stage`, { method: 'POST', body: JSON.stringify(payload) });
   },
   bulkAssign: async (leadIds: string[], assignedTo: string | null) => {
@@ -3646,6 +3646,11 @@ export const leadAutomationApi = {
   ladder: () => authenticatedFetch(`${API_BASE_URL}/lead-automation/ladder`),
   saveLadder: (body: Record<string, any>) => authenticatedFetch(`${API_BASE_URL}/lead-automation/ladder`, { method: 'PUT', body: JSON.stringify(body) }),
   /** What picking this sub-stage would do for this lead now ("attempt 3 of 6, next call …"). */
+  /** Lost leads that come back + "no Lost without a contact attempt" (server: services/leadComebackService.ts). */
+  comeback: () => authenticatedFetch(`${API_BASE_URL}/lead-automation/comeback`),
+  saveComeback: (body: Record<string, any>) => authenticatedFetch(`${API_BASE_URL}/lead-automation/comeback`, { method: 'PUT', body: JSON.stringify(body) }),
+  /** Before a Lost move: is a call or message logged on this lead, and which closes need none. */
+  lostCheck: (leadId: string) => authenticatedFetch(`${API_BASE_URL}/lead-automation/lost-check?leadId=${encodeURIComponent(leadId)}`),
   ladderPreview: (leadId: string, subStageId: string) => authenticatedFetch(`${API_BASE_URL}/lead-automation/ladder/preview?leadId=${encodeURIComponent(leadId)}&subStageId=${encodeURIComponent(subStageId)}`),
 };
 

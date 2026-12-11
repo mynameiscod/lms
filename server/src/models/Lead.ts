@@ -312,7 +312,11 @@ export interface ILead extends Document {
   lastReEnquiryAt?: Date;
   /** True until somebody works the lead after the repeat enquiry: drives the "Enquired again" badge and filter. */
   reEnquiryUnseen?: boolean;
-  reEnquiries?: Array<{ at: Date; channel: string; adId?: string; adName?: string; campaignName?: string; formId?: string; note?: string }>;
+  reEnquiries?: Array<{
+    at: Date; channel: string; adId?: string; adName?: string; campaignName?: string; formId?: string; note?: string;
+    /** It was in a Lost stage when it came back (services/leadComebackService), and what happened. */
+    wasLost?: boolean; lostStage?: string; lostReason?: string; lostAt?: Date; lostDays?: number; reopened?: boolean; reopenedTo?: string; enrolled?: boolean;
+  }>;
   aiFeedback?: { callId?: string; outcome?: string; receivedAt?: Date; callAt?: Date; state?: string; doNotContact?: boolean };
   /**
    * The welcome sequence (Workflow Builder "Welcome check" step, 2026-12-05): sent once per lead.
@@ -793,6 +797,14 @@ const LeadSchema: Schema = new Schema(
         campaignName: { type: String, trim: true },
         formId: { type: String, trim: true },
         note: { type: String, trim: true, maxlength: 300 },
+        wasLost: { type: Boolean },
+        lostStage: { type: String, trim: true },
+        lostReason: { type: String, trim: true, maxlength: 300 },
+        lostAt: { type: Date },
+        lostDays: { type: Number },
+        reopened: { type: Boolean },
+        reopenedTo: { type: String, trim: true },
+        enrolled: { type: Boolean },
       }],
       default: undefined,
     },
@@ -842,6 +854,8 @@ LeadSchema.index({ tenantId: 1, archivedAt: 1, createdAt: -1 });
 LeadSchema.index({ archiveRunId: 1 }, { partialFilterExpression: { archiveRunId: { $exists: true } } });
 LeadSchema.index({ tenantId: 1, assignedTo: 1 });
 LeadSchema.index({ tenantId: 1, nextFollowUp: 1 });
+// "Came back" in the Follow-up Queue and the open-leads view: only flagged leads are indexed.
+LeadSchema.index({ tenantId: 1, lastReEnquiryAt: -1 }, { partialFilterExpression: { reEnquiryUnseen: true }, name: 'reEnquiryUnseen_partial' });
 LeadSchema.index({ tenantId: 1, source: 1 });
 // Sales Teams: the every-minute "a lead was assigned to you" alert reads recent assignments across institutes.
 LeadSchema.index({ 'assignment.assignedAt': -1 }, { sparse: true });

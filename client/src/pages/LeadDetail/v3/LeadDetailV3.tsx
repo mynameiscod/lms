@@ -67,6 +67,11 @@ const duration = (ms: number) => {
   const days = Math.floor(min / (24 * 60));
   return `${days} day${days === 1 ? '' : 's'}`;
 };
+/** Where a returning lead came back from (server: leadReEnquiryService CHANNEL_LABELS). */
+const COMEBACK_CHANNEL: Record<string, string> = {
+  meta_form: 'a Meta form', website: 'the website', landing_page: 'a landing page', enquiry_form: 'an enquiry form',
+  google_ads: 'Google Ads', whatsapp: 'WhatsApp', assessment: 'the skill assessment',
+};
 const when = (iso?: string) => {
   if (!iso) return '—';
   const d = new Date(iso); const now = new Date();
@@ -349,7 +354,24 @@ const LeadDetailV3: React.FC = () => {
         </div>
       )}
       {lead.pendingApproval?.stageName && <div className="ldv-banner info">Waiting for a manager to approve the move to <b>{lead.pendingApproval.stageName}</b>{lead.pendingApproval.reason ? ` — ${lead.pendingApproval.reason}` : ''}.</div>}
-      {lead.reEnquiryUnseen && <div className="ldv-banner info">🔁 Enquired again{lead.reEnquiryCount > 1 ? ` (${lead.reEnquiryCount} times)` : ''}{lead.lastReEnquiryAt ? `, ${when(lead.lastReEnquiryAt)}` : ''}. Call or add a note to clear this.</div>}
+      {lead.reEnquiryUnseen && (() => {
+        // The latest return; when it was Lost, why it was closed and how long ago (leadComebackService).
+        const last: any = (lead.reEnquiries || []).slice(-1)[0];
+        const times = lead.reEnquiryCount > 1 ? ` (${lead.reEnquiryCount} times)` : '';
+        const at = lead.lastReEnquiryAt ? `, ${when(lead.lastReEnquiryAt)}` : '';
+        const via = last?.channel ? ` via ${COMEBACK_CHANNEL[last.channel] || String(last.channel).replace(/_/g, ' ')}` : '';
+        const lost = last?.wasLost ? `${last.lostStage || 'Lost'}${last.lostReason ? ` · ${last.lostReason}` : ''}` : '';
+        const ago = last?.wasLost && typeof last.lostDays === 'number' ? (last.lostDays < 1 ? ' today' : ` ${last.lostDays} day${last.lostDays === 1 ? '' : 's'} ago`) : '';
+        return (
+          <div className="ldv-banner info">
+            <span>
+              🔁 {last?.wasLost ? 'Came back' : 'Enquired again'}{times}{at}{via}.
+              {last?.wasLost && <> Was Lost (<b>{lost}</b>){ago}{last.reopened ? <>, reopened to <b>{last.reopenedTo || 'a working stage'}</b></> : ', still Lost: move it to reopen'}.</>}
+              {' '}Call or add a note to clear this.
+            </span>
+          </div>
+        );
+      })()}
       {lead.convertedStudentId && <div className="ldv-banner good">Converted to a student account.</div>}
       {lead.referral?.referrerName && <div className="ldv-banner info"><span>🤝 Referred by <b>{lead.referral.referrerName}</b>{lead.referral.code ? ` (code ${lead.referral.code})` : ''}. They earn the referral reward when this lead joins and pays the full fee.</span></div>}
 

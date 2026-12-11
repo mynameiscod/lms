@@ -122,6 +122,7 @@ const buildLeadFilter = (query: any, tenantId: string, scopeFilter: Record<strin
   const serverIds = (v: any) => Array.isArray(v) && v.every((x: any) => x instanceof mongoose.Types.ObjectId);
   if (!serverIds(query._milestoneStageIds)) delete query._milestoneStageIds;
   if (!serverIds(query._closedStageIds)) delete query._closedStageIds;
+  if (!serverIds(query._lostStageIds)) delete query._lostStageIds;
   if (!serverIds(query._teamOwnerIds)) delete query._teamOwnerIds;
   // ?teamManager= (resolved by withTeamOwners): the leads of that manager and their team. Inside
   // $and, so it narrows what the viewer may see and never widens it.
@@ -140,7 +141,12 @@ const buildLeadFilter = (query: any, tenantId: string, scopeFilter: Record<strin
   // Inside $and so the search box's own $or cannot overwrite it.
   if (campaign) mergeMatch(filter, { $and: [{ $or: [{ 'sourceDetails.campaignName': new RegExp(esc(campaign), 'i') }, { 'utmParams.campaign': new RegExp(esc(campaign), 'i') }] }] });
   // getLeads resolves ?openOnly=1 into these (lost / enrolled stages left out).
-  if (!stageId && !query._milestoneStageIds && Array.isArray(query._closedStageIds)) filter.stageId = { $nin: query._closedStageIds };
+  // A Lost lead that enquired again and nobody has worked since stays in the open view (2026-12-11).
+  if (!stageId && !query._milestoneStageIds && Array.isArray(query._closedStageIds)) {
+    const lost = Array.isArray(query._lostStageIds) ? query._lostStageIds : [];
+    if (lost.length) mergeMatch(filter, { $and: [{ $or: [{ stageId: { $nin: query._closedStageIds } }, { stageId: { $in: lost }, reEnquiryUnseen: true }] }] });
+    else filter.stageId = { $nin: query._closedStageIds };
+  }
   if (followUp) {
     const now = new Date();
     // "Today" is the India calendar day, whatever timezone the server runs in.
@@ -237,6 +243,7 @@ export const getLeads = async (req: AuthenticatedRequest, res: Response<ApiRespo
     } else if (req.query.openOnly === '1') {
       const all = await LeadStage.find({ tenantId: req.tenantId }).select('milestone category isLostStage').lean();
       query._closedStageIds = all.filter((s: any) => ['lost', 'enrolled'].includes(milestoneFromLegacy(s))).map((s: any) => s._id);
+      query._lostStageIds = all.filter((s: any) => milestoneFromLegacy(s) === 'lost').map((s: any) => s._id);
     }
     await resolveAutoDateField(query, String(req.tenantId));
     const teamIndex = (await withTeamOwners(query, String(req.tenantId))) || await teamManagerIndex(String(req.tenantId));
@@ -892,7 +899,7 @@ export const changeLeadStage = async (req: AuthenticatedRequest, res: Response<A
       tenantId: String(req.tenantId), leadId: req.params.leadId, stageId, subStageId, reasonId,
       reasonText: notInterestedReason || reason, reasonDetail, note, nextFollowUp,
       actor: { id: String(req.user!.id), role: req.user!.role }, source: 'manual',
-      scope: await buildLeadScopeFilter(req),
+      scope: await buildLeadScopeFilter(req), overrideNoContact: req.body.overrideNoContact === true,
     });
     // "@Kavitha please follow up" in the note: tell the people tagged.
     if (note && req.body.mentions) {
@@ -1966,7 +1973,7 @@ export const getMilestoneSummary = async (req: AuthenticatedRequest, res: Respon
  * filters), so the cards and tab badges always agree with the table. "Today" is the India
  * calendar day. Closed leads (lost / enrolled stages) are left out of every tab except nurture.
  */
-const QUEUE_TABS = ['today', 'overdue', 'upcoming', 'unassigned', 'nurture'] as const;
+const QUEUE_TABS = ['came_back', 'today', 'overdue', 'upcoming', 'unassigned', 'nurture'] as const;
 export const getFollowUpQueue = async (req: AuthenticatedRequest, res: Response<ApiResponse<any>>) => {
   try {
     const tab = (QUEUE_TABS as readonly string[]).includes(String(req.query.tab)) ? String(req.query.tab) : 'today';
@@ -1997,15 +2004,19 @@ export const getFollowUpQueue = async (req: AuthenticatedRequest, res: Response<
       upcoming: { filter: open({ nextFollowUp: { $gt: dayEnd, $lte: weekEnd } }), sort: { nextFollowUp: 1 } },
       unassigned: { filter: open({ assignedTo: null }), sort: { createdAt: 1 } },
       nurture: { filter: { ...base, 'nurture.reactivateAt': { $lte: new Date(now.getTime() + 7 * 86_400_000) } }, sort: { 'nurture.reactivateAt': 1 } },
+      // Enquired again and not worked since (a call, WhatsApp, email or note clears it). Enrolled leads are left out.
+      came_back: { filter: (() => { const f: any = { ...base, reEnquiryUnseen: true }; mergeMatch(f, { $and: [{ stageId: { $nin: byMilestone.enrolled || [] } }] }); return f; })(), sort: { lastReEnquiryAt: -1 } },
     };
     const { filter, sort } = filters[tab];
     const [leads, countList, courses] = await Promise.all([
-      Lead.find(filter).select('name phone email courseInterest source stageId subStageId reasonId assignedTo nextFollowUp lastContactedAt lastCallOutcome nurture createdAt priority')
+      Lead.find(filter).select('name phone email courseInterest source stageId subStageId reasonId assignedTo nextFollowUp lastContactedAt lastCallOutcome nurture createdAt priority reEnquiryUnseen lastReEnquiryAt reEnquiryCount reEnquiries')
         .populate('stageId', 'name color').populate('subStageId', 'name').populate('assignedTo', 'firstName lastName')
         .sort({ ...sort, _id: 1 }).skip((page - 1) * limit).limit(limit).lean(),
       Promise.all(QUEUE_TABS.map(t => Lead.countDocuments(filters[t].filter))),
       Lead.distinct('courseInterest', { tenantId: req.tenantId, archivedAt: null }),
     ]);
+    // Only the latest return is shown on a row (channel, campaign, how long it had been Lost).
+    for (const l of leads as any[]) { l.lastComeback = (l.reEnquiries || []).slice(-1)[0] || null; delete l.reEnquiries; }
     const counts: Record<string, number> = {};
     QUEUE_TABS.forEach((t, i) => { counts[t] = countList[i]; });
     const total = counts[tab];
@@ -2042,17 +2053,19 @@ export const bulkChangeStage = async (req: AuthenticatedRequest, res: Response<A
     if (!ids) return res.status(400).json({ success: false, message: `Pick between 1 and ${BULK_MAX} leads` });
     const { stageId, subStageId, reasonId, reasonDetail, note, reason } = req.body;
     const scope = await buildLeadScopeFilter(req);
-    const summary = { moved: 0, pendingApproval: 0, unchanged: 0, failed: 0, errors: [] as { leadId: string; message: string }[] };
+    const summary = { moved: 0, pendingApproval: 0, unchanged: 0, failed: 0, noContact: 0, errors: [] as { leadId: string; message: string }[] };
     for (const leadId of ids) {
       try {
         const r = await changeStage({
           tenantId: String(req.tenantId), leadId, stageId, subStageId, reasonId, reasonDetail, note, reasonText: reason,
-          actor: { id: String(req.user!.id), role: req.user!.role }, source: 'bulk', scope,
+          actor: { id: String(req.user!.id), role: req.user!.role }, source: 'bulk', scope, overrideNoContact: req.body.overrideNoContact === true,
         });
         if (r.status === 'moved') summary.moved++;
         else if (r.status === 'pending_approval') summary.pendingApproval++;
         else summary.unchanged++;
       } catch (e: any) {
+        // Lost needs a contact attempt: that is about this lead only, so the others still move.
+        if (e instanceof LifecycleError && e.code === 'CONTACT_REQUIRED') { summary.noContact++; continue; }
         // A rule that fails for one lead (e.g. stage not found) fails for all — stop early.
         if (e instanceof LifecycleError && e.status !== 404) {
           return res.status(e.status).json({ success: false, message: e.message, data: summary } as any);
@@ -2063,7 +2076,7 @@ export const bulkChangeStage = async (req: AuthenticatedRequest, res: Response<A
     }
     await auditLog(req, 'STAGE_CHANGE', `Bulk stage move of ${ids.length} lead(s): ${summary.moved} moved, ${summary.pendingApproval} waiting for approval`, undefined, { stageId, count: ids.length });
     emitLeadEvent(req, 'leads_bulk_updated', { count: summary.moved });
-    res.json({ success: true, message: `${summary.moved} lead(s) moved`, data: summary });
+    res.json({ success: true, message: `${summary.moved} lead(s) moved${summary.noContact ? `, ${summary.noContact} not moved to Lost (nobody has called or messaged them yet)` : ''}`, data: summary });
   } catch (error: any) {
     res.status(500).json({ success: false, message: 'Bulk stage move failed', error: error.message });
   }

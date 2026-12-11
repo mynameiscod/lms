@@ -6,6 +6,7 @@ import LeadStage from '../models/LeadStage';
 import { scoreAndAssignLead } from '../services/leadScoringService';
 import { sendLeadWelcomeWhatsApp } from '../services/whatsAppWelcomeService';
 import { reviveIfArchived } from '../services/leadArchiveService';
+import { recordReEnquiry } from '../services/leadReEnquiryService';
 
 // ── Interfaces matching Google Lead Form webhook payload ─────────────────────
 
@@ -125,6 +126,7 @@ export const handleGoogleLeadWebhook = async (req: Request, res: Response) => {
             },
           },
         });
+        await recordReEnquiry(String(tenantId), (existing as any)._id, { channel: 'google_ads', ...(body.campaign_id ? { campaignName: `Google Ads ${body.campaign_id}` } : {}) });
         return res.status(200).json({ success: true, message: 'Existing lead updated', data: { leadId: (existing as any)._id, duplicate: true } });
       }
     }

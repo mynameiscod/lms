@@ -201,7 +201,7 @@ async function sendWhatsApp(a: Alert, s: any, user: any, now: Date): Promise<voi
 }
 
 /** WhatsApp is for the first alert; reminders and manager alerts only when the admin allows it. */
-const whatsAppApplies = (s: any, stage: AlertStage) => !!s.channels?.whatsapp && (['assigned', 'summary', 'test', 'mention'].includes(stage) || !!s.whatsapp?.onEscalations);
+const whatsAppApplies = (s: any, stage: AlertStage) => !!s.channels?.whatsapp && (['assigned', 'summary', 'test', 'mention', 'comeback'].includes(stage) || !!s.whatsapp?.onEscalations);
 
 /** One channel, now. */
 export async function sendOn(channel: Exclude<AlertChannel, 'inapp'>, a: Alert, s: any, now = new Date()): Promise<void> {

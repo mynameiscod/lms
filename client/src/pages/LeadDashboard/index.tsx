@@ -29,6 +29,11 @@ type Tab = 'all' | 'mine' | 'dueToday' | 'overdue' | 'nurture' | 'lost';
  */
 type CountBy = 'activity' | 'created';
 /** Funnel steps the list can filter as "reached" (server: config/leadDateBasis.ts). */
+/** Where a returning lead came back from, when no campaign is known. */
+const COMEBACK_CHANNEL: Record<string, string> = {
+  meta_form: 'Meta form', website: 'Website', landing_page: 'Landing page', enquiry_form: 'Enquiry form',
+  google_ads: 'Google Ads', whatsapp: 'WhatsApp', assessment: 'Skill assessment',
+};
 const REACHED_STEPS: [string, string][] = [['connected', 'Connected'], ['qualified', 'Qualified'], ['demoAttended', 'Demo Attended'], ['seatReserved', 'Seat Reserved'], ['enrolled', 'Enrolled']];
 const DATE_FIELDS: [string, string][] = [['created', 'Lead created'], ['seatReserved', 'Seat reserved on'], ['enrolled', 'Enrolled on'], ['qualified', 'Qualified on'],
   ['connected', 'Connected on'], ['demoAttended', 'Demo attended on'], ['lastContact', 'Last contact']];
@@ -519,6 +524,41 @@ const LeadDashboard: React.FC = () => {
           <p className="ldb-footnote">Follow-ups show what is due now, whatever the dates above.</p>
         </div>
       </section>
+
+      {/* ── Lost leads that came back (services/leadComebackService.comebackReport) ── */}
+      {dash?.comebacks && (
+        <section className="ldb-card ldb-comeback" aria-label="Came back after Lost">
+          <div className="ldb-card-head">
+            <h2><i className="bi bi-arrow-repeat" aria-hidden="true" /> Came back after Lost</h2>
+            {dash.comebacks.total > 0 && (
+              <span className="ldb-comeback-sum">
+                <b>{fmtN(dash.comebacks.total)}</b> came back · <b>{fmtN(dash.comebacks.reopened)}</b> reopened · <b>{fmtN(dash.comebacks.enrolled)}</b> enrolled since
+              </span>
+            )}
+          </div>
+          {dash.comebacks.total === 0 ? (
+            <p className="ldb-card-sub m-0">No Lost lead enquired again in these dates.</p>
+          ) : (
+            <div className="ldb-comeback-scroll">
+              <table className="ldb-mini-table">
+                <thead><tr><th>Campaign</th><th className="num">Came back</th><th className="num">Reopened</th><th className="num">Enrolled since</th><th className="num">Avg. days Lost</th></tr></thead>
+                <tbody>
+                  {dash.comebacks.rows.map((r: any) => (
+                    <tr key={`${r.campaign || ''}|${r.channel || ''}`}>
+                      <td>{r.campaign || <span className="text-muted">No campaign ({COMEBACK_CHANNEL[r.channel] || String(r.channel || 'other').replace(/_/g, ' ')})</span>}</td>
+                      <td className="num">{fmtN(r.count)}</td>
+                      <td className="num">{fmtN(r.reopened)}</td>
+                      <td className="num">{fmtN(r.enrolled)}</td>
+                      <td className="num">{r.avgDaysLost === null ? '–' : fmtN(r.avgDaysLost)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <p className="ldb-footnote">Counted on the day they enquired again, in the dates above. Use the “Enquired again” filter below to see the leads.</p>
+        </section>
+      )}
 
       {/* ── tabs ── */}
       <div className="ldb-tabs" role="tablist" ref={tableRef}>

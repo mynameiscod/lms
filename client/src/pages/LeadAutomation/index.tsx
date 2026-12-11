@@ -1,12 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { leadAutomationApi } from '../../api';
 import FollowUpLadder from './FollowUpLadder';
+import LostComeback from './LostComeback';
 
 /**
  * CRM automation rules (server: services/leadAutomationService.ts). Every rule is off until
  * switched on here. Rules create follow-up tasks and reminders only — they never move a lead's
  * stage and never mark a lead lost. The follow-up ladder above them (FollowUpLadder.tsx) is the one
- * automation that can move a lead to Lost, after its last unanswered try.
+ * automation that can move a lead to Lost, after its last unanswered try; LostComeback.tsx is the one
+ * that reopens a Lost lead when it enquires again.
  */
 type Rules = Record<string, Record<string, any>>;
 const RULES: { key: string; title: string; what: string; field?: { name: string; label: string; min: number; max: number; unit: string } }[] = [
@@ -47,6 +49,7 @@ const LeadAutomation: React.FC = () => {
         Lead assignment and duplicate detection have their own settings (Lead distribution, Lead sources).
       </p>
       <FollowUpLadder />
+      <LostComeback />
       <h2 style={{ fontSize: '1.05rem', fontWeight: 700, margin: '4px 0 4px' }}>Other rules</h2>
       <p className="text-muted small">These create tasks and reminders only. They never change a lead’s stage and never mark a lead lost.</p>
       {msg && <div className={`alert alert-${msg.type} py-2`}>{msg.text}</div>}

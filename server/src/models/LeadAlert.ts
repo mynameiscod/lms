@@ -14,7 +14,9 @@ import mongoose, { Schema, Document } from 'mongoose';
 export type AlertChannel = 'inapp' | 'push' | 'email' | 'whatsapp';
 export type AlertStage = 'assigned' | 'remind' | 'manager' | 'summary' | 'test' | 'limit'
   // Tags on a lead (services/leadMentionService.ts).
-  | 'mention' | 'mention_reply' | 'mention_done' | 'mention_remind' | 'mention_open';
+  | 'mention' | 'mention_reply' | 'mention_done' | 'mention_remind' | 'mention_open'
+  // A Lost lead enquired again (WhatsApp too), or any other lead did (no WhatsApp: services/leadReEnquiryService.ts).
+  | 'comeback' | 'reenquiry';
 export type AlertStatus = 'sent' | 'failed' | 'held' | 'skipped' | 'released';
 
 export interface ILeadAlertSetting extends Document {

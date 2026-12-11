@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { leadApi, leadPipelineApi, leadAutomationApi } from '../../api';
 import { Modal } from '../common';
 import MentionText from './MentionText';
+import { useAuth } from '../../contexts/AuthContext';
 import './StageChangeDialog.css';
 
 /**
@@ -12,7 +13,9 @@ import './StageChangeDialog.css';
 
 interface Reason { _id: string; name: string; isActive: boolean; requiresDetail: boolean }
 interface SubStage { _id: string; name: string; color?: string; isActive: boolean; requiresReason: boolean; requiresNote: boolean; requiresFollowUp: boolean; reasons: Reason[] }
-interface Stage { _id: string; name: string; color: string; isActive: boolean; requiresReason?: boolean; requiresNote?: boolean; isLostStage?: boolean; subStages: SubStage[] }
+interface Stage { _id: string; name: string; color: string; isActive: boolean; requiresReason?: boolean; requiresNote?: boolean; isLostStage?: boolean; milestone?: string; subStages: SubStage[] }
+/** "No Lost without a contact attempt" (server: leadComebackService.lostCheckForLead). */
+interface LostCheck { enforced: boolean; contacted: boolean; exemptStageIds: string[]; exemptSubStageIds: string[] }
 
 export type StageDialogOutcome = 'moved' | 'pending_approval' | 'bulk';
 
@@ -55,10 +58,14 @@ const StageChangeDialog: React.FC<Props> = ({ open, onClose, leadIds, initialSta
   const [followUp, setFollowUp] = useState('');
   /** Follow-up ladder: what picking this sub-stage does for this lead (server decides; shown here). */
   const [ladder, setLadder] = useState<{ kind: 'none' | 'no_answer' | 'lost' | 'callback'; attempt?: number; of?: number; at?: string; stepLabel?: string; shifted?: boolean } | null>(null);
+  const { user } = useAuth();
+  const isAdmin = !!user && ['SUPER_ADMIN', 'TENANT_ADMIN'].includes(user.role);
+  const [lostCheck, setLostCheck] = useState<LostCheck | null>(null);
+  const [override, setOverride] = useState(false);
 
   useEffect(() => {
     if (!open) return;
-    setError(''); setReasonId(''); setReasonText(''); setReasonDetail(''); setNote(''); setFollowUp('');
+    setError(''); setReasonId(''); setReasonText(''); setReasonDetail(''); setNote(''); setFollowUp(''); setOverride(false); setLostCheck(null);
     setStageId(initialStageId || currentStageId || '');
     setSubStageId(initialStageId && initialStageId !== currentStageId ? '' : currentSubStageId || '');
     setLoading(true);
@@ -103,6 +110,17 @@ const StageChangeDialog: React.FC<Props> = ({ open, onClose, leadIds, initialSta
     return () => { live = false; };
   }, [open, bulk, subId, firstLeadId]);
 
+  // Moving to a Lost stage: is a call or message logged on this lead? (one lead only; bulk skips them on the server)
+  const toLost = !!stage && (!!stage.isLostStage || stage.milestone === 'lost') && stage._id !== currentStageId;
+  useEffect(() => {
+    if (!open || bulk || !toLost || !firstLeadId) return;
+    let live = true;
+    leadAutomationApi.lostCheck(firstLeadId).then((r: any) => { if (live) setLostCheck(r.data || null); }).catch(() => { if (live) setLostCheck(null); });
+    return () => { live = false; };
+  }, [open, bulk, toLost, firstLeadId]);
+  const exempt = !!lostCheck && !!stage && (lostCheck.exemptStageIds.includes(stage._id) || (!!sub && lostCheck.exemptSubStageIds.includes(sub._id)));
+  const noContact = toLost && !bulk && !!lostCheck?.enforced && !lostCheck.contacted && !exempt;
+
   const pickStage = (id: string) => { setStageId(id); setSubStageId(''); setReasonId(''); setError(''); };
   const pickSub = (id: string) => { setSubStageId(id === subStageId ? '' : id); setReasonId(''); setError(''); };
 
@@ -115,6 +133,7 @@ const StageChangeDialog: React.FC<Props> = ({ open, onClose, leadIds, initialSta
     if (needNote && !note.trim()) return 'A note is required here';
     if (needFollowUp && !followUp) return 'Set the next follow-up';
     if (followUp && new Date(followUp).getTime() < Date.now() - 60_000) return 'The follow-up is in the past';
+    if (noContact && !(isAdmin && override)) return isAdmin ? 'Tick “Mark Lost anyway” to close it without a call' : 'Call or message this lead before marking it Lost';
     return null;
   };
 
@@ -131,6 +150,7 @@ const StageChangeDialog: React.FC<Props> = ({ open, onClose, leadIds, initialSta
       ...(note.trim() ? { note: note.trim() } : {}),
       ...(!bulk && note.trim() && mentions.length ? { mentions } : {}),
       ...(followUp ? { nextFollowUp: new Date(followUp).toISOString() } : {}),
+      ...(isAdmin && override && toLost ? { overrideNoContact: true } : {}),
     };
     try {
       if (bulk) {
@@ -139,6 +159,7 @@ const StageChangeDialog: React.FC<Props> = ({ open, onClose, leadIds, initialSta
         const parts = [`${d.moved || 0} moved`];
         if (d.pendingApproval) parts.push(`${d.pendingApproval} waiting for manager approval`);
         if (d.unchanged) parts.push(`${d.unchanged} already there`);
+        if (d.noContact) parts.push(`${d.noContact} not moved (nobody has called or messaged them yet)`);
         if (d.failed) {
           // Say why, so a stuck group of leads can be fixed instead of guessed at.
           const why = (d.errors || []).map((x: any) => String(x.message || '')).find(Boolean);
@@ -170,7 +191,26 @@ const StageChangeDialog: React.FC<Props> = ({ open, onClose, leadIds, initialSta
               <option value="">Pick a stage…</option>
               {stages.map(s => <option key={s._id} value={s._id}>{s.name}{s._id === currentStageId ? ' (current)' : ''}</option>)}
             </select>
-            {stage?.isLostStage && <div className="form-text">Counsellors moving a lead here need a manager to approve.</div>}
+            {noContact && (
+              <div className="scd-nocontact" role="alert">
+                <i className="bi bi-telephone-x" aria-hidden="true" />
+                <div>
+                  <b>Nobody has called or messaged this lead yet.</b>
+                  <span>{isAdmin ? 'Leads are marked Lost only after a contact attempt. As an admin you can still close it; that is written on the lead.' : 'Call or WhatsApp them first, log it, then mark it Lost. Wrong numbers and duplicates can be closed without a call.'}</span>
+                  {isAdmin && (
+                    <label className="scd-override">
+                      <input type="checkbox" checked={override} onChange={e => { setOverride(e.target.checked); setError(''); }} /> Mark Lost anyway
+                    </label>
+                  )}
+                </div>
+              </div>
+            )}
+            {toLost && bulk && (
+              <div className="form-text">
+                Leads nobody has called or messaged yet are skipped.
+                {isAdmin && <label className="scd-override ms-2"><input type="checkbox" checked={override} onChange={e => setOverride(e.target.checked)} /> Mark them Lost anyway</label>}
+              </div>
+            )}
           </div>
 
           {subs.length > 0 && (

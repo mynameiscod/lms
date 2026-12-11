@@ -19,6 +19,7 @@ import mongoose from 'mongoose';
 import Lead from '../models/Lead';
 import LeadStage from '../models/LeadStage';
 import { milestoneFromLegacy } from '../config/leadMilestones';
+import { comebackReport } from './leadComebackService';
 
 const DAY = 86_400_000;
 const MAX_TREND_LEADS = 50_000;
@@ -126,6 +127,9 @@ export async function leadDashboard({ tenantId, scope, userId, from, to, countBy
     for (const l of q as any[]) { const b = bucketOf(l.milestones.qualifiedAt); if (b) b.qualified++; }
   }
 
+  // Lost leads that came back in these dates, by campaign (services/leadComebackService).
+  const comebacks = await comebackReport(tenantId, scope, from, to).catch(() => null);
+
   const tile = (key: string) => { const f = funnel.find(x => x.key === key)!; return { count: f.count, ofTotal: f.ofTotal }; };
   return {
     range: { from: from || null, to: to || null },
@@ -138,6 +142,7 @@ export async function leadDashboard({ tenantId, scope, userId, from, to, countBy
     funnel,
     trend: { unit, points: buckets.map(b => ({ label: b.label, start: b.start, total: b.total, qualified: b.qualified })) },
     tasks: { dueToday, overdue, upcoming7, nurture },
+    comebacks,
     tabs: { all: total, mine, dueToday, overdue, nurture, lost },
     options: {
       courses: (courses as any[]).filter(Boolean).map(String).sort().slice(0, 200),

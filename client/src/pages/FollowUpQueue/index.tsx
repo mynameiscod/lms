@@ -12,8 +12,9 @@ import './FollowUpQueue.css';
  * page of the chosen tab plus every tab's count (same filters). Counsellors see their own leads;
  * people who can see the team see everyone's and get the Counsellor filter, Assign and bulk actions.
  */
-type Tab = 'today' | 'overdue' | 'upcoming' | 'unassigned' | 'nurture';
+type Tab = 'came_back' | 'today' | 'overdue' | 'upcoming' | 'unassigned' | 'nurture';
 const TABS: { key: Tab; label: string }[] = [
+  { key: 'came_back', label: 'Came back' },
   { key: 'today', label: 'Due Today' },
   { key: 'overdue', label: 'Overdue' },
   { key: 'upcoming', label: 'Upcoming' },
@@ -37,7 +38,14 @@ interface QLead {
   stageId?: { _id: string; name: string; color?: string }; subStageId?: { _id: string; name: string } | null;
   assignedTo?: { _id: string; firstName?: string; lastName?: string } | null;
   nextFollowUp?: string; lastContactedAt?: string; lastCallOutcome?: string; nurture?: { reactivateAt?: string }; createdAt: string;
+  lastReEnquiryAt?: string; reEnquiryCount?: number;
+  lastComeback?: { at: string; channel?: string; campaignName?: string; wasLost?: boolean; lostStage?: string; lostReason?: string; lostDays?: number; reopened?: boolean; reopenedTo?: string } | null;
 }
+/** Where they came back from, in words (server: leadReEnquiryService CHANNEL_LABELS). */
+const CHANNEL: Record<string, string> = {
+  meta_form: 'Meta form', website: 'Website', landing_page: 'Landing page', enquiry_form: 'Enquiry form',
+  google_ads: 'Google Ads', whatsapp: 'WhatsApp', assessment: 'Skill assessment',
+};
 interface Filters { stageId: string; course: string; assignedTo: string }
 const EMPTY: Filters = { stageId: '', course: '', assignedTo: '' };
 
@@ -140,7 +148,7 @@ const FollowUpQueue: React.FC = () => {
   const hasFilters = !!(filters.stageId || filters.course || filters.assignedTo || search);
   const clearFilters = () => { setFilters(EMPTY); setSearchInput(''); setSearch(''); setPage(1); };
 
-  const when = (l: QLead) => (tab === 'nurture' ? l.nurture?.reactivateAt : l.nextFollowUp);
+  const when = (l: QLead) => (tab === 'nurture' ? l.nurture?.reactivateAt : tab === 'came_back' ? undefined : l.nextFollowUp);
   const isOverdue = (l: QLead) => { const w = when(l); return !!w && new Date(w).getTime() < Date.now(); };
 
   const allOnPage = data.leads.length > 0 && data.leads.every(l => selected.has(l._id));
@@ -195,6 +203,14 @@ const FollowUpQueue: React.FC = () => {
         </div>
       </header>
 
+      {tab !== 'came_back' && (data.counts.came_back || 0) > 0 && (
+        <button type="button" className="fq-cameback" onClick={() => goTab('came_back')}>
+          <i className="bi bi-arrow-repeat" aria-hidden="true" />
+          <span><b>{data.counts.came_back} {data.counts.came_back === 1 ? 'lead came back' : 'leads came back'}</b> and nobody has called them since. Call these first.</span>
+          <span className="fq-cameback-go">Show them <i className="bi bi-chevron-right" aria-hidden="true" /></span>
+        </button>
+      )}
+
       <section className="fq-cards">
         {CARDS.map(c => (
           <button key={c.key} className={`fq-card fq-${c.tone}${tab === c.key ? ' on' : ''}`} onClick={() => goTab(c.key)}>
@@ -209,7 +225,7 @@ const FollowUpQueue: React.FC = () => {
 
       <div className="fq-tabs" role="tablist">
         {TABS.map(t => (
-          <button key={t.key} role="tab" aria-selected={tab === t.key} className={`fq-tab${tab === t.key ? ' on' : ''}${t.key === 'overdue' ? ' warn' : ''}`} onClick={() => goTab(t.key)}>
+          <button key={t.key} role="tab" aria-selected={tab === t.key} className={`fq-tab${tab === t.key ? ' on' : ''}${t.key === 'overdue' ? ' warn' : ''}${t.key === 'came_back' && (data.counts.came_back || 0) > 0 ? ' back' : ''}`} onClick={() => goTab(t.key)}>
             {t.label} <span className="fq-badge">{data.counts[t.key] ?? 0}</span>
           </button>
         ))}
@@ -264,7 +280,7 @@ const FollowUpQueue: React.FC = () => {
                 {canTeam && <th className="fq-check"><input type="checkbox" checked={allOnPage} onChange={toggleAll} aria-label="Select all on this page" /></th>}
                 <th>Lead / Contact</th>
                 <th>Stage</th>
-                <th>{tab === 'nurture' ? 'Reactivate' : 'Follow-up'}</th>
+                <th>{tab === 'nurture' ? 'Reactivate' : tab === 'came_back' ? 'Came back' : 'Follow-up'}</th>
                 <th>Last Contact</th>
                 <th>Owner</th>
                 <th className="fq-actions-h">Actions</th>
@@ -276,7 +292,7 @@ const FollowUpQueue: React.FC = () => {
               ) : data.leads.length === 0 ? (
                 <tr><td colSpan={7} className="fq-empty">
                   <i className="bi bi-check2-circle" aria-hidden="true" />
-                  <div>{hasFilters ? 'No leads match these filters.' : 'Nothing here. You are all caught up.'}</div>
+                  <div>{hasFilters ? 'No leads match these filters.' : tab === 'came_back' ? 'Nobody is waiting. When a lead enquires again, it shows here until someone calls or messages them.' : 'Nothing here. You are all caught up.'}</div>
                 </td></tr>
               ) : data.leads.map(l => {
                 const w = when(l); const late = isOverdue(l); const owner = personName(l.assignedTo);
@@ -300,7 +316,21 @@ const FollowUpQueue: React.FC = () => {
                       {l.subStageId?.name && <div className="fq-sub fq-substage">{l.subStageId.name}</div>}
                     </td>
                     <td>
-                      {w ? (
+                      {tab === 'came_back' ? (() => {
+                        const c = l.lastComeback;
+                        const at = c?.at || l.lastReEnquiryAt;
+                        return (
+                          <div className="fq-back">
+                            <span className="fq-when"><i className="bi bi-arrow-repeat" aria-hidden="true" /><span><span className="fq-when-time">{at ? fmtWhen(at) : '—'}</span>{c?.channel && <span className="fq-when-day">via {CHANNEL[c.channel] || c.channel.replace(/_/g, ' ')}</span>}</span></span>
+                            {c?.campaignName && <div className="fq-sub" title={c.campaignName}>{c.campaignName}</div>}
+                            {c?.wasLost && (
+                              <span className="fq-wl" title={c.lostReason ? `Lost reason: ${c.lostReason}` : undefined}>
+                                Was Lost{c.lostDays !== undefined && c.lostDays !== null ? ` ${c.lostDays}d` : ''}{c.reopened ? ' · reopened' : ''}
+                              </span>
+                            )}
+                          </div>
+                        );
+                      })() : w ? (
                         <span className={`fq-when${late ? ' late' : ''}`}>
                           <i className="bi bi-calendar-event" aria-hidden="true" />
                           <span><span className="fq-when-time">{fmtWhen(w)}</span><span className="fq-when-day">({dayLabel(w)})</span></span>

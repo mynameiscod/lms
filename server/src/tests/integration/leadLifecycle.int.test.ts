@@ -24,6 +24,8 @@ import LeadReason from '../../models/LeadReason';
 import LeadStageHistory from '../../models/LeadStageHistory';
 import FollowUpReminder from '../../models/FollowUpReminder';
 import { changeStage, LifecycleError, milestoneStamps } from '../../services/leadLifecycleService';
+import LeadComebackConfig from '../../models/LeadComebackConfig';
+import { forgetComeback } from '../../services/leadComebackService';
 
 const T = new mongoose.Types.ObjectId();
 const OTHER = new mongoose.Types.ObjectId();
@@ -38,6 +40,10 @@ afterAll(async () => { await stopMongo(); });
 beforeEach(async () => {
   await clearCollections();
   sheetPush.mockClear(); drip.mockClear();
+  // These tests are about reasons, history and milestones; "no Lost without a contact attempt"
+  // (on by default) has its own suite: lostComeback.int.test.ts.
+  await LeadComebackConfig.create({ tenantId: T, lostNeedsContact: false } as any);
+  forgetComeback();
   const mk = (name: string, order: number, extra: any = {}) =>
     LeadStage.create({ tenantId: T, name, order, color: '#000000', isActive: true, ...extra } as any);
   fresh = await mk('New Lead', 0, { milestone: 'new', isDefault: true });

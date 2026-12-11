@@ -19,6 +19,7 @@ import mongoose from 'mongoose';
 import Lead from '../models/Lead';
 import LeadStage from '../models/LeadStage';
 import { milestoneFromLegacy } from '../config/leadMilestones';
+import { comebackReport } from './leadComebackService';
 
 const DAY = 86_400_000;
 const MAX_TREND_LEADS = 50_000;
@@ -126,19 +127,34 @@ export async function leadDashboard({ tenantId, scope, userId, from, to, countBy
     for (const l of q as any[]) { const b = bucketOf(l.milestones.qualifiedAt); if (b) b.qualified++; }
   }
 
+  // Lost leads that came back in these dates, by campaign (services/leadComebackService).
+  const comebacks = await comebackReport(tenantId, scope, from, to).catch(() => null);
+  // Existing leads that enquired again in these dates (came in before them): listed with the new
+  // ones, tagged "Re-enquired", and shown beside — never inside — the new-lead count and funnel.
+  const reCount = (extra: Record<string, any> = {}) => (from
+    ? Lead.countDocuments({ ...base, ...extra, createdAt: { $lt: from }, reEnquiries: { $elemMatch: { at: { $gte: from, ...(to ? { $lte: to } : {}) } } } })
+    : Promise.resolve(0));
+  // The tabs list them too (dateField "enquired"), so their counts include them. "Lost" by activity
+  // counts when the lead was lost, not when it came in, so it is left as it was.
+  const [reEnquired, mineRe, lostRe] = await Promise.all([
+    reCount(), reCount({ assignedTo: new mongoose.Types.ObjectId(userId) }),
+    activity ? Promise.resolve(0) : reCount({ stageId: { $in: idsFor('lost') } }),
+  ]);
+
   const tile = (key: string) => { const f = funnel.find(x => x.key === key)!; return { count: f.count, ofTotal: f.ofTotal }; };
   return {
     range: { from: from || null, to: to || null },
     countBy,
     tiles: {
-      total: { count: total, previous: prevTotal, changePct: prevTotal ? Math.round(((total - prevTotal) / prevTotal) * 1000) / 10 : null },
+      total: { count: total, reEnquired, previous: prevTotal, changePct: prevTotal ? Math.round(((total - prevTotal) / prevTotal) * 1000) / 10 : null },
       connected: tile('connected'), qualified: tile('qualified'), demoAttended: tile('demoAttended'),
       seatReserved: tile('seatReserved'), enrolled: tile('enrolled'),
     },
     funnel,
     trend: { unit, points: buckets.map(b => ({ label: b.label, start: b.start, total: b.total, qualified: b.qualified })) },
     tasks: { dueToday, overdue, upcoming7, nurture },
-    tabs: { all: total, mine, dueToday, overdue, nurture, lost },
+    comebacks,
+    tabs: { all: total + reEnquired, mine: mine + mineRe, dueToday, overdue, nurture, lost: lost + lostRe },
     options: {
       courses: (courses as any[]).filter(Boolean).map(String).sort().slice(0, 200),
       campaigns: (campaigns as any[]).filter(Boolean).map(String).sort().slice(0, 200),

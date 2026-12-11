@@ -5,6 +5,7 @@ import User from '../models/User';
 import { IAssessmentSubmission } from '../models/AssessmentSubmission';
 import { SEGMENT_LABELS, CandidateSegment } from '../constants/assessment';
 import { reviveIfArchived } from './leadArchiveService';
+import { recordReEnquiry } from './leadReEnquiryService';
 
 /**
  * Bridges an assessment submission into the Lead CRM so telecallers can follow
@@ -101,6 +102,10 @@ export async function syncSubmissionToLead(
       if (readiness != null) existing.score = readiness;
     }
     await existing.save();
+    // Starting the assessment as an existing lead is a return (once: not again when the results arrive).
+    if (!opts.withResults && String(submission.leadId || '') !== String(existing._id)) {
+      await recordReEnquiry(String(tenantOid), existing._id, { channel: 'assessment', note: segmentLabel ? `Skill assessment — ${segmentLabel}` : 'Skill assessment' });
+    }
     return existing._id as mongoose.Types.ObjectId;
   }
 

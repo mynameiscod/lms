@@ -27,3 +27,11 @@
 .scd-ladder > i { font-size: 16px; color: #1f6f7d; margin-top: 1px; }
 .scd-ladder.lost { background: #fef2f2; color: #991b1b; }
 .scd-ladder.lost > i { color: #b91c1c; }
+
+/* No Lost without a contact attempt (2026-12-11). */
+.scd-nocontact { display: flex; gap: 10px; align-items: flex-start; margin-top: 8px; padding: 10px 12px; border-radius: 8px;
+  background: #fff7ed; border: 1px solid #fed7aa; color: #7c2d12; font-size: 0.84rem; }
+.scd-nocontact > i { font-size: 1.1rem; color: #c2410c; margin-top: 1px; }
+.scd-nocontact > div { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.scd-override { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; margin-top: 4px; cursor: pointer; }
+.scd-override input { accent-color: #c2410c; }

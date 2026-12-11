@@ -16,7 +16,8 @@
  *  - stage "always ask for a reason" (or legacy "Not Interested") → a picked or typed reason;
  *  - stage / sub-stage "note required" → note; sub-stage "follow-up required" → a date (strict);
  *  - current stage's allowedNextStages (when set) and target allowedRoles (when set);
- *  - a lost stage moved by a non-admin waits for manager approval (manual and bulk only).
+ *  - a lost stage moved by a person (one lead, bulk, edit form) needs a contact attempt on the lead
+ *    first (services/leadComebackService.lostContactCheck, 2026-12-11); admins may override.
  */
 import mongoose from 'mongoose';
 import Lead from '../models/Lead';
@@ -32,6 +33,7 @@ import { scheduleDripOnStageEntry } from './whatsAppDripService';
 import { milestoneFromLegacy, LeadMilestone } from '../config/leadMilestones';
 import { enqueueMilestoneEvents } from './metaCrmEventService';
 import { planFor as ladderPlanFor, afterStageChange as ladderAfterStageChange } from './leadFollowUpLadderService';
+import { lostContactCheck } from './leadComebackService';
 
 export type StageChangeSource = 'manual' | 'bulk' | 'approval' | 'outpero' | 'automation' | 'convert' | 'reopen' | 'edit';
 
@@ -50,6 +52,8 @@ export interface StageChangeInput {
   source: StageChangeSource;
   /** Extra filter (lead scope for counsellors). */
   scope?: Record<string, any>;
+  /** An admin closes a lead as Lost though no call or message is logged on it (written on the lead). */
+  overrideNoContact?: boolean;
 }
 
 export interface StageChangeResult {
@@ -149,7 +153,7 @@ export async function changeStage(input: StageChangeInput): Promise<StageChangeR
   const reasonText = clean(input.reasonText, 500);
   const reasonDetail = clean(input.reasonDetail);
   const note = clean(input.note, 2000);
-  const skipsRules = source === 'convert' || source === 'outpero' || source === 'automation';
+  const skipsRules = source === 'convert' || source === 'outpero' || source === 'automation' || source === 'reopen';
 
   if (!skipsRules) {
     if (sub?.requiresReason && !reason) {
@@ -212,6 +216,20 @@ export async function changeStage(input: StageChangeInput): Promise<StageChangeR
   const shownReason = reason?.name || reasonText;
 
   // Moving a lead to a lost stage applies straight away — no manager approval (removed 2026-11-09).
+  // But a person may not close a lead nobody has tried to reach (owner decision 2026-12-11).
+  let noContactOverride = false;
+  if (!sameStage && milestoneFromLegacy(stage) === 'lost' && (source === 'manual' || source === 'bulk' || source === 'edit')) {
+    const check = await lostContactCheck(tenantId, lead, stage, sub);
+    if (check.blocked) {
+      const admin = ADMIN_ROLES.includes(actor.role);
+      if (admin && input.overrideNoContact) noContactOverride = true;
+      else {
+        throw new LifecycleError(400, admin
+          ? 'No call, WhatsApp or email is logged on this lead yet. Tick "Mark Lost anyway" to close it without contact.'
+          : 'Call or message this lead before marking it Lost: no call, WhatsApp or email is logged on it yet.', 'CONTACT_REQUIRED');
+      }
+    }
+  }
 
   // ── apply ──
   const now = new Date();
@@ -235,7 +253,7 @@ export async function changeStage(input: StageChangeInput): Promise<StageChangeR
   if (milestone === 'nurture') { if (followUpAt) lead.set('nurture.reactivateAt', followUpAt); }
   else if (lead.nurture?.reactivateAt) lead.set('nurture.reactivateAt', undefined);
 
-  const where = [sub?.name, shownReason, reasonDetail].filter(Boolean).map(s => noQuotes(String(s))).join(' · ');
+  const where = [sub?.name, shownReason, reasonDetail, noContactOverride ? 'closed without a contact attempt (admin override)' : ''].filter(Boolean).map(s => noQuotes(String(s))).join(' · ');
   const fromName = fromStage?.name || 'Unknown';
   lead.activities.push({
     type: 'status_change',
@@ -248,7 +266,7 @@ export async function changeStage(input: StageChangeInput): Promise<StageChangeR
       from: fromName, to: stage.name, fromStageId, toStageId: String(stage._id),
       subStageId: sub?._id ? String(sub._id) : undefined, subStage: sub?.name,
       reasonId: reason?._id ? String(reason._id) : undefined, reason: shownReason || undefined, reasonDetail: reasonDetail || undefined,
-      source,
+      source, ...(noContactOverride ? { noContactOverride: true } : {}),
     },
   });
   if (note) lead.activities.push({ type: 'note', description: note, createdBy: actor.id, createdAt: now });
@@ -283,6 +301,7 @@ export async function changeStage(input: StageChangeInput): Promise<StageChangeR
         ...(reason ? { reasonId: reason._id, reasonName: reason.name } : {}),
         ...(reasonDetail ? { reasonDetail } : {}),
         ...(note ? { note } : {}),
+        ...(noContactOverride ? { noContactOverride: true } : {}),
         ...(qualificationEvidence ? { qualificationEvidence } : {}),
       },
     );

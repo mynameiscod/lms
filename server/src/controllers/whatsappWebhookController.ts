@@ -15,6 +15,7 @@ import { recordInbound, recordOutbound, applyChatStatuses, isBotPaused } from '.
 import { getWhatsAppCredentialCandidates } from '../services/assessmentOtpService';
 import { verifyMetaSignature } from '../services/whatsAppWebhookSignature';
 import { reviveIfArchived } from '../services/leadArchiveService';
+import { recordReEnquiry } from '../services/leadReEnquiryService';
 import { extractReferral, applyReferralToLead, lookupAd, adFields, referralActivity, AdReferral } from '../services/whatsAppAdReferralService';
 import { linkLeadToCampaign } from './adCampaignController';
 import { onInbound, attachLeadToRuns, hasLiveRun, workflowWelcomesNewLeads } from '../services/workflow/engine';
@@ -481,7 +482,14 @@ async function ensureLeadExists(phone: string, name: string, tenantId: string, p
       tenantId: new mongoose.Types.ObjectId(tenantId),
       phone: { $regex: phone.slice(-10), $options: 'i' },
     });
-    if (existing) { if (existing.archivedAt) await reviveIfArchived(existing._id, 'messaged on WhatsApp'); existing.archivedAt = null; existing.whatsappStatus = 'replied'; await existing.save(); return existing; }
+    if (existing) {
+      const wasArchived = !!existing.archivedAt;
+      if (wasArchived) await reviveIfArchived(existing._id, 'messaged on WhatsApp');
+      existing.archivedAt = null; existing.whatsappStatus = 'replied'; await existing.save();
+      // A message counts as "came back" only from a Lost or archived lead (not every reply in a live chat).
+      await recordReEnquiry(tenantId, existing._id, { channel: 'whatsapp', onlyIfLost: !wasArchived, ...(referral?.adId ? { adId: referral.adId } : {}) });
+      return existing;
+    }
 
     const initialStage = await LeadStage.findOne({ tenantId: new mongoose.Types.ObjectId(tenantId) }).sort({ order: 1 });
     const adminUser = await User.findOne({ tenantId: new mongoose.Types.ObjectId(tenantId), role: { $in: ['TENANT_ADMIN', 'SUPER_ADMIN', 'MANAGER'] } }).select('_id').lean();

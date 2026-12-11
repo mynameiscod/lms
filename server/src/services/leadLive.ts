@@ -107,6 +107,8 @@ export async function liveSnapshot(tenantId: any, scope: Record<string, any>, vi
     count({ 'milestones.enrolledAt': win }),
     Lead.aggregate([{ $match: { ...base, createdAt: win } }, { $group: { _id: '$priority', n: { $sum: 1 } } }]),
   ]);
+  // Existing leads that enquired again today (came in before today): beside "new", never inside it.
+  const reEnquired = await count({ createdAt: { $lt: w.start }, reEnquiries: { $elemMatch: { at: win } } });
   const priority = { hot: 0, warm: 0, cold: 0 } as Record<string, number>;
   for (const r of prioRows) if (r._id in priority) priority[r._id] = r.n;
 
@@ -134,14 +136,22 @@ export async function liveSnapshot(tenantId: any, scope: Record<string, any>, vi
   }).sort((a, b) => (RANK[b.priority] || 0) - (RANK[a.priority] || 0) || b.waitMin - a.waitMin || new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
 
   // The feed: today's newest leads.
-  const feedRows: any[] = await Lead.find({ ...base, createdAt: win })
-    .select('name priority courseInterest source sourceDetails.campaignName utmParams.campaign assignedTo createdAt telecallerMetrics.firstCallAt priorityAuto.facts')
-    .populate('assignedTo', 'firstName lastName email').sort({ createdAt: -1 }).limit(30).lean();
-  const feed = feedRows.map((l) => ({
-    id: String(l._id), name: l.name || 'New lead', priority: l.priority || 'warm', course: (l.courseInterest || [])[0] || '', source: l.source || '',
-    campaign: l.sourceDetails?.campaignName || l.utmParams?.campaign || '', owner: ownerName(l.assignedTo), createdAt: l.createdAt,
-    calledAt: l.telecallerMetrics?.firstCallAt || null, year: l.priorityAuto?.facts?.year || null, degree: l.priorityAuto?.facts?.degree || null,
-  }));
+  // Today's new leads and the old leads that enquired again today ("Re-enquired"), newest first.
+  const feedRows: any[] = await Lead.find({ ...base, $or: [{ createdAt: win }, { lastReEnquiryAt: win }] })
+    .select('name priority courseInterest source sourceDetails.campaignName utmParams.campaign assignedTo createdAt lastReEnquiryAt reEnquiries telecallerMetrics.firstCallAt priorityAuto.facts')
+    .populate('assignedTo', 'firstName lastName email').sort({ lastEnquiryAt: -1, createdAt: -1 }).limit(30).lean();
+  const feed = feedRows.map((l) => {
+    const back = !!l.lastReEnquiryAt && new Date(l.lastReEnquiryAt) >= w.start && new Date(l.createdAt) < w.start;
+    const last: any = back ? (l.reEnquiries || []).slice(-1)[0] : null;
+    return {
+      id: String(l._id), name: l.name || 'New lead', priority: l.priority || 'warm', course: (l.courseInterest || [])[0] || '', source: l.source || '',
+      campaign: (back && last?.campaignName) || l.sourceDetails?.campaignName || l.utmParams?.campaign || '', owner: ownerName(l.assignedTo),
+      createdAt: back ? l.lastReEnquiryAt : l.createdAt,
+      // Their first call was on the old enquiry; today's return has its own "Re-enquired" pill.
+      calledAt: back ? null : l.telecallerMetrics?.firstCallAt || null, year: l.priorityAuto?.facts?.year || null, degree: l.priorityAuto?.facts?.degree || null,
+      ...(back ? { reEnquired: { firstAt: l.createdAt, channel: last?.channel || null, wasLost: !!last?.wasLost, lostDays: last?.lostDays ?? null, reopened: !!last?.reopened } } : {}),
+    };
+  }).sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 
   // Leads by hour (local), today against the previous working day's window.
   const hourOf = (d: Date) => localParts(d, w.timezone).hh;
@@ -201,7 +211,7 @@ export async function liveSnapshot(tenantId: any, scope: Record<string, any>, vi
     window: { start: w.start, open: w.open, close: w.close, officeOpenNow: w.officeOpenNow, usesOfficeHours: w.usesOfficeHours, timezone: w.timezone },
     thresholds: { amber: AMBER_MIN, red: RED_MIN },
     totals: {
-      created, createdPrev, called, calledPrev, connected, connectedPrev, demos, enrolled, priority,
+      created, createdPrev, reEnquired, called, calledPrev, connected, connectedPrev, demos, enrolled, priority,
       notCalled: waiting.filter((l) => new Date(l.createdAt) >= w.start).length,
       waitingAll: waiting.length, overdue: waiting.filter((l) => l.level === 'red').length,
       avgFirstCallMin, medianFirstCallMin, afterHours: w.open ? await count({ createdAt: inWin(w.start, w.open < now ? w.open : now) }) : 0,

@@ -1,0 +1,13 @@
+/* CRM automation → Lost leads that come back (2026-12-11). Builds on FollowUpLadder.css (.ful-*). */
+.lcb-modes { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+.lcb-mode { display: flex; gap: 10px; align-items: flex-start; border: 1.5px solid #e2e8f0; border-radius: 10px; padding: 10px 12px; cursor: pointer; background: #fff; }
+.lcb-mode.on { border-color: #359AAD; background: #f2fafb; }
+.lcb-mode input { margin-top: 3px; accent-color: #051D64; flex: none; }
+.lcb-mode > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.lcb-mode b { font-size: 13.5px; color: #0f172a; }
+.lcb-mode small { font-size: 12.5px; color: #64748b; }
+.lcb-inline { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; color: #334155; margin-top: 4px; }
+.lcb-select { max-width: 320px; margin-bottom: 6px; }
+.lcb-rule-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 3px; }
+.lcb-rule-head h3 { margin: 0; }
+.lcb-nowrap { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }

@@ -310,9 +310,16 @@ export interface ILead extends Document {
   /** The same person enquired again (new ad form, website, enquiry form). See services/leadReEnquiryService. */
   reEnquiryCount?: number;
   lastReEnquiryAt?: Date;
+  /** The latest time this person enquired: when the lead came in, or their latest repeat enquiry.
+   * Lists of "today's leads" sort by it, so a lead that re-enquired today sits with today's new ones. */
+  lastEnquiryAt?: Date;
   /** True until somebody works the lead after the repeat enquiry: drives the "Enquired again" badge and filter. */
   reEnquiryUnseen?: boolean;
-  reEnquiries?: Array<{ at: Date; channel: string; adId?: string; adName?: string; campaignName?: string; formId?: string; note?: string }>;
+  reEnquiries?: Array<{
+    at: Date; channel: string; adId?: string; adName?: string; campaignName?: string; formId?: string; note?: string;
+    /** It was in a Lost stage when it came back (services/leadComebackService), and what happened. */
+    wasLost?: boolean; lostStage?: string; lostReason?: string; lostAt?: Date; lostDays?: number; reopened?: boolean; reopenedTo?: string; enrolled?: boolean;
+  }>;
   aiFeedback?: { callId?: string; outcome?: string; receivedAt?: Date; callAt?: Date; state?: string; doNotContact?: boolean };
   /**
    * The welcome sequence (Workflow Builder "Welcome check" step, 2026-12-05): sent once per lead.
@@ -782,6 +789,7 @@ const LeadSchema: Schema = new Schema(
     // Repeat enquiries: the same person came back (another ad form, the website, an enquiry form).
     reEnquiryCount: { type: Number, default: 0 },
     lastReEnquiryAt: { type: Date },
+    lastEnquiryAt: { type: Date },
     reEnquiryUnseen: { type: Boolean, default: false },
     reEnquiries: {
       type: [{
@@ -793,6 +801,14 @@ const LeadSchema: Schema = new Schema(
         campaignName: { type: String, trim: true },
         formId: { type: String, trim: true },
         note: { type: String, trim: true, maxlength: 300 },
+        wasLost: { type: Boolean },
+        lostStage: { type: String, trim: true },
+        lostReason: { type: String, trim: true, maxlength: 300 },
+        lostAt: { type: Date },
+        lostDays: { type: Number },
+        reopened: { type: Boolean },
+        reopenedTo: { type: String, trim: true },
+        enrolled: { type: Boolean },
       }],
       default: undefined,
     },
@@ -842,6 +858,10 @@ LeadSchema.index({ tenantId: 1, archivedAt: 1, createdAt: -1 });
 LeadSchema.index({ archiveRunId: 1 }, { partialFilterExpression: { archiveRunId: { $exists: true } } });
 LeadSchema.index({ tenantId: 1, assignedTo: 1 });
 LeadSchema.index({ tenantId: 1, nextFollowUp: 1 });
+LeadSchema.index({ tenantId: 1, lastEnquiryAt: -1 });
+LeadSchema.index({ tenantId: 1, 'reEnquiries.at': -1 });
+// "Came back" in the Follow-up Queue and the open-leads view: only flagged leads are indexed.
+LeadSchema.index({ tenantId: 1, lastReEnquiryAt: -1 }, { partialFilterExpression: { reEnquiryUnseen: true }, name: 'reEnquiryUnseen_partial' });
 LeadSchema.index({ tenantId: 1, source: 1 });
 // Sales Teams: the every-minute "a lead was assigned to you" alert reads recent assignments across institutes.
 LeadSchema.index({ 'assignment.assignedAt': -1 }, { sparse: true });
@@ -898,12 +918,13 @@ function applyGender(doc: any) {
   doc.genderSource = 'guessed';
 }
 LeadSchema.pre('insertMany', function (next: (err?: any) => void, docs: any[]) {
-  (Array.isArray(docs) ? docs : [docs]).forEach((d) => { applyPhone(d); if (!d?.gender) applyGender(d); });
+  (Array.isArray(docs) ? docs : [docs]).forEach((d) => { applyPhone(d); if (!d?.gender) applyGender(d); if (d && !d.lastEnquiryAt) d.lastEnquiryAt = d.createdAt || new Date(); });
   next();
 });
 
 LeadSchema.pre('save', function (next) {
   (this as any).$locals.wasNew = this.isNew;
+  if (this.isNew && !(this as any).lastEnquiryAt) (this as any).lastEnquiryAt = (this as any).createdAt || new Date();
   if (this.isNew ? !(this as any).gender : this.isModified('name')) applyGender(this);
   // Course asked in the lead form but stored only as a raw answer: show it as the course interest.
   const self: any = this;

@@ -63,6 +63,12 @@
 .ldb-card h2 { font-size: 1.05rem; font-weight: 700; margin: 0 0 12px; display: flex; gap: 8px; align-items: center; }
 .ldb-card-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
 .ldb-card-head h2 { margin: 0; }
+/* Came back after Lost (2026-12-11) */
+.ldb-comeback { margin-bottom: 18px; }
+.ldb-comeback-sum { font-size: 0.85rem; color: var(--ldb-muted); }
+.ldb-comeback-sum b { color: var(--ldb-ink, #0f172a); }
+.ldb-comeback-scroll { overflow-x: auto; }
+.ldb-comeback .ldb-mini-table { min-width: 520px; }
 .ldb-skeleton { height: 200px; border-radius: 8px; background: linear-gradient(90deg, #f3f4f6, #e5e7eb, #f3f4f6); background-size: 200% 100%; animation: ldb-shimmer 1.2s infinite linear; }
 @keyframes ldb-shimmer { to { background-position: -200% 0; } }
 .ldb-link { border: 0; background: none; color: var(--ldb-accent); font-weight: 600; font-size: 0.85rem; padding: 0; }
@@ -204,6 +210,10 @@
 .ldb-prio.hot { background: var(--ldb-bad-soft); color: var(--ldb-bad); }
 .ldb-prio.warm { background: var(--ldb-warn-soft); color: var(--ldb-warn); }
 .ldb-reenq { margin-left: 4px; font-size: 0.8rem; }
+/* An older lead that enquired again in the dates shown (2026-12-11). */
+.ldb-repill { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: #e6f4f6; color: #0f5560; border: 1px solid #9fd3dd; font-size: 11px; font-weight: 700; white-space: nowrap; vertical-align: middle; }
+.ldb-tile-split { font-size: 0.78rem; color: var(--ldb-muted); margin-top: 2px; }
+.ldb-tile-re { color: #0f5560; font-weight: 600; }
 .ldb-menu .ldb-menu-danger { color: var(--ldb-bad); }
 .ldb-pagesize { display: inline-flex; gap: 6px; align-items: center; margin: 0; }
 .ldb-pagesize select { border: 1px solid var(--ldb-line); border-radius: 6px; padding: 1px 4px; background: var(--ldb-surface); }

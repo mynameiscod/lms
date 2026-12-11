@@ -139,6 +139,19 @@
 .fq-lookup-list button { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 8px 10px; border-radius: 7px; font-size: 13.5px; cursor: pointer; }
 .fq-lookup-list button:hover { background: #f1f5f9; }
 
+/* Came back: leads that enquired again and nobody has worked since (2026-12-11). Teal = CodeBegun accent. */
+.fq-cameback { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; margin: 0 0 18px; padding: 12px 16px;
+  border: 1px solid #99d5df; border-left: 4px solid #359AAD; border-radius: 10px; background: #ecf8fa; color: #0b4a57; font-size: 14px; cursor: pointer; }
+.fq-cameback:hover { background: #dff2f6; }
+.fq-cameback > i { font-size: 20px; color: #359AAD; }
+.fq-cameback > span:nth-child(2) { flex: 1; min-width: 0; }
+.fq-cameback-go { font-weight: 700; white-space: nowrap; color: #1f7a8c; }
+.fq-tab.back:not(.on) .fq-badge { background: #359AAD; color: #fff; }
+.fq-back { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.fq-back .fq-when { background: #ecf8fa; color: #0b4a57; }
+.fq-back .fq-sub { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+.fq-wl { display: inline-block; padding: 2px 8px; border-radius: 999px; background: #fef3c7; color: #92400e; font-size: 12px; font-weight: 600; }
+
 @media (max-width: 1100px) {
   .fq-cards { grid-template-columns: repeat(2, 1fr); }
   .fq-filters-right { margin-left: 0; width: 100%; }
@@ -158,4 +171,6 @@
   .fq-select { flex: 1 1 140px; max-width: none; }
   .fq-form-row { grid-template-columns: 1fr; }
   .fq-foot { justify-content: center; }
+  .fq-cameback { flex-wrap: wrap; }
+  .fq-cameback-go { margin-left: 32px; }
 }

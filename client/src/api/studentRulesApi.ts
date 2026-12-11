@@ -35,7 +35,16 @@ export interface StudentRules {
     sendHourIst: number;
     skipSundays: boolean;
   };
-  profileGate: { enabled: boolean; requireParentMobile: boolean };
+  profileGate: {
+    enabled: boolean; requireParentMobile: boolean;
+    /** Placement fields a student must fill (2026-12-11). */
+    fields?: string[];
+    /** Days of warning before the lock, when switched on or a field is added. */
+    graceDays?: number;
+    lockFrom?: string | null;
+    /** Sent once: start the lock now instead of after the warning days. */
+    lockNow?: boolean;
+  };
   /** LMS access window: days from first joining a batch, and the (off by default) "access ending" WhatsApp. */
   access: { days: number; reminderEnabled: boolean; reminderDaysBefore: number };
   updatedAt?: string;
@@ -67,6 +76,15 @@ export interface ProfileGate {
   profileRule?: boolean; profileComplete?: boolean;
   /** Live agreements marked "hold the LMS until accepted" this student has not accepted yet. */
   agreements?: { id: string; title: string }[];
+  /** The placement fields the institute requires; the lock date; still in the warning days. */
+  requiredFields?: string[]; lockFrom?: string | null; warning?: boolean;
+}
+
+export interface PlacementFieldDef { key: string; label: string; section: string; hint?: string }
+export interface ProfileGateReport {
+  enabled: boolean; lockFrom: string | null; fields: string[]; allFields: PlacementFieldDef[]; defaultFields: string[];
+  total: number; ready: number; byField: Record<string, number>;
+  notReady: { studentId: string; name: string; email: string; batchName: string; percent: number; missing: { section: string; fields: string[] }[] }[];
 }
 
 export interface MeResponse {
@@ -103,6 +121,8 @@ export const studentRulesApi = {
   checkIn: async (body: { token: string; lat?: number; lng?: number; deviceId?: string }): Promise<CheckInResult> =>
     d(await axios.post(`${BASE}/attendance/check-in`, body, h())),
   me: async (): Promise<MeResponse> => d(await axios.get(`${BASE}/me`, h())),
+  gateReport: async (): Promise<ProfileGateReport> => d(await axios.get(`${BASE}/profile-gate/report`, h())),
+  gateRemind: async (userIds?: string[]): Promise<{ count: number; withoutEmail: number }> => d(await axios.post(`${BASE}/profile-gate/remind`, { userIds }, h())),
   inactivity: async (): Promise<InactivityOverview> => d(await axios.get(`${BASE}/inactivity`, h())),
   runInactivity: async (): Promise<{ student: number; trainer: number; parent: number; failed: number }> =>
     d(await axios.post(`${BASE}/inactivity/run`, {}, h())),

@@ -85,7 +85,7 @@ export const authMiddleware = async (req: AuthenticatedRequest, res: Response, n
         blocked = !!tenantId && !rules.profileGateAllows(req.method, req.originalUrl, String(user._id)) && await rules.profileGateBlocks(tenantId, String(user._id));
       } catch { blocked = false; } // a rules lookup failing must never log the student out (the catch below answers 401)
       if (blocked) {
-        return res.status(403).json({ success: false, code: 'PROFILE_INCOMPLETE', message: 'Complete your profile to 100% to use the LMS.' });
+        return res.status(403).json({ success: false, code: 'PROFILE_INCOMPLETE', message: 'Complete your profile to use the LMS.' });
       }
     }
     next();

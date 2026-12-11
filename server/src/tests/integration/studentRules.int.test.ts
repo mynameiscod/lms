@@ -140,34 +140,90 @@ describe('Student Rules', () => {
     await expect(svc.updateRules(tid, { attendance: { savedNetworks: true, networks: [] } }, admin)).rejects.toThrow(/at least one office network/);
   });
 
-  it('profile gate: blocks an incomplete profile until it is 100% (plus parent mobile when required)', async () => {
+  // Profile gate = placement-ready profile (2026-12-11): the ticked fields, LinkedIn/GitHub as real
+  // profile links, portfolio optional, and a warning period before the lock.
+  const placementReady = (userId: string, extra: any = {}) => ({
+    userId: new mongoose.Types.ObjectId(userId), tenantId: new mongoose.Types.ObjectId(tid),
+    personalInfo: { profilePhoto: 'p.jpg', firstName: 'Gate', surname: 'S', email: 'gate@x.test', mobileNumber: '9000000001', country: 'IN', state: 'TS', city: 'Hyd', gender: 'Male', dateOfBirth: new Date('2002-01-01') },
+    professionalProfiles: { linkedInUrl: 'https://www.linkedin.com/feed/', githubUrl: 'https://github.com', resumeUrl: '/uploads/profiles/r.pdf' },
+    education: { highestQualification: 'B.Tech', currentStatus: 'Graduate', tenthClass: { schoolName: 'ZPHS', percentage: 88 }, intermediate: { college: 'SC', group: 'MPC', percentage: 91 }, degree: { name: 'B.Tech', branch: 'CSE', college: 'JNTU', percentage: 72, graduationYear: 2025 } },
+    technicalBackground: { programmingLanguages: [], technologies: [], experienceLevel: 'Beginner' },
+    ...extra,
+  });
+
+  it('profile gate: warns first, then locks until every ticked placement field is filled', async () => {
     const s = await mkStudent('gate@x.test');
     expect(await svc.profileGateBlocks(tid, s)).toBe(false); // gate off
-    await svc.updateRules(tid, { profileGate: { enabled: true, requireParentMobile: true } }, admin);
+    const saved: any = await svc.updateRules(tid, { profileGate: { enabled: true } }, admin);
+    const lockFrom = new Date(saved.profileGate.lockFrom).getTime();
+    expect(lockFrom).toBeGreaterThan(Date.now() + 2.9 * DAY);
+    expect(lockFrom).toBeLessThan(Date.now() + 3.1 * DAY);
+    // The warning days: not blocked, but told what is missing and by when.
+    let st: any = await svc.profileGateStatus(tid, s);
+    expect(st).toMatchObject({ enabled: false, profileRule: true, profileComplete: false, warning: true });
+    expect(st.missing.flatMap((m: any) => m.fields)).toEqual(expect.arrayContaining(['Resume', 'LinkedIn profile link', 'GitHub profile link', '10th %', 'Degree %']));
+    expect(st.missing.flatMap((m: any) => m.fields)).not.toContain('Portfolio link');
+    expect(await svc.profileGateBlocks(tid, s)).toBe(false);
+
+    // "Lock now": blocked; the profile page and check-in still open.
+    await svc.updateRules(tid, { profileGate: { enabled: true, lockNow: true } }, admin);
     expect(await svc.profileGateBlocks(tid, s)).toBe(true);
     expect(svc.profileGateAllows('GET', '/api/v1/student-profile/me', s)).toBe(true);
     expect(svc.profileGateAllows('POST', '/api/v1/student-rules/attendance/check-in', s)).toBe(true);
     expect(svc.profileGateAllows('GET', '/api/v1/quizzes', s)).toBe(false);
 
-    const full: any = {
-      userId: s, tenantId: tid,
-      personalInfo: { profilePhoto: 'p.jpg', firstName: 'Gate', surname: 'S', email: 'gate@x.test', mobileNumber: '9000000001', country: 'IN', state: 'TS', city: 'Hyd', gender: 'Male', dateOfBirth: new Date('2002-01-01') },
-      professionalProfiles: { linkedInUrl: 'https://linkedin.com/in/x' },
-      education: { highestQualification: 'Diploma', currentStatus: 'Graduate', tenthClass: { schoolName: 'ZPHS' } },
-      technicalBackground: { programmingLanguages: ['Java'], technologies: ['React'], experienceLevel: 'Beginner' },
-      courseInterest: { interestedCourse: 'Java Full Stack', preferredLearningMode: 'Offline', preferredBatchTime: 'Morning' },
-      additionalInfo: { careerGoal: 'Developer' },
-    };
-    await new StudentProfile(full).save();
-    let st = await svc.profileGateStatus(tid, s);
-    expect(st.percent).toBe(100);
-    expect(st.complete).toBe(false); // parent mobile still missing
-    expect(st.missing.flatMap((m) => m.fields)).toContain('Parent / guardian mobile');
-
-    await StudentProfile.updateOne({ userId: s }, { $set: { 'personalInfo.parentMobile': '9000000002' } });
+    // Everything filled, but linkedin.com/feed is not a LinkedIn profile and github.com is not a GitHub profile
+    // (the profile form only checks that the link mentions linkedin.com / github.com).
+    await StudentProfile.collection.insertOne(placementReady(s) as any);
     st = await svc.profileGateStatus(tid, s);
-    expect(st.complete).toBe(true);
+    expect(st.complete).toBe(false);
+    expect(st.missing).toEqual([{ section: 'Professional', fields: ['LinkedIn profile link (must be linkedin.com/in/…)', 'GitHub profile link (must be github.com/your-username)'] }]);
+
+    await StudentProfile.collection.updateOne({ userId: new mongoose.Types.ObjectId(s) }, { $set: { 'professionalProfiles.linkedInUrl': 'linkedin.com/in/gate-s', 'professionalProfiles.githubUrl': 'https://github.com/gate-s' } });
+    st = await svc.profileGateStatus(tid, s);
+    expect(st).toMatchObject({ complete: true, profileComplete: true, percent: 100, warning: false });
     expect(await svc.profileGateBlocks(tid, s)).toBe(false);
+
+    // Parent mobile ticked: a new field, so the warning days start again — not locked straight away.
+    const again: any = await svc.updateRules(tid, { profileGate: { requireParentMobile: true } }, admin);
+    expect(again.profileGate.fields).toContain('parentMobile');
+    expect(new Date(again.profileGate.lockFrom).getTime()).toBeGreaterThan(Date.now() + 2.9 * DAY);
+    st = await svc.profileGateStatus(tid, s);
+    expect(st).toMatchObject({ complete: true, warning: true, requireParentMobile: true });
+    expect(st.missing.flatMap((m: any) => m.fields)).toEqual(['Parent / guardian mobile']);
+
+    // Unticking every field is refused.
+    await expect(svc.updateRules(tid, { profileGate: { fields: [] } }, admin)).rejects.toThrow(/at least one profile field/);
+    await svc.updateRules(tid, { profileGate: { enabled: false, fields: ['resume'] } }, admin);
+  });
+
+  it('profile gate: settings switched on before the warning period existed get the warning days, not an instant lock', async () => {
+    const s = await mkStudent('legacy@x.test');
+    const { StudentRules } = require('../../models/StudentRules');
+    await StudentRules.updateOne({ tenantId: tid }, { $set: { 'profileGate.enabled': true }, $unset: { 'profileGate.lockFrom': 1, 'profileGate.fields': 1 } });
+    await svc.getRules(tid, true);
+    const st: any = await svc.profileGateStatus(tid, s);
+    expect(st).toMatchObject({ enabled: false, warning: true });
+    expect(new Date(st.lockFrom).getTime()).toBeGreaterThan(Date.now() + 2.9 * DAY);
+    expect(await svc.profileGateBlocks(tid, s)).toBe(false);
+    await svc.updateRules(tid, { profileGate: { enabled: false } }, admin);
+  });
+
+  it('profile gate report: who is not ready and which fields hold them back; reminders only to them', async () => {
+    const ready = await mkStudent('ready@x.test');
+    const notReady = await mkStudent('notready@x.test');
+    await mkStudent('demo@x.test', { lmsDemo: { at: new Date(), expiresAt: new Date(Date.now() + DAY) } }); // never held, never counted
+    await StudentProfile.collection.insertOne(placementReady(ready, { professionalProfiles: { linkedInUrl: 'https://www.linkedin.com/in/ready', githubUrl: 'https://github.com/ready', resumeUrl: 'https://drive.google.com/file/d/R/view' } }) as any);
+    await StudentProfile.collection.insertOne(placementReady(notReady, { personalInfo: { firstName: 'Not', surname: 'Ready', email: 'notready@x.test', profilePhoto: 'p.jpg' } }) as any);
+    await svc.updateRules(tid, { profileGate: { enabled: true, fields: ['resume', 'linkedIn', 'github', 'city'] } }, admin);
+    const rep: any = await svc.profileGateReport(tid);
+    const mine = rep.notReady.filter((x: any) => [ready, notReady].includes(x.studentId));
+    expect(mine.map((x: any) => x.studentId)).toEqual([notReady]);
+    expect(mine[0].missing).toEqual([{ section: 'Personal Info', fields: ['City'] }, { section: 'Professional', fields: ['LinkedIn profile link (must be linkedin.com/in/…)', 'GitHub profile link (must be github.com/your-username)'] }]);
+    expect(rep.notReady.some((x: any) => x.email === 'demo@x.test')).toBe(false);
+    expect(rep.byField['City']).toBeGreaterThanOrEqual(1);
+    const sent = await svc.remindNotReady(tid, [notReady, ready]);
+    expect(sent).toEqual({ count: 1, withoutEmail: 0 });
     await svc.updateRules(tid, { profileGate: { enabled: false } }, admin);
   });
 

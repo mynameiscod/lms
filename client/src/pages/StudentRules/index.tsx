@@ -1,14 +1,16 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { studentRulesApi, StudentRules, RulesResponse, InactivityOverview } from '../../api/studentRulesApi';
+import { studentRulesApi, StudentRules, RulesResponse, InactivityOverview, ProfileGateReport } from '../../api/studentRulesApi';
 import { useToast } from '../ProblemBank/shared';
 import '../ProblemBank/ProblemBank.css';
+import './StudentRules.css';
 
 /**
  * Student Rules — admin. Three switches, all off until the admin turns them on:
  *  - Office attendance: students scan a changing QR code on the classroom screen with their own phone.
  *  - Inactivity alerts: morning WhatsApps to student → trainer → parent as inactivity grows.
- *  - Profile gate: students in a batch must complete their profile 100% before using the LMS.
+ *  - Profile gate: students in a batch must fill the placement details the institute ticks (after a
+ *    warning period) before using the LMS.
  */
 
 type Tab = 'attendance' | 'inactivity' | 'profile' | 'access';
@@ -87,7 +89,7 @@ const StudentRulesPage: React.FC = () => {
 
         {tab === 'attendance' && <AttendanceTab rules={rules} set={(p) => set('attendance', p)} data={data} busy={busy} save={save} reload={load} />}
         {tab === 'inactivity' && <InactivityTab rules={rules} set={(p) => set('inactivity', p)} busy={busy} save={save} toast={toast} />}
-        {tab === 'profile' && <ProfileTab rules={rules} set={(p) => set('profileGate', p)} busy={busy} save={save} />}
+        {tab === 'profile' && <ProfileTab rules={rules} saved={data.rules} set={(p) => set('profileGate', p)} busy={busy} save={save} toast={toast} />}
         {tab === 'access' && <AccessTab rules={rules} set={(p) => set('access', p)} busy={busy} save={save} />}
       </div>
       {toast.node}
@@ -346,28 +348,146 @@ const InactivityTab: React.FC<{
 /* ── Profile gate ──────────────────────────────────────────────────────────────────────────── */
 
 const ProfileTab: React.FC<{
-  rules: StudentRules; set: (p: Partial<StudentRules['profileGate']>) => void; busy: boolean;
-  save: (r: StudentRules, ok?: string) => Promise<boolean>;
-}> = ({ rules, set, busy, save }) => {
+  rules: StudentRules; saved: StudentRules; set: (p: Partial<StudentRules['profileGate']>) => void; busy: boolean;
+  save: (r: StudentRules, ok?: string) => Promise<boolean>; toast: { show: (m: string, bad?: boolean) => void };
+}> = ({ rules, saved, set, busy, save, toast }) => {
   const g = rules.profileGate;
+  const [report, setReport] = useState<ProfileGateReport | null>(null);
+  const [reportErr, setReportErr] = useState('');
+  const [showAll, setShowAll] = useState(false);
+  const [sending, setSending] = useState(false);
+  const savedKey = JSON.stringify(saved.profileGate);
+  useEffect(() => {
+    studentRulesApi.gateReport().then((r) => { setReport(r); setReportErr(''); }).catch((e) => setReportErr(errMsg(e, 'Could not load who is ready.')));
+  }, [savedKey]);
+
+  const fields: string[] = g.fields?.length ? g.fields : report ? [...report.defaultFields, ...(g.requireParentMobile ? ['parentMobile'] : [])] : [];
+  const toggle = (k: string, on: boolean) => {
+    const next = on ? [...fields.filter((x) => x !== k), k] : fields.filter((x) => x !== k);
+    set({ fields: next, requireParentMobile: next.includes('parentMobile') });
+  };
+  const sections = report ? [...new Set(report.allFields.map((f) => f.section))] : [];
+  const lockFrom = saved.profileGate.enabled && saved.profileGate.lockFrom ? new Date(saved.profileGate.lockFrom) : null;
+  const warning = !!lockFrom && lockFrom.getTime() > Date.now();
+  const when = (d: Date) => d.toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+  const notReady = report?.notReady || [];
+  const shown = showAll ? notReady : notReady.slice(0, 25);
+  const remind = async () => {
+    setSending(true);
+    try {
+      const r = await studentRulesApi.gateRemind();
+      toast.show(`Emailing ${r.count} student${r.count === 1 ? '' : 's'} what is missing${r.withoutEmail ? ` (${r.withoutEmail} have no email)` : ''}.`);
+    } catch (e: any) { toast.show(errMsg(e, 'Could not send the reminders.'), true); } finally { setSending(false); }
+  };
+  const topMissing = Object.entries(report?.byField || {}).sort((a, b) => b[1] - a[1]).slice(0, 6);
+
   return (
-    <div className="pb-card" style={{ padding: 18 }}>
-      <h2 style={{ margin: 0 }}>Complete the profile before using the LMS</h2>
-      <p className="pb-muted" style={{ fontSize: 13.5 }}>
-        When this is on, a student in a batch whose profile is below 100% can only open their profile page. Every other page and feature
-        is locked until they finish it. The profile page shows them exactly which fields are left. Staff, CareerPilot members and demo students are not affected.
-      </p>
-      <Switch checked={g.enabled} onChange={(v) => set({ enabled: v })}><b>Lock the LMS until the profile is 100% complete</b></Switch>
-      <Switch checked={g.requireParentMobile} onChange={(v) => set({ requireParentMobile: v })}>
-        <b>Also require the parent’s mobile number</b><br />
-        <span className="pb-muted" style={{ fontSize: 12.5 }}>Needed if you want inactivity alerts to reach parents.</span>
-      </Switch>
-      {g.enabled && <div className="pb-alert pb-alert-warn">Students with an incomplete profile are sent to their profile page the next time they open the LMS. Check <Link to="/admin/student-profiles">Student Profiles</Link> to see how many that is before saving.</div>}
-      <div className="pb-row" style={{ marginTop: 10 }}>
-        <span className="pb-grow" />
-        <button className="pb-btn pb-btn-primary" disabled={busy} onClick={() => save(rules)}>{busy && <span className="pb-spinner" />} Save profile gate</button>
+    <>
+      <div className="pb-card" style={{ padding: 18 }}>
+        <h2 style={{ margin: 0 }}>Placement-ready profile before using the LMS</h2>
+        <p className="pb-muted" style={{ fontSize: 13.5 }}>
+          Placement officers each ask for different details, so a student must fill every field ticked below. When this is on, a student in a batch
+          whose profile is missing any of them can only open their profile page, which lists exactly what is left. LinkedIn and GitHub must be real
+          profile links (linkedin.com/in/… and github.com/username). Staff, CareerPilot members and demo students are not affected.
+        </p>
+        <Switch checked={g.enabled} onChange={(v) => set({ enabled: v })}><b>Lock the LMS until these details are filled</b></Switch>
+
+        <h3 style={{ margin: '14px 0 6px', fontSize: 15 }}>Details every student must fill</h3>
+        {!report && !reportErr && <div className="pb-muted"><span className="pb-spinner" /> Loading…</div>}
+        {reportErr && <div className="pb-alert pb-alert-bad">{reportErr}</div>}
+        {report && (
+          <div className="sr-fields">
+            {sections.map((sec) => (
+              <div key={sec} className="sr-field-group">
+                <div className="sr-field-head">{sec === 'Professional' ? 'Resume & profiles' : sec === 'Personal Info' ? 'Personal' : sec}</div>
+                {report.allFields.filter((f) => f.section === sec).map((f) => (
+                  <label key={f.key} className="sr-field" title={f.hint || ''}>
+                    <input type="checkbox" checked={fields.includes(f.key)} onChange={(e) => toggle(f.key, e.target.checked)} />
+                    <span>{f.label}{f.hint && <small>{f.hint}</small>}</span>
+                  </label>
+                ))}
+              </div>
+            ))}
+          </div>
+        )}
+
+        <label className="pb-row" style={{ gap: 8, fontSize: 14, marginTop: 12, flexWrap: 'wrap' }}>
+          <b>Warn students for</b>
+          <input className="pb-input" type="number" min={0} max={30} value={g.graceDays ?? 3} onChange={(e) => set({ graceDays: Number(e.target.value) })} style={{ width: 80 }} />
+          <span>days before the lock starts</span>
+          <span className="pb-muted" style={{ fontSize: 12.5, flexBasis: '100%' }}>
+            Counted from when you switch this on, or add a field. Meanwhile students see a banner with the date and what is missing.
+          </span>
+        </label>
+
+        {saved.profileGate.enabled && lockFrom && (
+          <div className={`pb-alert ${warning ? 'pb-alert-warn' : 'pb-alert-info'}`} style={{ marginTop: 12, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <span className="pb-grow">
+              {warning
+                ? <><i className="fa-solid fa-hourglass-half" /> Students are being warned. The lock starts <b>{when(lockFrom)}</b>.</>
+                : <><i className="fa-solid fa-lock" /> The lock is on (since {when(lockFrom)}).</>}
+            </span>
+            {warning && (
+              <button className="pb-btn pb-btn-sm" disabled={busy} onClick={() => save({ ...saved, profileGate: { ...saved.profileGate, lockNow: true } }, 'The lock is on now.')}>
+                Lock now
+              </button>
+            )}
+          </div>
+        )}
+        {g.enabled && !saved.profileGate.enabled && report && (
+          <div className="pb-alert pb-alert-warn" style={{ marginTop: 12 }}>
+            {report.total - report.ready} of {report.total} students are missing something. They get {g.graceDays ?? 3} day{(g.graceDays ?? 3) === 1 ? '' : 's'} of warning, then the LMS locks for them until they finish.
+          </div>
+        )}
+        <div className="pb-row" style={{ marginTop: 12 }}>
+          <span className="pb-grow" />
+          <button className="pb-btn pb-btn-primary" disabled={busy || !fields.length} onClick={() => save(rules)}>{busy && <span className="pb-spinner" />} Save profile gate</button>
+        </div>
       </div>
-    </div>
+
+      {report && (
+        <div className="pb-card" style={{ padding: 18, marginTop: 14 }}>
+          <div className="pb-row" style={{ flexWrap: 'wrap', gap: 10 }}>
+            <div className="pb-grow">
+              <h2 style={{ margin: 0 }}>{report.ready} of {report.total} students are ready</h2>
+              <p className="pb-muted" style={{ fontSize: 13, margin: '4px 0 0' }}>Students in a batch, checked against the saved list above.</p>
+            </div>
+            {notReady.length > 0 && (
+              <button className="pb-btn pb-btn-sm" disabled={sending} onClick={remind}>
+                {sending ? <span className="pb-spinner" /> : <i className="fa-solid fa-envelope" />} Email the {notReady.length} not ready what is missing
+              </button>
+            )}
+          </div>
+          {report.total > 0 && (
+            <div className="sr-meter" aria-hidden="true"><span style={{ width: `${Math.round((report.ready / report.total) * 100)}%` }} /></div>
+          )}
+          {topMissing.length > 0 && (
+            <div className="sr-chips">
+              <span className="pb-muted" style={{ fontSize: 12.5 }}>Most often missing:</span>
+              {topMissing.map(([f, n]) => <span key={f} className="pb-pill pb-badge-neutral">{f} · {n}</span>)}
+            </div>
+          )}
+          {notReady.length > 0 && (
+            <div className="sr-table-wrap">
+              <table className="pb-table sr-table">
+                <thead><tr><th>Student</th><th>Batch</th><th>Ready</th><th>Still needed</th></tr></thead>
+                <tbody>
+                  {shown.map((x) => (
+                    <tr key={x.studentId}>
+                      <td><b>{x.name || '—'}</b><div className="pb-muted" style={{ fontSize: 12 }}>{x.email || 'No email'}</div></td>
+                      <td>{x.batchName || '—'}</td>
+                      <td>{x.percent}%</td>
+                      <td style={{ fontSize: 12.5 }}>{x.missing.flatMap((m) => m.fields).join(', ')}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {notReady.length > shown.length && <button className="pb-btn pb-btn-sm pb-btn-ghost" style={{ marginTop: 8 }} onClick={() => setShowAll(true)}>Show all {notReady.length}</button>}
+            </div>
+          )}
+        </div>
+      )}
+    </>
   );
 };
 

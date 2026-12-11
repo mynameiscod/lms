@@ -54,8 +54,17 @@ export interface IStudentRules {
   };
   profileGate: {
     enabled: boolean;
-    /** Also require the parent's mobile number (needed for parent alerts). */
+    /** Also require the parent's mobile number (needed for parent alerts). Kept in step with fields. */
     requireParentMobile: boolean;
+    /**
+     * The profile fields a student must fill (utils/placementReadiness.ts, 2026-12-11). Empty or
+     * missing on older settings: the default placement list.
+     */
+    fields?: string[];
+    /** Days of warning before the lock starts, when the rule is switched on or a field is added. */
+    graceDays?: number;
+    /** The lock holds from this moment; before it students see a warning with the date. */
+    lockFrom?: Date;
   };
   /**
    * LMS access window (services/studentLifecycleService.ts): students can log in for `days` from the
@@ -98,6 +107,9 @@ const StudentRulesSchema = new Schema<IStudentRules>(
     profileGate: {
       enabled: { type: Boolean, default: false },
       requireParentMobile: { type: Boolean, default: false },
+      fields: { type: [String], default: undefined },
+      graceDays: { type: Number, default: 3 },
+      lockFrom: { type: Date },
     },
     access: {
       days: { type: Number, default: 365 },

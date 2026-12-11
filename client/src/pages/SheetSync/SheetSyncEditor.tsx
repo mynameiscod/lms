@@ -443,7 +443,7 @@ const SheetSyncEditor: React.FC<Props> = ({ options, google, sync, onCancel, onS
           )}
           <button type="button" className="ss-btn big" onClick={onCancel} disabled={saving}>Cancel</button>
           {!excelOnly && <button type="button" className="ss-link center" onClick={excel} disabled={downloading}><i className="bi bi-download" aria-hidden="true" /> {downloading ? 'Preparing…' : 'Download as Excel instead'}</button>}
-          <p className="ss-hint small"><i className="bi bi-shield-lock" aria-hidden="true" /> Anyone with the sheet can see these students' details, and resume links open for anyone who has them. Share only with people who need them.</p>
+          <p className="ss-hint small"><i className="bi bi-shield-lock" aria-hidden="true" /> Anyone with the sheet can see these students' details. Resumes are copied to a &quot;Student Resumes&quot; folder in the connected Google Drive and open for anyone who has the link. Share only with people who need them.</p>
         </aside>
       </div>
     </div>

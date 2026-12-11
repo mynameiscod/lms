@@ -36,11 +36,14 @@ const fakeRes = () => {
 };
 
 describe('courses', () => {
-  it('start with the six courses from www.codebegun.com, and more can be added', async () => {
+  it('start with the courses from www.codebegun.com, and more can be added', async () => {
     const list = await listCourses(TENANT);
-    expect(list.map(c => c.key)).toEqual(['java_full_stack', 'python_full_stack', 'data_analytics', 'data_science', 'fde', 'generative_ai']);
+    expect(list.map(c => c.key)).toEqual(['java_full_stack', 'python_full_stack', 'data_analytics', 'data_science', 'fde',
+      'generative_ai', 'generative_ai_developer', 'agentic_ai']);
     expect(list[0].name).toBe('Java Full Stack with AI');
-    expect((await listCourses(TENANT)).length).toBe(6); // not seeded twice
+    // The three AI courses are separate (2026-12-11); generative_ai keeps the Artificial Intelligence page.
+    expect(list.slice(5).map(c => c.name)).toEqual(['Artificial Intelligence', 'Generative AI Developer', 'Agentic AI']);
+    expect((await listCourses(TENANT)).length).toBe(8); // not seeded twice
 
     await saveCourse(TENANT, { key: 'mern_stack', name: 'MERN Stack' });
     expect((await listCourses(TENANT)).map(c => c.key)).toContain('mern_stack');

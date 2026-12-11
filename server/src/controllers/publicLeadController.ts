@@ -11,6 +11,7 @@ import LeadFormConfig from '../models/LeadFormConfig';
 import LeadStage from '../models/LeadStage';
 import * as placement from '../services/placementProgramService';
 import { applyPriority } from '../services/leadPriority/applyPriority';
+import { courseNamesForLead } from '../services/leadCourseCodes';
 
 // Rate limiting map (simple in-memory)
 const submitCounts = new Map<string, { count: number; resetAt: number }>();
@@ -89,6 +90,12 @@ export const submitWebsiteLead = async (req: Request, res: Response) => {
     // Meta browser ids + ad consent, when the website sends them (docs/integration/website-meta-tracking-spec.md).
     const webTracking = websiteTrackingFrom(req);
     const noteText = message || notes || '';
+    // Course codes become course names, and the old shared `generative_ai` code is told apart by
+    // the page the form was on (see services/leadCourseCodes.ts).
+    const courses = await courseNamesForLead(String(tenant._id), course_interest, {
+      pageUrl: webTracking?.pageUrl || (req.body?.pageUrl ? String(req.body.pageUrl) : '') || String(req.headers.referer || ''),
+      message: String(noteText || ''),
+    });
 
     if (existing) {
       // Un-archive with a targeted update. A full save() re-validates the lead's whole history, and
@@ -96,6 +103,8 @@ export const submitWebsiteLead = async (req: Request, res: Response) => {
       if (existing.archivedAt) {
         await Lead.updateOne({ _id: existing._id }, { $set: { archivedAt: null }, $unset: { archivedBy: 1, archiveReason: 1, archiveRunId: 1 } });
       }
+      // A repeat enquiry about another course adds that course, so the lead is counted under it too.
+      if (courses.length) await Lead.updateOne({ _id: existing._id }, { $addToSet: { courseInterest: { $each: courses } } });
       // Timeline entry, hot priority, flag and a notification to the owner (see leadReEnquiryService).
       await recordReEnquiry(String(tenant._id), existing._id, { channel: 'website', note: noteText ? String(noteText).slice(0, 300) : undefined });
       await applyPriority(existing._id, tenant._id);
@@ -124,9 +133,7 @@ export const submitWebsiteLead = async (req: Request, res: Response) => {
       sourceDetails: { platform: 'website', referrerUrl: req.headers.referer || '', ...(webTracking ? { metaWeb: webTracking } : {}) },
       priority:  'hot',
       stageId:   defaultStage._id,
-      courseInterest: course_interest
-        ? (Array.isArray(course_interest) ? course_interest : [course_interest])
-        : [],
+      courseInterest: courses,
       activities: [{
         type:        'created',
         description: `New lead from the website.${noteText ? ' Message: ' + noteText : ''}`,

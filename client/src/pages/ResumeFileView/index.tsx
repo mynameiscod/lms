@@ -27,7 +27,7 @@ const ResumeFileView: React.FC = () => {
   return (
     <div className="rfv">
       <header className="rfv-bar">
-        <img src="/assets/icon.png" alt="CodeBegun" className="rfv-logo" />
+        <img src="/assets/icon-navy.png" alt="CodeBegun" className="rfv-logo" />
         <div className="rfv-title">
           <h1>{title}</h1>
           <span>CodeBegun</span>

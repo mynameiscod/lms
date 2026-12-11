@@ -1077,10 +1077,14 @@ class CodeRunnerService {
    * The prompt() prelude is prepended to their file, so Node reports every line one higher
    * than the student wrote. Matches both `file.js:4` and `file.js:4:11`, which is how Node
    * prints the offending line and each stack frame. A no-op when no prelude was added.
+   *
+   * Piston names a JavaScript file `file0.code` (no name is sent for it), not `*.js`. This
+   * used to match only `.js:`, so it never fired, and every JavaScript error a student saw
+   * pointed one line below the real one.
    */
-  private shiftJsLineNumbers(text: string, offset: number): string {
+  shiftJsLineNumbers(text: string, offset: number): string {
     if (!text || !offset) return text;
-    return text.replace(/(\.js:)(\d+)/g, (_m, prefix: string, n: string) =>
+    return text.replace(/((?:\.js|\bfile\d+\.code):)(\d+)/g, (_m, prefix: string, n: string) =>
       `${prefix}${Math.max(1, Number(n) - offset)}`);
   }
 

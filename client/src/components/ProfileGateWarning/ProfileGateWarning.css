@@ -1,0 +1,12 @@
+.pgw { display: flex; align-items: center; gap: 12px; margin: 0 0 14px; padding: 11px 14px; border-radius: 12px; background: #fff7ed; border: 1px solid #fdba74; color: #7c2d12; font-size: 13.5px; line-height: 1.45; }
+.pgw-icon { color: #ea580c; font-size: 18px; flex: none; }
+.pgw-text { flex: 1; min-width: 0; }
+.pgw-text b { color: #9a3412; }
+.pgw-btn { flex: none; background: #051D64; color: #fff !important; text-decoration: none; font-weight: 700; font-size: 13px; padding: 8px 14px; border-radius: 8px; white-space: nowrap; }
+.pgw-btn:hover { background: #0a2a85; }
+.pgw-close { flex: none; background: none; border: 0; color: #9a3412; font-size: 20px; line-height: 1; cursor: pointer; padding: 2px 4px; }
+@media (max-width: 640px) {
+  .pgw { flex-wrap: wrap; }
+  .pgw-text { flex-basis: calc(100% - 60px); }
+  .pgw-btn { margin-left: 30px; }
+}

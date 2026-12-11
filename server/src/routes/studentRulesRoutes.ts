@@ -52,6 +52,19 @@ router.put('/', roleGuard(MANAGE), async (req: AuthenticatedRequest, res) => {
   try { res.json({ success: true, data: await svc.updateRules(req.tenantId!, req.body, uid(req)) }); } catch (e) { fail(res, e); }
 });
 
+/* ── Profile gate: who is not ready, and a reminder email ── */
+
+router.get('/profile-gate/report', roleGuard(MANAGE), async (req: AuthenticatedRequest, res) => {
+  try { res.json({ success: true, data: await svc.profileGateReport(req.tenantId!) }); } catch (e) { fail(res, e); }
+});
+
+router.post('/profile-gate/remind', roleGuard(MANAGE), async (req: AuthenticatedRequest, res) => {
+  try {
+    const ids = Array.isArray(req.body?.userIds) ? req.body.userIds.map(String).slice(0, 5000) : undefined;
+    res.json({ success: true, data: await svc.remindNotReady(req.tenantId!, ids) });
+  } catch (e) { fail(res, e); }
+});
+
 /* ── QR screen (trainer's laptop / classroom TV) ── */
 
 router.get('/attendance/qr', roleGuard(SCREEN), async (req: AuthenticatedRequest, res) => {
@@ -81,7 +94,7 @@ router.get('/me', async (req: AuthenticatedRequest, res) => {
     ]);
     // The same people authMiddleware holds back: LMS students in a batch, not demo or CareerPilot-only accounts.
     const applies = me?.role === 'STUDENT' && !!me?.batchId && !me?.lmsDemo?.at && me?.studentStatus !== 'completed';
-    res.json({ success: true, data: { attendance, profileGate: { ...profileGate, enabled: profileGate.enabled && applies }, applies } });
+    res.json({ success: true, data: { attendance, profileGate: { ...profileGate, enabled: profileGate.enabled && applies, warning: !!profileGate.warning && applies }, applies } });
   } catch (e) { fail(res, e); }
 });
 

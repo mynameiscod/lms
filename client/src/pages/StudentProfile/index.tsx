@@ -18,6 +18,7 @@ import './StudentProfile.css';
 import ProfileView from './ProfileView';
 import { confirmDialog } from '../../components/feedback/appFeedback';
 import { useProfileGate } from '../../contexts/ProfileGateContext';
+import { isLinkedInProfile, isGitHubProfile, SCHOOL_ONLY, HAS_BRANCH, DIPLOMA } from '../../utils/placementProfile';
 import { AgreementConsentList, PendingAgreementsCard, usePendingAgreements, allAgreed, SignedRecordModal } from '../../components/agreements/AgreementConsent';
 import { externalUrl } from '../../utils/externalUrl';
 import { acceptAll, agreementsApi, Consent, SignedRecord } from '../../api/agreementsApi';
@@ -31,14 +32,19 @@ interface OAuthStatus {
 const StudentProfilePage: React.FC = () => {
   const { user, updateProfile } = useAuth();
   const { gate, blocked: gateBlocked, refresh: refreshGate } = useProfileGate();
+  /** A placement detail the institute requires (Student Rules → Profile gate). */
+  const required = (k: string) => !!gate?.requiredFields?.includes(k);
+  const star = (k: string) => (required(k) ? <span className="required">*</span> : null);
+  const fieldErr = (key: string) => (validationErrors[key] ? <small className="error-text">{validationErrors[key]}</small> : null);
+  const errCls = (key: string) => (validationErrors[key] ? 'has-error' : '');
   // Student Rules → Profile gate: what is still needed before the rest of the LMS opens.
   const gateBanner = gateBlocked && gate && gate.profileRule && !gate.profileComplete ? (
     <div style={{ background: '#fff7ed', border: '1px solid #fdba74', borderRadius: 12, padding: '14px 16px', marginBottom: 16 }}>
       <div style={{ fontWeight: 700, color: '#9a3412', marginBottom: 4 }}>
-        <i className="fa-solid fa-lock" /> Complete your profile to unlock the LMS ({gate.percent}% done)
+        <i className="fa-solid fa-lock" /> Complete your placement profile to unlock the LMS ({gate.percent}% done)
       </div>
       <div style={{ fontSize: 13.5, color: '#7c2d12' }}>
-        Your institute asks every student to finish their profile before using courses, quizzes and other features. Still needed:
+        Companies ask for these details when you are put forward for placements, so your institute needs them before you use courses, quizzes and other features. Still needed:
         <ul style={{ margin: '6px 0 0 18px' }}>
           {gate.missing.map((m) => <li key={m.section}><b>{m.section}:</b> {m.fields.join(', ')}</li>)}
         </ul>
@@ -452,8 +458,13 @@ const StudentProfilePage: React.FC = () => {
         const onSite = (v: string, domain: string) => {
           try { const h = new URL(externalUrl(v)).hostname.toLowerCase(); return h === domain || h.endsWith(`.${domain}`); } catch { return false; }
         };
-        if (pp.linkedInUrl?.trim() && !onSite(pp.linkedInUrl, 'linkedin.com')) errors['professionalProfiles.linkedInUrl'] = 'Enter your LinkedIn profile link, like linkedin.com/in/your-name';
-        if (pp.githubUrl?.trim() && !onSite(pp.githubUrl, 'github.com')) errors['professionalProfiles.githubUrl'] = 'Enter your GitHub profile link, like github.com/your-name';
+        // Profile links, not just the site (linkedin.com/feed, github.com alone do not show the student).
+        if (pp.linkedInUrl?.trim() && !(onSite(pp.linkedInUrl, 'linkedin.com') && isLinkedInProfile(pp.linkedInUrl))) errors['professionalProfiles.linkedInUrl'] = 'Enter your LinkedIn profile link, like linkedin.com/in/your-name';
+        else if (required('linkedIn') && !pp.linkedInUrl?.trim()) errors['professionalProfiles.linkedInUrl'] = 'Your institute needs your LinkedIn profile link';
+        if (pp.githubUrl?.trim() && !(onSite(pp.githubUrl, 'github.com') && isGitHubProfile(pp.githubUrl))) errors['professionalProfiles.githubUrl'] = 'Enter your GitHub profile link, like github.com/your-username';
+        else if (required('github') && !pp.githubUrl?.trim()) errors['professionalProfiles.githubUrl'] = 'Your institute needs your GitHub profile link';
+        if (required('resume') && !pp.resumeUrl && !resume) errors['professionalProfiles.resumeUrl'] = 'Upload your resume (PDF)';
+        if (required('portfolio') && !pp.portfolioUrl?.trim()) errors['professionalProfiles.portfolioUrl'] = 'Your institute needs your portfolio link';
         if (pp.portfolioUrl?.trim()) { try { new URL(externalUrl(pp.portfolioUrl)); } catch { errors['professionalProfiles.portfolioUrl'] = 'Enter a website address, like yourname.dev'; } }
         break;
       }
@@ -462,6 +473,18 @@ const StudentProfilePage: React.FC = () => {
         if (!e?.currentStatus) errors['education.currentStatus'] = 'Current status is required';
         if (!e?.highestQualification) errors['education.highestQualification'] = 'Highest qualification is required';
         if (!e?.tenthClass?.schoolName?.trim()) errors['education.tenthClass.schoolName'] = 'School name is required';
+        // The placement details the institute requires (Student Rules → Profile gate), where the form shows them.
+        const qual = e?.highestQualification || '';
+        const degreeShown = showDegreeDetails();
+        const num = (v: any) => v !== undefined && v !== null && v !== '' && Number.isFinite(Number(v));
+        if (required('tenthPercent') && !num(e?.tenthClass?.percentage)) errors['education.tenthClass.percentage'] = '10th percentage is required';
+        if (required('twelfthPercent') && showIntermediateDetails() && !num(e?.intermediate?.percentage) && !(DIPLOMA.includes(qual) && num(e?.degree?.percentage))) errors['education.intermediate.percentage'] = '12th / diploma percentage is required';
+        if (degreeShown && !SCHOOL_ONLY.includes(qual)) {
+          if (required('branch') && HAS_BRANCH.includes(qual) && !e?.degree?.branch) errors['education.degree.branch'] = 'Branch is required';
+          if (required('college') && !e?.degree?.college?.trim()) errors['education.degree.college'] = 'College name is required';
+          if (required('graduationPercent') && !num(e?.degree?.percentage)) errors['education.degree.percentage'] = 'Percentage is required';
+          if (required('graduationYear') && !num(e?.degree?.graduationYear)) errors['education.degree.graduationYear'] = 'Year of graduation is required';
+        }
         break;
       }
       case 4: {
@@ -921,7 +944,7 @@ const StudentProfilePage: React.FC = () => {
 
             <div className="form-grid">
               <div className="form-group full-width">
-                <label>🔗 LinkedIn Profile URL</label>
+                <label>🔗 LinkedIn Profile URL {star('linkedIn')}</label>
                 <div className="input-with-icon">
                   <input
                     type="url"
@@ -934,7 +957,7 @@ const StudentProfilePage: React.FC = () => {
               </div>
 
               <div className="form-group full-width">
-                <label>🐙 GitHub Profile URL</label>
+                <label>🐙 GitHub Profile URL {star('github')}</label>
                 <div className="input-with-icon">
                   <input
                     type="url"
@@ -947,7 +970,7 @@ const StudentProfilePage: React.FC = () => {
               </div>
 
               <div className="form-group full-width">
-                <label>🌐 Portfolio Website URL</label>
+                <label>🌐 Portfolio Website URL {star('portfolio')}</label>
                 <div className="input-with-icon">
                   <input
                     type="url"
@@ -960,7 +983,7 @@ const StudentProfilePage: React.FC = () => {
               </div>
 
               <div className="form-group full-width">
-                <label>📄 Resume (PDF)</label>
+                <label>📄 Resume (PDF) {star('resume')}</label>
                 <div className="file-upload-area">
                   <input
                     type="file"
@@ -983,7 +1006,7 @@ const StudentProfilePage: React.FC = () => {
                     </a>
                   )}
                 </div>
-                <small className="field-hint">Upload your latest resume in PDF format (max 10MB)</small>
+                {validationErrors['professionalProfiles.resumeUrl'] ? <small className="error-text">{validationErrors['professionalProfiles.resumeUrl']}</small> : <small className="field-hint">Upload your latest resume in PDF format (max 10MB)</small>}
               </div>
             </div>
 
@@ -1111,8 +1134,8 @@ const StudentProfilePage: React.FC = () => {
                 </div>
 
                 {showDegreeDetails() && getBranchOptions().length > 0 && (
-                  <div className="form-group">
-                    <label>Branch / Specialization</label>
+                  <div className={`form-group ${errCls('education.degree.branch')}`}>
+                    <label>Branch / Specialization {star('branch')}</label>
                     <select
                       value={profile.education?.degree?.branch || ''}
                       onChange={e => handleEducationNestedChange('degree', 'branch', e.target.value)}
@@ -1122,19 +1145,21 @@ const StudentProfilePage: React.FC = () => {
                         <option key={branch} value={branch}>{branch}</option>
                       ))}
                     </select>
+                    {fieldErr('education.degree.branch')}
                   </div>
                 )}
 
                 {showDegreeDetails() && (
                   <>
-                    <div className="form-group">
-                      <label>College Name</label>
+                    <div className={`form-group ${errCls('education.degree.college')}`}>
+                      <label>College Name {star('college')}</label>
                       <input
                         type="text"
                         value={profile.education?.degree?.college || ''}
                         onChange={e => handleEducationNestedChange('degree', 'college', e.target.value)}
                         placeholder="e.g., JNTU, IIT Delhi"
                       />
+                      {fieldErr('education.degree.college')}
                     </div>
 
                     <div className="form-group">
@@ -1147,8 +1172,8 @@ const StudentProfilePage: React.FC = () => {
                       />
                     </div>
 
-                    <div className="form-group">
-                      <label>Percentage / CGPA</label>
+                    <div className={`form-group ${errCls('education.degree.percentage')}`}>
+                      <label>Percentage / CGPA {star('graduationPercent')}</label>
                       <input
                         type="number"
                         min="0"
@@ -1158,10 +1183,11 @@ const StudentProfilePage: React.FC = () => {
                         onChange={e => handleEducationNestedChange('degree', 'percentage', parseFloat(e.target.value) || undefined)}
                         placeholder="e.g., 75.5"
                       />
+                      {fieldErr('education.degree.percentage')}
                     </div>
 
-                    <div className="form-group">
-                      <label>Year of Graduation</label>
+                    <div className={`form-group ${errCls('education.degree.graduationYear')}`}>
+                      <label>Year of Graduation {star('graduationYear')}</label>
                       <select
                         value={profile.education?.degree?.graduationYear || ''}
                         onChange={e => handleEducationNestedChange('degree', 'graduationYear', parseInt(e.target.value) || undefined)}
@@ -1171,6 +1197,7 @@ const StudentProfilePage: React.FC = () => {
                           <option key={year} value={year}>{year}</option>
                         ))}
                       </select>
+                      {fieldErr('education.degree.graduationYear')}
                     </div>
                   </>
                 )}
@@ -1181,6 +1208,7 @@ const StudentProfilePage: React.FC = () => {
             {showIntermediateDetails() && (
               <div className="form-section education-section">
                 <h3>Intermediate / 12th Details</h3>
+                {DIPLOMA.includes(profile.education?.highestQualification || '') && <p className="field-hint" style={{ margin: '-4px 0 10px' }}>Did a diploma after 10th instead of 12th? Leave this empty — your diploma percentage above counts.</p>}
                 <div className="form-grid">
                   <div className="form-group">
                     <label>College / School Name</label>
@@ -1205,8 +1233,8 @@ const StudentProfilePage: React.FC = () => {
                     </select>
                   </div>
 
-                  <div className="form-group">
-                    <label>Percentage</label>
+                  <div className={`form-group ${errCls('education.intermediate.percentage')}`}>
+                    <label>Percentage {DIPLOMA.includes(profile.education?.highestQualification || '') ? null : star('twelfthPercent')}</label>
                     <input
                       type="number"
                       min="0"
@@ -1216,6 +1244,7 @@ const StudentProfilePage: React.FC = () => {
                       onChange={e => handleEducationNestedChange('intermediate', 'percentage', parseFloat(e.target.value) || undefined)}
                       placeholder="e.g., 85.5"
                     />
+                    {fieldErr('education.intermediate.percentage')}
                   </div>
 
                   <div className="form-group">
@@ -1250,8 +1279,8 @@ const StudentProfilePage: React.FC = () => {
                   {validationErrors['education.tenthClass.schoolName'] && <small className="error-text">{validationErrors['education.tenthClass.schoolName']}</small>}
                 </div>
 
-                <div className="form-group">
-                  <label>Percentage</label>
+                <div className={`form-group ${errCls('education.tenthClass.percentage')}`}>
+                  <label>Percentage {star('tenthPercent')}</label>
                   <input
                     type="number"
                     min="0"
@@ -1261,6 +1290,7 @@ const StudentProfilePage: React.FC = () => {
                     onChange={e => handleEducationNestedChange('tenthClass', 'percentage', parseFloat(e.target.value) || undefined)}
                     placeholder="e.g., 90.5"
                   />
+                  {fieldErr('education.tenthClass.percentage')}
                 </div>
 
                 <div className="form-group">

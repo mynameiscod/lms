@@ -7,7 +7,8 @@ import User from '../models/User';
 import Batch from '../models/Batch';
 import StudentProfile from '../models/StudentProfile';
 import StudentActivityLog from '../models/StudentActivityLog';
-import { computeProfileCompleteness, computeProfileMissing } from '../utils/profileCompleteness';
+import { PLACEMENT_FIELDS, DEFAULT_REQUIRED_FIELDS, PlacementFieldKey, cleanFieldKeys, placementMissing, placementPercent } from '../utils/placementReadiness';
+import { EmailService } from './emailService';
 import { sendByPurpose, purposeTemplate, estimateCost } from './purposeMessaging';
 import * as agreements from './agreementService';
 
@@ -115,10 +116,22 @@ export async function updateRules(tenantId: string, body: any, userId: string) {
     sendHourIst: num(i.sendHourIst, ci.sendHourIst, 6, 21),
     skipSundays: bool(i.skipSundays, ci.skipSundays),
   };
-  const profileGate = {
-    enabled: bool(g.enabled, cg.enabled),
-    requireParentMobile: bool(g.requireParentMobile, cg.requireParentMobile),
-  };
+  // Profile gate (2026-12-11): the placement fields the institute ticks, with a warning period first.
+  const oldFields = gateFields(cur);
+  let fields: PlacementFieldKey[] = g.fields !== undefined ? cleanFieldKeys(g.fields) : oldFields;
+  if (g.fields === undefined && g.requireParentMobile !== undefined) {
+    fields = fields.filter((k) => k !== 'parentMobile');
+    if (g.requireParentMobile) fields.push('parentMobile');
+  }
+  if (!fields.length) throw new RuleError('Tick at least one profile field the student must fill.');
+  const gateOn = bool(g.enabled, cg.enabled);
+  const graceDays = num(g.graceDays, cg.graceDays ?? 3, 0, 30);
+  let lockFrom: Date | undefined = cg.lockFrom ? new Date(cg.lockFrom) : undefined;
+  // Switched on, or a field added: students get the warning days to fill it before the lock.
+  if (gateOn && (!cg.enabled || !lockFrom || fields.some((k) => !oldFields.includes(k)))) lockFrom = new Date(Date.now() + graceDays * DAY_MS);
+  if (gateOn && g.lockNow === true) lockFrom = new Date();
+  if (!gateOn) lockFrom = undefined;
+  const profileGate = { enabled: gateOn, requireParentMobile: fields.includes('parentMobile'), fields, graceDays, lockFrom };
   const ac = body?.access || {};
   const cac = accessRules(cur);
   const access = {
@@ -376,6 +389,26 @@ export async function myToday(tenantId: string, userId: string) {
 const gateCache = new Map<string, { blocked: boolean; at: number }>();
 const GATE_TTL = 60_000;
 
+/** The fields this institute requires (older settings without a list: the default placement list). */
+export function gateFields(r: IStudentRules): PlacementFieldKey[] {
+  const saved = cleanFieldKeys(r.profileGate?.fields);
+  if (saved.length) return saved;
+  return r.profileGate?.requireParentMobile ? [...DEFAULT_REQUIRED_FIELDS, 'parentMobile'] : [...DEFAULT_REQUIRED_FIELDS];
+}
+
+/**
+ * When the lock starts. Settings switched on before the warning period existed have no date: they
+ * get the warning days from the first time anyone asks, so nobody is locked out without notice.
+ */
+async function lockFromOf(tenantId: string, r: IStudentRules): Promise<Date> {
+  if (r.profileGate.lockFrom) return new Date(r.profileGate.lockFrom);
+  const at = new Date(Date.now() + (r.profileGate.graceDays ?? 3) * DAY_MS);
+  await StudentRules.updateOne({ tenantId, 'profileGate.lockFrom': { $exists: false } }, { $set: { 'profileGate.lockFrom': at } });
+  rulesCache.delete(tenantId);
+  const fresh = await getRules(tenantId, true);
+  return fresh.profileGate.lockFrom ? new Date(fresh.profileGate.lockFrom) : at;
+}
+
 export async function profileGateStatus(tenantId: string, userId: string) {
   const r = await getRules(tenantId);
   const profileRule = !!r.profileGate.enabled;
@@ -383,22 +416,24 @@ export async function profileGateStatus(tenantId: string, userId: string) {
     StudentProfile.findOne({ userId, tenantId }).lean<any>(),
     agreements.mine(tenantId, userId).catch(() => ({ pending: [] as any[] })),
   ]);
-  const percent = computeProfileCompleteness(profile);
-  const missing = computeProfileMissing(profile);
-  const parentMissing = r.profileGate.requireParentMobile && !String(profile?.personalInfo?.parentMobile || '').trim();
-  if (parentMissing) {
-    const sec = missing.find((m) => m.section === 'Personal Info');
-    if (sec) sec.fields.push('Parent / guardian mobile'); else missing.unshift({ section: 'Personal Info', fields: ['Parent / guardian mobile'] });
-  }
-  const profileComplete = percent >= 100 && !parentMissing;
+  const fields = gateFields(r);
+  const missing = placementMissing(profile, fields);
+  const percent = placementPercent(profile, fields);
+  const profileComplete = missing.length === 0;
+  const lockFrom = profileRule ? await lockFromOf(tenantId, r) : null;
+  const lockStarted = !!lockFrom && Date.now() >= lockFrom.getTime();
   // Terms & agreements the admin marked "hold the LMS until accepted" hold the student here too.
   const blockingAgreements = (mine.pending || []).filter((a: any) => a.blockLms).map((a: any) => ({ id: a.id, title: a.title }));
-  const enabled = profileRule || blockingAgreements.length > 0;
-  const complete = (!profileRule || profileComplete) && blockingAgreements.length === 0;
+  const holdsProfile = profileRule && lockStarted;
+  const enabled = holdsProfile || blockingAgreements.length > 0;
+  const complete = (!holdsProfile || profileComplete) && blockingAgreements.length === 0;
   gateCache.set(`${tenantId}:${userId}`, { blocked: enabled && !complete, at: Date.now() });
   return {
     enabled, complete, profileRule, profileComplete, percent,
-    missing: profileRule ? missing : [], requireParentMobile: r.profileGate.requireParentMobile, agreements: blockingAgreements,
+    missing: profileRule ? missing : [], requireParentMobile: fields.includes('parentMobile'), agreements: blockingAgreements,
+    requiredFields: profileRule ? fields : [],
+    /** The lock date, and whether this student is still in the warning days (not locked yet, not complete). */
+    lockFrom, warning: profileRule && !profileComplete && !lockStarted,
   };
 }
 
@@ -650,4 +685,70 @@ export async function recentAlerts(tenantId: string, limit = 100) {
 export async function inactivityTenants(): Promise<string[]> {
   const rows = await StudentRules.find({ 'inactivity.enabled': true }).select('tenantId').lean<any[]>();
   return rows.map((r) => String(r.tenantId));
+}
+
+/* ── Profile gate: who is not ready (admin) ───────────────────────────────────────────────── */
+
+/** The students the gate holds (as authMiddleware): LMS students in a batch, not demo, course not completed. */
+async function gateStudents(tenantId: string) {
+  return User.find({ tenantId, role: 'STUDENT', isActive: { $ne: false }, batchId: { $exists: true, $ne: null }, studentStatus: { $ne: 'completed' }, 'lmsDemo.at': { $exists: false } })
+    .select('firstName lastName email batchId').lean<any[]>();
+}
+
+export async function profileGateReport(tenantId: string) {
+  const r = await getRules(tenantId);
+  const fields = gateFields(r);
+  const students = await gateStudents(tenantId);
+  const [profiles, batches] = await Promise.all([
+    StudentProfile.find({ tenantId, userId: { $in: students.map((s) => s._id) } }).lean<any[]>(),
+    Batch.find({ _id: { $in: [...new Set(students.map((s) => String(s.batchId)))] } }).select('name').lean<any[]>(),
+  ]);
+  const byUser = new Map(profiles.map((p) => [String(p.userId), p]));
+  const batchName = new Map(batches.map((b) => [String(b._id), b.name]));
+  const notReady = students.map((s) => {
+    const p = byUser.get(String(s._id)) || null;
+    const missing = placementMissing(p, fields);
+    return { studentId: String(s._id), name: `${s.firstName || ''} ${s.lastName || ''}`.trim(), email: p?.personalInfo?.email || s.email || '', batchName: batchName.get(String(s.batchId)) || '', percent: placementPercent(p, fields), missing };
+  }).filter((x) => x.missing.length).sort((a, b) => a.percent - b.percent || a.name.localeCompare(b.name));
+  // Which fields hold the most students back.
+  const byField: Record<string, number> = {};
+  for (const x of notReady) for (const m of x.missing) for (const f of m.fields) byField[f] = (byField[f] || 0) + 1;
+  return {
+    enabled: !!r.profileGate.enabled, lockFrom: r.profileGate.enabled ? r.profileGate.lockFrom || null : null,
+    fields, allFields: PLACEMENT_FIELDS, defaultFields: DEFAULT_REQUIRED_FIELDS,
+    total: students.length, ready: students.length - notReady.length, notReady, byField,
+  };
+}
+
+const esc = (v: string) => String(v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
+function readinessEmailHtml(name: string, missing: { section: string; fields: string[] }[], lockFrom: Date | null) {
+  const rows = missing.map((m) => `<tr><td style="padding:8px 12px;font-weight:600;color:#0f172a;border-bottom:1px solid #eef1f6;">${esc(m.section)}</td><td style="padding:8px 12px;color:#475569;border-bottom:1px solid #eef1f6;">${esc(m.fields.join(', '))}</td></tr>`).join('');
+  const base = (process.env.FRONTEND_URL || 'https://platform.codebegun.com').replace(/\/+$/, '');
+  const when = lockFrom && lockFrom.getTime() > Date.now()
+    ? `Please finish it by <b>${lockFrom.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Kolkata' })}</b>, or the LMS will be locked until you do.`
+    : 'Your LMS stays locked until these are filled in.';
+  return `<div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;color:#334155;">
+  <h2 style="color:#0f172a;">Hi ${esc(name)}, your placement profile is not complete</h2>
+  <p>Companies ask for these details when we put you forward for placements. ${when}</p>
+  <table style="width:100%;border-collapse:collapse;border:1px solid #eef1f6;margin:14px 0;"><thead><tr style="background:#f8fafc;"><th style="text-align:left;padding:8px 12px;font-size:12px;color:#64748b;">SECTION</th><th style="text-align:left;padding:8px 12px;font-size:12px;color:#64748b;">STILL NEEDED</th></tr></thead><tbody>${rows}</tbody></table>
+  <a href="${base}/profile" style="display:inline-block;background:#051D64;color:#fff;text-decoration:none;padding:11px 22px;border-radius:8px;font-weight:700;">Complete my profile</a>
+  <p style="color:#94a3b8;font-size:12px;margin-top:18px;">— Team CodeBegun</p></div>`;
+}
+
+/** Email the students who are not ready (all, or the ones picked). Sent in the background, paced. */
+export async function remindNotReady(tenantId: string, userIds?: string[]) {
+  const rep = await profileGateReport(tenantId);
+  const pick = userIds?.length ? new Set(userIds.map(String)) : null;
+  const targets = rep.notReady.filter((x) => x.email && (!pick || pick.has(x.studentId)));
+  const lockFrom = rep.lockFrom ? new Date(rep.lockFrom) : null;
+  (async () => {
+    const mail = new EmailService(tenantId);
+    for (let i = 0; i < targets.length; i++) {
+      const t = targets[i];
+      try { await mail.sendGenericEmail(t.email, 'Complete your placement profile', readinessEmailHtml(t.name.split(' ')[0] || 'there', t.missing, lockFrom)); }
+      catch (e: any) { console.error('[profile-gate] reminder failed', t.email, e?.message); }
+      if (i < targets.length - 1) await new Promise((res) => setTimeout(res, 700));
+    }
+  })().catch(() => undefined);
+  return { count: targets.length, withoutEmail: rep.notReady.filter((x) => !x.email && (!pick || pick.has(x.studentId))).length };
 }

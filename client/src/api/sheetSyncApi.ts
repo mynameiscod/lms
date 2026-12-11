@@ -30,7 +30,7 @@ export interface Sync {
   _id: string; name: string; criteria: Criteria; columns: Column[];
   sheet: { url: string; title: string; tab: string; spreadsheetId: string };
   share: Share[]; autoSync: boolean; intervalMinutes: number; active: boolean;
-  lastSyncAt: string | null; lastResult: { ok: boolean; rows?: number; error?: string; at: string } | null;
+  lastSyncAt: string | null; lastResult: { ok: boolean; rows?: number; error?: string; at: string; resumesOnDrive?: number; resumesFailed?: number; warning?: string } | null;
 }
 export interface Options {
   columns: ColumnDef[]; defaultColumns: Column[];

@@ -40,7 +40,7 @@ export interface ISheetSync extends Document {
   /** Paused syncs keep their settings but are not written, by hand or on the schedule. */
   active: boolean;
   lastSyncAt?: Date;
-  lastResult?: { ok: boolean; rows?: number; error?: string; at: Date };
+  lastResult?: { ok: boolean; rows?: number; error?: string; at: Date; resumesOnDrive?: number; resumesFailed?: number; warning?: string };
   createdBy?: mongoose.Types.ObjectId;
   updatedBy?: mongoose.Types.ObjectId;
   createdAt: Date;
@@ -76,7 +76,7 @@ const SheetSyncSchema = new Schema<ISheetSync>({
   intervalMinutes: { type: Number, default: 30, min: 15, max: 1440 },
   active: { type: Boolean, default: true },
   lastSyncAt: { type: Date },
-  lastResult: { ok: Boolean, rows: Number, error: String, at: Date },
+  lastResult: { ok: Boolean, rows: Number, error: String, at: Date, resumesOnDrive: Number, resumesFailed: Number, warning: String },
   createdBy: { type: Schema.Types.ObjectId, ref: 'User' },
   updatedBy: { type: Schema.Types.ObjectId, ref: 'User' },
 }, { timestamps: true });

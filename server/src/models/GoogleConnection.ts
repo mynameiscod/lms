@@ -16,6 +16,8 @@ export interface IGoogleConnection extends Document {
   /** Set when Google refused the token (revoked, password changed): the admin connects again. */
   lastError?: string;
   lastErrorAt?: Date;
+  /** The "Student Resumes" folder the app made in this account (Sheets Sync resumes, 2026-12-11). */
+  resumeFolder?: { id: string; account: string };
 }
 
 const GoogleConnectionSchema = new Schema<IGoogleConnection>({
@@ -27,6 +29,7 @@ const GoogleConnectionSchema = new Schema<IGoogleConnection>({
   connectedAt: { type: Date, default: Date.now },
   lastError: { type: String },
   lastErrorAt: { type: Date },
+  resumeFolder: { id: String, account: String },
 }, { timestamps: true });
 
 export const GoogleConnection = mongoose.model<IGoogleConnection>('GoogleConnection', GoogleConnectionSchema);

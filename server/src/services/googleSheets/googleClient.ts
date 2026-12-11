@@ -160,7 +160,12 @@ export async function spreadsheetInfo(tenantId: string, spreadsheetId: string): 
  * Replace everything in the tab with these rows (header first). The tab is made if it is missing.
  * Other tabs of the sheet are never touched, so the placement team can add their own.
  */
-export async function writeTab(tenantId: string, spreadsheetId: string, tab: string, rows: (string | number)[][]) {
+/** A cell that shows text (e.g. "Ravi Kumar - Resume.pdf") and opens a link when clicked. */
+export interface LinkCell { text: string; url: string }
+export type SheetCell = string | number | LinkCell;
+export const isLinkCell = (v: any): v is LinkCell => !!v && typeof v === 'object' && typeof v.url === 'string';
+
+export async function writeTab(tenantId: string, spreadsheetId: string, tab: string, rows: SheetCell[][]) {
   const info = await spreadsheetInfo(tenantId, spreadsheetId);
   let sheet = info.tabs.find((t) => t.title === tab);
   if (!sheet) {
@@ -168,7 +173,23 @@ export async function writeTab(tenantId: string, spreadsheetId: string, tab: str
     sheet = { id: add.replies?.[0]?.addSheet?.properties?.sheetId, title: tab };
   }
   await call(tenantId, `${SHEETS}/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(`'${tab.replace(/'/g, "''")}'`)}:clear`, { method: 'POST', body: '{}' });
-  await call(tenantId, `${SHEETS}/${encodeURIComponent(spreadsheetId)}/values/${range(tab)}?valueInputOption=RAW`, { method: 'PUT', body: JSON.stringify({ values: rows }) });
+  // Links from the last sync stay on a cell after its value is cleared: take them all off first.
+  await call(tenantId, `${SHEETS}/${encodeURIComponent(spreadsheetId)}:batchUpdate`, { method: 'POST', body: JSON.stringify({ requests: [{ updateCells: { range: { sheetId: sheet.id }, fields: 'textFormatRuns' } }] }) });
+  const values = rows.map((r) => r.map((v) => (isLinkCell(v) ? v.text : v)));
+  await call(tenantId, `${SHEETS}/${encodeURIComponent(spreadsheetId)}/values/${range(tab)}?valueInputOption=RAW`, { method: 'PUT', body: JSON.stringify({ values }) });
+  // Link cells: the text stays, a link is put on it (the file name shows, a click opens the file).
+  const links: any[] = [];
+  rows.forEach((r, ri) => r.forEach((v, ci) => {
+    if (!isLinkCell(v) || !v.text) return;
+    links.push({ updateCells: {
+      range: { sheetId: sheet!.id, startRowIndex: ri, endRowIndex: ri + 1, startColumnIndex: ci, endColumnIndex: ci + 1 },
+      rows: [{ values: [{ userEnteredValue: { stringValue: v.text }, textFormatRuns: [{ startIndex: 0, format: { link: { uri: v.url }, underline: true, foregroundColor: { red: 0.07, green: 0.33, blue: 0.8 } } }] }] }],
+      fields: 'userEnteredValue,textFormatRuns',
+    } });
+  }));
+  for (let i = 0; i < links.length; i += 500) {
+    await call(tenantId, `${SHEETS}/${encodeURIComponent(spreadsheetId)}:batchUpdate`, { method: 'POST', body: JSON.stringify({ requests: links.slice(i, i + 500) }) });
+  }
   // A bold, frozen header row and columns sized to their content.
   const cols = Math.max(1, rows[0]?.length || 1);
   await call(tenantId, `${SHEETS}/${encodeURIComponent(spreadsheetId)}:batchUpdate`, {
@@ -200,4 +221,58 @@ export async function unshare(tenantId: string, fileId: string, permissionId: st
   await call(tenantId, `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}/permissions/${encodeURIComponent(permissionId)}`, { method: 'DELETE' }).catch((e) => {
     if (!(e instanceof GoogleError && e.status === 404)) throw e; // already gone
   });
+}
+
+// ── Drive files (resumes for Sheets Sync, 2026-12-11) ─────────────────────────
+// drive.file covers these too: the app only ever sees the folder and files it made itself.
+
+const DRIVE = 'https://www.googleapis.com/drive/v3/files';
+const DRIVE_UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files';
+export interface DriveFile { id: string; url: string; name: string }
+const asFile = (j: any): DriveFile => ({ id: j.id, url: j.webViewLink || `https://drive.google.com/file/d/${j.id}/view`, name: j.name });
+
+/** Is this file (or folder) still there and not in the bin? */
+export async function driveFileAlive(tenantId: string, fileId: string): Promise<boolean> {
+  try {
+    const j = await call(tenantId, `${DRIVE}/${encodeURIComponent(fileId)}?fields=id,trashed`);
+    return !!j.id && !j.trashed;
+  } catch (e: any) {
+    if (e instanceof GoogleError && e.status === 404) return false;
+    throw e;
+  }
+}
+
+export async function createFolder(tenantId: string, name: string): Promise<DriveFile> {
+  const j = await call(tenantId, `${DRIVE}?fields=id,name,webViewLink`, { method: 'POST', body: JSON.stringify({ name, mimeType: 'application/vnd.google-apps.folder' }) });
+  return asFile(j);
+}
+
+/** Sends the bytes. With fileId the file's content is replaced and its link stays the same. */
+async function sendMedia(tenantId: string, opts: { fileId?: string; name: string; mimeType: string; data: Buffer; parentId?: string }): Promise<DriveFile> {
+  const token = await accessToken(tenantId);
+  const boundary = `cb${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`;
+  const meta: any = { name: opts.name };
+  if (!opts.fileId && opts.parentId) meta.parents = [opts.parentId];
+  const body = Buffer.concat([
+    Buffer.from(`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${boundary}\r\nContent-Type: ${opts.mimeType}\r\n\r\n`),
+    opts.data,
+    Buffer.from(`\r\n--${boundary}--`),
+  ]);
+  const url = `${DRIVE_UPLOAD}${opts.fileId ? `/${encodeURIComponent(opts.fileId)}` : ''}?uploadType=multipart&fields=id,name,webViewLink`;
+  const r = await fetch(url, { method: opts.fileId ? 'PATCH' : 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': `multipart/related; boundary=${boundary}` }, body });
+  const j: any = await r.json().catch(() => ({}));
+  if (!r.ok) throw new GoogleError(j?.error?.message || `Google returned ${r.status}`, r.status === 404 ? 404 : r.status >= 500 ? 502 : r.status === 403 ? 403 : 400);
+  return asFile(j);
+}
+
+export const uploadFile = (tenantId: string, parentId: string, name: string, mimeType: string, data: Buffer) => sendMedia(tenantId, { parentId, name, mimeType, data });
+export const replaceFile = (tenantId: string, fileId: string, name: string, mimeType: string, data: Buffer) => sendMedia(tenantId, { fileId, name, mimeType, data });
+
+export async function renameFile(tenantId: string, fileId: string, name: string): Promise<DriveFile> {
+  return asFile(await call(tenantId, `${DRIVE}/${encodeURIComponent(fileId)}?fields=id,name,webViewLink`, { method: 'PATCH', body: JSON.stringify({ name }) }));
+}
+
+/** Anyone who has the link can view (owner decision 2026-12-11: sheets get forwarded to companies). */
+export async function anyoneWithLinkCanView(tenantId: string, fileId: string) {
+  await call(tenantId, `${DRIVE}/${encodeURIComponent(fileId)}/permissions?fields=id`, { method: 'POST', body: JSON.stringify({ type: 'anyone', role: 'reader', allowFileDiscovery: false }) });
 }

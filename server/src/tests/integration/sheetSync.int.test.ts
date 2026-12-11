@@ -27,6 +27,8 @@ type Call = { method: string; url: string; body: any };
 let calls: Call[] = [];
 let tokenOk = true;
 let permSeq = 0;
+let fileSeq = 0; let folderSeq = 0; let uploadFails = false;
+const goneFiles = new Set<string>();
 const json = (status: number, body: any) => ({ ok: status < 400, status, json: async () => body }) as any;
 const fakeFetch = jest.fn(async (url: any, init: any = {}) => {
   const u = String(url); const method = init.method || 'GET';
@@ -42,18 +44,32 @@ const fakeFetch = jest.fn(async (url: any, init: any = {}) => {
   if (u.startsWith('https://oauth2.googleapis.com/revoke')) return json(200, {});
   if (u === 'https://sheets.googleapis.com/v4/spreadsheets' && method === 'POST') return json(200, { spreadsheetId: 'SHEET1234567890abcdefghij', spreadsheetUrl: 'https://docs.google.com/spreadsheets/d/SHEET1234567890abcdefghij/edit', properties: { title: body.properties.title } });
   if (u.includes('/spreadsheets/') && method === 'GET') return json(200, { properties: { title: 'Infosys drive' }, spreadsheetUrl: 'https://docs.google.com/spreadsheets/d/X/edit', sheets: [{ properties: { sheetId: 0, title: 'LMS data' } }] });
+  // Drive files (resumes)
+  if (u.startsWith('https://www.googleapis.com/upload/drive/v3/files')) {
+    if (uploadFails) return json(500, { error: { message: 'Backend Error' } });
+    const meta = JSON.parse(/\{.*?\}(?=\r\n)/.exec(Buffer.from(init.body).toString('latin1'))![0]);
+    const id = method === 'PATCH' ? decodeURIComponent(u.split('/files/')[1].split('?')[0]) : `FILE${++fileSeq}`;
+    if (method === 'PATCH' && goneFiles.has(id)) return json(404, { error: { message: 'File not found' } });
+    return json(200, { id, name: meta.name, webViewLink: `https://drive.google.com/file/d/${id}/view` });
+  }
+  if (u.startsWith('https://www.googleapis.com/drive/v3/files?') && method === 'POST') return json(200, { id: `FOLDER${++folderSeq}`, name: body.name, webViewLink: 'https://drive.google.com/drive/folders/F' });
+  if (/drive\/v3\/files\/[^/?]+\?fields=id,trashed/.test(u)) { const id = u.split('/files/')[1].split('?')[0]; return goneFiles.has(id) ? json(404, { error: { message: 'File not found' } }) : json(200, { id, trashed: false }); }
+  if (/drive\/v3\/files\/[^/?]+\?fields=id,name,webViewLink/.test(u) && method === 'PATCH') { const id = u.split('/files/')[1].split('?')[0]; return goneFiles.has(id) ? json(404, { error: { message: 'File not found' } }) : json(200, { id, name: body.name, webViewLink: `https://drive.google.com/file/d/${id}/view` }); }
   if (u.includes('/permissions') && method === 'POST') return json(200, { id: `perm-${++permSeq}` });
   if (u.includes('/permissions/') && method === 'DELETE') return json(204, {});
   return json(200, {});
 });
 
+/** The link put on the cell showing this text (Sheets updateCells). */
+const linkOn = (text: string) => calls.filter((c) => c.url.endsWith(':batchUpdate')).flatMap((c) => c.body.requests || [])
+  .map((r: any) => r.updateCells?.rows?.[0]?.values?.[0]).filter((v: any) => v?.userEnteredValue?.stringValue === text).at(-1)?.textFormatRuns?.[0]?.format?.link?.uri;
 const valuesWritten = () => calls.filter((c) => c.method === 'PUT' && c.url.includes('/values/')).map((c) => c.body.values).at(-1);
 
 beforeAll(async () => { await startMongo(); (global as any).fetch = fakeFetch; process.env.GOOGLE_OAUTH_CLIENT_ID = 'cid'; process.env.GOOGLE_OAUTH_CLIENT_SECRET = 'cs'; process.env.GOOGLE_OAUTH_REDIRECT_URL = 'https://lms.test/api/v1/google-sheets/oauth/callback'; process.env.FRONTEND_URL = 'https://lms.test'; });
 afterAll(stopMongo);
 beforeEach(async () => {
   await clearCollections();
-  calls = []; tokenOk = true; permSeq = 0; g.forgetTokens();
+  calls = []; tokenOk = true; permSeq = 0; fileSeq = 0; folderSeq = 0; uploadFails = false; goneFiles.clear(); g.forgetTokens();
   batchA = await Batch.create({ tenantId: T, name: 'JFS Jan 2026', courseId: new mongoose.Types.ObjectId(), startDate: new Date(), endDate: new Date(), createdBy: ADMIN } as any).catch(async () => (await Batch.collection.insertOne({ tenantId: T, name: 'JFS Jan 2026', isActive: true } as any)).insertedId);
   batchA = batchA._id || batchA;
   batchP = (await Batch.collection.insertOne({ tenantId: T, name: 'Placement Batch 1', kind: 'placement', isActive: true } as any)).insertedId;
@@ -98,7 +114,10 @@ it('by batch: the batch\'s students and the placement batch\'s, chosen columns a
   expect(v.slice(1).map((r: any[]) => r[0])).toEqual(['Arjun K', 'Ravi Kumar', 'Sita Devi']);
   const raviRow = v.find((r: any[]) => r[0] === 'Ravi Kumar');
   expect(raviRow.slice(1, 5)).toEqual(['ravi@x.test', '9000000001', 88, 72]);
-  expect(raviRow[5]).toBe('https://lms.test/resume/file?src=%2Fuploads%2Fprofiles%2Fresume-1.pdf&name=Ravi+Kumar');
+  // The resume shows its file name; resume-1.pdf is not on this server, so it links to the LMS copy.
+  expect(raviRow[5]).toBe('Ravi Kumar - Resume.pdf');
+  expect(linkOn('Ravi Kumar - Resume.pdf')).toBe('https://lms.test/resume/file?src=%2Fuploads%2Fprofiles%2Fresume-1.pdf&name=Ravi+Kumar');
+  expect(s.lastResult.warning).toMatch(/could not be put in Google Drive/);
   expect(v.find((r: any[]) => r[0] === 'Arjun K')[1]).toBe('arjun@x.test'); // no profile: the account's details
   // Only the sync's own tab is cleared and written.
   expect(calls.some((c) => c.url.includes(encodeURIComponent("'LMS data'")) && c.url.endsWith(':clear'))).toBe(true);
@@ -195,4 +214,96 @@ it('Excel without Google: students from two batches, the chosen columns, links c
   expect(calls.length).toBe(0); // nothing went to Google
   const grad = svc.COLUMNS.find((c) => c.field === 'graduationPercent')!;
   expect(grad.aliases).toEqual(expect.arrayContaining(['b.tech', 'btech %']));
+});
+
+/* ── Resumes in Google Drive (2026-12-11) ─────────────────────────────────── */
+describe('resumes in Google Drive', () => {
+  const fsx = require('fs'); const pathx = require('path');
+  const dir = pathx.resolve(__dirname, '..', '..', '..', 'uploads', 'profiles');
+  const tag = `drive-test-${Date.now()}`;
+  const made: string[] = [];
+  const file = (n: string, body = `%PDF-1.4 ${n}`) => { fsx.mkdirSync(dir, { recursive: true }); const f = `${tag}-${n}.pdf`; fsx.writeFileSync(pathx.join(dir, f), body); made.push(pathx.join(dir, f)); return `/uploads/profiles/${f}`; };
+  afterAll(() => { for (const f of made) { try { fsx.unlinkSync(f); } catch { /* gone */ } } });
+  const uploads = () => calls.filter((c) => c.url.startsWith('https://www.googleapis.com/upload/'));
+  const setResume = (userId: any, resumeUrl: string) => StudentProfile.collection.updateOne({ userId }, { $set: { 'professionalProfiles.resumeUrl': resumeUrl } });
+  const mkSync = () => svc.createSync(TID, String(ADMIN), { name: 'TCS', criteria: { kind: 'batch', batchIds: [batchA] }, columns: [{ field: 'fullName' }, { field: 'resumeUrl' }], sheet: { mode: 'new' } }) as any;
+
+  it('copies each resume once into a "Student Resumes" folder, anyone with the link can view, the sheet shows the file name', async () => {
+    await setResume(ravi, file('ravi'));
+    const s = await mkSync();
+    expect(s.lastResult).toMatchObject({ ok: true, rows: 2, resumesOnDrive: 1, resumesFailed: 0 });
+    expect(s.lastResult.warning).toBeFalsy();
+    const folder = calls.find((c) => c.url.startsWith('https://www.googleapis.com/drive/v3/files?') && c.method === 'POST')!;
+    expect(folder.body).toEqual({ name: 'Student Resumes', mimeType: 'application/vnd.google-apps.folder' });
+    expect(uploads().length).toBe(1);
+    expect(Buffer.from(uploads()[0].body).toString('latin1')).toContain('"parents":["FOLDER1"]');
+    const anyone = calls.find((c) => c.url.includes('/files/FILE1/permissions'))!;
+    expect(anyone.body).toMatchObject({ type: 'anyone', role: 'reader' });
+    expect(valuesWritten().find((r: any[]) => r[0] === 'Ravi Kumar')[1]).toBe('Ravi Kumar - Resume.pdf');
+    expect(linkOn('Ravi Kumar - Resume.pdf')).toBe('https://drive.google.com/file/d/FILE1/view');
+
+    // Next sync: nothing uploaded again.
+    calls = [];
+    await svc.runSync(String(s._id));
+    expect(uploads().length).toBe(0);
+    expect(linkOn('Ravi Kumar - Resume.pdf')).toBe('https://drive.google.com/file/d/FILE1/view');
+
+    // Excel download: the Drive link, and still nothing sent to Google.
+    calls = [];
+    const XLSX = require('xlsx');
+    const r = await svc.buildRows(TID, svc.cleanCriteria({ kind: 'batch', batchIds: [batchA] }), svc.cleanColumns([{ field: 'fullName' }, { field: 'resumeUrl' }]));
+    const ws = XLSX.read(svc.workbook(r.header, r.rows), { type: 'buffer' }).Sheets.Students;
+    expect(ws.B2.v).toBe('Ravi Kumar - Resume.pdf');
+    expect(ws.B2.l.Target).toBe('https://drive.google.com/file/d/FILE1/view');
+    expect(calls.length).toBe(0);
+  });
+
+  it('a new resume replaces the same Drive file (the link stays); a corrected name renames it', async () => {
+    await setResume(ravi, file('v1'));
+    const s = await mkSync();
+    await setResume(ravi, file('v2', '%PDF-1.4 second version'));
+    calls = [];
+    await svc.runSync(String(s._id));
+    expect(uploads().map((c) => [c.method, c.url.includes('/files/FILE1?')])).toEqual([['PATCH', true]]);
+    expect(Buffer.from(uploads()[0].body).toString('latin1')).toContain('second version');
+    expect(linkOn('Ravi Kumar - Resume.pdf')).toBe('https://drive.google.com/file/d/FILE1/view');
+
+    await StudentProfile.collection.updateOne({ userId: ravi }, { $set: { 'personalInfo.surname': 'Kumar Reddy' } });
+    calls = [];
+    await svc.runSync(String(s._id));
+    const rename = calls.find((c) => c.method === 'PATCH' && c.url.includes('/drive/v3/files/FILE1?'))!;
+    expect(rename.body).toEqual({ name: 'Ravi Kumar Reddy - Resume.pdf' });
+    expect(uploads().length).toBe(0);
+    expect(linkOn('Ravi Kumar Reddy - Resume.pdf')).toBe('https://drive.google.com/file/d/FILE1/view');
+  });
+
+  it('the folder or a file deleted in Drive: copied again', async () => {
+    await setResume(ravi, file('again'));
+    const s = await mkSync();
+    goneFiles.add('FOLDER1');
+    calls = [];
+    await svc.runSync(String(s._id));
+    expect(uploads().length).toBe(1);
+    expect(Buffer.from(uploads()[0].body).toString('latin1')).toContain('"parents":["FOLDER2"]');
+    expect(linkOn('Ravi Kumar - Resume.pdf')).toBe('https://drive.google.com/file/d/FILE2/view');
+
+    // The file itself deleted, then the student uploads a new resume: a fresh copy, not an error.
+    goneFiles.add('FILE2');
+    await setResume(ravi, file('again2'));
+    calls = [];
+    const r: any = await svc.runSync(String(s._id));
+    expect(r).toMatchObject({ ok: true, resumesOnDrive: 1, resumesFailed: 0 });
+    expect(linkOn('Ravi Kumar - Resume.pdf')).toBe('https://drive.google.com/file/d/FILE3/view');
+  });
+
+  it('Drive failing: the sheet is still written, with LMS links and a warning; a link the student typed is kept', async () => {
+    await setResume(ravi, file('fail'));
+    await setResume(sita, 'https://drive.google.com/file/d/SITA/view');
+    uploadFails = true;
+    const s = await mkSync();
+    expect(s.lastResult).toMatchObject({ ok: true, rows: 2, resumesOnDrive: 0, resumesFailed: 1 });
+    expect(s.lastResult.warning).toMatch(/A resume could not be put in Google Drive.*LMS copy/);
+    expect(linkOn('Ravi Kumar - Resume.pdf')).toMatch(/^https:\/\/lms\.test\/resume\/file\?src=/);
+    expect(linkOn('Sita Devi - Resume')).toBe('https://drive.google.com/file/d/SITA/view');
+  });
 });

@@ -123,9 +123,10 @@ const SheetSyncPage: React.FC = () => {
                   </div>
                   <div className={`ss-item-last ${s.lastResult?.ok === false ? 'bad' : ''}`}>
                     {!s.lastResult ? 'Not synced yet'
-                      : s.lastResult.ok ? <>Last synced {when(s.lastResult.at)} · {s.lastResult.rows} students</>
+                      : s.lastResult.ok ? <>Last synced {when(s.lastResult.at)} · {s.lastResult.rows} students{s.lastResult.resumesOnDrive ? <> · <i className="bi bi-google" aria-hidden="true" /> {s.lastResult.resumesOnDrive} resumes on Drive</> : null}</>
                       : <>Failed {when(s.lastResult.at)}: {s.lastResult.error}</>}
                   </div>
+                  {s.lastResult?.ok && s.lastResult.warning && <div className="ss-item-warn"><i className="bi bi-exclamation-triangle" aria-hidden="true" /> {s.lastResult.warning}</div>}
                 </div>
                 <div className="ss-item-actions">
                   {s.sheet.url && <a className="ss-btn" href={s.sheet.url} target="_blank" rel="noopener noreferrer"><i className="bi bi-box-arrow-up-right" aria-hidden="true" /> Open sheet</a>}

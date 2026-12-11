@@ -18,6 +18,7 @@ import CollegeMembership from '../../models/CollegeMembership';
 import { SheetSync, ISheetSync, ISheetCriteria, ISheetColumn, ISheetShare, SheetCriteriaKind } from '../../models/SheetSync';
 import { FIELDS, studentViews } from '../talentPoolService';
 import * as g from '../googleSheets/googleClient';
+import { cachedResumeLinks, syncDriveResumes, DriveResumeResult } from './driveResumes';
 
 const oid = (v: any) => new mongoose.Types.ObjectId(String(v));
 const validIds = (a: any): mongoose.Types.ObjectId[] => [...new Set((Array.isArray(a) ? a : []).map(String))].filter((x) => mongoose.isValidObjectId(x)).map(oid);
@@ -125,8 +126,12 @@ async function chosenStudents(tenantId: string, c: ISheetCriteria): Promise<{ id
 
 const STATUS_LABEL: Record<string, string> = { applied: 'Applied', shortlisted: 'Shortlisted', selected: 'Selected', rejected: 'Rejected', placed: 'Placed' };
 
-/** The students' rows, in name order, with only the chosen columns. */
-export async function buildRows(tenantId: string, criteria: ISheetCriteria, columns: ISheetColumn[]) {
+/**
+ * The students' rows, in name order, with only the chosen columns.
+ * resumes: 'drive' copies uploaded resumes to Google Drive first (a sync); 'cached' only uses copies
+ * already made (preview, Excel download — nothing goes to Google).
+ */
+export async function buildRows(tenantId: string, criteria: ISheetCriteria, columns: ISheetColumn[], opts: { resumes?: 'drive' | 'cached' } = {}) {
   const cols = columns.length ? columns : DEFAULT_SHEET_COLUMNS;
   const { ids, driveStatus } = await chosenStudents(tenantId, criteria);
   const views = await studentViews(tenantId, ids);
@@ -144,7 +149,6 @@ export async function buildRows(tenantId: string, criteria: ISheetCriteria, colu
     const bCourse = new Map(batches.map((b) => [String(b._id), cName.get(String(b.courseId)) || '']));
     courseOf = new Map(users.map((u) => [String(u._id), bCourse.get(String(u.batchId)) || '']));
   }
-  const base = (process.env.FRONTEND_URL || '').replace(/\/+$/, '');
   // Each filter that is set: a student who fails it is out. A student who has NOT FILLED that field
   // in their profile is "missing" — left out by default and counted, or kept with includeMissing.
   const empty = (x: any) => x === null || x === undefined || String(x).trim() === '';
@@ -168,7 +172,15 @@ export async function buildRows(tenantId: string, criteria: ISheetCriteria, colu
     return !!criteria.includeMissing;
   });
   list = list.sort((a, b) => a.fullName.localeCompare(b.fullName));
-  const cell = (v: any, field: string): string | number => {
+  // Resume links: the file name showing, opening the Drive copy (or the LMS copy until there is one).
+  let drive: DriveResumeResult | null = null;
+  let resumeLinks = new Map<string, { text: string; url: string }>();
+  if (need.has('resumeUrl')) {
+    const people = list.map((v) => ({ userId: v.candidateId, fullName: v.fullName, resumeUrl: v.resumeUrl }));
+    if (opts.resumes === 'drive') { drive = await syncDriveResumes(tenantId, people); resumeLinks = drive.links; }
+    else resumeLinks = await cachedResumeLinks(tenantId, people);
+  }
+  const cell = (v: any, field: string): g.SheetCell => {
     switch (field) {
       case 'cgpa': return mmap.get(v.candidateId)?.cgpa ?? '';
       case 'backlogs': return mmap.get(v.candidateId)?.backlogs ?? '';
@@ -177,15 +189,14 @@ export async function buildRows(tenantId: string, criteria: ISheetCriteria, colu
       case 'course': return courseOf.get(v.candidateId) || '';
       case 'driveStatus': return STATUS_LABEL[driveStatus.get(v.candidateId) || ''] || '';
       case 'resumeUrl': {
-        // The LMS resume page (student's name in the tab, CodeBegun logo) rather than the bare file.
-        if (!v.resumeUrl) return '';
-        const path = String(v.resumeUrl).replace(base, '');
-        return base && path.startsWith('/uploads/') ? `${base}/resume/file?${new URLSearchParams({ src: path, name: v.fullName }).toString()}` : v.resumeUrl;
+        const l = resumeLinks.get(v.candidateId);
+        return l ? { text: l.text, url: l.url } : '';
       }
       default: { const x = (v as any)[field]; return x === null || x === undefined ? '' : x; }
     }
   };
-  return { header: cols.map((c) => c.label), rows: list.map((v) => cols.map((c) => cell(v, c.field))), count: list.length, missing };
+  const resumes = drive ? { onDrive: drive.onDrive, uploaded: drive.uploaded, failed: drive.failed, error: drive.error } : undefined;
+  return { header: cols.map((c) => c.label), rows: list.map((v) => cols.map((c) => cell(v, c.field))), count: list.length, missing, resumes };
 }
 
 /* ── Sharing ─────────────────────────────────────────────────────────────── */
@@ -291,11 +302,11 @@ export async function runSync(id: string): Promise<ISheetSync['lastResult']> {
     let result: NonNullable<ISheetSync['lastResult']>;
     try {
       const t = String(doc.tenantId);
-      const { header, rows, count } = await buildRows(t, doc.criteria, doc.columns);
+      const { header, rows, count, resumes } = await buildRows(t, doc.criteria, doc.columns, { resumes: 'drive' });
       const w = await g.writeTab(t, doc.sheet.spreadsheetId, doc.sheet.tab || 'LMS data', [header, ...rows]);
       if (w.url) doc.sheet.url = w.url;
       if (w.title) doc.sheet.title = w.title;
-      result = { ok: true, rows: count, at: new Date() };
+      result = { ok: true, rows: count, at: new Date(), ...(resumes ? { resumesOnDrive: resumes.onDrive, resumesFailed: resumes.failed, warning: resumes.error } : {}) };
     } catch (e: any) {
       result = { ok: false, error: String(e?.message || 'Sync failed').slice(0, 300), at: new Date() };
       if (!(e instanceof g.GoogleError) && !(e instanceof SheetSyncError)) console.error('[sheet-sync]', id, e?.message);
@@ -321,13 +332,14 @@ export async function runDueSyncs(now = new Date()) {
 }
 
 /** The same rows as a file, for a download without Google. */
-export function workbook(header: string[], rows: (string | number)[][]): Buffer {
-  const ws = XLSX.utils.aoa_to_sheet([header, ...rows]);
-  // Links (resume, LinkedIn, GitHub…) clickable in Excel, not plain text.
+export function workbook(header: string[], rows: g.SheetCell[][]): Buffer {
+  const ws = XLSX.utils.aoa_to_sheet([header, ...rows.map((r) => r.map((v) => (g.isLinkCell(v) ? v.text : v)))]);
+  // Links (resume, LinkedIn, GitHub…) clickable in Excel, not plain text. A resume shows its file name.
   rows.forEach((r, ri) => r.forEach((v, ci) => {
-    if (typeof v !== 'string' || !/^https?:\/\//i.test(v)) return;
+    const target = g.isLinkCell(v) ? v.url : typeof v === 'string' && /^https?:\/\//i.test(v) ? v : '';
+    if (!target) return;
     const cell = ws[XLSX.utils.encode_cell({ r: ri + 1, c: ci })];
-    if (cell) cell.l = { Target: v, Tooltip: 'Open' };
+    if (cell) cell.l = { Target: target, Tooltip: 'Open' };
   }));
   ws['!freeze'] = { xSplit: 0, ySplit: 1 } as any;
   ws['!cols'] = header.map((h) => ({ wch: Math.min(45, Math.max(12, h.length + 2)) }));

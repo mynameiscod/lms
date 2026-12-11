@@ -2102,9 +2102,14 @@ export const leadApi = {
   getCounsellors: async () => authenticatedFetch(`${API_BASE_URL}/leads/counsellors`),
   /** Sales Team managers (the Lead Dashboard's "Team manager" filter). */
   getTeamManagers: async () => authenticatedFetch(`${API_BASE_URL}/leads/team-managers`),
-  getLeads: async (filters?: { stageId?: string; source?: string; assignedTo?: string; search?: string; page?: number; limit?: number; dateFrom?: string; dateTo?: string; priority?: string; adId?: string; reEnquiry?: boolean; milestone?: string; subStageId?: string; followUp?: string; course?: string; campaign?: string; sort?: string; dir?: 'asc' | 'desc'; openOnly?: string }) => {
+  getLeads: async (filters?: { stageId?: string; source?: string; assignedTo?: string; search?: string; page?: number; limit?: number; dateFrom?: string; dateTo?: string; priority?: string; adId?: string; reEnquiry?: boolean; milestone?: string; subStageId?: string; followUp?: string; course?: string; campaign?: string; sort?: string; dir?: 'asc' | 'desc'; openOnly?: string; dateField?: string; reached?: string; teamManager?: string; gender?: string }) => {
     const params = new URLSearchParams();
     for (const k of ['milestone', 'subStageId', 'followUp', 'course', 'campaign', 'sort', 'dir', 'openOnly'] as const) {
+      if (filters?.[k]) params.append(k, String(filters[k]));
+    }
+    // The Lead Dashboard's "Dates:", "Reached", Team manager and Gender filters. They were dropped here
+    // before 2026-12-11, so the table ignored them; the server whitelists every value.
+    for (const k of ['dateField', 'reached', 'teamManager', 'gender'] as const) {
       if (filters?.[k]) params.append(k, String(filters[k]));
     }
     if (filters?.adId) params.append('adId', filters.adId);

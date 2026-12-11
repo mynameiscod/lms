@@ -114,3 +114,8 @@
   .ll-wait-act { grid-column: 1 / -1; justify-content: flex-end; }
   .ll-actions { width: 100%; } .ll-btn { flex: 1; justify-content: center; }
 }
+
+/* An old lead that enquired again today (2026-12-11). */
+.ll-reenq { display: inline-block; padding: 1px 8px; border-radius: 999px; background: #e6f4f6; color: #0f5560; border: 1px solid #9fd3dd; font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+.ll-reenq-n { color: #0f5560; font-weight: 600; }
+.ll-feed-top { flex-wrap: wrap; }

@@ -105,6 +105,15 @@ export const gapText = (since: Date | undefined, now: Date): string => {
   return days >= 1 ? ` — ${days} day${days === 1 ? '' : 's'} after their last enquiry` : '';
 };
 
+/**
+ * Leads saved before lastEnquiryAt existed get it once (idempotent, on server start): the latest repeat
+ * enquiry, else when the lead came in.
+ */
+export async function backfillLastEnquiryAt(): Promise<number> {
+  const r = await Lead.collection.updateMany({ lastEnquiryAt: { $exists: false } }, [{ $set: { lastEnquiryAt: { $ifNull: ['$lastReEnquiryAt', '$createdAt'] } } }]);
+  return r.modifiedCount;
+}
+
 export async function recordReEnquiry(tenantId: string, leadId: string | mongoose.Types.ObjectId, input: ReEnquiryInput): Promise<ComebackOutcome | undefined> {
   try {
     const now = input.at || new Date();
@@ -123,7 +132,7 @@ export async function recordReEnquiry(tenantId: string, leadId: string | mongoos
 
     await Lead.updateOne({ _id: lead._id }, {
       $inc: { reEnquiryCount: 1 },
-      $set: { lastReEnquiryAt: now, reEnquiryUnseen: true },
+      $set: { lastReEnquiryAt: now, lastEnquiryAt: now, reEnquiryUnseen: true },
       $push: {
         activities: { type: 'note', description, createdBy: lead.createdBy, createdAt: now },
         reEnquiries: { $each: [{ at: now, channel: input.channel, adId: input.adId, adName: input.adName, campaignName: input.campaignName, formId: input.formId, note: input.note?.slice(0, 300) }], $slice: -MAX_HISTORY },

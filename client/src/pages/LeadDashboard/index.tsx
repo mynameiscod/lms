@@ -29,13 +29,32 @@ type Tab = 'all' | 'mine' | 'dueToday' | 'overdue' | 'nurture' | 'lost';
  */
 type CountBy = 'activity' | 'created';
 /** Funnel steps the list can filter as "reached" (server: config/leadDateBasis.ts). */
+/**
+ * "Re-enquired today · was Lost 160d": an older lead that enquired again in the dates shown (with no
+ * start date: one nobody has worked since). The lead itself is the same one, with its whole history.
+ */
+function reEnquiredPill(l: any, from?: string): { text: string; title: string } | null {
+  const at = l.lastReEnquiryAt ? new Date(l.lastReEnquiryAt) : null;
+  if (!at) return null;
+  const start = from ? new Date(/^\d{4}-\d{2}-\d{2}$/.test(from) ? `${from}T00:00:00+05:30` : from) : null;
+  if (start ? at < start || new Date(l.createdAt) >= start : !l.reEnquiryUnseen) return null;
+  const today = new Date().toDateString() === at.toDateString();
+  const last: any = (l.reEnquiries || []).slice(-1)[0];
+  const lost = last?.wasLost ? ` · was Lost${typeof last.lostDays === 'number' ? ` ${last.lostDays}d` : ''}` : '';
+  const first = new Date(l.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+  return {
+    text: `Re-enquired ${today ? 'today' : at.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}${lost}`,
+    title: `First enquired ${first}. Enquired again ${at.toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}${l.reEnquiryCount > 1 ? ` (${l.reEnquiryCount} times in all)` : ''}.`,
+  };
+}
+
 /** Where a returning lead came back from, when no campaign is known. */
 const COMEBACK_CHANNEL: Record<string, string> = {
   meta_form: 'Meta form', website: 'Website', landing_page: 'Landing page', enquiry_form: 'Enquiry form',
   google_ads: 'Google Ads', whatsapp: 'WhatsApp', assessment: 'Skill assessment',
 };
 const REACHED_STEPS: [string, string][] = [['connected', 'Connected'], ['qualified', 'Qualified'], ['demoAttended', 'Demo Attended'], ['seatReserved', 'Seat Reserved'], ['enrolled', 'Enrolled']];
-const DATE_FIELDS: [string, string][] = [['created', 'Lead created'], ['seatReserved', 'Seat reserved on'], ['enrolled', 'Enrolled on'], ['qualified', 'Qualified on'],
+const DATE_FIELDS: [string, string][] = [['created', 'Lead created (new only)'], ['seatReserved', 'Seat reserved on'], ['enrolled', 'Enrolled on'], ['qualified', 'Qualified on'],
   ['connected', 'Connected on'], ['demoAttended', 'Demo attended on'], ['lastContact', 'Last contact']];
 const RANGE_LABEL: Record<RangeKey, string> = {
   today: 'Today', yesterday: 'Yesterday', this_month: 'This month', last_month: 'Last month', '7': 'Last 7 days', '30': 'Last 30 days', '90': 'Last 90 days', all: 'All time', custom: 'Custom',
@@ -195,11 +214,12 @@ const LeadDashboard: React.FC = () => {
   // The table: tab + filters (+ the date range for the period tabs).
   const listParams = useMemo(() => {
     const p: any = { page, limit: pageSize, search: search || undefined, stageId: filters.stageId || undefined, subStageId: (filters.stageId && filters.subStageId) || undefined, course: filters.course || undefined,
-      source: filters.source || undefined, campaign: filters.campaign || undefined, assignedTo: filters.assignedTo || undefined, teamManager: filters.teamManager || undefined, gender: filters.gender || undefined, sort: 'createdAt', dir: 'desc',
+      source: filters.source || undefined, campaign: filters.campaign || undefined, assignedTo: filters.assignedTo || undefined, teamManager: filters.teamManager || undefined, gender: filters.gender || undefined, sort: 'lastEnquiryAt', dir: 'desc',
       priority: extra.priority || undefined, adId: extra.adId || undefined, reEnquiry: extra.reEnquiry || undefined, reached: filters.reached || undefined };
     // The dates mean what the dashboard counts by, unless "Dates:" is set. 'auto' = when the
     // selected step happened (no step picked → when the lead came in).
-    const period = { dateFrom: range.from, dateTo: range.to, dateField: filters.dateField || (countBy === 'activity' ? 'auto' : 'created') };
+    // 'enquired': came in, or an old lead enquired again ("Re-enquired" pill), in the dates.
+    const period = { dateFrom: range.from, dateTo: range.to, dateField: filters.dateField || (countBy === 'activity' ? 'auto' : 'enquired') };
     switch (tab) {
       case 'mine': Object.assign(p, period, { assignedTo: myId }); break;
       case 'dueToday': Object.assign(p, { followUp: 'today', openOnly: '1', sort: 'nextFollowUp', dir: 'asc' }); break;
@@ -434,7 +454,7 @@ const LeadDashboard: React.FC = () => {
           <div>
             <div className="ldb-tile-label">Total Leads</div>
             <div className="ldb-tile-row">
-              <span className="ldb-tile-value">{fmtN(tiles?.total.count)}</span>
+              <span className="ldb-tile-value">{tiles ? fmtN((tiles.total.count || 0) + (tiles.total.reEnquired || 0)) : fmtN(undefined)}</span>
               {tiles?.total.changePct !== null && tiles?.total.changePct !== undefined && (
                 <span className={`ldb-change ${tiles.total.changePct >= 0 ? 'up' : 'down'}`}>
                   <i className={`bi ${tiles.total.changePct >= 0 ? 'bi-arrow-up' : 'bi-arrow-down'}`} aria-hidden="true" />
@@ -442,6 +462,11 @@ const LeadDashboard: React.FC = () => {
                 </span>
               )}
             </div>
+            {(tiles?.total.reEnquired || 0) > 0 && (
+              <div className="ldb-tile-split" title="Re-enquired: older leads that filled a form again in these dates. Not counted in the funnel or conversion %.">
+                {fmtN(tiles.total.count)} new · <span className="ldb-tile-re">🔁 {fmtN(tiles.total.reEnquired)} re-enquired</span>
+              </div>
+            )}
           </div>
         </div>
         {([['connected', 'Connected', 'bi-telephone'], ['qualified', 'Qualified', 'bi-bullseye'], ['demoAttended', 'Demo Attended', 'bi-calendar-check'],
@@ -588,7 +613,7 @@ const LeadDashboard: React.FC = () => {
         )}
         <select value={filters.dateField} onChange={e => setFilter('dateField', e.target.value)} aria-label="What the dates mean" disabled={tab === 'dueToday' || tab === 'overdue' || tab === 'nurture'}
           title="Which date the date range at the top applies to">
-          <option value="">Dates: {countBy === 'activity' ? 'when the step happened' : 'lead created'}</option>
+          <option value="">Dates: {countBy === 'activity' ? 'when the step happened' : 'lead came in or re-enquired'}</option>
           {DATE_FIELDS.map(([k, label]) => <option key={k} value={k}>Dates: {label}</option>)}
         </select>
         <select value={filters.course} onChange={e => setFilter('course', e.target.value)} aria-label="Course">
@@ -694,7 +719,12 @@ const LeadDashboard: React.FC = () => {
                       <span>
                         <span className="ldb-name">{l.name}
                           {l.priority && l.priority !== 'cold' && <span className={`ldb-prio ${l.priority}`} title={`Priority: ${l.priority}`}>{l.priority === 'hot' ? 'Hot' : 'Warm'}</span>}
-                          {l.reEnquiryUnseen && <span className="ldb-reenq" title="Enquired again — not worked since">🔁</span>}
+                          {(() => {
+                            // Re-enquired in the dates shown (or, with no dates, not worked since): the pill; else the old 🔁 mark.
+                            const re = reEnquiredPill(l, range.from);
+                            if (re) return <span className="ldb-repill" title={re.title}>🔁 {re.text}</span>;
+                            return l.reEnquiryUnseen ? <span className="ldb-reenq" title="Enquired again — not worked since">🔁</span> : null;
+                          })()}
                         </span>
                         <span className="ldb-sub">{displayPhone(l.phone)}{phoneNeedsCheck(l.phone) && <span title="This number can't be read as a phone number. Please check and correct it." style={{ marginLeft: 6, padding: '1px 7px', borderRadius: 999, background: '#FEF3C7', color: '#92400E', fontSize: 11, fontWeight: 700, whiteSpace: 'nowrap' }}>Check number</span>}</span>
                       </span>

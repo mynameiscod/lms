@@ -9,6 +9,13 @@ import { LeadMilestone } from './leadMilestones';
  * A lead from August that reserves a seat on 25 Nov counts in November only in the second view.
  */
 
+/**
+ * `enquired` (2026-12-11, the Lead Dashboard's default): the lead came in in the dates, OR an existing
+ * lead enquired again in them (shown with a "Re-enquired" tag). Not a single path: buildLeadFilter
+ * handles it.
+ */
+export const ENQUIRED_DATE_FIELD = 'enquired';
+
 /** List filter `dateField` → the Lead path the date range applies to. */
 export const LEAD_DATE_FIELDS: Record<string, string> = {
   created: 'createdAt',

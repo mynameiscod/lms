@@ -374,6 +374,12 @@ const startServer = async () => {
         .then((n) => { if (n) console.log(`📚 Course interest filled from form answers on ${n} leads`); })
         .catch((e) => console.error('[lead-course] backfill failed', e?.message));
     }, 60_000);
+    // "Today's leads" lists sort by the latest enquiry: older leads get the date once (idempotent).
+    setTimeout(() => {
+      import('./services/leadReEnquiryService').then((m) => m.backfillLastEnquiryAt())
+        .then((n) => { if (n) console.log(`🔁 Latest enquiry date set on ${n} leads`); })
+        .catch((e) => console.error('[lead-enquiry] backfill failed', e?.message));
+    }, 45_000);
     // Start Google Sheets sync cron (runs every 5 minutes)
     const GSHEET_SYNC_INTERVAL = 5 * 60 * 1000; // 5 minutes
     setInterval(async () => {

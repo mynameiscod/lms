@@ -12,13 +12,15 @@ import './leadLive.css';
  */
 type Prio = 'hot' | 'warm' | 'cold';
 interface Waiting { id: string; name: string; phone: string; priority: Prio; course: string; source: string; campaign: string; owner: string | null; createdAt: string; waitMin: number; clockStartsAt: string | null; level: 'ok' | 'amber' | 'red' }
-interface FeedItem { id: string; name: string; priority: Prio; course: string; source: string; campaign: string; owner: string | null; createdAt: string; calledAt: string | null; year: number | null; degree: string | null }
+interface FeedItem { id: string; name: string; priority: Prio; course: string; source: string; campaign: string; owner: string | null; createdAt: string; calledAt: string | null; year: number | null; degree: string | null;
+  /** An old lead that enquired again today (createdAt is then when it came back). */
+  reEnquired?: { firstAt: string; channel: string | null; wasLost: boolean; lostDays: number | null; reopened: boolean } }
 interface Counsellor { id: string; name: string; online: boolean; lastSeenAt: string | null; activeMinutes: number; assigned: number; firstCalls: number; calls: number; actions: number; connected: number; waiting: number; overdue: number; last: { at: string; type: string; lead: string } | null }
 interface Live {
   now: string; personal: boolean;
   window: { start: string; open: string | null; close: string | null; officeOpenNow: boolean; usesOfficeHours: boolean; timezone: string };
   thresholds: { amber: number; red: number };
-  totals: { created: number; createdPrev: number; called: number; calledPrev: number; connected: number; connectedPrev: number; demos: number; enrolled: number; priority: Record<Prio, number>; notCalled: number; waitingAll: number; overdue: number; avgFirstCallMin: number | null; medianFirstCallMin: number | null; afterHours: number };
+  totals: { created: number; createdPrev: number; reEnquired?: number; called: number; calledPrev: number; connected: number; connectedPrev: number; demos: number; enrolled: number; priority: Record<Prio, number>; notCalled: number; waitingAll: number; overdue: number; avgFirstCallMin: number | null; medianFirstCallMin: number | null; afterHours: number };
   waiting: Waiting[]; feed: FeedItem[]; hourly: { hour: number; today: number; previous: number }[];
   sources: { source: string; campaign: string; leads: number; hot: number }[]; counsellors: Counsellor[];
 }
@@ -175,7 +177,7 @@ const LeadLive: React.FC = () => {
       </header>
 
       <section className="ll-tiles" aria-label="Today so far">
-        <div className="ll-tile"><span className="ll-tile-k">New leads</span><b>{t.created}</b><Delta now={t.created} before={t.createdPrev} />{t.afterHours > 0 && <span className="ll-tile-n">{t.afterHours} came in after hours</span>}</div>
+        <div className="ll-tile"><span className="ll-tile-k">New leads</span><b>{t.created}</b><Delta now={t.created} before={t.createdPrev} />{t.afterHours > 0 && <span className="ll-tile-n">{t.afterHours} came in after hours</span>}{(t.reEnquired || 0) > 0 && <span className="ll-tile-n ll-reenq-n">🔁 + {t.reEnquired} re-enquired</span>}</div>
         <div className="ll-tile ll-tile-prio"><span className="ll-tile-k">Priority</span>
           <div className="ll-prio-row">{(['hot', 'warm', 'cold'] as Prio[]).map((p) => <span key={p} className={`ll-prio-n ${p}`}><b>{t.priority[p]}</b> {PRIO[p].label}</span>)}</div>
         </div>
@@ -218,7 +220,7 @@ const LeadLive: React.FC = () => {
             <ul className="ll-feed-list">
               {data.feed.map((f) => (
                 <li key={f.id} className={`${fresh.has(f.id) ? 'fresh' : ''}${f.priority === 'hot' ? ' hot' : ''}`}>
-                  <div className="ll-feed-top"><PrioChip p={f.priority} /><Link to={`/leads/${f.id}`} className="ll-feed-name">{f.name}</Link><span className="ll-muted ll-small ll-feed-ago">{ago(f.createdAt, clock)}</span></div>
+                  <div className="ll-feed-top"><PrioChip p={f.priority} /><Link to={`/leads/${f.id}`} className="ll-feed-name">{f.name}</Link>{f.reEnquired && <span className="ll-reenq" title={`First enquired ${new Date(f.reEnquired.firstAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}`}>🔁 Re-enquired{f.reEnquired.wasLost ? ` · was Lost${f.reEnquired.lostDays !== null ? ` ${f.reEnquired.lostDays}d` : ''}` : ''}</span>}<span className="ll-muted ll-small ll-feed-ago">{ago(f.createdAt, clock)}</span></div>
                   <div className="ll-muted ll-small">{[f.course, f.year, f.degree, src(f.source)].filter(Boolean).join(' · ')}</div>
                   <div className="ll-small">{f.owner ? <>→ {f.owner}</> : <span className="ll-unassigned">unassigned</span>}{f.calledAt ? <span className="ll-called"> · called {time(f.calledAt)}</span> : <span className="ll-notcalled"> · not called yet</span>}</div>
                 </li>

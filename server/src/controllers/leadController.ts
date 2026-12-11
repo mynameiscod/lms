@@ -22,7 +22,7 @@ import { pushLeadStageChange } from '../services/googleSheetSyncService';
 import { scheduleDripOnStageEntry } from '../services/whatsAppDripService';
 import { changeStage, LifecycleError, StageChangeResult, enrolledStageFor } from '../services/leadLifecycleService';
 import { isMilestone, milestoneFromLegacy } from '../config/leadMilestones';
-import { LEAD_DATE_FIELDS, LEAD_REACHED_FIELDS, dateFieldForMilestone } from '../config/leadDateBasis';
+import { LEAD_DATE_FIELDS, LEAD_REACHED_FIELDS, dateFieldForMilestone, ENQUIRED_DATE_FIELD } from '../config/leadDateBasis';
 import { onCallLogged } from '../services/leadAutomationService';
 import { listCounsellors, isCounsellor, COUNSELLOR_RULE_TEXT } from '../services/leadCounsellorService';
 import { teamManagerIndex } from '../services/salesTeamService';
@@ -191,7 +191,9 @@ const buildLeadFilter = (query: any, tenantId: string, scopeFilter: Record<strin
       else { endDate = new Date(s); endDate.setHours(23, 59, 59, 999); }
       range.$lte = endDate;
     }
-    filter[datePath] = range;
+    // "Came in or enquired again in these dates": a returning lead shows with today's new ones.
+    if (dateField === ENQUIRED_DATE_FIELD) mergeMatch(filter, { $and: [{ $or: [{ createdAt: range }, { reEnquiries: { $elemMatch: { at: range } } }] }] });
+    else filter[datePath] = range;
   }
   return filter;
 };
@@ -227,7 +229,8 @@ async function resolveAutoDateField(query: any, tenantId: string) {
     query.dateField = st ? dateFieldForMilestone(milestoneFromLegacy(st as any)) : 'created';
     return;
   }
-  query.dateField = 'created';
+  // No step picked: when the lead came in, or came back (a repeat enquiry happened in the dates too).
+  query.dateField = ENQUIRED_DATE_FIELD;
 }
 
 // Get all leads for tenant with filters + data scope
@@ -255,7 +258,7 @@ export const getLeads = async (req: AuthenticatedRequest, res: Response<ApiRespo
     // Whitelisted sorts only. Missing values sort last for "soonest follow-up".
     const SORTS: Record<string, string> = {
       createdAt: 'createdAt', name: 'name', nextFollowUp: 'nextFollowUp', lastContactedAt: 'lastContactedAt',
-      stageEnteredAt: 'stageEnteredAt', priority: 'score',
+      stageEnteredAt: 'stageEnteredAt', priority: 'score', lastEnquiryAt: 'lastEnquiryAt',
     };
     const sortField = SORTS[sort] || 'createdAt';
     const sortDir = dir === 'asc' ? 1 : -1;

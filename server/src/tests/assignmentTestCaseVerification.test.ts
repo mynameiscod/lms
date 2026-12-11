@@ -115,13 +115,20 @@ const completion = (payload: any) => ({
 });
 
 let aiPayload: any;
+/** Each draft the model is asked for, in order; a later one may differ from the first. */
+let aiPayloads: any[] | null = null;
+let aiPrompts: string[] = [];
 let runs: { code: string; input: string; enablePromptInput?: boolean }[] = [];
 let runResult: (input: string) => any;
 
 jest.mock('../services/aiClients', () => ({
   __esModule: true,
   getOpenAI: () => ({
-    chat: { completions: { create: async () => completion(aiPayload) } },
+    chat: { completions: { create: async (req: any) => {
+      aiPrompts.push(req.messages[req.messages.length - 1].content);
+      const p = aiPayloads ? aiPayloads[Math.min(aiPrompts.length - 1, aiPayloads.length - 1)] : aiPayload;
+      return completion(p);
+    } } },
   }),
 }));
 
@@ -176,6 +183,8 @@ const params = {
 
 beforeEach(() => {
   runs = [];
+  aiPrompts = [];
+  aiPayloads = null;
   aiPayload = basePayload();
   runResult = (input: string) => ok(String(input.split('\n').reduce((n, x) => n + Number(x), 0)));
 });
@@ -256,6 +265,47 @@ describe('generateCodingAssignmentWithAI', () => {
   it('keeps the reference solution on the draft so it can re-verify later', async () => {
     const r = await generateCodingAssignmentWithAI(params);
     expect(r.solutionCode).toBe(SOLUTION);
+  });
+
+  it('repairs a solution whose line breaks arrived as the text "\\n", before running it', async () => {
+    // The real failure: every input died on line 1 with "file0.code:2".
+    aiPayload = basePayload({ solutionCode: 'let a=Number(prompt());\\nlet b=Number(prompt());\\nconsole.log(a+b);' });
+    const r = await generateCodingAssignmentWithAI(params);
+    expect(runs[0].code).toBe('let a=Number(prompt());\nlet b=Number(prompt());\nconsole.log(a+b);');
+    expect(r.solutionCode).toBe(runs[0].code);
+  });
+
+  it('strips a markdown fence from the starter code and the solution', async () => {
+    aiPayload = basePayload({ starterCode: '```js\n// TODO\n```', solutionCode: '```javascript\n' + SOLUTION + '\n```' });
+    const r = await generateCodingAssignmentWithAI(params);
+    expect(r.starterCode).toBe('// TODO');
+    expect(runs[0].code).toBe(SOLUTION);
+  });
+
+  it('asks the model again when a draft does not run, and tells it why', async () => {
+    aiPayloads = [basePayload({ solutionCode: 'let a = ;' }), basePayload()];
+    runResult = (input: string) => (runs[runs.length - 1].code === 'let a = ;'
+      ? { passed: false, output: '', error: '/box/submission/file0.code:1\nlet a = ;\n        ^\n\nSyntaxError: Unexpected token \';\'', executionTime: 1, memoryUsed: 0 }
+      : ok(String(input.split('\n').reduce((n, x) => n + Number(x), 0))));
+    const r = await generateCodingAssignmentWithAI(params);
+    expect(aiPrompts).toHaveLength(2);
+    expect(aiPrompts[1]).toMatch(/PREVIOUS ATTEMPT WAS REJECTED: .*SyntaxError: Unexpected token ';' \(line 1\)/);
+    expect(r.testCases.map(t => t.expectedOutput)).toEqual(['30', '12']);
+  });
+
+  it('gives up after three drafts, with the real reason rather than the error\'s location', async () => {
+    runResult = () => ({ passed: false, output: '', error: '/box/submission/file0.code:1\nlet a = Number(prompt());\\nconsole.log(a);\n                         ^\n\nSyntaxError: Invalid or unexpected token\n    at internalCompileFunction (node:internal/vm:76:18)', executionTime: 1, memoryUsed: 0 });
+    const err = await generateCodingAssignmentWithAI(params).catch(e => e);
+    expect(aiPrompts).toHaveLength(3);
+    expect(err.message).toMatch(/did not run against any of its test inputs/);
+    expect(err.message).toMatch(/SyntaxError: Invalid or unexpected token \(line 1\)/);
+    expect(err.message).not.toMatch(/file0\.code/);
+    expect(err.message).toMatch(/Tried 3 times/);
+  });
+
+  it('does not ask again for a setup problem that would fail the same way every time', async () => {
+    await expect(generateCodingAssignmentWithAI({ ...params, language: 'cobol' })).rejects.toThrow(/no runtime/);
+    expect(aiPrompts).toHaveLength(1);
   });
 
   it('verifies other languages through the same path, unchanged', async () => {

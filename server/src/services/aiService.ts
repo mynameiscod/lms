@@ -146,7 +146,7 @@ export async function generateQuestionsWithAI(
   try {
     parsed = JSON.parse(raw);
   } catch {
-    throw new Error('AI service returned malformed JSON. Please try again.');
+    throw new DraftRejected('AI service returned malformed JSON. Please try again.');
   }
 
   const questions: GeneratedQuestion[] = Array.isArray(parsed)
@@ -423,8 +423,8 @@ async function verifyTestCases(
       enablePromptInput: true,
     });
 
-    if (run.compilationError) { failures.push(`${label}: reference solution failed to compile — ${firstLine(run.compilationError)}`); continue; }
-    if (run.error)            { failures.push(`${label}: reference solution errored — ${firstLine(run.error)}`); continue; }
+    if (run.compilationError) { failures.push(`${label}: reference solution failed to compile — ${describeRunError(run.compilationError)}`); continue; }
+    if (run.error)            { failures.push(`${label}: reference solution errored — ${describeRunError(run.error)}`); continue; }
 
     const expectedOutput = String(run.output ?? '').replace(/\r\n?/g, '\n').replace(/\n+$/, '');
     // A silent program is not a passing test — it is a test with no answer in it, and it
@@ -443,15 +443,105 @@ async function verifyTestCases(
   return { verified, failures };
 }
 
-const firstLine = (s: string): string => String(s || '').split('\n')[0].slice(0, 200);
+/**
+ * The reason a run failed, in one line: what went wrong and on which line.
+ *
+ * The first line of an error is usually only its LOCATION. Node prints
+ * "/box/submission/file0.code:2", then the source line, a caret, and only then
+ * "SyntaxError: Invalid or unexpected token". Reporting the first line told the admin where
+ * the reference solution broke and never why. Python tracebacks and Java exceptions have the
+ * same shape, so the reason line is looked for, and the line number attached to it.
+ */
+export function describeRunError(text: string): string {
+  const raw = String(text || '');
+  const lines = raw.split('\n').map(l => l.trim()).filter(Boolean);
+  if (!lines.length) return 'no error message was given';
+  const reason = lines.find(l => !/^at\s/.test(l)
+    && /^(Exception in thread|[\w.$]*(Error|Exception)\b)/.test(l));
+  if (!reason) return lines[0].slice(0, 200);
+  const m = raw.match(/file\d+\.code:(\d+)|\.(?:js|ts|java|py|cs|go|rs|cpp|c):(\d+)|\bline (\d+)/);
+  const lineNo = m ? (m[1] || m[2] || m[3]) : '';
+  return `${reason.slice(0, 200)}${lineNo ? ` (line ${lineNo})` : ''}`;
+}
 
+/**
+ * Undo the two ways the model mangles a program inside JSON.
+ *
+ *   A CODE FENCE. The prompt says no markdown; the model sometimes wraps the code in
+ *   ```javascript … ``` anyway, and the fence itself is the first thing that fails to run.
+ *
+ *   ESCAPED TWICE. The program arrives as ONE line, with the text "\n" where its line breaks
+ *   should be: `let a = Number(prompt());\nconsole.log(a);`. No language reads that — a
+ *   backslash outside a string is a syntax error — so every test input failed on line 1.
+ *
+ * The unescape is deliberately narrow: only when the code has no real line break at all AND
+ * a literal "\n" follows something that ends a line of code (`;` `{` `}` `)` `:`). A real
+ * one-line program that prints "a\nb" has its \n inside a string, after a letter, and is
+ * left alone. One pass, one level: "\\n" in the mangled text is a "\n" escape the program
+ * meant, and stays one.
+ */
+export function tidyGeneratedCode(code: string): string {
+  let s = String(code || '').replace(/\r\n?/g, '\n').trim();
+  const fence = s.match(/^```[\w+#.-]*[ \t]*\n?([\s\S]*?)\n?```$/);
+  if (fence) s = fence[1].trim();
+  if (!s.includes('\n') && /[;{}):][ \t]*\\n/.test(s)) {
+    const unescape: Record<string, string> = { n: '\n', t: '\t', r: '', '"': '"', "'": "'", '\\': '\\' };
+    s = s.replace(/\\(n|t|r|"|'|\\)/g, (_m, c: string) => unescape[c]).trim();
+  }
+  return s;
+}
+
+/**
+ * A draft the model got wrong, as opposed to a setup problem.
+ *
+ * Only these are worth asking the model again for: a missing API key or a language with no
+ * runtime fails the same way every time, and retrying it would just triple the wait.
+ */
+class DraftRejected extends Error {}
+
+/** How many drafts to ask for before telling the admin it failed. */
+export const CODING_ASSIGNMENT_ATTEMPTS = 3;
+
+/**
+ * Generate, run and verify — and if the draft is unusable, ask again.
+ *
+ * gpt-4o-mini gets the JSON shape of a program wrong often enough (see tidyGeneratedCode)
+ * that a single bad draft should not reach the admin as an error they have to retry by hand.
+ * Each new attempt is told what was wrong with the last one, so it is not the same roll of
+ * the dice.
+ */
 export async function generateCodingAssignmentWithAI(
   params: GenerateCodingAssignmentParams
+): Promise<GeneratedCodingAssignment> {
+  let problem = '';
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await generateCodingAssignmentOnce(params, problem);
+    } catch (e: any) {
+      if (!(e instanceof DraftRejected)) throw e;
+      if (attempt >= CODING_ASSIGNMENT_ATTEMPTS) {
+        throw new Error(`${e.message} (Tried ${CODING_ASSIGNMENT_ATTEMPTS} times.)`);
+      }
+      problem = e.message;
+      console.warn(`[ai] coding assignment draft ${attempt} rejected, asking again: ${e.message}`);
+    }
+  }
+}
+
+async function generateCodingAssignmentOnce(
+  params: GenerateCodingAssignmentParams,
+  previousProblem: string,
 ): Promise<GeneratedCodingAssignment> {
   const openai = getOpenAI();
   if (!openai) {
     throw new Error('OPENAI_API_KEY is not configured on the server.');
   }
+
+  const retryNote = previousProblem
+    ? `\n\nYOUR PREVIOUS ATTEMPT WAS REJECTED: ${previousProblem}\n`
+      + 'Fix that. Put real line breaks in the code (JSON-escaped once, as \\n inside the JSON string), '
+      + 'with no markdown fences, and make sure the solution runs on every test input.'
+    : '';
 
   const response = await openai.chat.completions.create({
     model: 'gpt-4o-mini',
@@ -462,7 +552,7 @@ export async function generateCodingAssignmentWithAI(
       },
       {
         role: 'user',
-        content: buildCodingAssignmentPrompt(params)
+        content: buildCodingAssignmentPrompt(params) + retryNote
       }
     ],
     // Lowered from 0.7 because the valuable output here is a CORRECT program, not a varied
@@ -482,13 +572,13 @@ export async function generateCodingAssignmentWithAI(
   }
 
   if (!parsed.testCases || !Array.isArray(parsed.testCases) || parsed.testCases.length === 0) {
-    throw new Error('AI returned no test cases. Please try again.');
+    throw new DraftRejected('AI returned no test cases. Please try again.');
   }
 
-  const starterCode = String(parsed.starterCode || '').trim();
-  const solutionCode = String(parsed.solutionCode || '').trim();
-  if (!starterCode)  throw new Error('AI returned no starter code. Please try again.');
-  if (!solutionCode) throw new Error('AI returned no reference solution, so its test cases cannot be verified. Please try again.');
+  const starterCode = tidyGeneratedCode(parsed.starterCode);
+  const solutionCode = tidyGeneratedCode(parsed.solutionCode);
+  if (!starterCode)  throw new DraftRejected('AI returned no starter code. Please try again.');
+  if (!solutionCode) throw new DraftRejected('AI returned no reference solution, so its test cases cannot be verified. Please try again.');
 
   const execLanguage = toExecutableLanguage(params.language);
   if (!execLanguage) {
@@ -497,7 +587,7 @@ export async function generateCodingAssignmentWithAI(
 
   const unstable = findNondeterminism(solutionCode);
   if (unstable) {
-    throw new Error(
+    throw new DraftRejected(
       `The generated reference solution uses ${unstable}, so its output cannot be reproduced and its test cases would fail at random. Please generate again.`,
     );
   }
@@ -511,7 +601,7 @@ export async function generateCodingAssignmentWithAI(
   const { verified, failures } = await verifyTestCases(wanted, solutionCode, execLanguage);
 
   if (!verified.length) {
-    throw new Error(
+    throw new DraftRejected(
       `The generated solution did not run against any of its test inputs, so no test case could be verified. ${failures[0] || ''} Please generate again.`.trim(),
     );
   }
@@ -522,7 +612,7 @@ export async function generateCodingAssignmentWithAI(
    * it is the failure most likely to reach a student unnoticed. Two is the floor.
    */
   if (verified.length < Math.min(2, wanted.length)) {
-    throw new Error(
+    throw new DraftRejected(
       `Only ${verified.length} of ${wanted.length} test cases could be verified by running the solution. ${failures[0] || ''} Please generate again.`.trim(),
     );
   }

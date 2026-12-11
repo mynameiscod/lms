@@ -12,14 +12,22 @@
 import mongoose from 'mongoose';
 import { WebsiteCourse, WebsiteBatch } from '../models/WebsiteBatch';
 
-/** The courses on www.codebegun.com (2026-11-26) — loaded the first time an institute opens the screen. */
+/**
+ * The courses on www.codebegun.com — loaded the first time an institute opens the screen.
+ *
+ * 2026-12-11: the three AI courses are separate courses with their own keys (they used to share
+ * generative_ai). generative_ai stays the key of Artificial Intelligence, which the website's
+ * course page already looks up; see services/leadCourseCodes.ts for the lead side.
+ */
 export const DEFAULT_WEBSITE_COURSES: { key: string; name: string }[] = [
   { key: 'java_full_stack', name: 'Java Full Stack with AI' },
   { key: 'python_full_stack', name: 'Python Full Stack with AI' },
   { key: 'data_analytics', name: 'Data Analytics with AI' },
   { key: 'data_science', name: 'Data Science with AI' },
   { key: 'fde', name: 'Forward Deployed AI Engineer' },
-  { key: 'generative_ai', name: 'Generative AI / AI-ML' },
+  { key: 'generative_ai', name: 'Artificial Intelligence' },
+  { key: 'generative_ai_developer', name: 'Generative AI Developer' },
+  { key: 'agentic_ai', name: 'Agentic AI' },
 ];
 
 /** Reserved course key for the top bar's own common date and seats. */

@@ -139,3 +139,14 @@ describe('Conversations', () => {
     expect(t[2].outcome).toBe('handover');
   });
 });
+
+describe('Agentic AI (2026-12-11)', () => {
+  const withAgentic = cfg({ courses: [...FACTS, { key: 'agentic_ai', name: 'Agentic AI', fee: '₹49,999', duration: '145 Days', syllabus: [] }]
+    .map((f) => ({ key: f.key, name: f.name, keywords: defaultCourseKeywords(f.key, f.name) })) });
+  it('is its own course in chat, not Artificial Intelligence or Generative AI Developer', () => {
+    expect(detect('agentic ai course details', withAgentic).course).toBe('agentic_ai');
+    expect(detect('I want to learn AI agents', withAgentic).course).toBe('agentic_ai');
+    expect(detect('generative ai developer course', withAgentic).course).toBe('generative_ai_developer');
+    expect(detect('artificial intelligence course', withAgentic).course).toBe('generative_ai');
+  });
+});

@@ -73,6 +73,7 @@ const COURSE_WORDS: Record<string, string[]> = {
   data_analytics: ['data analytics', 'data analyst', 'analytics', 'power bi', 'excel', 'tableau'],
   generative_ai: ['generative ai', 'gen ai', 'genai', 'llm', 'artificial intelligence', 'ai course'],
   generative_ai_developer: ['generative ai developer', 'gen ai developer', 'ai developer'],
+  agentic_ai: ['agentic ai', 'agentic', 'ai agents', 'ai agent'],
   fde: ['fde', 'forward deployed', 'forward deployed engineer', 'forward deployed engineering'],
 };
 export const defaultCourseKeywords = (key: string, name: string) => Array.from(new Set([...(COURSE_WORDS[key] || []), name.toLowerCase()]));

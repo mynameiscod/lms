@@ -13,6 +13,7 @@ import mongoose from 'mongoose';
 import Lead from '../../models/Lead';
 import LeadScoringConfig from '../../models/LeadScoringConfig';
 import { WebsiteCourse } from '../../models/WebsiteBatch';
+import { builtInCourseName } from '../leadCourseCodes';
 import { decidePriority, DEFAULT_PRIORITY_RULES, PriorityRuleSettings, PriorityDecision, Priority, RANK } from './priorityRules';
 
 const oid = (v: any) => new mongoose.Types.ObjectId(String(v));
@@ -34,7 +35,8 @@ export async function offeredCourseNames(tenantId: any, extra: string[]): Promis
   const rows: any[] = await WebsiteCourse.find({ tenantId: String(tenantId), active: { $ne: false } }).select('key name site.title').lean();
   const courses = rows.map((c) => ({ key: c.key, name: c.name }));
   const names = [...new Set([
-    ...rows.flatMap((c) => [c.name, c.site?.title, String(c.key || '').replace(/_/g, ' ')]),
+    // builtInCourseName: the name a website lead is filed under when the course has no title of its own.
+    ...rows.flatMap((c) => [c.name, c.site?.title, String(c.key || '').replace(/_/g, ' '), builtInCourseName(c.key)]),
     ...extra,
   ].map((x) => String(x || '').trim()).filter(Boolean))];
   return { names, courses };

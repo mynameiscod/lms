@@ -77,7 +77,7 @@ it('until the setting is saved, BDM roles are ticked; once saved, exactly the ti
   expect((await listCounsellors(String(T))).map(u => u._id)).toEqual([ta]);
 });
 
-it('workload: new today, follow-ups due today, overdue and open, in IST, ignoring closed and archived leads', async () => {
+it('workload: what is still pending now (to call, follow-ups today, overdue), ignoring closed and archived leads', async () => {
   const bdm = await Role.create({ tenantId: T, name: 'BDM', permissions: ['view_leads'] });
   const a = await mk('a@x.in', 'STAFF', { customRoleId: bdm._id });
   const b = await mk('b@x.in', 'STAFF', { customRoleId: bdm._id });
@@ -89,16 +89,17 @@ it('workload: new today, follow-ups due today, overdue and open, in IST, ignorin
     tenantId: T, name: 'L', phone: String(Math.random()).slice(2, 12), assignedTo: new mongoose.Types.ObjectId(owner),
     stageId: open._id, archivedAt: null, createdAt: new Date(now.getTime() - 10 * day), ...extra,
   });
+  const called = { telecallerMetrics: { firstCallAt: new Date(now.getTime() - 9 * day) } };
   await lead(a, { assignment: { assignedAt: now } });                                   // new today
-  await lead(a, { assignment: { assignedAt: now }, nextFollowUp: now });                // new today + due today
-  await lead(a, { assignment: { assignedAt: new Date(now.getTime() - 3 * day) }, nextFollowUp: new Date(now.getTime() - 2 * day) }); // overdue
+  await lead(a, { assignment: { assignedAt: now }, nextFollowUp: now, ...called });     // called before, due today: a follow-up
+  await lead(a, { assignment: { assignedAt: new Date(now.getTime() - 3 * day) }, nextFollowUp: new Date(now.getTime() - 2 * day), ...called }); // overdue
   await lead(a, { stageId: won._id, nextFollowUp: now });                               // closed: not counted as due / open
   await lead(a, { archivedAt: now, assignment: { assignedAt: now } });                  // archived: nothing
-  await lead(b, { assignment: { assignedAt: new Date(now.getTime() - 5 * day) } });     // just open
+  await lead(b, { assignment: { assignedAt: new Date(now.getTime() - 5 * day) } });     // got it 5 days ago, still not called
 
   const load = await counsellorWorkload(String(T), [a, b]);
-  expect(load.get(a)).toEqual({ newToday: 2, dueToday: 1, overdue: 1, open: 3 });
-  expect(load.get(b)).toEqual({ newToday: 0, dueToday: 0, overdue: 0, open: 1 });
+  expect(load.get(a)).toEqual({ toCall: 1, dueToday: 1, overdue: 1, pending: 3, newToday: 2 });
+  expect(load.get(b)).toEqual({ toCall: 1, dueToday: 0, overdue: 0, pending: 1, newToday: 0 });
 
   // Least busy first; someone switched off on Lead Assignment goes last.
   let list = await listCounsellorsWithLoad(String(T));
@@ -107,4 +108,35 @@ it('workload: new today, follow-ups due today, overdue and open, in IST, ignorin
   list = await listCounsellorsWithLoad(String(T));
   expect(list.map(u => u._id)).toEqual([a, b]);
   expect(list[1].available).toBe(false);
+});
+
+it('"new to call" goes down as calls are made, and a reassigned lead counts until its new owner calls', async () => {
+  const bdm = await Role.create({ tenantId: T, name: 'BDM', permissions: ['view_leads'] });
+  const a = await mk('a@x.in', 'STAFF', { customRoleId: bdm._id });
+  const other = await mk('b@x.in', 'STAFF', { customRoleId: bdm._id });
+  const open = await LeadStage.create({ tenantId: T, name: 'Contacting', order: 1, milestone: 'contacting' } as any);
+  const now = Date.now();
+  const ago = (h: number) => new Date(now - h * 3_600_000);
+  const act = (type: string, by: string, at: Date, extra: any = {}) => ({ _id: new mongoose.Types.ObjectId(), type, description: 'x', createdBy: new mongoose.Types.ObjectId(by), createdAt: at, ...extra });
+  const lead = (extra: any) => Lead.collection.insertOne({
+    tenantId: T, name: 'L', phone: String(Math.random()).slice(2, 12), assignedTo: new mongoose.Types.ObjectId(a),
+    stageId: open._id, archivedAt: null, createdAt: ago(240), assignment: { assignedAt: ago(1) }, ...extra,
+  }).then((r) => r.insertedId);
+  const load = async () => (await counsellorWorkload(String(T), [a])).get(a)!;
+
+  // Assigned and called: assigned today, but nothing left to call.
+  const first = await lead({});
+  expect((await load()).toCall).toBe(1);
+  await Lead.collection.updateOne({ _id: first }, { $set: { activities: [act('call', a, new Date())] } } as any);
+  expect((await load()).toCall).toBe(0);
+
+  await lead({ activities: [act('call', other, ago(100))], telecallerMetrics: { firstCallAt: ago(100) } });  // old owner called: still to call
+  await lead({ activities: [act('call', a, ago(0.5), { metadata: { automation: 'callyzer-missed' } })] });     // only a missed incoming call: to call
+  await lead({ activities: [act('whatsapp', a, ago(0.5))] });                                                // only a WhatsApp: to call
+  await lead({ activities: [act('status_change', a, ago(0.5))] });                                           // owner moved it on: worked
+  await lead({ nextFollowUp: ago(1) });                                                                      // never called, date set: new, once
+  await lead({ nextFollowUp: ago(-72) });                                                                    // planned for later: nothing now
+  await lead({ activities: [act('call', other, ago(100))], nextFollowUp: ago(72) });                         // spoken to, date passed: a follow-up
+  await lead({ activities: [act('call', a, ago(0.5))], reEnquiryUnseen: true });                             // enquired again: to call
+  expect(await load()).toMatchObject({ toCall: 5, overdue: 1, dueToday: 0, pending: 6 });
 });

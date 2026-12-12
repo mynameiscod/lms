@@ -2100,7 +2100,7 @@ export const leadPipelineApi = {
 export const leadApi = {
   /** People who can be assigned leads: Super Admin, System Admin and staff with a BDM role. */
   getCounsellors: async () => authenticatedFetch(`${API_BASE_URL}/leads/counsellors`),
-  /** Counsellors with today's workload (new today, follow-ups due today, overdue), least busy first. */
+  /** Counsellors with the calls still waiting for them (new to call, follow-ups today, overdue), fewest first. */
   getCounsellorsWithLoad: async () => authenticatedFetch(`${API_BASE_URL}/leads/counsellors?load=1`),
   /** Sales Team managers (the Lead Dashboard's "Team manager" filter). */
   getTeamManagers: async () => authenticatedFetch(`${API_BASE_URL}/leads/team-managers`),

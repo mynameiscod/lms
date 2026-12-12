@@ -5,7 +5,8 @@ import mongoose, { Schema, Document } from 'mongoose';
  * PDFs (placement showcase…), the office location and social links. Course brochures are not kept
  * here: they come from Website Content → Courses, so there is one place to change a brochure.
  */
-export type ResourceKind = 'pdf' | 'link' | 'location';
+/** 'demo': a demo class slot — a daily time and its Meet / Zoom link (2026-12-12). */
+export type ResourceKind = 'pdf' | 'link' | 'location' | 'demo';
 
 export interface IResourceItem {
   key: string;            // 'placement', 'instagram', 'location', or 'custom_ab12'
@@ -14,6 +15,7 @@ export interface IResourceItem {
   url: string;            // the PDF's public link, the profile link, or the map link
   fileName?: string;      // a PDF's name as the lead sees it
   address?: string;       // location only
+  time?: string;          // demo only: "15:00" (24-hour, IST)
   icon?: string;          // bootstrap icon name
   enabled: boolean;
 }
@@ -29,11 +31,12 @@ export interface ILeadResourceSettings extends Document {
 
 const ItemSchema = new Schema<IResourceItem>({
   key: { type: String, required: true, trim: true, maxlength: 40 },
-  kind: { type: String, enum: ['pdf', 'link', 'location'], required: true },
+  kind: { type: String, enum: ['pdf', 'link', 'location', 'demo'], required: true },
   label: { type: String, required: true, trim: true, maxlength: 60 },
   url: { type: String, trim: true, maxlength: 600, default: '' },
   fileName: { type: String, trim: true, maxlength: 120 },
   address: { type: String, trim: true, maxlength: 300 },
+  time: { type: String, trim: true, maxlength: 5 },
   icon: { type: String, trim: true, maxlength: 40 },
   enabled: { type: Boolean, default: true },
 }, { _id: false });

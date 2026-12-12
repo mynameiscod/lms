@@ -64,3 +64,10 @@
   .lrs-tpl dd { margin-bottom: 8px; }
   .lrs-name { flex-basis: 100%; order: 3; }
 }
+
+/* Demo class slots: the time picker beside the link (2026-12-12) */
+.lrs-time { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-size: 0.85rem; color: #475569; }
+.lrs-time > span { font-weight: 600; }
+.lrs-time input { border: 1px solid #cbd5e1; border-radius: 8px; padding: 6px 8px; font: inherit; color: #0f172a; min-height: 36px; }
+.lrs-time small { color: #64748b; min-width: 64px; }
+.lrs-time .lrs-need { color: #b45309; font-weight: 600; }

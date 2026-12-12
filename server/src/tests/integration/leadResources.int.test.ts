@@ -65,7 +65,7 @@ describe('what can be sent', () => {
     expect(r.items.map((i) => i.key)).toEqual(['placement', 'location', 'instagram']);
   });
   it('a new institute starts with the empty slots, so nothing is offered until filled in', async () => {
-    expect((await svc.getSettings(other)).items.map((i) => i.key)).toEqual(['placement', 'location', 'demo', 'instagram', 'youtube', 'linkedin', 'website']);
+    expect((await svc.getSettings(other)).items.map((i) => i.key)).toEqual(['placement', 'location', 'demo', 'demo_2', 'instagram', 'youtube', 'linkedin', 'website']);
     expect((await svc.availableResources(other)).items).toEqual([]);
   });
   it('the brochure for the course the lead asked about, however it was written', async () => {
@@ -172,4 +172,70 @@ it('the PDF use only accepts a template with a PDF header', () => {
   const p = getPurpose('LEAD_RESOURCE_PDF')!;
   expect(checkCompatibility({ status: 'APPROVED', category: 'UTILITY', header: { format: 'NONE' }, body: 'Hi {{1}} {{2}}', buttons: [] }, p).errors.join(' ')).toMatch(/DOCUMENT/);
   expect(checkCompatibility({ status: 'APPROVED', category: 'UTILITY', header: { format: 'DOCUMENT', documentUrl: PLACEMENT }, body: 'Hi {{1}} {{2}}', buttons: [] }, p).ok).toBe(true);
+});
+
+describe('demo class slots (2026-12-12)', () => {
+  let d: string;
+  const MEET = 'https://meet.google.com/tjd-tgbd-fgt';
+  beforeAll(async () => {
+    d = String((await Tenant.create({ name: 'Demo', slug: 'dmo', domain: 'dmo.test', isActive: true, adminId: user } as any))._id);
+    await LeadStage.create({ tenantId: d, name: 'New', isDefault: true, order: 1 } as any);
+  });
+
+  it('a new institute starts with a 3:00 PM and a 6:30 PM slot', async () => {
+    const demos = (await svc.getSettings(d)).items.filter((i) => i.kind === 'demo');
+    expect(demos.map((i) => i.time)).toEqual(['15:00', '18:30']);
+  });
+
+  it('a slot needs a time; the time is kept and shown in the name', async () => {
+    await expect(svc.saveSettings(d, user, { items: [{ key: 'demo', kind: 'demo', label: 'Demo class', url: MEET }] })).rejects.toThrow(/demo time/);
+    await expect(svc.saveSettings(d, user, { items: [{ key: 'demo', kind: 'demo', label: 'Demo class', url: MEET, time: '25:00' }] })).rejects.toThrow(/demo time/);
+    await svc.saveSettings(d, user, { items: [
+      { key: 'demo_2', kind: 'demo', label: '', url: MEET, time: '18:30' },
+      { key: 'demo', kind: 'demo', label: 'Demo class', url: MEET, time: '15:00' },
+      { key: 'demo_3', kind: 'demo', label: 'Demo class', url: MEET, time: '11:00', enabled: false },
+    ] });
+    const r = await svc.availableResources(d);
+    expect(r.items.map((i) => [i.key, i.label, i.time])).toEqual([['demo_2', 'Demo class 6:30 PM', '18:30'], ['demo', 'Demo class 3:00 PM', '15:00']]);
+  });
+
+  it('the message is the owner wording: one line per slot, earliest first, no days', async () => {
+    const { items } = await svc.availableResources(d);
+    expect(svc.shareText('Vamshi Krishna', items)).toBe(`Hi Vamshi, join our free live demo class:
+🕒 3:00 PM : ${MEET}
+🕡 6:30 PM : ${MEET}`);
+    expect(svc.linksLine(items)).toBe(`Free live demo class – 3:00 PM : ${MEET} · 6:30 PM : ${MEET}`);
+    const ig = { key: 'instagram', kind: 'link' as const, label: 'Instagram', url: 'https://www.instagram.com/codebegun/', icon: 'bi-instagram' };
+    expect(svc.shareText('Vamshi', [ig, items[1]])).toBe(`Hi Vamshi, join our free live demo class:
+🕒 3:00 PM : ${MEET}
+
+More details from CodeBegun:
+🔗 Instagram: https://www.instagram.com/codebegun/`);
+  });
+
+  it('inside the 24-hour window the slots go as one text, and the timeline names the times', async () => {
+    const l = await Lead.create({ tenantId: d, stageId: (await LeadStage.findOne({ tenantId: d }))!._id, createdBy: user, name: 'Vamshi', phone: '9876500077', source: 'facebook', activities: [] } as any);
+    await WhatsAppThread.create({ tenantId: d, phone: '919876500077', lastInboundAt: new Date(Date.now() - 3600_000) } as any);
+    const r = await svc.sendResources(d, user, String(l._id), ['demo', 'demo_2']);
+    expect(r.sent).toBe(2);
+    expect(posts).toHaveLength(1);
+    expect(posts[0].text.body).toBe(`Hi Vamshi, join our free live demo class:
+🕒 3:00 PM : ${MEET}
+🕡 6:30 PM : ${MEET}`);
+    const saved: any = await Lead.findById(l._id).lean();
+    expect(saved.activities.at(-1).description).toBe('Sent on WhatsApp: Demo class 3:00 PM, Demo class 6:30 PM');
+  });
+
+  it('a list saved before slots existed: the demo link is read as a slot', async () => {
+    const { LeadResourceSettings } = await import('../../models/LeadResourceSettings');
+    await LeadResourceSettings.collection.updateOne({ tenantId: new mongoose.Types.ObjectId(d) }, { $set: { items: [{ key: 'demo', kind: 'link', label: 'Demo class', url: MEET, enabled: true }] } });
+    const s = await svc.getSettings(d);
+    expect(s.items[0]).toMatchObject({ key: 'demo', kind: 'demo', time: '' });
+    expect(svc.shareText('Ravi', (await svc.availableResources(d)).items)).toBe(`Hi Ravi, join our free live demo class:
+🎥 Demo class : ${MEET}`);
+  });
+
+  it('clock faces', () => {
+    expect(['09:00', '11:00', '12:00', '00:30', '18:30', '15:50'].map(svc.clockFor)).toEqual(['🕘', '🕚', '🕛', '🕧', '🕡', '🕓']);
+  });
 });

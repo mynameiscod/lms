@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { leadResourceApi, resourceError, ResourceItem, ResourceSettings } from '../../api/leadResourceApi';
+import { leadResourceApi, resourceError, fmtTime, ResourceItem, ResourceSettings } from '../../api/leadResourceApi';
 import { RESOURCE_TEMPLATES } from './templates';
 import './leadResourceSettings.css';
 
@@ -9,8 +9,8 @@ import './leadResourceSettings.css';
  * the office location and the social links. Course brochures come from Website Content → Courses.
  * Also shows the two WhatsApp templates to create, and whether they are approved and assigned.
  */
-const KIND_LABEL: Record<ResourceItem['kind'], string> = { pdf: 'PDF', link: 'Link', location: 'Location' };
-const ICONS: Record<ResourceItem['kind'], string> = { pdf: 'bi-file-earmark-pdf', link: 'bi-link-45deg', location: 'bi-geo-alt' };
+const KIND_LABEL: Record<ResourceItem['kind'], string> = { pdf: 'PDF', link: 'Link', location: 'Location', demo: 'Demo class' };
+const ICONS: Record<ResourceItem['kind'], string> = { pdf: 'bi-file-earmark-pdf', link: 'bi-link-45deg', location: 'bi-geo-alt', demo: 'bi-camera-video' };
 
 export default function LeadResourceSettingsPage() {
   const [data, setData] = useState<ResourceSettings | null>(null);
@@ -31,7 +31,15 @@ export default function LeadResourceSettingsPage() {
   const patch = (i: number, p: Partial<ResourceItem>) => { setItems(list => list.map((x, n) => (n === i ? { ...x, ...p } : x))); setDirty(true); };
   const add = (kind: ResourceItem['kind']) => {
     const key = `${kind}_${Math.random().toString(36).slice(2, 7)}`;
-    setItems(list => [...list, { key, kind, label: '', url: '', enabled: true, ...(kind === 'location' ? { address: '' } : {}) }]);
+    // A new demo slot reuses the last slot's link — usually the same Meet room.
+    const lastDemo = [...items].reverse().find(x => x.kind === 'demo');
+    const extra = kind === 'location' ? { address: '' } : kind === 'demo' ? { label: 'Demo class', time: '', url: lastDemo?.url || '' } : {};
+    setItems(list => {
+      const row: ResourceItem = { key, kind, label: '', url: '', enabled: true, ...extra };
+      // A demo slot goes under the other slots, so they stay together.
+      const at = kind === 'demo' ? list.map(x => x.kind).lastIndexOf('demo') + 1 : 0;
+      return at > 0 ? [...list.slice(0, at), row, ...list.slice(at)] : [...list, row];
+    });
     setDirty(true);
   };
   const remove = (i: number) => { setItems(list => list.filter((_, n) => n !== i)); setDirty(true); };
@@ -81,7 +89,7 @@ export default function LeadResourceSettingsPage() {
 
       <section className="lrs-card">
         <h2>Resources</h2>
-        <p className="lrs-muted">Fill in a link or upload a PDF. Anything left empty or switched off isn't offered to counsellors.</p>
+        <p className="lrs-muted">Fill in a link or upload a PDF. Anything left empty or switched off isn't offered to counsellors. Each <b>demo slot</b> is a time and its Meet / Zoom link; the lead gets “Hi Vamshi, join our free live demo class:” with one line per slot they were sent, e.g. “🕒 3:00 PM : https://meet.google.com/…”.</p>
         <input ref={fileRef} type="file" accept="application/pdf" hidden onChange={onFile} />
         <div className="lrs-rows">
           {items.map((it, i) => (
@@ -108,8 +116,15 @@ export default function LeadResourceSettingsPage() {
                 </div>
               ) : (
                 <div className="lrs-field">
+                  {it.kind === 'demo' && (
+                    <label className="lrs-time">
+                      <span>Time</span>
+                      <input type="time" value={it.time || ''} onChange={e => patch(i, { time: e.target.value })} aria-label="Demo time" required />
+                      {it.time ? <small>{fmtTime(it.time)}</small> : <small className="lrs-need">Set the time</small>}
+                    </label>
+                  )}
                   {it.kind === 'location' && <input className="lrs-input wide" value={it.address || ''} maxLength={300} placeholder="Address, e.g. 102, SM Reddy Complex, Madhapur, Hyderabad 500081" onChange={e => patch(i, { address: e.target.value })} aria-label="Address" />}
-                  <input className="lrs-input wide" value={it.url} maxLength={600} placeholder={it.kind === 'location' ? 'Google Maps link (https://maps.app.goo.gl/…)' : 'https://…'} onChange={e => patch(i, { url: e.target.value.trim() })} aria-label={it.kind === 'location' ? 'Map link' : 'Link'} />
+                  <input className="lrs-input wide" value={it.url} maxLength={600} placeholder={it.kind === 'location' ? 'Google Maps link (https://maps.app.goo.gl/…)' : it.kind === 'demo' ? 'Meet / Zoom link (https://meet.google.com/…)' : 'https://…'} onChange={e => patch(i, { url: e.target.value.trim() })} aria-label={it.kind === 'location' ? 'Map link' : it.kind === 'demo' ? 'Demo link' : 'Link'} />
                   {it.url && <a href={it.url} target="_blank" rel="noreferrer" className="lrs-open" title="Check the link">Open <i className="bi bi-box-arrow-up-right" /></a>}
                 </div>
               )}
@@ -120,6 +135,7 @@ export default function LeadResourceSettingsPage() {
           <button type="button" className="lrs-btn" onClick={() => add('pdf')}><i className="bi bi-plus-lg" /> Add a PDF</button>
           <button type="button" className="lrs-btn" onClick={() => add('link')}><i className="bi bi-plus-lg" /> Add a link</button>
           <button type="button" className="lrs-btn" onClick={() => add('location')}><i className="bi bi-plus-lg" /> Add a location</button>
+          <button type="button" className="lrs-btn" onClick={() => add('demo')}><i className="bi bi-plus-lg" /> Add a demo slot</button>
         </div>
       </section>
 

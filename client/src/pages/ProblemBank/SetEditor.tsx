@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { problemBankApi, pbError, PbListItem } from '../../api/problemBankApi';
+import { pbError } from '../../api/problemBankApi';
 import { AudienceEntry, problemSetAdminApi, SetInput, SetReport, SetItemAdmin } from '../../api/problemSetApi';
 import { DifficultyPill, LANG_SHORT, Modal, useToast } from './shared';
+import ProblemPicker, { productsNeeded } from './ProblemPicker';
 import './ProblemBank.css';
 
 const toLocal = (iso?: string | null) => {
@@ -10,60 +11,6 @@ const toLocal = (iso?: string | null) => {
   const d = new Date(iso);
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-};
-
-/** Pick published problems from the bank to add to a set. */
-const ProblemPicker: React.FC<{ exclude: Set<string>; onAdd: (items: PbListItem[]) => void; onClose: () => void }> = ({ exclude, onAdd, onClose }) => {
-  const [q, setQ] = useState('');
-  const [difficulty, setDifficulty] = useState('');
-  const [rows, setRows] = useState<PbListItem[]>([]);
-  const [picked, setPicked] = useState<Map<string, PbListItem>>(new Map());
-  const [loading, setLoading] = useState(false);
-  useEffect(() => {
-    setLoading(true);
-    const t = setTimeout(() => {
-      problemBankApi.list({ q: q || undefined, difficulty: difficulty || undefined, status: 'published', sort: 'number', limit: 50 })
-        .then((r) => setRows(r.items)).finally(() => setLoading(false));
-    }, 250);
-    return () => clearTimeout(t);
-  }, [q, difficulty]);
-  const toggle = (p: PbListItem) => { const m = new Map(picked); if (m.has(p._id)) m.delete(p._id); else m.set(p._id, p); setPicked(m); };
-  return (
-    <Modal title="Add problems from the bank" onClose={onClose} wide footer={<>
-      <span className="pb-muted pb-grow">{picked.size} selected · only published problems can be assigned</span>
-      <button className="pb-btn" onClick={onClose}>Cancel</button>
-      <button className="pb-btn pb-btn-primary" disabled={!picked.size} onClick={() => onAdd(Array.from(picked.values()))}><i className="fa-solid fa-plus" /> Add {picked.size || ''}</button>
-    </>}>
-      <div className="pb-row" style={{ marginBottom: 10 }}>
-        <div className="pb-search pb-grow"><i className="fa-solid fa-magnifying-glass" /><input className="pb-input" autoFocus placeholder="Search title, tag or #number" value={q} onChange={(e) => setQ(e.target.value)} /></div>
-        <select className="pb-select" style={{ width: 'auto' }} value={difficulty} onChange={(e) => setDifficulty(e.target.value)}>
-          <option value="">Any difficulty</option><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option>
-        </select>
-      </div>
-      <div className="pb-card pb-table-wrap" style={{ maxHeight: 440, overflowY: 'auto' }}>
-        <table className="pb-table">
-          <thead><tr><th style={{ width: 36 }} /><th>#</th><th>Title</th><th>Difficulty</th><th>Languages</th><th>Tests</th></tr></thead>
-          <tbody>
-            {loading && !rows.length && <tr><td colSpan={6} className="pb-muted" style={{ textAlign: 'center', padding: 24 }}><span className="pb-spinner" /></td></tr>}
-            {!loading && !rows.length && <tr><td colSpan={6} className="pb-muted" style={{ textAlign: 'center', padding: 24 }}>No published problems match.</td></tr>}
-            {rows.map((p) => {
-              const already = exclude.has(p._id);
-              return (
-                <tr key={p._id} onClick={() => !already && toggle(p)} style={{ opacity: already ? 0.5 : 1 }}>
-                  <td><input type="checkbox" disabled={already} checked={already || picked.has(p._id)} readOnly /></td>
-                  <td className="pb-muted pb-mono">{p.number}</td>
-                  <td style={{ fontWeight: 650 }}>{p.title}{already && <span className="pb-faint"> · already in set</span>}</td>
-                  <td><DifficultyPill d={p.difficulty} /></td>
-                  <td><div className="pb-langs">{p.languages.map((l) => <span key={l} className="pb-lang">{LANG_SHORT[l] || l}</span>)}</div></td>
-                  <td className="pb-muted">{p.testCount}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-    </Modal>
-  );
 };
 
 /** Choose batches, people, or everyone in a product. */
@@ -305,7 +252,7 @@ const SetEditor: React.FC = () => {
           </div>
         )}
       </div>
-      {picker && <ProblemPicker exclude={new Set(items.map((i) => i.problemId))} onClose={() => setPicker(false)}
+      {picker && <ProblemPicker needs={productsNeeded(audience)} exclude={new Set(items.map((i) => i.problemId))} onClose={() => setPicker(false)}
         onAdd={(ps) => { setItems([...items, ...ps.map((p) => ({ problemId: p._id, problem: { ...p, languages: p.languages.map((l) => ({ language: l })), verification: p.verification } as any }))]); setPicker(false); }} />}
       <style>{`@media (max-width: 900px) { .pb-set-grid { grid-template-columns: 1fr !important; } }`}</style>
       {toast.node}

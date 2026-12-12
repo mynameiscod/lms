@@ -2,6 +2,11 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { leadApi, leadAssignmentApi } from '../../api';
 import './LeadAssignmentSettings.css';
 
+// Admins always receive leads and students never do, so neither is offered here.
+const HIDDEN_RECEIVER_ROLES = new Set(['SUPER_ADMIN', 'TENANT_ADMIN', 'STUDENT']);
+const roleLabel = (name: string) =>
+  /^[A-Z_]+$/.test(name) ? name.toLowerCase().split('_').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ') : name;
+
 /**
  * Lead Assignment — the ONE place an admin decides how new leads get a counsellor (2026-11-09).
  * Replaced Lead Distribution and the Assignment tab of Lead Scoring. Applies to every lead source.
@@ -121,7 +126,7 @@ const LeadAssignmentSettings: React.FC = () => {
           <div className="las-empty">No custom roles yet. Create roles under Settings → Roles.</div>
         ) : (
           <div className="las-roles" role="group" aria-label="Roles that can receive leads">
-            {roles.map(r => (
+            {roles.filter(r => !HIDDEN_RECEIVER_ROLES.has(r.name.toUpperCase())).map(r => (
               <label key={r._id} className={`las-role${r.receives ? ' on' : ''}${canChooseRoles ? '' : ' locked'}`}>
                 <input
                   type="checkbox"
@@ -129,7 +134,7 @@ const LeadAssignmentSettings: React.FC = () => {
                   disabled={!canChooseRoles}
                   onChange={() => setRoles(rs => rs.map(x => (x._id === r._id ? { ...x, receives: !x.receives } : x)))}
                 />
-                <span>{r.name}</span>
+                <span>{roleLabel(r.name)}</span>
               </label>
             ))}
           </div>

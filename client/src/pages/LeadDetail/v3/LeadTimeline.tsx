@@ -22,14 +22,20 @@ const tone = (text: string) => {
   return 'info';
 };
 
-export interface TimelineRow { key: string; icon: string; title: string; text?: string; at: string; chip?: string; by?: string; recordingUrl?: string }
+export interface TimelineRow {
+  key: string; icon: string; title: string; text?: string; at: string; chip?: string; by?: string; recordingUrl?: string;
+  /** The activity type (call, whatsapp, email, note, status_change, assignment, meeting, created, content_shared, mention). */
+  type?: string;
+  /** Call length in seconds, when logged. */
+  durationSec?: number;
+}
 
 export function toRows(activities: any[], outcomeLabel: (code: string) => string): TimelineRow[] {
   return [...(activities || [])]
     .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
     .map((a, i) => {
       const by = a.createdBy ? `${a.createdBy.firstName || ''} ${a.createdBy.lastName || ''}`.trim() || a.createdBy.name : '';
-      const base = { key: a._id || String(i), at: a.createdAt, by, recordingUrl: a.recordingUrl };
+      const base = { key: a._id || String(i), at: a.createdAt, by, recordingUrl: a.recordingUrl, type: a.type || 'note', durationSec: typeof a.callDuration === 'number' && a.callDuration > 0 ? a.callDuration : undefined };
       const md = a.metadata || {};
       switch (a.type) {
         case 'call': {

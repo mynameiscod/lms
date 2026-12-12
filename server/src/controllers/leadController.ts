@@ -524,7 +524,10 @@ export const getLeadById = async (req: AuthenticatedRequest, res: Response<ApiRe
       .populate('reasonId', 'name')
       .populate('assignedTo', 'firstName lastName email')
       .populate('createdBy', 'firstName lastName')
-      .populate('activities.createdBy', 'firstName lastName');
+      .populate('activities.createdBy', 'firstName lastName')
+      // The lead page's "Lead Assignment" card: who assigned the current owner, and earlier owners.
+      .populate('assignment.assignedBy', 'firstName lastName')
+      .populate('assignment.previousAssignees.userId', 'firstName lastName');
 
     if (!lead) {
       return res.status(404).json({ success: false, message: 'Lead not found' });

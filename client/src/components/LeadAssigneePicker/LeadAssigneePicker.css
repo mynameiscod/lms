@@ -1,4 +1,4 @@
-/* Lead assignee picker: people with today's workload (2026-12-12). */
+/* Lead assignee picker: people with the calls waiting for them (2026-12-12). */
 .lap { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; min-width: 0; }
 .lap-search { display: flex; align-items: center; gap: 8px; border: 1px solid #d8dee8; border-radius: 10px; padding: 0 12px; background: #fff; }
 .lap-search i { color: #94a3b8; }
@@ -30,7 +30,8 @@
 .lap-counts { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12.5px; color: #475569; }
 .lap-counts b { color: #0f172a; font-weight: 700; }
 .lap-counts .lap-overdue, .lap-counts .lap-overdue b { color: #b42318; }
-.lap-counts .lap-open { color: #94a3b8; }
+.lap-pending { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; font-size: 11px; line-height: 1.2; color: #64748b; }
+.lap-pending b { font-size: 18px; font-weight: 700; color: #0f172a; }
 .lap-check { flex: 0 0 20px; color: var(--cb-admin-primary, #359aad); font-size: 18px; text-align: right; }
 .lap-empty { font-size: 13px; color: #64748b; padding: 10px 4px; }
 .lap-error { color: #b42318; }
@@ -38,5 +39,4 @@
 @media (max-width: 480px) {
   .lap-row { padding: 9px 10px; gap: 8px; }
   .lap-counts { gap: 2px 10px; font-size: 12px; }
-  .lap-open { display: none; }
 }

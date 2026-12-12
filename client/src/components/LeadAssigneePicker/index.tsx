@@ -3,14 +3,15 @@ import { leadApi } from '../../api';
 import './LeadAssigneePicker.css';
 
 /**
- * Pick who gets a lead, showing each person's workload today so the least busy can be chosen
- * (owner decision 2026-12-12). Used by every assign / reassign dialog.
+ * Pick who gets a lead, showing the calls each person still has to make right now, so the one with
+ * the fewest can be chosen (owner decision 2026-12-12). Used by every assign / reassign dialog.
  *
- * Numbers come from GET /leads/counsellors?load=1 (IST day):
- *   New today        leads assigned to them today
- *   Follow-ups today open leads with a follow-up due today
+ * Numbers come from GET /leads/counsellors?load=1 and go down as the work is done:
+ *   New to call      leads they got and have not called yet (not how many were assigned)
+ *   Follow-ups today open leads with a follow-up due today, not done yet
  *   Overdue          open leads whose follow-up date has passed
- * The list arrives least busy first; people on leave or at their daily cap go last.
+ *   Pending          the distinct leads in those three
+ * The list arrives fewest pending first; people on leave or at their daily cap go last.
  */
 export interface AssigneeOption {
   _id: string;
@@ -18,7 +19,7 @@ export interface AssigneeOption {
   lastName?: string;
   email: string;
   roleName?: string;
-  load?: { newToday: number; dueToday: number; overdue: number; open: number };
+  load?: { toCall: number; dueToday: number; overdue: number; pending: number };
   available?: boolean;
   atCap?: boolean;
   maxPerDay?: number | null;
@@ -72,7 +73,7 @@ const LeadAssigneePicker: React.FC<Props> = ({ value, onChange, allowUnassign = 
           aria-label="Search people"
         />
       </div>
-      <div className="lap-legend" aria-hidden="true">Least busy first · counts are for today</div>
+      <div className="lap-legend" aria-hidden="true">Fewest pending calls first · counts are what is left right now</div>
 
       <div className="lap-list" role="radiogroup" aria-label="Assign to">
         {allowUnassign && !q && (
@@ -86,7 +87,7 @@ const LeadAssigneePicker: React.FC<Props> = ({ value, onChange, allowUnassign = 
         {!loading && !error && shown.length === 0 && <div className="lap-empty">Nobody matches “{q}”.</div>}
         {shown.map((p) => {
           const off = p.available === false;
-          const l = p.load || { newToday: 0, dueToday: 0, overdue: 0, open: 0 };
+          const l = p.load || { toCall: 0, dueToday: 0, overdue: 0, pending: 0 };
           return (
             <button
               key={p._id}
@@ -107,12 +108,12 @@ const LeadAssigneePicker: React.FC<Props> = ({ value, onChange, allowUnassign = 
                   {!off && p.atCap && <span className="lap-tag lap-tag-off">Daily cap reached</span>}
                 </span>
                 <span className="lap-counts">
-                  <span title="Leads assigned to them today"><b>{l.newToday}</b> new today</span>
-                  <span title="Open leads with a follow-up due today"><b>{l.dueToday}</b> follow-ups today</span>
+                  <span title="New leads they have not called yet"><b>{l.toCall}</b> new to call</span>
+                  <span title="Follow-ups due today, not done yet"><b>{l.dueToday}</b> follow-up{l.dueToday === 1 ? '' : 's'} today</span>
                   <span className={l.overdue ? 'lap-overdue' : ''} title="Open leads whose follow-up date has passed"><b>{l.overdue}</b> overdue</span>
-                  <span className="lap-open" title="All their open leads"><b>{l.open}</b> open</span>
                 </span>
               </span>
+              <span className="lap-pending" title="All the calls waiting for them now"><b>{l.pending}</b> pending</span>
               <span className="lap-check" aria-hidden="true">{value === p._id && <i className="bi bi-check-circle-fill" />}</span>
             </button>
           );

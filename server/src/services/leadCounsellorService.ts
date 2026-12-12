@@ -79,53 +79,89 @@ export async function isCounsellor(tenantId: string, userId: string): Promise<bo
 export const COUNSELLOR_RULE_TEXT = 'This person cannot be assigned leads. Super Admin, System Admin and the roles ticked under Lead Assignment → "Who can receive leads" can.';
 
 export interface CounsellorLoad {
-  newToday: number;   // leads assigned to them today (IST)
-  dueToday: number;   // open leads with a follow-up due today
+  toCall: number;     // new leads they still have to call, right now
+  dueToday: number;   // open leads with a follow-up due today, not done yet
   overdue: number;    // open leads with a follow-up before today
-  open: number;       // all their open leads (not enrolled / lost / archived)
+  pending: number;    // the three counts above added up: all the calls waiting for them
+  newToday: number;   // leads assigned to them today (IST), called or not: only for the daily cap
 }
 
+const NO_LOAD: CounsellorLoad = { toCall: 0, dueToday: 0, overdue: 0, pending: 0, newToday: 0 };
+
 /**
- * Today's workload of each person, so whoever assigns can pick the least busy.
- * The same definitions as the Sales Team lead report (IST days, Lead.nextFollowUp, open stages).
+ * The work each person still has to do at this moment, so whoever assigns can pick the one with the
+ * least (owner decision 2026-12-12: what is left to call, not how many were assigned).
+ *
+ * "New to call" = an open lead nobody has worked since this person got it: no call and no stage move by
+ * them. So an old lead reassigned to them counts until they call it. A lead that enquired again and was
+ * not worked since counts too. A lead already spoken to that has a follow-up date is a follow-up, not a
+ * new call; a date in the future means nothing is due now. Each lead is in one count only (a new lead
+ * with a date set on it is still "new to call").
+ *
+ * Calls are read from the activities, not telecallerMetrics.firstCallAt: a call recorded by hand does not
+ * set that field, and it says nothing about calls after a reassign. Follow-up dates are read as on
+ * the Follow-up page (IST days, Lead.nextFollowUp, open stages).
  */
 export async function counsellorWorkload(tenantId: string, userIds: string[]): Promise<Map<string, CounsellorLoad>> {
-  const out = new Map<string, CounsellorLoad>(userIds.map((id) => [id, { newToday: 0, dueToday: 0, overdue: 0, open: 0 }]));
+  const out = new Map<string, CounsellorLoad>(userIds.map((id) => [id, { ...NO_LOAD }]));
   const ids = userIds.filter((id) => mongoose.Types.ObjectId.isValid(id)).map(oid);
   if (!ids.length) return out;
   const t = oid(tenantId);
   const stages: any[] = await LeadStage.find({ tenantId: t }).select('milestone category isLostStage name').lean();
   const closed = stages.filter((s) => ['lost', 'enrolled'].includes(milestoneFromLegacy(s))).map((s) => s._id);
   const { start, end } = istRange(istDay(), istDay());
-  const base = { tenantId: t, archivedAt: null, assignedTo: { $in: ids } };
-  const open = { ...base, stageId: { $nin: closed } };
-  const [rows] = await Lead.aggregate([
-    { $match: base },
-    {
-      $facet: {
-        newToday: [
-          { $match: { $or: [
-            { 'assignment.assignedAt': { $gte: start, $lte: end } },
-            { 'assignment.assignedAt': { $exists: false }, createdAt: { $gte: start, $lte: end } },
-          ] } },
-          { $group: { _id: '$assignedTo', n: { $sum: 1 } } },
-        ],
-        dueToday: [{ $match: { stageId: open.stageId, nextFollowUp: { $gte: start, $lte: end } } }, { $group: { _id: '$assignedTo', n: { $sum: 1 } } }],
-        overdue: [{ $match: { stageId: open.stageId, nextFollowUp: { $lt: start } } }, { $group: { _id: '$assignedTo', n: { $sum: 1 } } }],
-        open: [{ $match: { stageId: open.stageId } }, { $group: { _id: '$assignedTo', n: { $sum: 1 } } }],
-      },
-    },
+
+  const acts = { $ifNull: ['$activities', []] };
+  const none = (v: string) => ({ $eq: [{ $ifNull: [v, null] }, null] });
+  // A real call: not a missed incoming call, which Callyzer also logs.
+  const isCall = { $and: [{ $eq: ['$$a.type', 'call'] }, none('$$a.metadata.automation')] };
+  const movedByOwner = { $and: [
+    { $eq: ['$$a.type', 'status_change'] }, { $eq: ['$$a.createdBy', '$assignedTo'] },
+    none('$$a.metadata.automation'), none('$$a.metadata.workflowId'),
+  ] };
+  const some = (cond: any) => ({ $anyElementTrue: [{ $map: { input: acts, as: 'a', in: cond } }] });
+  const count = (cond: any) => ({ $sum: { $cond: [cond, 1, 0] } });
+
+  const rows = await Lead.aggregate([
+    { $match: { tenantId: t, archivedAt: null, assignedTo: { $in: ids } } },
+    { $project: {
+      assignedTo: 1,
+      open: { $not: [{ $in: ['$stageId', closed] }] },
+      since: { $ifNull: ['$assignment.assignedAt', '$createdAt'] },
+      follow: { $ifNull: ['$nextFollowUp', null] },
+      back: { $eq: ['$reEnquiryUnseen', true] },
+      everCalled: { $or: [{ $not: [none('$telecallerMetrics.firstCallAt')] }, some(isCall)] },
+      worked: some({ $and: [
+        { $gte: ['$$a.createdAt', { $ifNull: ['$assignment.assignedAt', '$createdAt'] }] },
+        { $or: [isCall, movedByOwner] },
+      ] }),
+    } },
+    { $project: {
+      assignedTo: 1,
+      newToday: { $and: [{ $gte: ['$since', start] }, { $lte: ['$since', end] }] },
+      dueToday: { $and: ['$open', { $gte: ['$follow', start] }, { $lte: ['$follow', end] }] },
+      overdue: { $and: ['$open', { $ne: ['$follow', null] }, { $lt: ['$follow', start] }] },
+      toCall: { $and: ['$open', { $or: [
+        '$back',
+        { $and: [{ $not: ['$worked'] }, { $or: [
+          { $eq: ['$follow', null] },
+          { $and: [{ $not: ['$everCalled'] }, { $lte: ['$follow', end] }] },
+        ] }] },
+      ] }] },
+    } },
+    { $group: {
+      _id: '$assignedTo',
+      toCall: count('$toCall'), newToday: count('$newToday'),
+      dueToday: count({ $and: ['$dueToday', { $not: ['$toCall'] }] }),
+      overdue: count({ $and: ['$overdue', { $not: ['$toCall'] }] }),
+      pending: count({ $or: ['$toCall', '$dueToday', '$overdue'] }),
+    } },
   ]);
-  for (const key of ['newToday', 'dueToday', 'overdue', 'open'] as const) {
-    for (const r of (rows?.[key] || []) as any[]) {
-      const e = out.get(String(r._id));
-      if (e) e[key] = r.n;
-    }
-  }
+  for (const { _id, ...load } of rows as any[]) out.set(String(_id), load);
   return out;
 }
 
-/** Counsellors with today's workload and their Lead Assignment availability, least busy first. */
+/** Counsellors with the work waiting for them and their Lead Assignment availability, least waiting first. */
 export async function listCounsellorsWithLoad(tenantId: string) {
   const people = await listCounsellors(tenantId);
   const [load, cfg] = await Promise.all([
@@ -141,12 +177,11 @@ export async function listCounsellorsWithLoad(tenantId: string) {
       return {
         ...p,
         load: l,
-        busy: l.newToday + l.dueToday + l.overdue,
         available: m ? m.available !== false : true,
         maxPerDay,
         atCap: maxPerDay !== null && l.newToday >= maxPerDay,
       };
     })
-    .sort((a, b) => Number(!a.available || a.atCap) - Number(!b.available || b.atCap) || a.busy - b.busy || a.load.open - b.load.open
+    .sort((a, b) => Number(!a.available || a.atCap) - Number(!b.available || b.atCap) || a.load.pending - b.load.pending || a.load.toCall - b.load.toCall
       || `${a.firstName} ${a.lastName}`.localeCompare(`${b.firstName} ${b.lastName}`));
 }

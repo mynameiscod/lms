@@ -7,7 +7,7 @@ import { authMiddleware } from '../middleware/auth';
 import { tenantResolver } from '../middleware/tenantResolver';
 import { roleGuard } from '../middleware/roleGuard';
 import { getAssignmentConfig, saveAssignmentConfig, memberGenders } from '../services/leadAssignmentService';
-import { listCounsellors } from '../services/leadCounsellorService';
+import { listCounsellors, leadReceiverRoles, saveLeadReceiverRoles } from '../services/leadCounsellorService';
 
 const router = express.Router();
 router.use(authMiddleware, tenantResolver);
@@ -25,17 +25,27 @@ const present = (c: any, genders?: Map<string, string>) => ({
   updatedAt: c.updatedAt,
 });
 
+/** Only Super Admin and System Admin choose which roles receive leads (owner decision 2026-12-12). */
+const canChooseReceivers = (req: any) => ['SUPER_ADMIN', 'TENANT_ADMIN'].includes(String(req.user?.role || ''));
+
 router.get('/', roleGuard(['manage_leads']), async (req: any, res) => {
   try {
     const tenantId = String(req.tenantId);
-    const [config, counsellors] = await Promise.all([getAssignmentConfig(tenantId), listCounsellors(tenantId)]);
-    res.json({ success: true, data: { ...present(config, await memberGenders(tenantId, config)), counsellors } });
+    const [config, counsellors, receivers] = await Promise.all([getAssignmentConfig(tenantId), listCounsellors(tenantId), leadReceiverRoles(tenantId)]);
+    res.json({ success: true, data: { ...present(config, await memberGenders(tenantId, config)), counsellors, receiverRoles: receivers.roles, canChooseReceivers: canChooseReceivers(req) } });
   } catch (e: any) { res.status(500).json({ success: false, message: e.message || 'Could not load lead assignment' }); }
 });
 
 router.put('/', roleGuard(['manage_leads']), async (req: any, res) => {
   try {
-    const saved = await saveAssignmentConfig(String(req.tenantId), req.body, String(req.user.id));
+    const tenantId = String(req.tenantId);
+    if (Array.isArray(req.body?.receiverRoleIds)) {
+      if (!canChooseReceivers(req)) return res.status(403).json({ success: false, message: 'Only Super Admin or System Admin can choose who receives leads' });
+      // Saved first, so members from newly allowed roles are kept by the save below.
+      await getAssignmentConfig(tenantId);
+      await saveLeadReceiverRoles(tenantId, req.body.receiverRoleIds);
+    }
+    const saved = await saveAssignmentConfig(tenantId, req.body, String(req.user.id));
     res.json({ success: true, message: 'Lead assignment saved', data: present(saved, await memberGenders(String(req.tenantId), saved)) });
   } catch (e: any) { res.status(e.status || 500).json({ success: false, message: e.message || 'Could not save' }); }
 });

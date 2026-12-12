@@ -39,6 +39,12 @@ export interface ILeadAssignmentConfig extends Document {
   members: IAssignmentMember[];
   rules: IAssignmentRuleV2[];
   genderPreference: GenderPreference;
+  /**
+   * Which custom roles can receive leads (owner decision 2026-12-12: managers handle leads too).
+   * Unset = the original rule (roles whose name contains "BDM"). Super Admin and System Admin can
+   * always receive leads. Only Super Admin / System Admin may change this list.
+   */
+  receiverRoleIds?: mongoose.Types.ObjectId[] | null;
   /** Who got each pool's last lead, one entry per pool ("all" or "rule:<index>"). */
   pointers: Map<string, string>;
   updatedBy?: mongoose.Types.ObjectId;
@@ -67,6 +73,7 @@ const LeadAssignmentConfigSchema = new Schema<ILeadAssignmentConfig>({
   members: { type: [MemberSchema], default: [] },
   rules: { type: [RuleSchema], default: [] },
   genderPreference: { type: String, enum: ['off', 'opposite'], default: 'off' },
+  receiverRoleIds: { type: [{ type: Schema.Types.ObjectId, ref: 'Role' }], default: undefined },
   pointers: { type: Map, of: String, default: {} },
   updatedBy: { type: Schema.Types.ObjectId, ref: 'User' },
 }, { timestamps: true });

@@ -6,6 +6,7 @@ import { leadArchiveApi, archiveError } from '../../../api/leadArchiveApi';
 import { canChat } from '../../../api/whatsAppChatApi';
 import { useAuth } from '../../../contexts/AuthContext';
 import { Modal } from '../../../components/common';
+import LeadAssigneePicker from '../../../components/LeadAssigneePicker';
 import StageChangeDialog from '../../../components/leads/StageChangeDialog';
 import LeadMeetingsCard from '../../../components/leads/LeadMeetingsCard';
 import LeadFeeCard from '../../../components/leads/LeadFeeCard';
@@ -127,7 +128,6 @@ const LeadDetailV3: React.FC = () => {
   const [demo, setDemo] = useState({ at: '', notes: '' });
   // Custom lead fields from Form Settings (the non-built-in, enabled ones).
   const [customDefs, setCustomDefs] = useState<{ fieldKey: string; label: string; type: string; options?: string[] }[]>([]);
-  const [staff, setStaff] = useState<any[]>([]);
   const [assignTo, setAssignTo] = useState('');
   const [convertPassword, setConvertPassword] = useState('Welcome@123');
   const [archiveMsg, setArchiveMsg] = useState('');
@@ -230,7 +230,6 @@ const LeadDetailV3: React.FC = () => {
   const saveEdit = (payload: Record<string, any>) => run(() => leadApi.updateLead(lead._id, payload), 'Lead updated');
   const openAssign = async () => {
     setMenu(null); setAssignTo(lead?.assignedTo?._id || ''); setModal('assign');
-    if (!staff.length) leadApi.getCounsellors().then((r: any) => setStaff(r.data || [])).catch(() => {});
   };
   // A manager's "hasn't called" alert links here with ?reassign=1: open the Reassign dialog once.
   const wantsReassign = /(?:^|[?&])reassign=1(?:&|$)/.test(routeLoc.search);
@@ -588,11 +587,8 @@ const LeadDetailV3: React.FC = () => {
 
       <EditLeadModal open={modal === 'edit'} lead={lead} customDefs={customDefs} busy={busy} onClose={() => setModal(null)} onSave={saveEdit} />
 
-      <Modal isOpen={modal === 'assign'} onClose={() => setModal(null)} title="Reassign lead" size="small">
-        <select className="form-select mb-3" value={assignTo} onChange={e => setAssignTo(e.target.value)} aria-label="Counsellor">
-          <option value="">Unassigned</option>
-          {staff.map(u => <option key={u._id} value={u._id}>{`${u.firstName || ''} ${u.lastName || ''}`.trim() || u.email}</option>)}
-        </select>
+      <Modal isOpen={modal === 'assign'} onClose={() => setModal(null)} title="Reassign lead" size="medium">
+        {modal === 'assign' && <LeadAssigneePicker value={assignTo} onChange={setAssignTo} currentOwnerId={lead?.assignedTo?._id || null} />}
         <div className="d-flex justify-content-end gap-2"><button className="btn btn-outline-secondary btn-sm" onClick={() => setModal(null)}>Cancel</button>
           <button className="btn btn-primary btn-sm" disabled={busy} onClick={() => run(() => leadApi.updateLead(lead._id, { assignedTo: assignTo || null }), assignTo ? 'Lead reassigned' : 'Lead unassigned')}>{busy ? 'Saving…' : 'Save'}</button></div>
       </Modal>

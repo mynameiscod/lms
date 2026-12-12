@@ -67,3 +67,10 @@
   .las-table td:nth-child(6) { order: 4; text-align: right; }
   .las-gender, .las-cap { width: 100%; }
 }
+
+/* Who can receive leads (2026-12-12) */
+.las-roles { display: flex; flex-wrap: wrap; gap: 8px; }
+.las-role { display: inline-flex; align-items: center; gap: 8px; border: 1.5px solid #e2e8f0; border-radius: 999px; padding: 6px 14px; cursor: pointer; font-weight: 500; color: #334155; background: #fff; }
+.las-role input { margin: 0; accent-color: var(--cb-admin-primary, #359aad); }
+.las-role.on { border-color: var(--cb-admin-primary, #359aad); background: #eef8fa; color: var(--cb-admin-navy, #051d64); }
+.las-role.locked { cursor: default; opacity: .85; }

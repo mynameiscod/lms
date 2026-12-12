@@ -2100,6 +2100,8 @@ export const leadPipelineApi = {
 export const leadApi = {
   /** People who can be assigned leads: Super Admin, System Admin and staff with a BDM role. */
   getCounsellors: async () => authenticatedFetch(`${API_BASE_URL}/leads/counsellors`),
+  /** Counsellors with today's workload (new today, follow-ups due today, overdue), least busy first. */
+  getCounsellorsWithLoad: async () => authenticatedFetch(`${API_BASE_URL}/leads/counsellors?load=1`),
   /** Sales Team managers (the Lead Dashboard's "Team manager" filter). */
   getTeamManagers: async () => authenticatedFetch(`${API_BASE_URL}/leads/team-managers`),
   getLeads: async (filters?: { stageId?: string; source?: string; assignedTo?: string; search?: string; page?: number; limit?: number; dateFrom?: string; dateTo?: string; priority?: string; adId?: string; reEnquiry?: boolean; milestone?: string; subStageId?: string; followUp?: string; course?: string; campaign?: string; sort?: string; dir?: 'asc' | 'desc'; openOnly?: string; dateField?: string; reached?: string; teamManager?: string; gender?: string }) => {
@@ -3224,6 +3226,7 @@ export const leadAssignmentApi = {
     members: { userId: string; available: boolean; maxPerDay: number | null; gender?: 'male' | 'female' | null }[];
     rules: { name: string; enabled: boolean; sources: string[]; courses: string[]; members: string[] }[];
     genderPreference?: 'off' | 'opposite';
+    receiverRoleIds?: string[];
   }) => authenticatedFetch(`${API_BASE_URL}/lead-assignment`, { method: 'PUT', body: JSON.stringify(data) }),
 };
 

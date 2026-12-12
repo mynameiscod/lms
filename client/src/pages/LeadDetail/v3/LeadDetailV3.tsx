@@ -6,6 +6,7 @@ import { leadArchiveApi, archiveError } from '../../../api/leadArchiveApi';
 import { canChat } from '../../../api/whatsAppChatApi';
 import { useAuth } from '../../../contexts/AuthContext';
 import { Modal } from '../../../components/common';
+import LeadAssigneePicker from '../../../components/LeadAssigneePicker';
 import StageChangeDialog from '../../../components/leads/StageChangeDialog';
 import LeadMeetingsCard from '../../../components/leads/LeadMeetingsCard';
 import LeadFeeCard from '../../../components/leads/LeadFeeCard';
@@ -15,7 +16,9 @@ import SalesCallRecordingCard from '../../../components/leads/SalesCallRecording
 import ChatPanel from '../../../components/WhatsAppChat/ChatPanel';
 import LeadAiCalls from '../LeadAiCalls';
 import LeadLifecycle from './LeadLifecycle';
-import LeadTimeline, { toRows } from './LeadTimeline';
+import { toRows } from './LeadTimeline';
+import LeadActivityFeed from './LeadActivityFeed';
+import { assignmentHistory, CurrentAssignmentCard, AssignmentHistoryCard, LeadOverviewCard, QuickActionsCard, ActivitySummary, fmtWhen } from './LeadSideCards';
 import QualificationChecklist from './QualificationChecklist';
 import EditLeadModal from './EditLeadModal';
 import GiveDemoFromLead from '../../../components/lmsDemo/GiveDemoFromLead';
@@ -37,7 +40,7 @@ function priorityWhy(f: any): string {
  * Lead Details (v3) — profile, lifecycle, activity tabs and the next action on one screen.
  * Every stage change goes through StageChangeDialog (server: leadLifecycleService).
  */
-type Tab = 'timeline' | 'communication' | 'demo' | 'payments' | 'documents' | 'notes';
+type Tab = 'timeline' | 'communications' | 'calls' | 'whatsapp' | 'emails' | 'notes' | 'documents' | 'assignments' | 'summary' | 'demo' | 'payments';
 const SOURCE_LABEL: Record<string, string> = {
   meta_form: 'Meta Ads', meta_ads: 'Meta Ads', facebook: 'Facebook', instagram: 'Instagram', google_ads: 'Google Ads', website: 'Website',
   whatsapp: 'WhatsApp', walkin: 'Walk-in', apply_page: 'Apply page', referral: 'Referral', phone: 'Phone', google_sheet: 'Google Sheet', assessment: 'Assessment', other: 'Other',
@@ -127,7 +130,6 @@ const LeadDetailV3: React.FC = () => {
   const [demo, setDemo] = useState({ at: '', notes: '' });
   // Custom lead fields from Form Settings (the non-built-in, enabled ones).
   const [customDefs, setCustomDefs] = useState<{ fieldKey: string; label: string; type: string; options?: string[] }[]>([]);
-  const [staff, setStaff] = useState<any[]>([]);
   const [assignTo, setAssignTo] = useState('');
   const [convertPassword, setConvertPassword] = useState('Welcome@123');
   const [archiveMsg, setArchiveMsg] = useState('');
@@ -230,7 +232,6 @@ const LeadDetailV3: React.FC = () => {
   const saveEdit = (payload: Record<string, any>) => run(() => leadApi.updateLead(lead._id, payload), 'Lead updated');
   const openAssign = async () => {
     setMenu(null); setAssignTo(lead?.assignedTo?._id || ''); setModal('assign');
-    if (!staff.length) leadApi.getCounsellors().then((r: any) => setStaff(r.data || [])).catch(() => {});
   };
   // A manager's "hasn't called" alert links here with ?reassign=1: open the Reassign dialog once.
   const wantsReassign = /(?:^|[?&])reassign=1(?:&|$)/.test(routeLoc.search);
@@ -298,39 +299,77 @@ const LeadDetailV3: React.FC = () => {
         <option value="female">Female</option>
       </select>
     )],
+    ['Last contact', lastContact ? when(lastContact) : 'Never'],
     [isMeta ? 'Form filled' : 'Created', when(lead.createdAt)],
     ...(reachedLate && reachedAt ? [['Reached LMS', `${when(reachedAt.toISOString())} (${duration(lagMs)} late)`] as [string, any]] : []),
     ...Object.entries(cf).filter(([, v]) => v !== null && v !== undefined && v !== '' && typeof v !== 'object').slice(0, 12).map(([k, v]) => [prettyKey(k), String(v)] as [string, any]),
   ].filter(([, v]) => v) as [string, any][];
-  const communication = rows.filter(r => /bi-telephone|bi-whatsapp|bi-envelope/.test(r.icon));
-  const notes = rows.filter(r => r.icon === 'bi-sticky' || r.icon === 'bi-at');
+  const byType = (...t: string[]) => rows.filter(r => t.includes(r.type || 'note'));
+  const callRows = byType('call');
+  const waRows = byType('whatsapp');
+  const emailRows = byType('email');
+  const noteRows = byType('note', 'mention');
+  const meetingRows = byType('meeting');
+  const communication = byType('call', 'whatsapp', 'email', 'content_shared');
   const recordings = rows.filter(r => r.recordingUrl);
-  const TABS: [Tab, string, string][] = [['timeline', 'Timeline', 'bi-grid'], ['communication', 'Communication', 'bi-telephone'], ['demo', 'Demo', 'bi-camera-video'],
-    ['payments', 'Payments', 'bi-credit-card'], ['documents', 'Documents', 'bi-file-earmark-text'], ['notes', 'Notes', 'bi-journal-text']];
+  const history = assignmentHistory(lead.activities || [], SOURCE_LABEL[source] || source.replace(/_/g, ' '));
+  const totalInteractions = callRows.length + waRows.length + emailRows.length + noteRows.length + meetingRows.length;
+  const lastActivity = rows[0]?.at || lead.updatedAt;
+  // "B.Tech – CSE (2026)": what the priority rules read, else the lead's own form answers.
+  const facts = lead.priorityAuto?.facts || {};
+  const cfText = (re: RegExp) => { const e = Object.entries(cf).find(([k, v]) => re.test(k) && v !== null && v !== '' && typeof v !== 'object'); return e ? String(e[1]) : ''; };
+  const degree = facts.degree || cfText(/qualif|degree|education|course_?completed|stream/i);
+  const branch = cfText(/branch|speciali/i);
+  const year = facts.year || cfText(/pass.?out|graduat|year_?of|completion/i);
+  const education = degree ? `${degree}${branch && !String(degree).toLowerCase().includes(branch.toLowerCase()) ? ` – ${branch}` : ''}${year ? ` (${year})` : ''}` : '';
+  const nextAt = nextTask?.scheduledAt || lead.nextFollowUp;
+  const nextLate = nextAt ? new Date(nextAt).getTime() < Date.now() : false;
+  const priorityNode = lead.priority ? <span className={`ldx-pill prio-${lead.priority}`}>{`${lead.priority[0].toUpperCase()}${lead.priority.slice(1)}`}</span> : null;
+  const TABS: [Tab, string, string, number | null][] = [
+    ['timeline', 'Timeline (All)', 'bi-clock-history', null],
+    ['communications', 'Communications', 'bi-chat-left-text', communication.length],
+    ['calls', 'Calls', 'bi-telephone', callRows.length],
+    ['whatsapp', 'WhatsApp', 'bi-whatsapp', waRows.length],
+    ['emails', 'Emails', 'bi-envelope', emailRows.length],
+    ['notes', 'Notes', 'bi-journal-text', noteRows.length],
+    ['documents', 'Documents', 'bi-file-earmark-text', recordings.length],
+    ['assignments', 'Assignments', 'bi-person-check', history.filter(h => h.kind !== 'created').length],
+    ['summary', 'Activity Summary', 'bi-bar-chart', null],
+    ['demo', 'Demo', 'bi-camera-video', null],
+    ['payments', 'Payments', 'bi-credit-card', null],
+  ];
+  const STATS: [string, string, string, number][] = [
+    ['Total interactions', 'bi-chat-square-text', 'blue', totalInteractions],
+    ['Calls', 'bi-telephone', 'green', callRows.length],
+    ['WhatsApp', 'bi-whatsapp', 'wa', waRows.length],
+    ['Emails', 'bi-envelope', 'indigo', emailRows.length],
+    ['Notes', 'bi-journal-text', 'amber', noteRows.length],
+    ['Meetings / Demos', 'bi-calendar-event', 'violet', meetingRows.length],
+  ];
+  const fileName = `${lead.name || 'lead'}_activity`;
+  const logActivity = (type: string) => { setAct({ type, text: '', outcome: '', file: null }); setModal('activity'); };
+  const scheduleFollowUp = () => { setFu({ at: '', reason: '', note: '' }); setModal('followup'); };
 
   return (
-    <div className="ldv-page">
+    <div className="ldv-page ldx-page">
       {sendOpen && <SendResourcesDialog leadId={lead._id} onClose={() => setSendOpen(false)} onSent={() => load()} />}
-      <nav className="ldv-crumbs" aria-label="Breadcrumb"><Link to="/leads">Leads</Link><i className="bi bi-chevron-right" aria-hidden="true" /><span>Lead Details</span></nav>
+      <nav className="ldv-crumbs" aria-label="Breadcrumb"><Link to="/leads">Leads</Link><i className="bi bi-chevron-right" aria-hidden="true" /><span>{lead.name}</span></nav>
 
-      <header className="ldv-titlebar">
-        <h1>Lead Details</h1>
+      <header className="ldv-titlebar ldx-titlebar">
+        <div>
+          <h1>Lead Details &amp; Communications</h1>
+          <p className="ldx-subtitle">Complete lead profile, assignment history, interactions and next actions.</p>
+        </div>
         <div className="ldv-titlebar-actions" onClick={e => e.stopPropagation()}>
           <button className="ldv-btn" onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/leads'))}><i className="bi bi-arrow-left" /> Back</button>
           <button className="ldv-btn" onClick={() => setModal('edit')}><i className="bi bi-pencil" /> Edit</button>
           <button className="ldv-btn ldv-btn-send" onClick={() => setSendOpen(true)} title="Send the brochure, placements, location or social links on WhatsApp"><i className="bi bi-send" /> Send</button>
           <ActionMenu
-            trigger={<>Change Stage <i className="bi bi-chevron-down" /></>}
-            buttonClassName="ldv-btn"
-            title={pipeline.some(s => s.isActive) ? 'Change stage' : 'No stages set up — add them in Lead Pipeline'}
-            items={pipeline.filter(s => s.isActive).map(s => ({ label: s.name, dot: s.color, current: s._id === stage?._id, onSelect: () => openStage(s._id) }))}
-          />
-          <ActionMenu
             trigger={<>More <i className="bi bi-chevron-down" /></>}
             buttonClassName="ldv-btn"
             title={lead.name || 'More'}
             items={[
-              { label: 'Log activity', icon: 'bi-journal-plus', onSelect: () => { setAct({ type: 'note', text: '', outcome: '', file: null }); setModal('activity'); } },
+              { label: 'Log activity', icon: 'bi-journal-plus', onSelect: () => logActivity('note') },
               { label: 'Book demo', icon: 'bi-camera-video', onSelect: () => { setDemo({ at: '', notes: '' }); setModal('demo'); } },
               { label: 'Give LMS demo access', icon: 'bi-key', onSelect: () => setModal('lmsdemo') },
               { label: 'WhatsApp chat', icon: 'bi-whatsapp', onSelect: () => whatsapp() },
@@ -375,104 +414,163 @@ const LeadDetailV3: React.FC = () => {
       {lead.convertedStudentId && <div className="ldv-banner good">Converted to a student account.</div>}
       {lead.referral?.referrerName && <div className="ldv-banner info"><span>🤝 Referred by <b>{lead.referral.referrerName}</b>{lead.referral.code ? ` (code ${lead.referral.code})` : ''}. They earn the referral reward when this lead joins and pays the full fee.</span></div>}
 
-      {/* ── profile ── */}
-      <section className="ldv-profile">
-        <div className="ldv-profile-main">
-          <span className="ldv-avatar" aria-hidden="true">{initials(lead.name)}</span>
-          <div className="ldv-profile-id">
-            <div className="ldv-name-row">
-              <h2>{lead.name}</h2>
-              {stage && <span className="ldv-stage" style={{ ['--stage' as any]: stage.color || '#64748b' }}>{stage.name}</span>}
-              {lead.subStageId?.name && <span className="ldv-substage">{lead.subStageId.name}{lead.reasonId?.name ? ` · ${lead.reasonId.name}` : ''}</span>}
-            </div>
-            <div className="ldv-contact">
-              <span><i className="bi bi-telephone" aria-hidden="true" /> <a href={telHref(lead.phone)} onClick={() => leadApi.logCallClick(lead._id, lead.name).catch(() => {})}>{displayPhone(lead.phone)}</a><CopyPhone phone={lead.phone} />{phoneNeedsCheck(lead.phone) && <span title="This number can't be read as a phone number. Please check and correct it." style={{ marginLeft: 6, padding: '1px 7px', borderRadius: 999, background: '#FEF3C7', color: '#92400E', fontSize: 11, fontWeight: 700, whiteSpace: 'nowrap' }}>Check number</span>}
-                <button className="ldv-wa" onClick={whatsapp} title="WhatsApp" aria-label="Open WhatsApp chat"><i className="bi bi-whatsapp" /></button></span>
-              {lead.email && <span><i className="bi bi-envelope" aria-hidden="true" /> <a href={`mailto:${lead.email}`}>{lead.email}</a></span>}
-              {location && <span><i className="bi bi-geo-alt" aria-hidden="true" /> {location}</span>}
-            </div>
-          </div>
-        </div>
-        <div className="ldv-profile-col">
-          <div className="ldv-label">Interested Course</div>
-          <div>{(lead.courseInterest || []).length ? lead.courseInterest.map((c: string) => <span key={c} className="ldv-course">{c}</span>) : <span className="ldv-muted">Not set</span>}</div>
-          {joining && <div className="ldv-small"><i className="bi bi-calendar3" aria-hidden="true" /> Joining: {String(joining)}</div>}
-        </div>
-        <div className="ldv-profile-col">
-          <div className="ldv-label">Source</div>
-          <div className="ldv-source"><i className={`bi ${SOURCE_ICON[source] || 'bi-dot'}`} aria-hidden="true" /> {SOURCE_LABEL[source] || source.replace(/_/g, ' ')}</div>
-          {(sd.campaignName) && <div className="ldv-small ldv-muted">{sd.campaignName}</div>}
-        </div>
-        <div className="ldv-profile-stats">
-          <div><div className="ldv-label">Lead Age</div><div className="ldv-stat"><i className="bi bi-calendar3" aria-hidden="true" /> {ageDays} day{ageDays === 1 ? '' : 's'}</div></div>
-          <div><div className="ldv-label">Last Contact</div><div className="ldv-stat"><i className="bi bi-telephone" aria-hidden="true" /> {lastContact ? when(lastContact) : 'Never'}</div></div>
-        </div>
-      </section>
-
-      {/* ── lifecycle ── */}
-      <section className="ldv-card ldv-lifecycle">
-        <div className="ldv-card-head">
-          <h3>Lead Lifecycle</h3>
-          {['lost', 'nurture'].includes(currentMilestone) && (
-            <span className={`ldv-chip ${currentMilestone === 'lost' ? 'bad' : 'info'}`}>{stage?.name}{lead.reasonId?.name ? ` — ${lead.reasonId.name}` : ''}</span>
-          )}
-        </div>
-        <LeadLifecycle lead={lead} currentMilestone={currentMilestone} stagesByMilestone={stagesByMilestone} onPick={openStage} />
-      </section>
-
-      <div className="ldv-grid">
-        {/* ── left: tabs ── */}
-        <div className="ldv-main">
-          <div className="ldv-tabs" role="tablist">
-            {TABS.map(([k, label, icon]) => (
-              <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'active' : ''} onClick={() => setTab(k)}><i className={`bi ${icon}`} aria-hidden="true" /> {label}</button>
-            ))}
-          </div>
-          <div className="ldv-card ldv-tab-body">
-            {tab === 'timeline' && <LeadTimeline rows={rows} empty="No activity yet." />}
-            {tab === 'communication' && (
-              <>
-                <div className="ldv-tab-actions">
-                  <button className="ldv-btn" onClick={() => { setAct({ type: 'call', text: '', outcome: '', file: null }); setModal('activity'); }}><i className="bi bi-telephone-plus" /> Log call</button>
-                  <button className="ldv-btn" onClick={whatsapp}><i className="bi bi-whatsapp" /> WhatsApp</button>
+      <div className="ldx-grid">
+        <div className="ldx-main">
+          {/* ── profile ── */}
+          <section className="ldv-card ldx-profile">
+            <div className="ldx-who">
+              <span className="ldx-avatar xl" aria-hidden="true">{initials(lead.name)}</span>
+              <div className="ldx-who-text">
+                <h2>{lead.name}</h2>
+                <div onClick={e => e.stopPropagation()}>
+                  <ActionMenu
+                    trigger={<span className="ldx-stage" style={{ ['--stage' as any]: stage?.color || '#16a34a' }}>{stage?.name || 'No stage'} <i className="bi bi-chevron-down" aria-hidden="true" /></span>}
+                    buttonClassName="ldx-stage-btn"
+                    title={pipeline.some(s => s.isActive) ? 'Change stage' : 'No stages set up — add them in Lead Pipeline'}
+                    items={pipeline.filter(s => s.isActive).map(s => ({ label: s.name, dot: s.color, current: s._id === stage?._id, onSelect: () => openStage(s._id) }))}
+                  />
                 </div>
-                <LeadAiCalls leadId={lead._id} />
-                <LeadTimeline rows={communication} empty="No calls, WhatsApp or email logged yet." />
-                <SalesCallRecordingCard leadId={lead._id} />
-              </>
-            )}
-            {tab === 'demo' && (
-              <>
-                <div className="ldv-tab-actions"><button className="ldv-btn-primary" onClick={() => { setDemo({ at: '', notes: '' }); setModal('demo'); }}><i className="bi bi-calendar-plus" /> Book demo</button></div>
-                <LeadMeetingsCard leadId={lead._id} version={meetingsVersion} onChanged={m => { notify('success', m); load(); }} onError={m => notify('danger', m)} />
-                {!lead.demoBookedAt && <p className="ldv-empty">No demo booked yet.</p>}
-              </>
-            )}
-            {tab === 'payments' && (
-              <>
-                <LeadFeeCard lead={lead} onSaved={m => { notify('success', m); load(); }} onError={m => notify('danger', m)} />
-                <p className="ldv-footnote">Seat reservations and instalments are managed on <Link to="/seat-reservations">Seat Reservations</Link>.</p>
-              </>
-            )}
-            {tab === 'documents' && (
-              recordings.length ? (
-                <ul className="ldv-docs">
-                  {recordings.map(r => (
-                    <li key={r.key}><i className="bi bi-file-earmark-music" aria-hidden="true" /><div><strong>{r.title}</strong><span className="ldv-muted"> · {when(r.at)}</span><audio controls preload="none" src={r.recordingUrl} /></div></li>
-                  ))}
-                </ul>
-              ) : <p className="ldv-empty">No files yet. Call recordings you upload while logging a call appear here.</p>
-            )}
-            {tab === 'notes' && (
-              <>
-                <div className="ldv-note-add">
-                  <MentionText rows={2} placeholder="Add a note… Type @ to tag a teammate." value={noteDraft} onChange={setNoteDraft} onMentionsChange={setNoteTags} maxLength={4000} ariaLabel="Add a note" />
-                  <button className="ldv-btn-primary" disabled={busy || !noteDraft.trim()} onClick={addNote}>Add note</button>
+                {lead.subStageId?.name && <span className="ldv-substage">{lead.subStageId.name}{lead.reasonId?.name ? ` · ${lead.reasonId.name}` : ''}</span>}
+              </div>
+            </div>
+            <ul className="ldx-contact">
+              <li>
+                <i className="bi bi-telephone" aria-hidden="true" />
+                <a href={telHref(lead.phone)} onClick={() => leadApi.logCallClick(lead._id, lead.name).catch(() => {})}>{displayPhone(lead.phone)}</a>
+                <CopyPhone phone={lead.phone} />
+                {phoneNeedsCheck(lead.phone) && <span className="ldx-check" title="This number can't be read as a phone number. Please check and correct it.">Check number</span>}
+                <button className="ldv-wa" onClick={whatsapp} title="WhatsApp" aria-label="Open WhatsApp chat"><i className="bi bi-whatsapp" /></button>
+              </li>
+              {lead.email && <li><i className="bi bi-envelope" aria-hidden="true" /><a href={`mailto:${lead.email}`}>{lead.email}</a></li>}
+              {location && <li><i className="bi bi-geo-alt" aria-hidden="true" /><span>{location}</span></li>}
+              {education && <li><i className="bi bi-mortarboard" aria-hidden="true" /><span>{education}</span></li>}
+            </ul>
+            <dl className="ldx-keys">
+              <div><dt>Course interested</dt><dd>{(lead.courseInterest || []).length ? lead.courseInterest.map((c: string) => <span key={c} className="ldx-pill blue">{c}</span>) : <span className="ldx-muted">Not set</span>}</dd></div>
+              <div><dt>Source</dt><dd><span className="ldx-pill slate"><i className={`bi ${SOURCE_ICON[source] || 'bi-dot'}`} aria-hidden="true" /> {SOURCE_LABEL[source] || source.replace(/_/g, ' ')}</span>{sd.campaignName && <span className="ldx-muted ldx-campaign">{sd.campaignName}</span>}</dd></div>
+              <div><dt>Current owner</dt><dd><span className="ldx-pill slate"><i className="bi bi-person" aria-hidden="true" /> {owner || 'Unassigned'}</span></dd></div>
+              {joining && <div><dt>Joining</dt><dd>{String(joining)}</dd></div>}
+            </dl>
+          </section>
+
+          {/* ── lifecycle ── */}
+          <section className="ldv-card ldv-lifecycle ldx-lifecycle">
+            <div className="ldv-card-head">
+              <h3>Lead Lifecycle</h3>
+              {['lost', 'nurture'].includes(currentMilestone) && (
+                <span className={`ldv-chip ${currentMilestone === 'lost' ? 'bad' : 'info'}`}>{stage?.name}{lead.reasonId?.name ? ` — ${lead.reasonId.name}` : ''}</span>
+              )}
+            </div>
+            <LeadLifecycle lead={lead} currentMilestone={currentMilestone} stagesByMilestone={stagesByMilestone} onPick={openStage} />
+          </section>
+
+          {/* ── counts + next follow-up ── */}
+          <div className="ldx-stats-row">
+            <div className="ldx-stats" role="list">
+              {STATS.map(([label, icon, tone, n]) => (
+                <div key={label} className="ldx-stat" role="listitem">
+                  <span className={`ldx-stat-icon tone-${tone}`} aria-hidden="true"><i className={`bi ${icon}`} /></span>
+                  <span className="ldx-stat-text"><span className="ldx-stat-label">{label}</span><b>{n}</b></span>
                 </div>
-                <LeadTimeline rows={notes} empty="No notes yet." />
-              </>
-            )}
+              ))}
+            </div>
+            <div className={`ldx-next${nextLate ? ' late' : ''}`}>
+              <span className="ldx-stat-icon tone-green" aria-hidden="true"><i className="bi bi-calendar-check" /></span>
+              <div className="ldx-next-text">
+                <span className="ldx-stat-label">{nextLate ? 'Follow-up overdue' : 'Next follow-up'}</span>
+                <b>{nextAt ? fmtWhen(nextAt) : 'Nothing scheduled'}</b>
+                {nextTask?.title && <span className="ldx-muted ldx-next-title">{nextTask.title}</span>}
+              </div>
+              <div className="ldx-next-actions">
+                <button type="button" className="ldx-btn-soft" onClick={scheduleFollowUp}>{nextAt ? 'Change' : 'Add follow-up'}</button>
+                {nextTask && <button type="button" className="ldx-link" onClick={() => markTaskDone(nextTask)}>Mark done</button>}
+              </div>
+            </div>
           </div>
+
+          {/* ── tabs ── */}
+          <section className="ldv-card ldx-activity">
+            <div className="ldx-tabs" role="tablist" aria-label="Lead activity">
+              {TABS.map(([k, label, icon, count]) => (
+                <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'active' : ''} onClick={() => setTab(k)}>
+                  <i className={`bi ${icon}`} aria-hidden="true" /> {label}{count !== null ? ` (${count})` : ''}
+                </button>
+              ))}
+            </div>
+            <div className="ldx-tab-body">
+              {tab === 'timeline' && <LeadActivityFeed rows={rows} exportName={fileName} empty="No activity yet." />}
+              {tab === 'communications' && (
+                <>
+                  <div className="ldv-tab-actions">
+                    <button className="ldv-btn" onClick={() => logActivity('call')}><i className="bi bi-telephone-plus" /> Log call</button>
+                    <button className="ldv-btn" onClick={whatsapp}><i className="bi bi-whatsapp" /> WhatsApp</button>
+                  </div>
+                  <LeadAiCalls leadId={lead._id} />
+                  <LeadActivityFeed rows={communication} exportName={`${fileName}_communications`} empty="No calls, WhatsApp or email logged yet." />
+                  <SalesCallRecordingCard leadId={lead._id} />
+                </>
+              )}
+              {tab === 'calls' && (
+                <>
+                  <div className="ldv-tab-actions"><button className="ldv-btn" onClick={() => logActivity('call')}><i className="bi bi-telephone-plus" /> Log call</button><button className="ldv-btn-primary" onClick={callNow}><i className="bi bi-telephone" /> Call now</button></div>
+                  <LeadActivityFeed rows={callRows} exportName={`${fileName}_calls`} empty="No calls logged yet." />
+                </>
+              )}
+              {tab === 'whatsapp' && (
+                <>
+                  <div className="ldv-tab-actions"><button className="ldv-btn" onClick={whatsapp}><i className="bi bi-whatsapp" /> Open chat</button><button className="ldv-btn" onClick={() => logActivity('whatsapp')}><i className="bi bi-journal-plus" /> Log WhatsApp</button></div>
+                  <LeadActivityFeed rows={waRows} exportName={`${fileName}_whatsapp`} empty="No WhatsApp messages logged yet." />
+                </>
+              )}
+              {tab === 'emails' && (
+                <>
+                  <div className="ldv-tab-actions">
+                    {lead.email && <a className="ldv-btn" href={`mailto:${lead.email}`}><i className="bi bi-envelope" /> Write email</a>}
+                    <button className="ldv-btn" onClick={() => logActivity('email')}><i className="bi bi-journal-plus" /> Log email</button>
+                  </div>
+                  <LeadActivityFeed rows={emailRows} exportName={`${fileName}_emails`} empty={lead.email ? 'No emails logged yet.' : 'This lead has no email address.'} />
+                </>
+              )}
+              {tab === 'notes' && (
+                <>
+                  <div className="ldv-note-add">
+                    <MentionText rows={2} placeholder="Add a note… Type @ to tag a teammate." value={noteDraft} onChange={setNoteDraft} onMentionsChange={setNoteTags} maxLength={4000} ariaLabel="Add a note" />
+                    <button className="ldv-btn-primary" disabled={busy || !noteDraft.trim()} onClick={addNote}>Add note</button>
+                  </div>
+                  <LeadActivityFeed rows={noteRows} exportName={`${fileName}_notes`} empty="No notes yet." filters={noteRows.length > 5} />
+                </>
+              )}
+              {tab === 'documents' && (
+                recordings.length ? (
+                  <ul className="ldv-docs">
+                    {recordings.map(r => (
+                      <li key={r.key}><i className="bi bi-file-earmark-music" aria-hidden="true" /><div><strong>{r.title}</strong><span className="ldv-muted"> · {when(r.at)}</span><audio controls preload="none" src={r.recordingUrl} /></div></li>
+                    ))}
+                  </ul>
+                ) : <p className="ldv-empty">No files yet. Call recordings you upload while logging a call appear here.</p>
+              )}
+              {tab === 'assignments' && (
+                <>
+                  {canReassign && <div className="ldv-tab-actions"><button className="ldv-btn-primary" onClick={openAssign}><i className="bi bi-arrow-left-right" /> {owner ? 'Reassign' : 'Assign'}</button></div>}
+                  <AssignmentHistoryCard items={history} title={false} />
+                </>
+              )}
+              {tab === 'summary' && <ActivitySummary rows={rows} lead={lead} />}
+              {tab === 'demo' && (
+                <>
+                  <div className="ldv-tab-actions"><button className="ldv-btn-primary" onClick={() => { setDemo({ at: '', notes: '' }); setModal('demo'); }}><i className="bi bi-calendar-plus" /> Book demo</button></div>
+                  <LeadMeetingsCard leadId={lead._id} version={meetingsVersion} onChanged={m => { notify('success', m); load(); }} onError={m => notify('danger', m)} />
+                  {!lead.demoBookedAt && <p className="ldv-empty">No demo booked yet.</p>}
+                </>
+              )}
+              {tab === 'payments' && (
+                <>
+                  <LeadFeeCard lead={lead} onSaved={m => { notify('success', m); load(); }} onError={m => notify('danger', m)} />
+                  <p className="ldv-footnote">Seat reservations and instalments are managed on <Link to="/seat-reservations">Seat Reservations</Link>.</p>
+                </>
+              )}
+            </div>
+          </section>
 
           <section className="ldv-card">
             <div className="ldv-card-head"><h3><i className="bi bi-person" aria-hidden="true" /> Lead Information</h3></div>
@@ -483,33 +581,22 @@ const LeadDetailV3: React.FC = () => {
         </div>
 
         {/* ── right column ── */}
-        <aside className="ldv-side">
-          <LeadTagsCard leadId={lead._id} version={tagsVersion} onChanged={m => { notify('success', m); load(); }} onError={m => notify('danger', m)} />
-          <section className="ldv-card">
-            <div className="ldv-card-head">
-              <h3><i className="bi bi-bullseye" aria-hidden="true" /> Next Action</h3>
-              {(nextTask || lead.nextFollowUp) && (
-                <span className={`ldv-chip ${new Date(nextTask?.scheduledAt || lead.nextFollowUp).getTime() < Date.now() ? 'bad' : 'warn'}`}>
-                  Due: {when(nextTask?.scheduledAt || lead.nextFollowUp)}
-                </span>
-              )}
-            </div>
-            <p className="ldv-next">
-              {nextTask ? <>{nextTask.title}{nextTask.description ? ` — ${nextTask.description}` : ''}</> : lead.nextFollowUp ? 'Follow up with this lead.' : 'Nothing scheduled. Plan the next step.'}
-            </p>
-            <div className="ldv-next-actions">
-              <button className="ldv-btn-primary" onClick={callNow}><i className="bi bi-telephone" /> Call Now</button>
-              <button className="ldv-btn ldv-btn-send" onClick={() => setSendOpen(true)}><i className="bi bi-send" /> Send details</button>
-              <button className="ldv-btn ldv-btn-accent" onClick={() => { setFu({ at: '', reason: '', note: '' }); setModal('followup'); }}><i className="bi bi-calendar-plus" /> Schedule Follow-up</button>
-            </div>
-            {nextTask && <button className="ldv-link" onClick={() => markTaskDone(nextTask)}>Mark this follow-up done</button>}
-            {openFollowUps.length > 1 && <p className="ldv-footnote">{openFollowUps.length - 1} more follow-up{openFollowUps.length > 2 ? 's' : ''} scheduled.</p>}
-          </section>
-
-          <LeadWebsiteVisitsCard leadId={lead._id} canDelete={isAdmin || perms.includes('manage_leads')} onDeleted={m => notify('success', m)} onError={m => notify('danger', m)} />
-
+        <aside className="ldx-side">
+          <CurrentAssignmentCard lead={lead} latest={history.find(h => h.kind !== 'created')} canReassign={canReassign} onReassign={openAssign} />
+          <AssignmentHistoryCard items={history} limit={4} onViewAll={() => setTab('assignments')} />
+          <LeadOverviewCard lead={lead} stage={stage} sourceLabel={SOURCE_LABEL[source] || source.replace(/_/g, ' ')} lastActivity={lastActivity} ageDays={ageDays} priority={priorityNode} />
           <QualificationChecklist leadId={lead._id} questions={questions} answers={answers} onSaved={m => { notify('success', m); load(); }} onError={m => notify('danger', m)} />
-
+          <QuickActionsCard actions={[
+            { key: 'wa', label: 'WhatsApp', icon: 'bi-whatsapp', tone: 'wa', onClick: whatsapp },
+            { key: 'call', label: 'Call', icon: 'bi-telephone', tone: 'blue', onClick: callNow },
+            { key: 'email', label: 'Email', icon: 'bi-envelope', tone: 'indigo', hidden: !lead.email, onClick: () => { window.location.href = `mailto:${lead.email}`; } },
+            { key: 'schedule', label: 'Schedule', icon: 'bi-calendar-plus', tone: 'violet', onClick: scheduleFollowUp },
+            { key: 'note', label: 'Note', icon: 'bi-plus-lg', tone: 'slate', onClick: () => logActivity('note') },
+            { key: 'send', label: 'Send details', icon: 'bi-send', tone: 'teal', onClick: () => setSendOpen(true) },
+            { key: 'owner', label: 'Change owner', icon: 'bi-person-gear', tone: 'slate', hidden: !canReassign, onClick: openAssign },
+          ]} />
+          <LeadTagsCard leadId={lead._id} version={tagsVersion} onChanged={m => { notify('success', m); load(); }} onError={m => notify('danger', m)} />
+          <LeadWebsiteVisitsCard leadId={lead._id} canDelete={isAdmin || perms.includes('manage_leads')} onDeleted={m => notify('success', m)} onError={m => notify('danger', m)} />
           {(metaId || sd.platform === 'meta' || sd.adId || sd.campaignName) && (
             <section className="ldv-card">
               <div className="ldv-card-head"><h3><i className="bi bi-meta" aria-hidden="true" /> Meta Ads Details</h3></div>
@@ -534,7 +621,6 @@ const LeadDetailV3: React.FC = () => {
           <LeadMetaEventsCard leadId={lead._id} version={stage?._id} />
         </aside>
       </div>
-
       {/* ── dialogs ── */}
       <StageChangeDialog open={stageDialog.open} onClose={() => setStageDialog({ open: false, stageId: null })} leadIds={[lead._id]}
         initialStageId={stageDialog.stageId} currentStageId={stage?._id} currentSubStageId={lead.subStageId?._id || null}
@@ -588,11 +674,8 @@ const LeadDetailV3: React.FC = () => {
 
       <EditLeadModal open={modal === 'edit'} lead={lead} customDefs={customDefs} busy={busy} onClose={() => setModal(null)} onSave={saveEdit} />
 
-      <Modal isOpen={modal === 'assign'} onClose={() => setModal(null)} title="Reassign lead" size="small">
-        <select className="form-select mb-3" value={assignTo} onChange={e => setAssignTo(e.target.value)} aria-label="Counsellor">
-          <option value="">Unassigned</option>
-          {staff.map(u => <option key={u._id} value={u._id}>{`${u.firstName || ''} ${u.lastName || ''}`.trim() || u.email}</option>)}
-        </select>
+      <Modal isOpen={modal === 'assign'} onClose={() => setModal(null)} title="Reassign lead" size="medium">
+        {modal === 'assign' && <LeadAssigneePicker value={assignTo} onChange={setAssignTo} currentOwnerId={lead?.assignedTo?._id || null} />}
         <div className="d-flex justify-content-end gap-2"><button className="btn btn-outline-secondary btn-sm" onClick={() => setModal(null)}>Cancel</button>
           <button className="btn btn-primary btn-sm" disabled={busy} onClick={() => run(() => leadApi.updateLead(lead._id, { assignedTo: assignTo || null }), assignTo ? 'Lead reassigned' : 'Lead unassigned')}>{busy ? 'Saving…' : 'Save'}</button></div>
       </Modal>

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import LeadAssigneePicker from '../../components/LeadAssigneePicker';
 import { useNavigate } from 'react-router-dom';
 import { leadApi, meetingApi } from '../../api';
 import { useAuth } from '../../contexts/AuthContext';
@@ -478,17 +479,9 @@ const LeadManagerBoardPage: React.FC = () => {
       {/* Reassign Modal */}
       {showAssignModal && (
         <div className="modal-overlay" onClick={() => setShowAssignModal(false)}>
-          <div className="modal-content" onClick={e => e.stopPropagation()} style={{ maxWidth: 400 }}>
+          <div className="modal-content" onClick={e => e.stopPropagation()} style={{ maxWidth: 560, width: '100%' }}>
             <h2>Reassign Lead</h2>
-            <div className="form-group">
-              <label>Assign To</label>
-              <select value={assignToUser} onChange={e => setAssignToUser(e.target.value)}>
-                <option value="">-- Select Staff --</option>
-                {employees.filter(e => e._id !== 'unassigned').map(e => (
-                  <option key={e._id} value={e._id}>{e.firstName} {e.lastName}</option>
-                ))}
-              </select>
-            </div>
+            <LeadAssigneePicker value={assignToUser} onChange={setAssignToUser} allowUnassign={false} />
             <div className="modal-actions">
               <button className="btn-secondary" onClick={() => setShowAssignModal(false)}>Cancel</button>
               <button className="btn-primary" onClick={handleReassign} disabled={!assignToUser}>Reassign</button>

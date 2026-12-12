@@ -2,6 +2,11 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { leadApi, leadAssignmentApi } from '../../api';
 import './LeadAssignmentSettings.css';
 
+// Admins always receive leads and students never do, so neither is offered here.
+const HIDDEN_RECEIVER_ROLES = new Set(['SUPER_ADMIN', 'TENANT_ADMIN', 'STUDENT']);
+const roleLabel = (name: string) =>
+  /^[A-Z_]+$/.test(name) ? name.toLowerCase().split('_').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ') : name;
+
 /**
  * Lead Assignment — the ONE place an admin decides how new leads get a counsellor (2026-11-09).
  * Replaced Lead Distribution and the Assignment tab of Lead Scoring. Applies to every lead source.
@@ -10,6 +15,7 @@ type Mode = 'manual' | 'round_robin' | 'rules';
 type G = 'male' | 'female' | null;
 interface Member { userId: string; available: boolean; maxPerDay: number | null; gender: G; genderFromHr?: boolean }
 interface Rule { name: string; enabled: boolean; sources: string[]; courses: string[]; members: string[] }
+interface ReceiverRole { _id: string; name: string; receives: boolean }
 interface Counsellor { _id: string; firstName?: string; lastName?: string; email: string; roleName?: string }
 
 const SOURCE_LABEL: Record<string, string> = {
@@ -31,6 +37,8 @@ const LeadAssignmentSettings: React.FC = () => {
   const [members, setMembers] = useState<Member[]>([]);
   const [rules, setRules] = useState<Rule[]>([]);
   const [counsellors, setCounsellors] = useState<Counsellor[]>([]);
+  const [roles, setRoles] = useState<ReceiverRole[]>([]);
+  const [canChooseRoles, setCanChooseRoles] = useState(false);
   const [sources, setSources] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -47,6 +55,8 @@ const LeadAssignmentSettings: React.FC = () => {
       setMembers((d.members || []).map(toMember));
       setRules(d.rules || []);
       setCounsellors(d.counsellors || []);
+      setRoles(d.receiverRoles || []);
+      setCanChooseRoles(!!d.canChooseReceivers);
       const known = (s?.data || []).map((x: any) => (typeof x === 'string' ? x : x._id || x.source)).filter(Boolean);
       setSources(Array.from(new Set([...Object.keys(SOURCE_LABEL), ...known])));
     }).catch((e: any) => setMsg({ type: 'danger', text: e.message || 'Could not load lead assignment' }))
@@ -72,9 +82,15 @@ const LeadAssignmentSettings: React.FC = () => {
   const save = async () => {
     setSaving(true); setMsg(null);
     try {
-      const r: any = await leadAssignmentApi.save({ mode, members, rules, genderPreference: genderPref });
+      const r: any = await leadAssignmentApi.save({
+        mode, members, rules, genderPreference: genderPref,
+        ...(canChooseRoles ? { receiverRoleIds: roles.filter(x => x.receives).map(x => x._id) } : {}),
+      });
       const d = r?.data || {};
       setMembers(d.members ? d.members.map(toMember) : members); setRules(d.rules || rules);
+      // Who can receive leads may have changed: reload the people list.
+      const fresh: any = await leadAssignmentApi.get().catch(() => null);
+      if (fresh?.data) { setCounsellors(fresh.data.counsellors || []); setRoles(fresh.data.receiverRoles || []); }
       setMsg({ type: 'success', text: 'Saved. New leads from every source now follow this setting.' });
     } catch (e: any) { setMsg({ type: 'danger', text: e.message || 'Could not save' }); }
     finally { setSaving(false); }
@@ -99,6 +115,32 @@ const LeadAssignmentSettings: React.FC = () => {
       </header>
 
       {msg && <div className={`alert alert-${msg.type} py-2`} role="status">{msg.text}</div>}
+
+      <section className="las-card">
+        <h2>Who can receive leads</h2>
+        <p className="las-muted">
+          Super Admin and System Admin can always be assigned leads. Tick the other roles whose staff should be assignable too
+          (for example managers who handle some leads themselves). Ticking a role does not add them to round robin; add them under Counsellors if you want that.
+        </p>
+        {roles.length === 0 ? (
+          <div className="las-empty">No custom roles yet. Create roles under Settings → Roles.</div>
+        ) : (
+          <div className="las-roles" role="group" aria-label="Roles that can receive leads">
+            {roles.filter(r => !HIDDEN_RECEIVER_ROLES.has(r.name.toUpperCase())).map(r => (
+              <label key={r._id} className={`las-role${r.receives ? ' on' : ''}${canChooseRoles ? '' : ' locked'}`}>
+                <input
+                  type="checkbox"
+                  checked={r.receives}
+                  disabled={!canChooseRoles}
+                  onChange={() => setRoles(rs => rs.map(x => (x._id === r._id ? { ...x, receives: !x.receives } : x)))}
+                />
+                <span>{roleLabel(r.name)}</span>
+              </label>
+            ))}
+          </div>
+        )}
+        {!canChooseRoles && <p className="las-muted small mt-2">Only Super Admin or System Admin can change this.</p>}
+      </section>
 
       <section className="las-card">
         <h2>Method</h2>
@@ -168,7 +210,7 @@ const LeadAssignmentSettings: React.FC = () => {
               </select>
             </div>
           )}
-          <p className="las-muted small mt-2">Only counsellors appear here: Super Admin, System Admin and roles with “BDM” in the name.</p>
+          <p className="las-muted small mt-2">Only people who can receive leads appear here: Super Admin, System Admin and the roles ticked above.</p>
         </section>
       )}
 

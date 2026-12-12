@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { followUpApi, leadApi, leadStageApi } from '../../api';
 import { useAuth } from '../../contexts/AuthContext';
 import { Modal } from '../../components/common';
+import LeadAssigneePicker from '../../components/LeadAssigneePicker';
 import StageChangeDialog from '../../components/leads/StageChangeDialog';
 import './FollowUpQueue.css';
 
@@ -400,14 +401,10 @@ const FollowUpQueue: React.FC = () => {
         onDone={(_o, msg) => { notify('success', msg); setSelected(new Set()); load(); }}
       />
 
-      <Modal isOpen={!!assign} onClose={() => setAssign(null)} title={assign && assign.leadIds.length > 1 ? `Assign ${assign.leadIds.length} leads` : 'Assign lead'} size="small">
+      <Modal isOpen={!!assign} onClose={() => setAssign(null)} title={assign && assign.leadIds.length > 1 ? `Assign ${assign.leadIds.length} leads` : 'Assign lead'} size="medium">
         {assign && (
           <div className="fq-form">
-            <label className="fq-label" htmlFor="fq-assign">Counsellor</label>
-            <select id="fq-assign" className="form-select" value={assign.to} onChange={e => setAssign({ ...assign, to: e.target.value })}>
-              <option value="">— Unassigned —</option>
-              {staff.map(u => <option key={u._id} value={u._id}>{personName(u) || u.email}</option>)}
-            </select>
+            <LeadAssigneePicker value={assign.to} onChange={(to) => setAssign({ ...assign, to })} />
             <div className="fq-form-actions">
               <button className="fq-btn" onClick={() => setAssign(null)}>Cancel</button>
               <button className="fq-btn fq-btn-primary" onClick={doAssign}>Save</button>

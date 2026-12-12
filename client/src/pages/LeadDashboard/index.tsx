@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import { leadApi, leadPipelineApi, leadReportApi, leadStageApi } from '../../api';
 import { useAuth } from '../../contexts/AuthContext';
 import { Modal } from '../../components/common';
+import LeadAssigneePicker from '../../components/LeadAssigneePicker';
 import StageChangeDialog from '../../components/leads/StageChangeDialog';
 import FunnelChart, { FUNNEL_RAMP } from './FunnelChart';
 import TrendChart, { SERIES } from './TrendChart';
@@ -816,11 +817,8 @@ const LeadDashboard: React.FC = () => {
         onDone={(outcome, message) => { notify('success', message); if (outcome === 'bulk') setSelected(new Set()); refreshAll(); }}
       />
 
-      <Modal isOpen={assignOpen} onClose={() => { setAssignOpen(false); setAssignIds(null); }} title={assignIds ? `Assign ${leads.find(x => x._id === assignIds[0])?.name || 'lead'}` : `Assign ${selected.size} lead${selected.size === 1 ? '' : 's'}`} size="small">
-        <select className="form-select mb-3" value={assignTo} onChange={e => setAssignTo(e.target.value)} aria-label="Counsellor">
-          <option value="">Unassign</option>
-          {staff.map(u => <option key={u._id} value={u._id}>{`${u.firstName || ''} ${u.lastName || ''}`.trim() || u.email}</option>)}
-        </select>
+      <Modal isOpen={assignOpen} onClose={() => { setAssignOpen(false); setAssignIds(null); }} title={assignIds ? `Assign ${leads.find(x => x._id === assignIds[0])?.name || 'lead'}` : `Assign ${selected.size} lead${selected.size === 1 ? '' : 's'}`} size="medium">
+        {assignOpen && <LeadAssigneePicker value={assignTo} onChange={setAssignTo} unassignLabel="Unassign" currentOwnerId={assignIds?.length === 1 ? (leads.find(x => x._id === assignIds[0])?.assignedTo?._id || null) : null} />}
         <div className="d-flex justify-content-end gap-2">
           <button className="btn btn-outline-secondary btn-sm" onClick={() => setAssignOpen(false)}>Cancel</button>
           <button className="btn btn-primary btn-sm" onClick={bulkAssign} disabled={busy}>{busy ? 'Assigning…' : 'Assign'}</button>

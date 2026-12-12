@@ -24,7 +24,7 @@ import { changeStage, LifecycleError, StageChangeResult, enrolledStageFor } from
 import { isMilestone, milestoneFromLegacy } from '../config/leadMilestones';
 import { LEAD_DATE_FIELDS, LEAD_REACHED_FIELDS, dateFieldForMilestone, ENQUIRED_DATE_FIELD } from '../config/leadDateBasis';
 import { onCallLogged } from '../services/leadAutomationService';
-import { listCounsellors, isCounsellor, COUNSELLOR_RULE_TEXT } from '../services/leadCounsellorService';
+import { listCounsellors, listCounsellorsWithLoad, isCounsellor, COUNSELLOR_RULE_TEXT } from '../services/leadCounsellorService';
 import { teamManagerIndex } from '../services/salesTeamService';
 import { createMentions, parseMentionIds } from '../services/leadMentionService';
 
@@ -41,7 +41,9 @@ export const getLeadTeamManagers = async (req: AuthenticatedRequest, res: Respon
 
 export const getLeadCounsellors = async (req: AuthenticatedRequest, res: Response<ApiResponse<any>>) => {
   try {
-    res.json({ success: true, message: 'ok', data: await listCounsellors(String(req.tenantId)) });
+    // ?load=1 adds today's workload (new today, follow-ups due today, overdue) for the assign pickers.
+    const withLoad = ['1', 'true'].includes(String((req.query as any)?.load || ''));
+    res.json({ success: true, message: 'ok', data: withLoad ? await listCounsellorsWithLoad(String(req.tenantId)) : await listCounsellors(String(req.tenantId)) });
   } catch (error: any) {
     res.status(500).json({ success: false, message: 'Failed to load counsellors', error: error.message });
   }
@@ -522,7 +524,10 @@ export const getLeadById = async (req: AuthenticatedRequest, res: Response<ApiRe
       .populate('reasonId', 'name')
       .populate('assignedTo', 'firstName lastName email')
       .populate('createdBy', 'firstName lastName')
-      .populate('activities.createdBy', 'firstName lastName');
+      .populate('activities.createdBy', 'firstName lastName')
+      // The lead page's "Lead Assignment" card: who assigned the current owner, and earlier owners.
+      .populate('assignment.assignedBy', 'firstName lastName')
+      .populate('assignment.previousAssignees.userId', 'firstName lastName');
 
     if (!lead) {
       return res.status(404).json({ success: false, message: 'Lead not found' });
@@ -801,6 +806,10 @@ export const updateLead = async (req: AuthenticatedRequest, res: Response<ApiRes
         ...(language !== undefined && ['english', 'telugu', 'hindi'].includes(language) && { language }),
         ...genderSet(gender, name, currentLead),
         ...interestSet(interests),
+        // Owner history (2026-12-12): keep who had the lead before, for the Assignments history.
+        ...(assignedTo !== undefined && oldAssignedToId && String(assignedTo || '') !== String(oldAssignedToId) && {
+          $push: { 'assignment.previousAssignees': { userId: oldAssignedToId, from: (currentLead as any).assignment?.assignedAt || currentLead.createdAt, to: new Date(), reason: 'reassigned' } },
+        }),
       },
       { new: true, runValidators: true }
     )
@@ -2102,7 +2111,7 @@ export const bulkAssignLeads = async (req: AuthenticatedRequest, res: Response<A
     const actor: any = await User.findById(req.user!.id).select('firstName lastName');
     const actorName = actor ? `${actor.firstName || ''} ${actor.lastName || ''}`.trim() : 'Someone';
     const scope = await buildLeadScopeFilter(req);
-    const leads = await Lead.find({ _id: { $in: ids }, tenantId: req.tenantId, ...scope }).select('assignedTo');
+    const leads = await Lead.find({ _id: { $in: ids }, tenantId: req.tenantId, ...scope }).select('assignedTo assignment.assignedAt createdAt');
     const now = new Date();
     let changed = 0;
     for (const l of leads) {
@@ -2110,11 +2119,14 @@ export const bulkAssignLeads = async (req: AuthenticatedRequest, res: Response<A
       if (String(from || '') === String(assignedTo || '')) continue;
       await Lead.updateOne({ _id: l._id, tenantId: req.tenantId }, {
         $set: { assignedTo, 'assignment.assignedTo': assignedTo, 'assignment.assignedBy': req.user!.id, 'assignment.assignedAt': now },
-        $push: { activities: {
-          type: 'assignment', createdBy: req.user!.id, createdAt: now,
-          description: assignedTo ? `Lead assigned to ${assigneeName} by ${actorName} (bulk)` : `Lead unassigned by ${actorName} (bulk)`,
-          metadata: { from, to: assignedTo, bulk: true },
-        } },
+        $push: {
+          activities: {
+            type: 'assignment', createdBy: req.user!.id, createdAt: now,
+            description: assignedTo ? `Lead assigned to ${assigneeName} by ${actorName} (bulk)` : `Lead unassigned by ${actorName} (bulk)`,
+            metadata: { from, to: assignedTo, bulk: true },
+          },
+          ...(from ? { 'assignment.previousAssignees': { userId: from, from: (l as any).assignment?.assignedAt || (l as any).createdAt, to: now, reason: 'reassigned (bulk)' } } : {}),
+        },
       });
       changed++;
     }

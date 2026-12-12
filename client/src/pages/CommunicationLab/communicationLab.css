@@ -128,3 +128,9 @@
   .clx-modal-card { padding: 16px; }
   .clx-modal-card .clx-actions .clx-btn { width: 100%; }
 }
+
+/* Microphone chooser (2026-12-12) */
+.clx-mic { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; font-size: 0.85rem; color: #2F3F56; flex-wrap: wrap; }
+.clx-mic > span { font-weight: 600; white-space: nowrap; }
+.clx-mic select { flex: 1; min-width: 0; max-width: 100%; border: 1px solid #cbd5e1; border-radius: 8px; padding: 6px 8px; font: inherit; background: #fff; min-height: 36px; }
+.clx-link { background: none; border: 0; padding: 0; color: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }

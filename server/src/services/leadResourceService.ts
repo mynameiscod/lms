@@ -44,8 +44,9 @@ const oid = (v: any) => new mongoose.Types.ObjectId(String(v));
 export const DEFAULT_ITEMS: IResourceItem[] = [
   { key: 'placement', kind: 'pdf', label: 'Placements', url: '', icon: 'bi-trophy', enabled: true },
   { key: 'location', kind: 'location', label: 'Location', url: '', address: '', icon: 'bi-geo-alt', enabled: true },
-  // The demo class meeting link (Google Meet / Zoom) — one tap on a call instead of copying it (2026-12-08).
-  { key: 'demo', kind: 'link', label: 'Demo class', url: '', icon: 'bi-camera-video', enabled: true },
+  // Demo class slots (2026-12-12): each a time and its Meet / Zoom link. Add, change or delete them on Send Resources.
+  { key: 'demo', kind: 'demo', label: 'Demo class', url: '', time: '15:00', icon: 'bi-camera-video', enabled: true },
+  { key: 'demo_2', kind: 'demo', label: 'Demo class', url: '', time: '18:30', icon: 'bi-camera-video', enabled: true },
   { key: 'instagram', kind: 'link', label: 'Instagram', url: '', icon: 'bi-instagram', enabled: true },
   { key: 'youtube', kind: 'link', label: 'YouTube', url: '', icon: 'bi-youtube', enabled: true },
   { key: 'linkedin', kind: 'link', label: 'LinkedIn', url: '', icon: 'bi-linkedin', enabled: true },
@@ -54,11 +55,13 @@ export const DEFAULT_ITEMS: IResourceItem[] = [
 
 export interface Resource {
   key: string;
-  kind: 'pdf' | 'link' | 'location' | 'brochure';
+  kind: 'pdf' | 'link' | 'location' | 'brochure' | 'demo';
   label: string;
   url: string;
   fileName?: string;
   address?: string;
+  /** demo only: "15:00" */
+  time?: string;
   icon: string;
   /** brochure only */
   course?: string;
@@ -70,10 +73,39 @@ const httpsOk = (u: string) => /^https:\/\//i.test(String(u || ''));
 const pdfLinkOk = (u: string) => httpsOk(u) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//i.test(String(u || ''));
 const norm = (s: any) => ` ${String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()} `;
 
+// ── Demo class slots ─────────────────────────────────────────────────────────
+
+const TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
+/** "15:00" → "3:00 PM"; anything else → ''. */
+export function fmtTime(t?: string) {
+  const m = TIME_RE.exec(String(t || ''));
+  if (!m) return '';
+  const h = Number(m[1]);
+  return `${h % 12 || 12}:${m[2]} ${h < 12 ? 'AM' : 'PM'}`;
+}
+/** The clock face nearest the time: 15:00 → 🕒, 18:30 → 🕡. */
+export function clockFor(t?: string) {
+  const m = TIME_RE.exec(String(t || ''));
+  if (!m) return '🎥';
+  let h = Number(m[1]) % 12; const min = Number(m[2]);
+  let half = min >= 15 && min < 45;
+  if (min >= 45) { h = (h + 1) % 12; half = false; }
+  const hour = h || 12; // 1…12
+  return String.fromCodePoint((half ? 0x1F55C : 0x1F550) + hour - 1);
+}
+/** A slot's name as counsellors and the timeline see it: "Demo class 3:00 PM". */
+const demoLabel = (i: { label: string; time?: string }) => [i.label, fmtTime(i.time)].filter(Boolean).join(' ');
+const byTime = (a: Resource, b: Resource) => String(a.time || '99').localeCompare(String(b.time || '99'));
+
+/** Lists saved before demo slots existed held the demo as a plain link: read it as a slot. */
+function upgrade(items: IResourceItem[]): IResourceItem[] {
+  return items.map((i) => (i.key === 'demo' && i.kind === 'link' ? { ...i, kind: 'demo' as const, time: i.time || '' } : i));
+}
+
 /** The saved settings, or the starting list. */
 export async function getSettings(tenantId: string) {
   const doc: any = await LeadResourceSettings.findOne({ tenantId: oid(tenantId) }).lean();
-  return { items: (doc?.items?.length ? doc.items : DEFAULT_ITEMS) as IResourceItem[], brochures: doc ? doc.brochures !== false : true, saved: !!doc };
+  return { items: upgrade((doc?.items?.length ? doc.items : DEFAULT_ITEMS) as IResourceItem[]), brochures: doc ? doc.brochures !== false : true, saved: !!doc };
 }
 
 /** Course brochures from Website Content → Courses (active courses with a brochure). */
@@ -90,7 +122,11 @@ export async function availableResources(tenantId: string): Promise<{ brochures:
   const s = await getSettings(tenantId);
   const items: Resource[] = s.items
     .filter((i) => i.enabled && (i.url || (i.kind === 'location' && i.address)))
-    .map((i) => ({ key: i.key, kind: i.kind, label: i.label, url: i.url, fileName: i.fileName, address: i.address, icon: i.icon || (i.kind === 'pdf' ? 'bi-file-earmark-pdf' : i.kind === 'location' ? 'bi-geo-alt' : 'bi-link-45deg') }));
+    .map((i) => ({
+      key: i.key, kind: i.kind, label: i.kind === 'demo' ? demoLabel(i) : i.label, url: i.url, fileName: i.fileName, address: i.address,
+      ...(i.kind === 'demo' ? { time: i.time || '' } : {}),
+      icon: i.icon || (i.kind === 'pdf' ? 'bi-file-earmark-pdf' : i.kind === 'location' ? 'bi-geo-alt' : i.kind === 'demo' ? 'bi-camera-video' : 'bi-link-45deg'),
+    }));
   return { brochures: s.brochures ? await courseBrochures(tenantId) : [], items };
 }
 
@@ -135,17 +171,27 @@ export async function channelFor(tenantId: string, phone: string) {
 }
 
 /** "Instagram: https://… · Location: 102, SM Reddy Complex… https://maps…" — one line, as a template variable must be. */
-function linksLine(list: Resource[]) {
-  return list.map((r) => (r.kind === 'location' ? `${r.label}: ${[r.address, r.url].filter(Boolean).join(' ')}` : `${r.label}: ${r.url}`)).join(' · ');
+export function linksLine(list: Resource[]) {
+  const demos = list.filter((r) => r.kind === 'demo').sort(byTime);
+  const rest = list.filter((r) => r.kind !== 'demo');
+  const parts = rest.map((r) => (r.kind === 'location' ? `${r.label}: ${[r.address, r.url].filter(Boolean).join(' ')}` : `${r.label}: ${r.url}`));
+  if (demos.length) parts.unshift(`Free live demo class – ${demos.map((r) => `${fmtTime(r.time) || r.label} : ${r.url}`).join(' · ')}`);
+  return parts.join(' · ');
 }
 
 /** The message for the counsellor's own WhatsApp, when ours could not send something. */
 export function shareText(leadName: string, list: Resource[], institute = 'CodeBegun') {
-  const lines = list.map((r) => {
+  const demos = list.filter((r) => r.kind === 'demo').sort(byTime);
+  const lines = list.filter((r) => r.kind !== 'demo').map((r) => {
     if (r.kind === 'location') return `📍 ${r.label}: ${[r.address, r.url].filter(Boolean).join('\n')}`;
     if (r.kind === 'pdf' || r.kind === 'brochure') return `📄 ${r.label}: ${r.url}`;
     return `🔗 ${r.label}: ${r.url}`;
   });
+  // Demo slots (owner's wording, 2026-12-12): "Hi Vamshi, join our free live demo class:\n🕒 3:00 PM : https://meet…"
+  if (demos.length) {
+    const head = `Hi ${firstName(leadName)}, join our free live demo class:\n${demos.map((r) => `${clockFor(r.time)} ${fmtTime(r.time) || r.label} : ${r.url}`).join('\n')}`;
+    return lines.length ? `${head}\n\nMore details from ${institute}:\n${lines.join('\n')}` : head;
+  }
   return `Hi ${firstName(leadName)}, here are the details from ${institute}:\n\n${lines.join('\n')}`;
 }
 
@@ -191,7 +237,7 @@ export async function sendResources(tenantId: string, userId: string, leadId: st
   const failed: Resource[] = [];
   const fail = (r: Resource, error: string) => { results.push({ key: r.key, label: r.label, ok: false, error }); failed.push(r); };
   const pdfs = chosen.filter((r) => r.kind === 'pdf' || r.kind === 'brochure');
-  const links = chosen.filter((r) => r.kind === 'link' || r.kind === 'location');
+  const links = chosen.filter((r) => r.kind === 'link' || r.kind === 'location' || r.kind === 'demo');
 
   if (!ch.connected || ch.to.length < 12) {
     for (const r of chosen) fail(r, !ch.connected ? 'WhatsApp is not connected for this institute.' : 'The lead\'s phone number cannot be used on WhatsApp.');
@@ -276,10 +322,12 @@ export async function saveSettings(tenantId: string, userId: string, input: any)
     if (!KEY_RE.test(key)) throw new ResourceError(`Resource ${n + 1}: the key is not valid.`);
     if (seen.has(key)) throw new ResourceError(`"${key}" is listed twice.`);
     seen.add(key);
-    const kind = ['pdf', 'link', 'location'].includes(i?.kind) ? i.kind : null;
-    if (!kind) throw new ResourceError(`Resource ${n + 1}: choose PDF, link or location.`);
-    const label = String(i?.label || '').trim().slice(0, 60);
+    const kind = ['pdf', 'link', 'location', 'demo'].includes(i?.kind) ? i.kind : null;
+    if (!kind) throw new ResourceError(`Resource ${n + 1}: choose PDF, link, location or demo class.`);
+    const label = String(i?.label || '').trim().slice(0, 60) || (kind === 'demo' ? 'Demo class' : '');
     if (!label) throw new ResourceError(`Resource ${n + 1}: give it a name.`);
+    const time = kind === 'demo' ? String(i?.time || '').trim() : '';
+    if (kind === 'demo' && !TIME_RE.test(time)) throw new ResourceError(`${label}: choose the demo time.`);
     const url = String(i?.url || '').trim().slice(0, 600);
     if (url && !/^https?:\/\/\S+$/i.test(url)) throw new ResourceError(`${label}: the link must start with https://`);
     if (kind === 'pdf' && url && !pdfLinkOk(url)) throw new ResourceError(`${label}: WhatsApp needs an https link to the PDF.`);
@@ -287,6 +335,7 @@ export async function saveSettings(tenantId: string, userId: string, input: any)
       key, kind, label, url,
       fileName: kind === 'pdf' ? String(i?.fileName || '').trim().replace(/[^\w.\- ]+/g, '').slice(0, 120) || undefined : undefined,
       address: kind === 'location' ? String(i?.address || '').trim().replace(/\s+/g, ' ').slice(0, 300) : undefined,
+      time: kind === 'demo' ? time : undefined,
       icon: /^bi-[a-z0-9-]{1,30}$/.test(String(i?.icon || '')) ? i.icon : undefined,
       enabled: i?.enabled !== false,
     };

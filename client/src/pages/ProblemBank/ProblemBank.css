@@ -300,3 +300,24 @@
 
 /* A statement block laid out by its spaces (a pattern, pasted code): shown exactly as written. */
 .pb-md pre.pb-pre-text { margin: 8px 0; padding: 10px 12px; border-radius: 8px; background: #F6F8FB; border: 1px solid #E2EAF2; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: max(13px, var(--fs-floor, 0px)); line-height: 1.5; white-space: pre; overflow-x: auto; }
+
+/* Add problems to a set: filters, count line and a list that loads more as it scrolls. */
+.pb-pick-filters { display: grid; grid-template-columns: minmax(0, 1fr) 170px 150px 190px; gap: 8px; margin-bottom: 10px; }
+.pb-pick-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 8px; font-size: max(13px, var(--fs-floor, 0px)); }
+.pb-pick-note { margin: 0 0 8px; padding: 8px 11px; border-radius: 10px; background: #fff7ed; color: #9a3412; font-size: max(13px, var(--fs-floor, 0px)); }
+.pb-pick-list { max-height: min(440px, 55vh); overflow-y: auto; }
+.pb-pick-list thead th { position: sticky; top: 0; z-index: 1; background: #fff; }
+.pb-pick-msg { text-align: center; padding: 16px; }
+@media (max-width: 860px) {
+  .pb-pick-filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .pb-pick-filters .pb-search { grid-column: 1 / -1; }
+}
+@media (max-width: 640px) {
+  .pb-pick-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pb-pick-filters select:last-child { grid-column: 1 / -1; }
+  .pb-pick-wide { display: none; }
+  .pb-pick-list .pb-table td, .pb-pick-list .pb-table th { padding-left: 8px; padding-right: 8px; }
+  .pb-pick-list { max-height: 34vh; }
+  .pb-pick-list table.pb-table { display: table; min-width: 0 !important; width: 100%; }
+  .pb-pick-list .pb-table td:nth-child(3) { white-space: normal; overflow-wrap: anywhere; }
+}

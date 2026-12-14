@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { practicePassApi, MyPractice as MyPracticeData, TaskCounts } from '../../api/practicePassApi';
 import PracticeTodayCard from '../../components/practice/PracticeTodayCard';
+import { Box, Empty, Head, Loading, Page } from '../../components/studentUi';
 import '../../components/practice/practice.css';
 
 const TASK_SHORT: Record<string, string> = { communication: 'Comm', coding_problem: 'Code', assignment: 'Assign', thinking_lab: 'Think', project_task: 'Project' };
@@ -36,24 +37,18 @@ const MyPractice: React.FC = () => {
   const [p, setP] = useState<MyPracticeData | null>(null);
   useEffect(() => { practicePassApi.me().then(setP).catch(() => setP({ enabled: false })); }, []);
   return (
-    <div style={{ padding: '22px 20px', maxWidth: 1000, margin: '0 auto' }}>
-      <h1 style={{ fontSize: 24, fontWeight: 800, margin: '0 0 4px' }}>My Practice</h1>
-      <p style={{ color: '#64748b', margin: '0 0 16px' }}>Every working day, complete the tasks your institute sets. Your practice attendance decides placement support.</p>
-      {!p ? <div style={{ color: '#64748b' }}>Loading…</div> : !p.enabled ? (
-        <div className="pp-card">Daily practice tracking is not switched on for your institute yet.</div>
+    <Page narrow>
+      <Head title="My practice" sub="Complete the tasks your institute sets on every working day. Your practice attendance decides placement support." />
+      {!p ? <Loading rows={2} height={220} /> : !p.enabled ? (
+        <Empty icon="calendar-check" title="Daily practice is not switched on"><p>Your institute has not started daily practice tracking yet.</p></Empty>
       ) : <>
         <PracticeTodayCard compact />
-        <div className="pp-card">
-          <div className="pp-kicker" style={{ marginBottom: 10 }}>Last {p.policy?.windowDays} days</div>
+        <Box title={`Last ${p.policy?.windowDays ?? 30} days`}>
           <PracticeCalendar days={p.calendar || []} today={p.today} />
-          <div style={{ display: 'flex', gap: 14, fontSize: 12, color: '#64748b', marginTop: 10, flexWrap: 'wrap' }}>
-            <span><span style={{ display: 'inline-block', width: 10, height: 10, background: '#d1fae5', borderRadius: 3 }} /> Practice day</span>
-            <span><span style={{ display: 'inline-block', width: 10, height: 10, background: '#fee2e2', borderRadius: 3 }} /> Missed</span>
-            <span><span style={{ display: 'inline-block', width: 10, height: 10, background: '#f1f5f9', borderRadius: 3 }} /> Off / holiday / leave</span>
-          </div>
-        </div>
+          <div className="pt-key"><span><i className="met" /> Practice day</span><span><i className="miss" /> Missed</span><span><i /> Day off, holiday or leave</span></div>
+        </Box>
       </>}
-    </div>
+    </Page>
   );
 };
 

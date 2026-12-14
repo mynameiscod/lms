@@ -16,6 +16,7 @@ import { Spinner } from './components/common';
 
 import { captureCareerPilotAttribution } from './utils/careerPilotAttribution';
 import AdminLogPanel from './components/AdminLogPanel';
+import { ForLmsStudent } from './components/studentUi';
 import CelebrationHost from './components/Celebration/CelebrationHost';
 
 /*
@@ -88,6 +89,12 @@ const QuestionBookEditor = lazy(() => import('./pages/QuestionBooks/Admin').then
 const PlacementAnalyticsPage = lazy(() => import('./pages/PlacementAnalytics'));
 const TenantManagementPage = lazy(() => import('./pages/TenantManagement'));
 const NotificationCenterPage = lazy(() => import('./pages/NotificationCenter'));
+// LMS students' own versions of pages that staff or CareerPilot also use.
+const LmsLiveClasses = lazy(() => import('./pages/LmsStudent/LiveClasses'));
+const LmsJobTracker = lazy(() => import('./pages/LmsStudent/JobTracker'));
+const LmsNotifications = lazy(() => import('./pages/LmsStudent/Notifications'));
+const LmsProjectBuilder = lazy(() => import('./pages/LmsStudent/ProjectBuilder'));
+const LmsCareerProfile = lazy(() => import('./pages/LmsStudent/CareerProfile'));
 const StudentFeeDetailsPage = lazy(() => import('./pages/StudentFeeDetails'));
 const BulkUploadPage = lazy(() => import('./pages/BulkUpload'));
 const RecordingDiagnostics = lazy(() => import('./pages/RecordingDiagnostics'));
@@ -1384,7 +1391,7 @@ const AppRoutes: React.FC = () => {
         element={
           <ProtectedRoute requiredRoles={['STUDENT', 'SUPER_ADMIN', 'TENANT_ADMIN', 'INSTRUCTOR']}>
             <Layout>
-              <ProjectBuilder />
+              <ForLmsStudent lms={<LmsProjectBuilder />}><ProjectBuilder /></ForLmsStudent>
             </Layout>
           </ProtectedRoute>
         }
@@ -1395,7 +1402,7 @@ const AppRoutes: React.FC = () => {
         element={
           <ProtectedRoute requiredRoles={['STUDENT', 'SUPER_ADMIN', 'TENANT_ADMIN', 'INSTRUCTOR']}>
             <Layout>
-              <JobTracker />
+              <ForLmsStudent lms={<LmsJobTracker />}><JobTracker /></ForLmsStudent>
             </Layout>
           </ProtectedRoute>
         }
@@ -1494,7 +1501,7 @@ const AppRoutes: React.FC = () => {
         element={
           <ProtectedRoute requiredRoles={['STUDENT', 'SUPER_ADMIN', 'TENANT_ADMIN', 'INSTRUCTOR']}>
             <Layout>
-              <HmsClassesPage />
+              <ForLmsStudent lms={<LmsLiveClasses />}><HmsClassesPage /></ForLmsStudent>
             </Layout>
           </ProtectedRoute>
         }
@@ -1977,7 +1984,7 @@ const AppRoutes: React.FC = () => {
         element={
           <ProtectedRoute>
             <Layout>
-              <NotificationCenterPage />
+              <ForLmsStudent lms={<LmsNotifications />}><NotificationCenterPage /></ForLmsStudent>
             </Layout>
           </ProtectedRoute>
         }
@@ -2315,7 +2322,7 @@ const AppRoutes: React.FC = () => {
         element={
           <ProtectedRoute>
             <Layout>
-              <CareerProfilePage />
+              <ForLmsStudent lms={<LmsCareerProfile />}><CareerProfilePage /></ForLmsStudent>
             </Layout>
           </ProtectedRoute>
         }

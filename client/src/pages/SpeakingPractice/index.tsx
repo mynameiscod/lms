@@ -1,250 +1,158 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { speakingApi, PendingTask, SpeakingSubmission, LeaderRow, MyStats } from '../../api/speakingApi';
+import { Bar, Box, Empty, Figures, Head, Icon, Loading, Note, Page, Sheet, Tone, daysTo, longDay, whenWord } from '../../components/studentUi';
+import '../LmsStudent/lmsStudent.css';
 
-const PURPLE = '#6366f1', TEAL = '#14a89c';
-const scoreColor = (n: number) => (n >= 75 ? '#16a34a' : n >= 50 ? '#d97706' : '#dc2626');
-const pickMime = () => ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4'].find(m => (window as any).MediaRecorder?.isTypeSupported?.(m)) || '';
+const toneOf = (n: number): Tone => (n >= 75 ? 'ok' : n >= 50 ? 'warn' : 'bad');
+const pickMime = () => ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4'].find((m) => (window as any).MediaRecorder?.isTypeSupported?.(m)) || '';
+const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+const PARTS = [['Fluency', 'fluency'], ['Clarity', 'clarity'], ['Structure', 'structure'], ['Confidence', 'confidence'], ['Vocabulary', 'vocabulary']] as const;
 
-const SpeakingPractice: React.FC = () => {
-  const [pending, setPending] = useState<PendingTask[]>([]);
-  const [history, setHistory] = useState<SpeakingSubmission[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [active, setActive] = useState<PendingTask | null>(null);
-  const [result, setResult] = useState<SpeakingSubmission | null>(null);
-  const [top, setTop] = useState<LeaderRow[]>([]);
-  const [me, setMe] = useState<MyStats | null>(null);
-
-  const load = async () => {
-    try {
-      const [p, h, lb] = await Promise.all([speakingApi.myTasks(), speakingApi.mySubmissions(), speakingApi.leaderboard().catch(() => null)]);
-      setPending(p.pending); setHistory(h);
-      if (lb) { setTop(lb.top); setMe(lb.me); }
-    } finally { setLoading(false); }
-  };
-  useEffect(() => { load(); }, []);
-
-  return (
-    <div style={{ maxWidth: 1000, margin: '0 auto', padding: 22 }}>
-      <h1 style={{ margin: 0, fontSize: 24, color: '#0f172a' }}>Speaking Practice</h1>
-      <p style={{ marginTop: 4, color: '#64748b', fontSize: 13.5 }}>Record your assigned speaking tasks. An AI coach scores your fluency, clarity and confidence and gives you feedback.</p>
-
-      {loading ? <div style={{ color: '#94a3b8', padding: 30 }}>Loading…</div> : (
-        <>
-          {me && (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(140px,1fr))', gap: 12, margin: '16px 0' }}>
-              {[
-                { label: 'Current streak', value: `${me.streak} wk${me.streak === 1 ? '' : 's'}`, ic: '🔥' },
-                { label: 'Total recorded', value: String(me.count), ic: '🎬' },
-                { label: 'Avg score', value: me.count ? `${me.avg}` : '—', ic: '⭐' },
-                { label: 'Leaderboard rank', value: me.rank ? `#${me.rank}` : '—', ic: '🏆' },
-              ].map(s => (
-                <div key={s.label} style={{ background: '#fff', border: '1px solid #e6e8f0', borderRadius: 14, padding: 14 }}>
-                  <div style={{ fontSize: 18 }}>{s.ic}</div>
-                  <div style={{ fontSize: 20, fontWeight: 800, color: '#0f172a', marginTop: 2 }}>{s.value}</div>
-                  <div style={{ fontSize: 11.5, color: '#94a3b8', fontWeight: 600 }}>{s.label}</div>
-                </div>
-              ))}
-            </div>
-          )}
-          {top.length > 0 && (
-            <div style={{ background: '#fff', border: '1px solid #e6e8f0', borderRadius: 14, padding: 16, marginBottom: 4 }}>
-              <div style={{ fontSize: 13, fontWeight: 800, color: '#0f172a', marginBottom: 8 }}>🏆 Top speakers</div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                {top.slice(0, 5).map(r => (
-                  <span key={r.rank} style={{ fontSize: 12.5, background: r.rank <= 3 ? '#fef9c3' : '#f1f5f9', color: '#334155', borderRadius: 999, padding: '4px 11px', fontWeight: 600 }}>
-                    {r.rank === 1 ? '🥇' : r.rank === 2 ? '🥈' : r.rank === 3 ? '🥉' : `#${r.rank}`} {r.name} · {r.count} recs · {r.avg} avg
-                  </span>
-                ))}
-              </div>
-            </div>
-          )}
-          <h2 style={{ fontSize: 16, margin: '22px 0 10px', color: '#0f172a' }}>To do {pending.length > 0 && <span style={{ color: '#dc2626' }}>({pending.length})</span>}</h2>
-          {pending.length === 0 ? (
-            <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', color: '#15803d', borderRadius: 12, padding: 16, fontSize: 14 }}>🎉 You're all caught up — no speaking tasks due right now.</div>
-          ) : (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px,1fr))', gap: 12 }}>
-              {pending.map((t, i) => (
-                <div key={i} style={{ background: '#fff', border: `1px solid ${t.overdue ? '#fecaca' : '#e6e8f0'}`, borderRadius: 14, padding: 16 }}>
-                  <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 6 }}>
-                    <span style={{ fontWeight: 700, color: '#0f172a', flex: 1 }}>{t.title}</span>
-                    <span style={{ fontSize: 11.5, fontWeight: 700, color: t.overdue ? '#dc2626' : '#64748b', background: t.overdue ? '#fee2e2' : '#f1f5f9', borderRadius: 999, padding: '2px 9px' }}>{t.overdue ? 'Overdue' : 'Due'} {t.dueDate}</span>
-                  </div>
-                  <div style={{ fontSize: 13, color: '#475569', lineHeight: 1.5 }}>{t.prompt}</div>
-                  <div style={{ fontSize: 11.5, color: '#94a3b8', marginTop: 6 }}>Record {t.minSeconds}–{t.maxSeconds}s</div>
-                  <button onClick={() => { setResult(null); setActive(t); }} style={{ marginTop: 12, width: '100%', background: `linear-gradient(90deg,${PURPLE},${TEAL})`, color: '#fff', border: 'none', borderRadius: 10, padding: '10px', fontWeight: 700, fontSize: 13.5, cursor: 'pointer' }}>🎥 Record now</button>
-                </div>
-              ))}
-            </div>
-          )}
-
-          <h2 style={{ fontSize: 16, margin: '26px 0 10px', color: '#0f172a' }}>Your history</h2>
-          {history.length === 0 ? <div style={{ color: '#94a3b8', fontSize: 13.5 }}>No recordings yet.</div> : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {history.map(h => <HistoryRow key={h._id} s={h} />)}
-            </div>
-          )}
-        </>
-      )}
-
-      {active && <RecordModal task={active} onClose={() => setActive(null)} onDone={(sub) => { setActive(null); setResult(sub); load(); }} />}
-      {result && <ResultModal sub={result} onClose={() => setResult(null)} />}
-    </div>
-  );
-};
-
-// ── History row with expandable feedback + playback ──
-const HistoryRow: React.FC<{ s: SpeakingSubmission }> = ({ s }) => {
-  const [open, setOpen] = useState(false);
-  const [vurl, setVurl] = useState('');
-  const play = async () => { try { setVurl(await speakingApi.playUrl(s._id)); } catch { /* ignore */ } };
-  return (
-    <div style={{ background: '#fff', border: '1px solid #e6e8f0', borderRadius: 12, padding: 12 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer' }} onClick={() => setOpen(o => !o)}>
-        <div style={{ width: 42, height: 42, borderRadius: '50%', display: 'grid', placeItems: 'center', fontWeight: 800, fontSize: 14, color: scoreColor(s.score?.overall || 0), background: '#f8fafc', border: `2px solid ${scoreColor(s.score?.overall || 0)}33` }}>{s.score?.overall ?? '—'}</div>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontWeight: 700, fontSize: 13.5, color: '#0f172a' }}>{s.taskTitle || 'Speaking task'}</div>
-          <div style={{ fontSize: 11.5, color: '#94a3b8' }}>{new Date(s.createdAt).toLocaleDateString()} · {s.durationSec}s</div>
-        </div>
-        <span style={{ color: '#94a3b8', fontSize: 12 }}>{open ? '▲' : '▼'}</span>
-      </div>
-      {open && (
-        <div style={{ marginTop: 10, borderTop: '1px solid #f1f5f9', paddingTop: 10 }}>
-          <ScoreBars score={s.score} />
-          {s.feedback?.summary && <div style={{ fontSize: 13, color: '#334155', marginTop: 8 }}>{s.feedback.summary}</div>}
-          <FeedbackLists feedback={s.feedback} />
-          <div style={{ marginTop: 8 }}>
-            {vurl ? <video src={vurl} controls style={{ width: '100%', maxWidth: 360, borderRadius: 10 }} /> :
-              <button onClick={play} style={{ background: '#f1f5f9', border: 'none', borderRadius: 8, padding: '7px 12px', fontSize: 12.5, fontWeight: 600, color: '#475569', cursor: 'pointer' }}>▶ Watch recording</button>}
-          </div>
-        </div>
-      )}
-    </div>
-  );
-};
-
-const ScoreBars: React.FC<{ score?: any }> = ({ score }) => {
-  if (!score) return null;
-  const dims = [['Fluency', score.fluency], ['Clarity', score.clarity], ['Structure', score.structure], ['Confidence', score.confidence], ['Vocabulary', score.vocabulary]] as const;
-  return (
-    <div style={{ display: 'grid', gap: 6 }}>
-      {dims.map(([label, v]) => (
-        <div key={label as string}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 3 }}><span style={{ color: '#475569', fontWeight: 600 }}>{label}</span><b style={{ color: scoreColor(v as number) }}>{v as number}</b></div>
-          <div style={{ height: 6, background: '#eef1f6', borderRadius: 6, overflow: 'hidden' }}><div style={{ width: `${v}%`, height: '100%', background: scoreColor(v as number) }} /></div>
-        </div>
-      ))}
-    </div>
-  );
-};
-
-const FeedbackLists: React.FC<{ feedback?: any }> = ({ feedback }) => {
-  if (!feedback) return null;
-  return (
-    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginTop: 10 }}>
-      {!!feedback.strengths?.length && <div><div style={{ fontSize: 12, fontWeight: 700, color: '#15803d', marginBottom: 4 }}>✅ Strengths</div>{feedback.strengths.map((s: string, i: number) => <div key={i} style={{ fontSize: 12.5, color: '#475569', marginBottom: 3 }}>• {s}</div>)}</div>}
-      {!!feedback.improvements?.length && <div><div style={{ fontSize: 12, fontWeight: 700, color: '#b45309', marginBottom: 4 }}>🎯 Work on</div>{feedback.improvements.map((s: string, i: number) => <div key={i} style={{ fontSize: 12.5, color: '#475569', marginBottom: 3 }}>• {s}</div>)}</div>}
-    </div>
-  );
-};
-
-// ── Record modal ──
-const RecordModal: React.FC<{ task: PendingTask; onClose: () => void; onDone: (s: SpeakingSubmission) => void }> = ({ task, onClose, onDone }) => {
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const streamRef = useRef<MediaStream | null>(null);
-  const recRef = useRef<MediaRecorder | null>(null);
-  const chunks = useRef<Blob[]>([]);
-  const [phase, setPhase] = useState<'ready' | 'recording' | 'recorded' | 'submitting'>('ready');
-  const [seconds, setSeconds] = useState(0);
-  const [blob, setBlob] = useState<Blob | null>(null);
-  const [err, setErr] = useState('');
-
-  useEffect(() => () => { streamRef.current?.getTracks().forEach(t => t.stop()); }, []);
-  useEffect(() => {
-    if (phase !== 'recording') return;
-    const id = setInterval(() => setSeconds(s => s + 1), 1000);
-    return () => clearInterval(id);
-  }, [phase]);
-
-  const start = async () => {
-    setErr('');
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
-      streamRef.current = stream;
-      if (videoRef.current) { videoRef.current.srcObject = stream; videoRef.current.muted = true; await videoRef.current.play().catch(() => {}); }
-      chunks.current = [];
-      const rec = new MediaRecorder(stream, { mimeType: pickMime() || undefined });
-      rec.ondataavailable = e => { if (e.data.size) chunks.current.push(e.data); };
-      rec.onstop = () => {
-        const b = new Blob(chunks.current, { type: chunks.current[0]?.type || 'video/webm' });
-        setBlob(b);
-        streamRef.current?.getTracks().forEach(t => t.stop());
-        if (videoRef.current) { videoRef.current.srcObject = null; videoRef.current.muted = false; videoRef.current.src = URL.createObjectURL(b); }
-        setPhase('recorded');
-      };
-      recRef.current = rec; setSeconds(0); rec.start(); setPhase('recording');
-    } catch (e: any) { setErr('Could not access camera/mic. Please allow permission and try again.'); }
-  };
-  const stop = () => recRef.current?.stop();
-  const retake = () => { setBlob(null); setSeconds(0); setPhase('ready'); if (videoRef.current) videoRef.current.src = ''; };
-  const submit = async () => {
-    if (!blob) return;
-    if (seconds < task.minSeconds) { setErr(`Please record at least ${task.minSeconds}s (you did ${seconds}s).`); return; }
-    setPhase('submitting'); setErr('');
-    try { const sub = await speakingApi.submit(task.taskId, task.dueDate, blob); onDone(sub); }
-    catch (e: any) { setErr(e?.response?.data?.message || 'Submission failed. Try again.'); setPhase('recorded'); }
-  };
-
-  const mmss = `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
-  return (
-    <div onClick={() => phase !== 'submitting' && phase !== 'recording' && onClose()} style={backdrop}>
-      <div onClick={e => e.stopPropagation()} style={{ ...card, width: 'min(620px,100%)' }}>
-        <div style={{ padding: '15px 20px', background: PURPLE, color: '#fff', display: 'flex', alignItems: 'center', gap: 10 }}>
-          <div style={{ flex: 1 }}><div style={{ fontWeight: 700, fontSize: 15 }}>🎥 {task.title}</div><div style={{ fontSize: 12, opacity: .9 }}>{task.prompt}</div></div>
-          <button onClick={() => phase !== 'submitting' && phase !== 'recording' && onClose()} style={{ background: 'transparent', border: 'none', color: '#fff', fontSize: 22, cursor: 'pointer' }}>×</button>
-        </div>
-        <div style={{ padding: 18 }}>
-          {task.instructions && <div style={{ fontSize: 12.5, color: '#64748b', background: '#f8fafc', border: '1px solid #eef1f6', borderRadius: 8, padding: '8px 10px', marginBottom: 12 }}>💡 {task.instructions}</div>}
-          <div style={{ position: 'relative', background: '#0f172a', borderRadius: 12, overflow: 'hidden', aspectRatio: '16/9' }}>
-            <video ref={videoRef} playsInline controls={phase === 'recorded'} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-            {phase === 'recording' && <div style={{ position: 'absolute', top: 10, left: 10, background: 'rgba(220,38,38,.9)', color: '#fff', borderRadius: 999, padding: '3px 10px', fontSize: 12, fontWeight: 800 }}>● REC {mmss}</div>}
-            {phase === 'ready' && <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', color: '#94a3b8', fontSize: 14 }}>Camera preview will appear here</div>}
-          </div>
-          {err && <div style={{ background: '#fef2f2', color: '#b91c1c', borderRadius: 8, padding: '8px 12px', fontSize: 13, marginTop: 10 }}>{err}</div>}
-          <div style={{ display: 'flex', gap: 10, marginTop: 14 }}>
-            {phase === 'ready' && <button onClick={start} style={btn(PURPLE)}>● Start recording</button>}
-            {phase === 'recording' && <button onClick={stop} disabled={seconds < 1} style={btn('#dc2626')}>■ Stop ({mmss})</button>}
-            {phase === 'recorded' && <>
-              <button onClick={submit} style={btn(PURPLE)}>✓ Submit for AI review</button>
-              <button onClick={retake} style={{ ...btn('#64748b'), background: '#f1f5f9', color: '#475569' }}>↻ Retake</button>
-            </>}
-            {phase === 'submitting' && <button disabled style={btn('#94a3b8')}>⏳ Transcribing &amp; scoring… (~20s)</button>}
-          </div>
-          <div style={{ fontSize: 11.5, color: '#94a3b8', marginTop: 8 }}>Aim for {task.minSeconds}–{task.maxSeconds}s. Speak clearly; the AI transcribes and coaches your delivery.</div>
-        </div>
-      </div>
-    </div>
-  );
-};
-
-const ResultModal: React.FC<{ sub: SpeakingSubmission; onClose: () => void }> = ({ sub, onClose }) => (
-  <div onClick={onClose} style={backdrop}>
-    <div onClick={e => e.stopPropagation()} style={{ ...card, width: 'min(560px,100%)' }}>
-      <div style={{ padding: '18px 20px', background: `linear-gradient(120deg,${PURPLE},${TEAL})`, color: '#fff', textAlign: 'center' }}>
-        <div style={{ fontSize: 13, opacity: .9 }}>Your speaking score</div>
-        <div style={{ fontSize: 44, fontWeight: 800, lineHeight: 1 }}>{sub.score?.overall ?? '—'}<span style={{ fontSize: 18, opacity: .8 }}>/100</span></div>
-      </div>
-      <div style={{ padding: 18 }}>
-        <ScoreBars score={sub.score} />
-        {sub.feedback?.summary && <div style={{ fontSize: 13.5, color: '#334155', marginTop: 12, lineHeight: 1.5 }}>{sub.feedback.summary}</div>}
-        <FeedbackLists feedback={sub.feedback} />
-        <button onClick={onClose} style={{ ...btn(PURPLE), marginTop: 16 }}>Done</button>
-      </div>
+/** The scores and the coach's notes for one recording. */
+const Review: React.FC<{ s: SpeakingSubmission }> = ({ s }) => (
+  <div className="sp-review">
+    {s.score && <div className="sp-bars">{PARTS.map(([l, k]) => <div key={k}><span>{l}</span><b>{s.score![k]}</b><Bar pct={s.score![k]} tone={toneOf(s.score![k])} label={`${l} ${s.score![k]}`} /></div>)}</div>}
+    {s.feedback?.summary && <p>{s.feedback.summary}</p>}
+    <div className="sp-two">
+      {!!s.feedback?.strengths?.length && <div><h3>What went well</h3><ul>{s.feedback.strengths.map((x, i) => <li key={i}>{x}</li>)}</ul></div>}
+      {!!s.feedback?.improvements?.length && <div><h3>Work on next</h3><ul>{s.feedback.improvements.map((x, i) => <li key={i}>{x}</li>)}</ul></div>}
     </div>
   </div>
 );
 
-const backdrop: React.CSSProperties = { position: 'fixed', inset: 0, background: 'rgba(15,23,42,.6)', zIndex: 1000, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', padding: 20, overflowY: 'auto' };
-const card: React.CSSProperties = { background: '#fff', borderRadius: 16, margin: 'auto', boxShadow: '0 20px 60px rgba(0,0,0,.3)', overflow: 'hidden' };
-const btn = (bg: string): React.CSSProperties => ({ flex: 1, background: bg, color: '#fff', border: 'none', borderRadius: 10, padding: '12px', fontWeight: 700, fontSize: 14, cursor: 'pointer' });
+const HistoryRow: React.FC<{ s: SpeakingSubmission }> = ({ s }) => {
+  const [open, setOpen] = useState(false);
+  const [url, setUrl] = useState('');
+  const [bad, setBad] = useState(false);
+  const n = s.score?.overall;
+  const play = async () => { setBad(false); try { setUrl(await speakingApi.playUrl(s._id)); } catch { setBad(true); } };
+  return (
+    <li>
+      <button type="button" className="su-row" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        <span className={`sp-score ${n === undefined ? '' : toneOf(n)}`}>{n ?? '—'}</span>
+        <span className="su-row-main"><span className="su-row-t">{s.taskTitle || 'Speaking task'}</span><span className="su-row-s">{longDay(s.createdAt)}, {mmss(s.durationSec)} long</span></span>
+        <Icon name={open ? 'chevron-up' : 'chevron-down'} />
+      </button>
+      {open && <div className="sp-open"><Review s={s} />{url ? <video src={url} controls autoPlay /> : <button type="button" className="su-btn small quiet" onClick={play}><Icon name="play" /> Watch the recording</button>}{bad && <Note tone="bad">Could not load this recording.</Note>}</div>}
+    </li>
+  );
+};
+
+const Recorder: React.FC<{ task: PendingTask; onClose: () => void; onDone: (s: SpeakingSubmission) => void }> = ({ task, onClose, onDone }) => {
+  const video = useRef<HTMLVideoElement>(null);
+  const stream = useRef<MediaStream | null>(null);
+  const rec = useRef<MediaRecorder | null>(null);
+  const chunks = useRef<Blob[]>([]);
+  const [phase, setPhase] = useState<'ready' | 'recording' | 'recorded' | 'sending'>('ready');
+  const [secs, setSecs] = useState(0);
+  const [blob, setBlob] = useState<Blob | null>(null);
+  const [err, setErr] = useState('');
+
+  useEffect(() => () => { stream.current?.getTracks().forEach((t) => t.stop()); }, []);
+  useEffect(() => {
+    if (phase !== 'recording') return undefined;
+    const id = setInterval(() => setSecs((s) => s + 1), 1000);
+    return () => clearInterval(id);
+  }, [phase]);
+  // The longest allowed answer ends by itself.
+  useEffect(() => { if (phase === 'recording' && secs >= task.maxSeconds) rec.current?.stop(); }, [phase, secs, task.maxSeconds]);
+
+  const start = async () => {
+    setErr('');
+    try {
+      const st = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+      stream.current = st;
+      if (video.current) { video.current.srcObject = st; video.current.muted = true; await video.current.play().catch(() => undefined); }
+      chunks.current = [];
+      const r = new MediaRecorder(st, { mimeType: pickMime() || undefined });
+      r.ondataavailable = (e) => { if (e.data.size) chunks.current.push(e.data); };
+      r.onstop = () => {
+        const b = new Blob(chunks.current, { type: chunks.current[0]?.type || 'video/webm' });
+        setBlob(b);
+        st.getTracks().forEach((t) => t.stop());
+        if (video.current) { video.current.srcObject = null; video.current.muted = false; video.current.src = URL.createObjectURL(b); }
+        setPhase('recorded');
+      };
+      rec.current = r; setSecs(0); r.start(); setPhase('recording');
+    } catch { setErr('Your browser did not allow the camera and microphone. Allow them for this site, then start again.'); }
+  };
+  const again = () => { setBlob(null); setSecs(0); setErr(''); setPhase('ready'); if (video.current) video.current.removeAttribute('src'); };
+  const send = async () => {
+    if (!blob) return;
+    if (secs < task.minSeconds) { setErr(`Speak for at least ${task.minSeconds} seconds. This one was ${secs}.`); return; }
+    setPhase('sending'); setErr('');
+    try { onDone(await speakingApi.submit(task.taskId, task.dueDate, blob)); } catch (e: any) { setErr(e?.response?.data?.message || 'Could not send your recording. Try again; it is still here.'); setPhase('recorded'); }
+  };
+  const close = () => { if (phase !== 'recording' && phase !== 'sending') onClose(); };
+
+  return (
+    <Sheet title={task.title} sub={task.prompt} onClose={close} footer={<>
+      {phase === 'ready' && <><button type="button" className="su-btn quiet" onClick={close}>Cancel</button><button type="button" className="su-btn" onClick={start}><Icon name="video" /> Start recording</button></>}
+      {phase === 'recording' && <button type="button" className="su-btn" disabled={secs < 1} onClick={() => rec.current?.stop()}><Icon name="stop" /> Stop recording</button>}
+      {phase === 'recorded' && <><button type="button" className="su-btn quiet" onClick={again}>Record again</button><button type="button" className="su-btn" onClick={send}>Send for review</button></>}
+      {phase === 'sending' && <button type="button" className="su-btn" disabled>Scoring your answer. About 20 seconds.</button>}
+    </>}>
+      {task.instructions && <Note icon="lightbulb">{task.instructions}</Note>}
+      <div className="sp-video">
+        <video ref={video} playsInline controls={phase === 'recorded'} />
+        {phase === 'ready' && <span>Your camera shows here when you start</span>}
+        {phase === 'recording' && <b><i /> {mmss(secs)}</b>}
+      </div>
+      {phase === 'recording' && <Bar pct={(secs / task.maxSeconds) * 100} mark={(task.minSeconds / task.maxSeconds) * 100} tone={secs >= task.minSeconds ? 'ok' : ''} label={`${secs} seconds`} />}
+      {err && <Note tone="bad">{err}</Note>}
+      <p className="su-soft su-small">Speak for {task.minSeconds} to {task.maxSeconds} seconds.</p>
+    </Sheet>
+  );
+};
+
+const SpeakingPractice: React.FC = () => {
+  const [todo, setTodo] = useState<PendingTask[] | null>(null);
+  const [past, setPast] = useState<SpeakingSubmission[]>([]);
+  const [top, setTop] = useState<LeaderRow[]>([]);
+  const [me, setMe] = useState<MyStats | null>(null);
+  const [active, setActive] = useState<PendingTask | null>(null);
+  const [result, setResult] = useState<SpeakingSubmission | null>(null);
+  const [err, setErr] = useState('');
+
+  const load = useCallback(async () => {
+    try {
+      const [p, h, l] = await Promise.all([speakingApi.myTasks(), speakingApi.mySubmissions(), speakingApi.leaderboard().catch(() => null)]);
+      setTodo(p.pending); setPast(h); if (l) { setTop(l.top); setMe(l.me); }
+    } catch { setTodo((t) => t || []); setErr('Could not load your speaking tasks. Refresh the page to try again.'); }
+  }, []);
+  useEffect(() => { load(); }, [load]);
+
+  return (
+    <Page narrow>
+      <Head title="Speaking practice" sub="Record a short answer to each task. An AI coach scores it and tells you what to work on." />
+      {err && <Note tone="bad">{err}</Note>}
+      {!todo ? <Loading rows={3} height={130} /> : <>
+        {me && me.count > 0 && <Figures label="Your speaking so far" items={[
+          { label: 'Average score', value: me.avg, pct: me.avg, tone: toneOf(me.avg) }, { label: 'Recordings', value: me.count }, { label: 'Streak', value: `${me.streak} ${me.streak === 1 ? 'week' : 'weeks'}` }, { label: 'Rank', value: me.rank || '—' }]} />}
+        <Box title="To record" side={todo.length ? <span>{todo.length}</span> : undefined}>
+          {!todo.length ? <Empty slim icon="circle-check" title="Nothing to record right now"><p>Your next speaking task shows here on its day.</p></Empty> : (
+            <ul className="su-rows">
+              {todo.map((t) => (
+                <li key={t.taskId + t.dueDate} className="su-row sp-task">
+                  <span className="su-row-main"><span className="su-row-t">{t.title}</span><span className="sp-prompt">{t.prompt}</span><span className="su-row-s"><span className={`su-due ${t.overdue || daysTo(t.dueDate) < 0 ? 'bad' : daysTo(t.dueDate) === 0 ? 'warn' : ''}`}>{t.overdue ? 'Overdue, was due' : 'Due'} {whenWord(t.dueDate).replace(/^(Today|Tomorrow|Yesterday)$/, (w) => w.toLowerCase())}</span>. {t.minSeconds} to {t.maxSeconds} seconds</span></span>
+                  <button type="button" className="su-btn small" onClick={() => { setResult(null); setActive(t); }}><Icon name="video" /> Record</button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Box>
+        {past.length > 0 && <Box title="Your recordings"><ul className="su-rows">{past.map((s) => <HistoryRow key={s._id} s={s} />)}</ul></Box>}
+        {top.length > 0 && (
+          <Box title="Top speakers">
+            <table className="su-table"><thead><tr><th>Rank</th><th>Name</th><th className="num">Recordings</th><th className="num">Average</th></tr></thead>
+              <tbody>{top.slice(0, 5).map((r) => <tr key={r.rank}><td data-l="Rank">{r.rank}</td><td data-l="Name"><b>{r.name}</b></td><td data-l="Recordings" className="num">{r.count}</td><td data-l="Average" className="num">{r.avg}</td></tr>)}</tbody></table>
+          </Box>
+        )}
+      </>}
+      {active && <Recorder task={active} onClose={() => setActive(null)} onDone={(s) => { setActive(null); setResult(s); load(); }} />}
+      {result && <Sheet title={`You scored ${result.score?.overall ?? '—'} out of 100`} sub={result.taskTitle} onClose={() => setResult(null)} footer={<button type="button" className="su-btn" onClick={() => setResult(null)}>Done</button>}><Review s={result} /></Sheet>}
+    </Page>
+  );
+};
 
 export default SpeakingPractice;

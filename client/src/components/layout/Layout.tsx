@@ -10,6 +10,7 @@ import './StudentCoreRemaining.css';
 import './AdminCore.css';
 import './CareerPilotAdmin.css';
 import { useStaffHeartbeat } from '../../hooks/useStaffHeartbeat';
+import { useIsLmsStudent } from '../studentUi';
 import { DemoProvider, DemoStrip, DemoContent, isDemoUser } from '../lmsDemo/DemoShell';
 import ProfileGateWarning from '../ProfileGateWarning';
 
@@ -23,6 +24,9 @@ const STUDENT_CORE_REMAINING_ROUTES = [
   '/job-tracker', '/ai-mentor', '/resource-library', '/hms-classes', '/ai-communication-lab', '/thinking-lab',
   '/logic-gym', '/resume-builder', '/career-profile', '/profile', '/interview-questions', '/refer-and-earn',
 ];
+
+/** Redesigned for LMS students on the student kit: the older per-route repaint must not touch them (CareerPilot still gets it). */
+const LMS_REDESIGNED = ['/student/fee-details', '/notifications', '/my-leave', '/project-builder', '/job-tracker', '/resource-library', '/hms-classes', '/career-profile'];
 
 const routeKeyFor = (pathname: string) => {
   const match = STUDENT_CORE_REMAINING_ROUTES.find(route => pathname === route || pathname.startsWith(`${route}/`));
@@ -46,9 +50,10 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
   const blockedLabel = MODULE_DEFS.find((d) => d.key === pageModule)?.label;
   const isCareerPilotAdmin = pathname.startsWith('/admin/passport') || pathname.startsWith('/admin/careerpilot');
   const isAdminCore = Boolean(user && user.role !== 'STUDENT' && !isCareerPilotAdmin);
+  const lmsStudent = useIsLmsStudent();
   const studentCoreRouteKey = routeKeyFor(pathname);
   // Not for a demo student: those older per-route overrides cap widths and repaint pages that have their own current design.
-  const isRemainingStudentCore = Boolean(studentCoreRouteKey) && !isAdminCore && !isCareerPilotAdmin && !isDemoUser(user);
+  const isRemainingStudentCore = Boolean(studentCoreRouteKey) && !isAdminCore && !isCareerPilotAdmin && !isDemoUser(user) && !(lmsStudent && LMS_REDESIGNED.includes(pathname));
   const adminCoreRouteKey = isAdminCore ? surfaceRouteKeyFor(pathname, 'dashboard') : '';
   // Working time for Team Activity: a note once a minute while a staff member is really using the app.
   useStaffHeartbeat(isAdminCore, pathname);

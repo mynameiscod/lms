@@ -19,15 +19,6 @@
 .sdb-days > div:first-child span:last-child { white-space: nowrap; }
 .sdb-days .su-strip i { background: rgba(255, 255, 255, .17); } .sdb-days .su-strip i.done { background: #5CC5A0; } .sdb-days .su-strip i.now { background: #fff; }
 
-/* How you are doing: four figures in one box, each the way in to its own page */
-.su .sdb-standing { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 1px; padding: 0; overflow: hidden; background: #E3EAF2; }
-.sdb-standing button { display: flex; flex-direction: column; gap: 4px; padding: 22px 26px; border: 0; background: #fff; color: var(--soft); font-size: calc(16px * var(--k)); text-align: left; cursor: pointer; transition: background .15s; }
-.sdb-standing button:hover { background: var(--tint); }
-.su .sdb-standing button:focus-visible { outline-offset: -3px; }
-.sdb-standing b { color: var(--ink); font-size: calc(30px * var(--k)); line-height: 1.2; font-variant-numeric: tabular-nums; letter-spacing: -.015em; }
-.sdb-standing .su-bar { align-self: stretch; height: 7px; margin: 8px 0 6px; }
-.sdb-standing small { font-size: calc(15.5px * var(--k)); }
-
 .sdb-cols { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 24px; align-items: start; }
 .sdb-col { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
 .sdb-item.is-done .su-row-t { color: var(--soft); font-weight: 600; }
@@ -48,7 +39,6 @@
 @media (max-width: 900px) { .sdb-cols { grid-template-columns: minmax(0, 1fr); gap: 20px; } .sdb-col { display: contents; } .sdb-col > * { order: 4; } .sdb-col > .sdb-first { order: 1; } .sdb-col > .sdb-second { order: 2; } .sdb-col > .pt { order: 3; } }
 @media (max-width: 640px) {
   .sdb-hero { grid-template-columns: minmax(0, 1fr); padding: 22px 18px; gap: 20px; border-radius: 18px; } .su .sdb-hero h1 { font-size: 28px; } .sdb-hero-act { margin-top: 18px; } .sdb-hero-act > * { flex: 1 1 130px; padding: 0 12px; } .sdb-class { padding: 16px 18px; }
-  .su .sdb-standing { grid-template-columns: 1fr 1fr; } .sdb-standing button { padding: 16px; } .sdb-standing b { font-size: 23px; }
   .sdb-days .su-strip { gap: 2px; }
   .sdb-cols { gap: 16px; } .sdb-item { gap: 12px; } .sdb-item .su-btn { min-width: 74px; padding: 0 12px; }
 }

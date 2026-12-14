@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useEffect } from 'react';
+import { useAuth } from '../../contexts/AuthContext';
 import './studentUi.css';
 
 /** The LMS student's design kit. One look for every learner page; CareerPilot pages do not use it. */
@@ -39,6 +40,50 @@ export const Bar: React.FC<{ pct: number; tone?: Tone; mark?: number; label: str
 export const Loading: React.FC<{ rows?: number; height?: number }> = ({ rows = 3, height = 110 }) => (
   <div style={{ display: 'grid', gap: 16 }} aria-busy="true" aria-label="Loading">{Array.from({ length: rows }, (_, i) => <div key={i} className="su-skel" style={{ height }} />)}</div>
 );
+
+/** Headline figures in one box; each one with `to` opens its page. */
+export interface Figure { label: string; value: React.ReactNode; note?: React.ReactNode; pct?: number; tone?: Tone; onClick?: () => void }
+export const Figures: React.FC<{ label: string; items: Figure[] }> = ({ label, items }) => (
+  <section className="su-box su-figs" aria-label={label}>
+    {items.map((f) => {
+      const inner = <><span>{f.label}</span><b>{f.value}</b>{f.pct !== undefined && <Bar pct={f.pct} tone={f.tone} label={f.label} />}{f.note && <small>{f.note}</small>}</>;
+      return f.onClick ? <button type="button" key={f.label} onClick={f.onClick}>{inner}</button> : <div key={f.label}>{inner}</div>;
+    })}
+  </section>
+);
+
+export const Field: React.FC<{ label: string; hint?: React.ReactNode; wide?: boolean; children: React.ReactNode }> = ({ label, hint, wide, children }) => (
+  <label className={`su-field ${wide ? 'wide' : ''}`}><span>{label}</span>{children}{hint && <small>{hint}</small>}</label>
+);
+
+export const Tabs: React.FC<{ label: string; value: string; onChange: (v: string) => void; items: { key: string; label: string; count?: React.ReactNode }[] }> = ({ label, value, onChange, items }) => (
+  <div className="su-tabs" role="tablist" aria-label={label}>
+    {items.map((t) => <button key={t.key} type="button" role="tab" aria-selected={value === t.key} onClick={() => onChange(t.key)}>{t.label}{t.count !== undefined && <b>{t.count}</b>}</button>)}
+  </div>
+);
+
+/** A dialog over the page. `onClose` is ignored by the caller when it must not close (a save or recording under way). */
+export const Sheet: React.FC<{ title: string; sub?: React.ReactNode; onClose: () => void; wide?: boolean; footer?: React.ReactNode; children: React.ReactNode }> = ({ title, sub, onClose, wide, footer, children }) => {
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    document.addEventListener('keydown', key);
+    return () => document.removeEventListener('keydown', key);
+  }, [onClose]);
+  return (
+    <div className="su-veil" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className={`su-sheet ${wide ? 'wide' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
+        <header><div><h2>{title}</h2>{sub && <p>{sub}</p>}</div><button type="button" className="su-x" onClick={onClose} aria-label="Close"><Icon name="xmark" /></button></header>
+        <div className="su-sheet-body">{children}</div>
+        {footer && <footer>{footer}</footer>}
+      </div>
+    </div>
+  );
+};
+
+/** True for a student of the LMS; false for staff and for CareerPilot members, whose pages are their own. */
+export const useIsLmsStudent = () => { const { user } = useAuth(); return user?.role === 'STUDENT' && !(user as any)?.isCareerPilot; };
+/** A route shared with staff or CareerPilot: LMS students get `lms`, everyone else keeps the page as it is. */
+export const ForLmsStudent: React.FC<{ lms: React.ReactElement; children: React.ReactElement }> = ({ lms, children }) => (useIsLmsStudent() ? lms : children);
 
 export const day = (d: string | Date, opts: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short' }) => new Date(d).toLocaleDateString('en-IN', opts);
 export const longDay = (d: string | Date) => day(d, { day: 'numeric', month: 'short', year: 'numeric' });

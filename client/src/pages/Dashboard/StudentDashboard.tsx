@@ -5,7 +5,7 @@ import { communicationApi } from '../../api/communicationApi';
 import { interviewHubApi } from '../../api/interviewHubApi';
 import { thinkingLabApi } from '../../api/thinkingLabApi';
 import PracticeTodayCard from '../../components/practice/PracticeTodayCard';
-import { Bar, Box, Empty, Icon, Page, Strip, Tone, clock, day, daysTo, whenWord } from '../../components/studentUi';
+import { Bar, Box, Empty, Figures, Icon, Page, Strip, Tone, clock, day, daysTo, whenWord } from '../../components/studentUi';
 import { useStudentFeatures } from '../../contexts/StudentFeaturesContext';
 import './StudentDashboard.css';
 
@@ -155,15 +155,7 @@ const StudentDashboard: React.FC<Props> = ({ firstName, data, attendance, todayP
         )}
       </section>
 
-      {standing.length > 0 && (
-        <section className="su-box sdb-standing" aria-label="How you are doing">
-          {standing.map((s) => (
-            <button type="button" key={s.label} onClick={() => navigate(s.to)}>
-              <span>{s.label}</span><b>{s.value}</b><Bar pct={s.pct} tone={s.tone} label={`${s.label} ${s.value}`} /><small>{s.note}</small>
-            </button>
-          ))}
-        </section>
-      )}
+      {standing.length > 0 && <Figures label="How you are doing" items={standing.map(({ to, ...s }) => ({ ...s, onClick: () => navigate(to) }))} />}
 
       <div className="sdb-cols">
         <div className="sdb-col">

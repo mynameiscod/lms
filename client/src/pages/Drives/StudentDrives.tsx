@@ -1,169 +1,123 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { placementDriveApi } from '../../api';
-import { useToast } from '../ProblemBank/shared';
-import { CompanyLogo, fmtDate } from '../InterviewHub/parts';
-import '../ProblemBank/ProblemBank.css';
+import { CompanyLogo } from '../InterviewHub/parts';
+import { Empty, Head, Icon, Loading, Note, Page, Tabs, Tone, daysTo, longDay } from '../../components/studentUi';
 import '../InterviewHub/hub.css';
+import '../LmsStudent/lmsStudent.css';
 
 /**
- * Drives — the student side. Open placement drives to apply to, and every application with
- * its result. Each drive links to what earlier candidates were asked at that company, so a
- * student prepares from real interviews rather than guesses.
+ * Drives, the student side: open placement drives to apply to, and every application with its result.
+ * Each drive links to what earlier candidates were asked at that company, so a student prepares from real
+ * interviews rather than guesses.
  */
 interface Drive {
-  _id: string; companyName: string; role: string; ctcMin?: number; ctcMax?: number; location?: string;
-  driveType?: string; status: string; applyDeadline?: string; driveDate?: string; description?: string;
+  _id: string; companyName: string; role: string; ctcMin?: number; ctcMax?: number; location?: string; driveType?: string; status: string; applyDeadline?: string; driveDate?: string;
   eligibility?: { minCgpa?: number; allowedBranches?: string[]; allowedYears?: number[]; maxBacklogs?: number };
-  applicants?: string[]; applicantCount?: number; applicantStatuses?: Record<string, string>;
-  rounds?: { name: string; date?: string; venue?: string }[];
+  applicants?: string[]; applicantCount?: number; rounds?: { name: string; date?: string; venue?: string }[];
 }
-interface Application {
-  _id: string; companyName: string; role: string; ctcMin?: number; ctcMax?: number; location?: string;
-  driveDate?: string; applyDeadline?: string; status: string; driveStatus: string; rounds: { name: string; date?: string }[];
-}
+interface Application { _id: string; companyName: string; role: string; ctcMin?: number; ctcMax?: number; driveDate?: string; status: string; driveStatus: string }
 
 const slug = (s: string) => String(s || '').toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
-const ctc = (d: { ctcMin?: number; ctcMax?: number }) =>
-  d.ctcMin && d.ctcMax ? `₹${d.ctcMin}–${d.ctcMax} LPA` : d.ctcMin ? `₹${d.ctcMin}+ LPA` : d.ctcMax ? `up to ₹${d.ctcMax} LPA` : 'CTC not disclosed';
-const STATUS: Record<string, [string, string]> = {
-  applied: ['pb-badge-accent', 'Applied'], shortlisted: ['pb-badge-warn', 'Shortlisted'], interviewing: ['pb-badge-warn', 'Interviewing'],
-  selected: ['pb-badge-ok', 'Selected'], placed: ['pb-badge-ok', 'Placed'], rejected: ['pb-badge-bad', 'Not selected'], withdrawn: ['pb-badge-neutral', 'Withdrawn'],
-};
+const ctc = (d: { ctcMin?: number; ctcMax?: number }) => (d.ctcMin && d.ctcMin === d.ctcMax ? `₹${d.ctcMin} LPA` : d.ctcMin && d.ctcMax ? `₹${d.ctcMin} to ${d.ctcMax} LPA` : d.ctcMin ? `₹${d.ctcMin} LPA or more` : d.ctcMax ? `Up to ₹${d.ctcMax} LPA` : 'Not disclosed');
+const STATUS: Record<string, [Tone, string]> = { applied: ['info', 'Applied'], shortlisted: ['warn', 'Shortlisted'], interviewing: ['warn', 'Interviewing'], selected: ['ok', 'Selected'], placed: ['ok', 'Placed'], rejected: ['bad', 'Not selected'], withdrawn: ['', 'Withdrawn'] };
+const eligible = (e: Drive['eligibility'] = {}) => [
+  e.minCgpa != null && `CGPA ${e.minCgpa} or above`, e.maxBacklogs != null && (e.maxBacklogs ? `up to ${e.maxBacklogs} backlogs` : 'no backlogs'),
+  e.allowedBranches?.length && e.allowedBranches.join(', '), e.allowedYears?.length && `passing out ${e.allowedYears.join(', ')}`,
+].filter(Boolean).join('; ');
 
 const StudentDrives: React.FC = () => {
   const nav = useNavigate();
-  const toast = useToast();
   const [sp, setSp] = useSearchParams();
   const tab = sp.get('tab') === 'applications' ? 'applications' : 'open';
   const [drives, setDrives] = useState<Drive[] | null>(null);
   const [apps, setApps] = useState<Application[] | null>(null);
-  const [busy, setBusy] = useState<string | null>(null);
+  const [busy, setBusy] = useState('');
+  const [msg, setMsg] = useState<{ tone: Tone; text: string } | null>(null);
   const me = localStorage.getItem('userId') || '';
 
   const load = useCallback(async () => {
-    try { const r: any = await placementDriveApi.list('active'); setDrives(Array.isArray(r?.data) ? r.data : []); } catch { setDrives([]); }
-    try { const r: any = await placementDriveApi.getMyApplications(); setApps(Array.isArray(r?.data) ? r.data : []); } catch { setApps([]); }
+    const [d, a] = await Promise.allSettled([placementDriveApi.list('active'), placementDriveApi.getMyApplications()]) as any[];
+    // Drives still open first; closed ones stay below for reference.
+    const shut = (x: Drive) => (x.applyDeadline && daysTo(x.applyDeadline) < 0 ? 1 : 0);
+    setDrives(Array.isArray(d.value?.data) ? [...d.value.data].sort((x: Drive, y: Drive) => shut(x) - shut(y)) : []); setApps(Array.isArray(a.value?.data) ? a.value.data : []);
   }, []);
   useEffect(() => { load(); }, [load]);
 
-  const applied = (d: Drive) => (d.applicants || []).map(String).includes(me) || !!apps?.some((a) => a._id === d._id);
+  const applied = (d: Drive) => (d.applicants || []).map(String).includes(me) || !!apps?.some((a) => a._id === d._id && a.status !== 'withdrawn');
   const toggle = async (d: Drive) => {
     const was = applied(d);
     if (was && !window.confirm(`Withdraw your application to ${d.companyName}?`)) return;
-    setBusy(d._id);
+    setBusy(d._id); setMsg(null);
     try {
       if (was) await placementDriveApi.withdraw(d._id); else await placementDriveApi.apply(d._id);
-      toast.show(was ? 'Application withdrawn.' : `Applied to ${d.companyName}. Your prep pack is ready — open it from this card.`);
+      setMsg({ tone: 'ok', text: was ? `You withdrew from ${d.companyName}.` : `You applied to ${d.companyName}. Open its prep pack to get ready.` });
       await load();
-    } catch (e: any) { toast.show(e?.message || 'Could not update your application.', true); }
-    setBusy(null);
+    } catch (e: any) { setMsg({ tone: 'bad', text: e?.message || 'Could not update your application. Try again.' }); }
+    setBusy('');
   };
-  const setTab = (t: string) => { const n = new URLSearchParams(sp); if (t === 'open') n.delete('tab'); else n.set('tab', t); setSp(n); };
 
   return (
-    <div className="pb-root">
-      <div className="pb-page">
-        <div className="ih-hero" style={{ flexWrap: 'wrap' }}>
-          <div className="pb-grow" style={{ flex: '1 1 260px' }}>
-            <h1>Drives</h1>
-            <p>Placement drives you can apply to, and every application you have made. Before each interview, read what that company asked the candidates before you.</p>
-          </div>
-          <button className="pb-btn" onClick={() => nav('/interview-experiences')}><i className="fa-solid fa-comments" /> Interview experiences</button>
-        </div>
+    <Page>
+      <Head title="Drives" sub="Placement drives you can apply to, and the result of every application.">
+        <button type="button" className="su-btn quiet small" onClick={() => nav('/interview-experiences')}><Icon name="comments" /> Interview experiences</button>
+      </Head>
+      <Tabs label="Show" value={tab} onChange={(t) => setSp(t === 'open' ? {} : { tab: t })} items={[{ key: 'open', label: 'Open drives', count: drives?.length }, { key: 'applications', label: 'My applications', count: apps?.length }]} />
+      {msg && <Note tone={msg.tone}>{msg.text}</Note>}
 
-        <div className="pb-seg" style={{ marginBottom: 14 }}>
-          <button className={tab === 'open' ? 'on' : ''} onClick={() => setTab('open')}>Open drives{drives ? ` (${drives.length})` : ''}</button>
-          <button className={tab === 'applications' ? 'on' : ''} onClick={() => setTab('applications')}>My applications{apps?.length ? ` (${apps.length})` : ''}</button>
+      {!drives || !apps ? <Loading rows={2} height={220} /> : tab === 'open' ? (!drives.length ? (
+        <Empty icon="building" title="No open drives right now"><p>New drives appear here the moment they are posted. Until then, read what companies asked earlier candidates.</p><button type="button" className="su-btn" onClick={() => nav('/interview-experiences')}>Read interview experiences</button></Empty>
+      ) : (
+        <div className="su-grid dr-grid">
+          {drives.map((d) => {
+            const on = applied(d);
+            // Open until the end of the last day.
+            const left = d.applyDeadline ? daysTo(d.applyDeadline) : null;
+            const closed = left !== null && left < 0;
+            const who = eligible(d.eligibility);
+            const count = d.applicantCount ?? d.applicants?.length ?? 0;
+            return (
+              <article key={d._id} className="su-box su-card">
+                <div className="su-card-top"><CompanyLogo name={d.companyName} size={50} /><div><h3>{d.companyName}</h3><span className="su-soft">{d.role}</span></div>{on ? <span className="su-tag ok"><Icon name="check" /> Applied</span> : closed ? <span className="su-tag">Closed</span> : null}</div>
+                <dl className="dr-facts">
+                  <div><dt>Salary</dt><dd>{ctc(d)}</dd></div>
+                  {d.location && <div><dt>Location</dt><dd>{d.location}</dd></div>}
+                  {d.driveDate && <div><dt>Drive on</dt><dd>{longDay(d.driveDate)}</dd></div>}
+                  {d.applyDeadline && <div><dt>{closed ? 'Closed on' : 'Apply by'}</dt><dd>{longDay(d.applyDeadline)}{!closed && !on && left! <= 3 && <span className={`su-due ${left! <= 1 ? 'bad' : 'warn'}`}> {left === 0 ? 'Last day' : `${left} ${left === 1 ? 'day' : 'days'} left`}</span>}</dd></div>}
+                </dl>
+                {who && <p className="su-small"><b>Who can apply:</b> {who}</p>}
+                {!!d.rounds?.length && <ol className="dr-rounds" aria-label="Rounds">{d.rounds.map((r, i) => <li key={i}><i>{i + 1}</i>{r.name}</li>)}</ol>}
+                <div className="su-card-foot">
+                  {on ? <button type="button" className="su-btn small" onClick={() => nav(`/drives/${d._id}/prep`)}>Open prep pack</button>
+                    : <button type="button" className="su-btn small" disabled={closed || busy === d._id} onClick={() => toggle(d)}>{busy === d._id ? 'Applying' : closed ? 'Applications closed' : 'Apply'}</button>}
+                  <button type="button" className="su-btn small quiet" onClick={() => nav(`/interview-experiences/company/${slug(d.companyName)}`)}>Past questions</button>
+                  <span className="grow" />
+                  {on ? <button type="button" className="su-link" disabled={busy === d._id} onClick={() => toggle(d)}>Withdraw</button> : count > 0 && <span className="su-soft su-small">{count} applied</span>}
+                </div>
+              </article>
+            );
+          })}
         </div>
-
-        {tab === 'open' ? (
-          !drives ? <div className="pb-muted"><span className="pb-spinner" /> Loading…</div>
-            : !drives.length ? <div className="pb-card pb-empty"><h2>No open drives right now</h2><p className="pb-muted">New drives appear here the moment they are posted. Meanwhile, prepare from real interview experiences.</p>
-              <button className="pb-btn pb-btn-primary" onClick={() => nav('/interview-experiences')}>Read interview experiences</button></div>
-              : (
-                <div className="ih-grid">
-                  {drives.map((d) => {
-                    const on = applied(d);
-                    const elig = d.eligibility || {};
-                    // Open until the end of the last day.
-                    const closed = !!d.applyDeadline && new Date(d.applyDeadline).setHours(23, 59, 59, 999) < Date.now();
-                    const count = d.applicantCount ?? d.applicants?.length ?? 0;
-                    return (
-                      <div key={d._id} className="pb-card ih-card" style={{ cursor: 'default' }}>
-                        <div className="pb-row" style={{ alignItems: 'flex-start' }}>
-                          <CompanyLogo name={d.companyName} />
-                          <div className="pb-grow" style={{ minWidth: 0 }}>
-                            <div className="co">{d.companyName}</div>
-                            <div className="meta">{d.role}</div>
-                          </div>
-                          <span className={`pb-pill ${d.status === 'ongoing' ? 'pb-badge-ok' : 'pb-badge-accent'}`}>{d.status === 'ongoing' ? 'Ongoing' : 'Upcoming'}</span>
-                        </div>
-                        <div className="pb-chips">
-                          <span className="pb-tag">{ctc(d)}</span>
-                          {d.location && <span className="pb-tag"><i className="fa-solid fa-location-dot" />&nbsp;{d.location}</span>}
-                          {d.driveType && <span className="pb-tag">{d.driveType}</span>}
-                          {elig.minCgpa != null && <span className="pb-tag">CGPA ≥ {elig.minCgpa}</span>}
-                          {elig.maxBacklogs != null && <span className="pb-tag">Backlogs ≤ {elig.maxBacklogs}</span>}
-                          {(elig.allowedBranches || []).map((b) => <span key={b} className="pb-tag">{b}</span>)}
-                        </div>
-                        <div className="meta">
-                          {d.driveDate && <>Drive on <b>{fmtDate(d.driveDate)}</b> · </>}
-                          {d.applyDeadline && <>{closed ? 'Closed on' : 'Apply by'} <b>{fmtDate(d.applyDeadline)}</b>{closed && !count ? '' : ' · '}</>}
-                          {count ? `${count} applied` : closed ? '' : 'Be the first to apply'}
-                        </div>
-                        {!!d.rounds?.length && <div className="pb-chips">{d.rounds.map((r, i) => <span key={i} className="pb-tag">{i + 1}. {r.name}</span>)}</div>}
-                        <div className="pb-row" style={{ marginTop: 'auto', paddingTop: 6 }}>
-                          <button className="pb-btn pb-btn-sm pb-grow" style={{ justifyContent: 'center' }} onClick={() => nav(`/interview-experiences/company/${slug(d.companyName)}`)}>
-                            <i className="fa-regular fa-lightbulb" /> What they asked before
-                          </button>
-                          <button className={`pb-btn pb-btn-sm ${on ? 'pb-btn-ghost' : 'pb-btn-primary'}`} disabled={busy === d._id || (closed && !on)} onClick={() => toggle(d)}>
-                            {busy === d._id ? <span className="pb-spinner" /> : on ? 'Withdraw' : closed ? 'Applications closed' : 'Apply'}
-                          </button>
-                        </div>
-                        {on && (
-                          <div className="pb-alert pb-alert-ok pb-row" style={{ margin: 0, fontSize: 12.5 }}>
-                            <span className="pb-grow"><i className="fa-solid fa-circle-check" /> You have applied.</span>
-                            <button className="pb-btn pb-btn-sm pb-btn-primary" onClick={() => nav(`/drives/${d._id}/prep`)}><i className="fa-solid fa-book-open" /> Prep pack</button>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              )
-        ) : (
-          !apps ? <div className="pb-muted"><span className="pb-spinner" /> Loading…</div>
-            : !apps.length ? <div className="pb-card pb-empty"><h2>No applications yet</h2><p className="pb-muted">Apply to an open drive and follow your result here.</p></div>
-              : (
-                <div className="pb-card pb-table-wrap">
-                  <table className="pb-table">
-                    <thead><tr><th>Company</th><th>Drive date</th><th>CTC</th><th>Result</th><th /></tr></thead>
-                    <tbody>
-                      {apps.map((a) => {
-                        const [cls, label] = STATUS[a.status] || ['pb-badge-neutral', a.status];
-                        const done = a.driveStatus === 'completed' || (a.driveDate && new Date(a.driveDate) < new Date());
-                        return (
-                          <tr key={a._id} style={{ cursor: 'default' }}>
-                            <td><span className="pb-row"><CompanyLogo name={a.companyName} /><span><b>{a.companyName}</b><div className="pb-faint" style={{ fontSize: 12 }}>{a.role}</div></span></span></td>
-                            <td className="pb-muted">{fmtDate(a.driveDate) || '—'}</td>
-                            <td className="pb-muted">{ctc(a)}</td>
-                            <td><span className={`pb-pill ${cls}`}>{label}</span></td>
-                            <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
-                              <button className="pb-btn pb-btn-sm" onClick={() => nav(`/drives/${a._id}/prep`)}><i className="fa-solid fa-book-open" /> Prep pack</button>
-                              {done && <button className="pb-btn pb-btn-sm pb-btn-primary" onClick={() => nav(`/interview-experiences/share?company=${encodeURIComponent(a.companyName)}`)}>Share how it went</button>}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              )
-        )}
-      </div>
-      {toast.node}
-    </div>
+      )) : !apps.length ? <Empty icon="paper-plane" title="No applications yet"><p>Apply to an open drive and follow the result here.</p><button type="button" className="su-btn" onClick={() => setSp({})}>See open drives</button></Empty> : (
+        <div className="su-box">
+          <ul className="su-rows">
+            {apps.map((a) => {
+              const [tone, label] = STATUS[a.status] || ['', a.status];
+              const over = a.driveStatus === 'completed' || (a.driveDate && new Date(a.driveDate) < new Date());
+              return (
+                <li key={a._id} className="su-row dr-app">
+                  <CompanyLogo name={a.companyName} size={50} />
+                  <span className="su-row-main"><span className="su-row-t">{a.companyName}</span><span className="su-row-s">{a.role}. {ctc(a)}{a.driveDate ? `. Drive on ${longDay(a.driveDate)}` : ''}</span></span>
+                  <span className={`su-tag ${tone}`}>{label}</span>
+                  <span className="dr-acts"><button type="button" className="su-btn small quiet" onClick={() => nav(`/drives/${a._id}/prep`)}>Prep pack</button>
+                    {over && <button type="button" className="su-btn small" onClick={() => nav(`/interview-experiences/share?company=${encodeURIComponent(a.companyName)}`)}>Share how it went</button>}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+    </Page>
   );
 };
 

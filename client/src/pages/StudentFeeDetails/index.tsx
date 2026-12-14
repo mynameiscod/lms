@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { seatReservationApi } from '../../api';
 import { feeApi } from '../../api/feeApi';
+import { paymentApi, FeeInfo } from '../../api/paymentApi';
 import { useStudentFeatures } from '../../contexts/StudentFeaturesContext';
 import FeeDetails from '../../components/profile/FeeDetails';
 import PayFeesCard from './PayFeesCard';
@@ -61,6 +62,8 @@ const StudentFeeDetailsPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [reservations, setReservations] = useState<StudentReservation[]>([]);
   const [error, setError] = useState('');
+  // The fee the institute recorded for this student. Reservations are a second, older record that many students do not have.
+  const [fee, setFee] = useState<FeeInfo['fee']>(null);
   const [receiptBusy, setReceiptBusy] = useState<'' | 'print' | 'email'>('');
   const [notice, setNotice] = useState('');
 
@@ -86,7 +89,7 @@ const StudentFeeDetailsPage: React.FC = () => {
     setNotice('');
     try {
       await feeApi.getMyReceipt(true);
-      setNotice('✉️ Receipt emailed to you.');
+      setNotice('Receipt emailed to you.');
     } catch (err: any) {
       setNotice(err?.response?.data?.message || 'Could not email the receipt.');
     } finally {
@@ -97,6 +100,7 @@ const StudentFeeDetailsPage: React.FC = () => {
   useEffect(() => {
     const loadReservations = async () => {
       setLoading(true);
+      await paymentApi.getFeeInfo().then((i) => setFee(i?.fee || null)).catch(() => setFee(null));
       try {
         const resp = await seatReservationApi.getMyReservations();
         setReservations(resp?.data?.data || []);
@@ -111,11 +115,12 @@ const StudentFeeDetailsPage: React.FC = () => {
   }, []);
 
   const totals = useMemo(() => {
+    if (!reservations.length && fee) return { totalFee: fee.totalAmount, totalPaid: fee.paidAmount, totalBalance: fee.dueAmount };
     const totalFee = reservations.reduce((sum, r) => sum + (r.finalPrice || 0), 0);
     const totalPaid = reservations.reduce((sum, r) => sum + (r.paidAmount || 0), 0);
     const totalBalance = reservations.reduce((sum, r) => sum + (r.balanceAmount || 0), 0);
     return { totalFee, totalPaid, totalBalance };
-  }, [reservations]);
+  }, [reservations, fee]);
 
   if (!isFeatureEnabled('feeDetails')) {
     return (
@@ -133,14 +138,14 @@ const StudentFeeDetailsPage: React.FC = () => {
       <div className="sfd-header">
         <div>
           <h1>Fee Details</h1>
-          <p>View your reservation ledger, payments, receipts, and the latest balance.</p>
+          <p>Your total fee, what you have paid, and what is left to pay.</p>
         </div>
         <div className="sfd-header-actions">
           <button className="sfd-btn" onClick={printReceipt} disabled={receiptBusy !== ''}>
-            {receiptBusy === 'print' ? 'Preparing…' : '🧾 Download Receipt'}
+            {receiptBusy === 'print' ? 'Preparing…' : 'Download receipt'}
           </button>
           <button className="sfd-btn ghost" onClick={emailReceipt} disabled={receiptBusy !== ''}>
-            {receiptBusy === 'email' ? 'Sending…' : '✉️ Email me a copy'}
+            {receiptBusy === 'email' ? 'Sending…' : 'Email me a copy'}
           </button>
         </div>
       </div>
@@ -162,11 +167,22 @@ const StudentFeeDetailsPage: React.FC = () => {
             }}
           />
 
-          {reservations.length === 0 ? (
+          {reservations.length === 0 ? (fee ? (fee.installments.length > 0 && (
+            <div className="sfd-card"><div className="sfd-card-body">
+              <h4 className="sfd-inst-h">Installments</h4>
+              {fee.installments.map((inst, i) => (
+                <div key={inst.id} className="sfd-inst">
+                  <div><b>{inst.label || `Installment ${i + 1}`}</b>{inst.dueDate && <small>Due {new Date(inst.dueDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</small>}</div>
+                  <b>₹{inst.amount.toLocaleString('en-IN')}</b>
+                  <span className={`sfd-inst-st ${inst.status}`}>{inst.status}</span>
+                </div>
+              ))}
+            </div></div>
+          )) : (
             <div className="sfd-empty">
-              <p>No fee reservations found. Please contact your administrator for help.</p>
+              <p>No fee has been recorded for you yet. Please contact your institute for help.</p>
             </div>
-          ) : (
+          )) : (
             <div className="sfd-reservations">
               {reservations.map(reservation => (
                 <div key={reservation._id} className="sfd-card">

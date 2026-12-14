@@ -544,3 +544,9 @@
     animation-iteration-count: 1 !important;
   }
 }
+
+/* The rules above give every [class*="card"] a shadow. The parts inside a card (card-head, card-body, ...) got one
+   too, which drew a grey strip across the card. Only the card itself keeps it. */
+.student-core-remaining-surface[data-student-core-route] :where([class*="card-"]:not(.card, [class$="-card"], [class*="-card "])) {
+  box-shadow: none;
+}

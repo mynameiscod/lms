@@ -226,11 +226,11 @@ const MyProject: React.FC = () => {
         ) : (
           <>
             <div className="pb-card ps-hero" style={{ marginBottom: 14 }}>
-              <div className="pb-grow">
+              <div className="pb-grow" style={{ flex: '1 1 240px' }}>
                 <h1>{t.title}</h1>
                 <div className="ps-stack">{t.techStack.map((s) => <span key={s} className="pb-tag">{s}</span>)}</div>
               </div>
-              <div style={{ minWidth: 240 }}>
+              <div style={{ flex: '0 1 280px', minWidth: 'min(100%, 240px)' }}>
                 <PctBar pct={e.completionPct} />
                 <div className="pb-muted" style={{ fontSize: 12.5, marginTop: 4 }}>{doneCount} of {flat.length} tasks done{t.reviewMode !== 'auto' ? ' · a mentor approves each task' : ''}</div>
               </div>

@@ -364,9 +364,8 @@ const DashboardPage: React.FC = () => {
   const data = dashboardData;
   const totalPending = (data?.stats.pendingAssignments || 0) + (data?.stats.pendingQuizzes || 0) + (data?.stats.pendingSnippets || 0);
 
-  // Quiz average from recent activity
-  const quizScores = data?.recentActivity.filter(a => a.type === 'quiz' && a.score !== undefined).map(a => a.score!) || [];
-  const quizAvg = quizScores.length > 0 ? Math.round(quizScores.reduce((a, b) => a + b, 0) / quizScores.length) : 0;
+  // The server averages every finished quiz as a percentage, the same number the Quizzes page shows.
+  const quizAvg = (data?.stats as any)?.averageQuizScore ?? 0;
 
   // Combined sorted deadline list
   const allDeadlines = [

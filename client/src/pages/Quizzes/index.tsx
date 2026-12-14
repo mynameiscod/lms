@@ -17,7 +17,7 @@ const safeDate = (date?: string, time?: string): Date | null => {
 
 const formatDate = (value: Date | null) => {
   if (!value) return 'No deadline';
-  return value.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  return value.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 };
 
 const QuizzesPage: React.FC = () => {
@@ -252,7 +252,7 @@ const QuizzesPage: React.FC = () => {
               <>
                 <div className="mq-table-scroll">
                   <table className="mq-table">
-                    <thead><tr><th>Quiz</th><th>Questions</th><th>Duration</th><th>Due Date</th><th>Status</th><th>Score</th><th>Attempts</th><th>Action</th><th /></tr></thead>
+                    <thead><tr><th>Quiz</th><th>Questions</th><th>Duration</th><th>Due Date</th><th>Status</th><th>Score</th><th>Attempts</th><th>Action</th></tr></thead>
                     <tbody>
                       {pagedQuizzes.map(q => {
                         const status = statusFor(q);
@@ -261,14 +261,13 @@ const QuizzesPage: React.FC = () => {
                         return (
                           <tr key={q._id}>
                             <td><div className="mq-quiz-name"><span className={`mq-quiz-tile ${status.key}`}><i className="bi bi-file-earmark-code" /></span><span><strong>{q.title}</strong><small>{q.description ? q.description.slice(0, 46) : `${q.totalQuestions || 0} question assessment`}</small></span></div></td>
-                            <td>{q.totalQuestions || 0}</td>
-                            <td>{q.totalTime ? `${q.totalTime} min` : '—'}</td>
-                            <td><strong className={isOverdue(q) ? 'mq-date-danger' : ''}>{formatDate(winDue(q))}</strong>{winDue(q) && <small>{winDue(q)!.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}</small>}</td>
-                            <td><span className={`mq-status ${status.key}`}>{status.label}</span></td>
-                            <td>{q.isAttempted ? <><strong>{pct}%</strong><small>{q.lastAttemptMarks || 0} / {q.totalMarks || 0}</small></> : <span className="mq-muted">—</span>}</td>
-                            <td>{q.attemptCount || 0} / {maxAttempts}</td>
-                            <td>{canAttempt(q) ? <button type="button" className="mq-row-action" onClick={() => handleStartQuiz(q._id)}>Start Quiz</button> : q.isAttempted ? <button type="button" className="mq-row-action" onClick={() => handleViewResults(q._id)}>Review Quiz</button> : <button type="button" className="mq-row-action" disabled>View Details</button>}</td>
-                            <td><i className="bi bi-three-dots-vertical mq-more" /></td>
+                            <td data-label="Questions">{q.totalQuestions || 0}</td>
+                            <td data-label="Duration">{q.totalTime ? `${q.totalTime} min` : '—'}</td>
+                            <td data-label="Due"><strong className={isOverdue(q) ? 'mq-date-danger' : ''}>{formatDate(winDue(q))}</strong>{winDue(q) && <small>{winDue(q)!.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}</small>}</td>
+                            <td data-label="Status"><span className={`mq-status ${status.key}`}>{status.label}</span></td>
+                            <td data-label="Score">{q.isAttempted ? <><strong>{pct}%</strong><small>{q.lastAttemptMarks || 0} / {q.totalMarks || 0}</small></> : <span className="mq-muted">—</span>}</td>
+                            <td data-label="Attempts">{q.attemptCount || 0} / {maxAttempts}</td>
+                            <td className="mq-cell-action">{canAttempt(q) ? <button type="button" className="mq-row-action" onClick={() => handleStartQuiz(q._id)}>Start Quiz</button> : q.isAttempted ? <button type="button" className="mq-row-action" onClick={() => handleViewResults(q._id)}>Review Quiz</button> : <button type="button" className="mq-row-action" disabled>{beforeStart(q) ? `Opens ${winStart(q)!.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}` : 'Closed'}</button>}</td>
                           </tr>
                         );
                       })}
@@ -280,7 +279,7 @@ const QuizzesPage: React.FC = () => {
             )}
           </section>
 
-          <div className="mq-motivation"><span><i className="bi bi-trophy" /></span><div><strong>Consistency is the key to success!</strong><p>Keep attempting quizzes regularly and track your progress in your journey.</p></div><button type="button" onClick={() => { window.location.href = '/my-learning/journey'; }}>View My Journey <i className="bi bi-arrow-right" /></button></div>
+          <div className="mq-motivation"><span><i className="bi bi-trophy" /></span><div><strong>Consistency is the key to success!</strong><p>Keep attempting quizzes regularly and track your progress in your journey.</p></div><button type="button" onClick={() => { window.location.href = '/my-learning'; }}>View My Journey <i className="bi bi-arrow-right" /></button></div>
         </main>
 
         <aside className="mq-right-rail">

@@ -64,8 +64,8 @@ const StudentDrives: React.FC = () => {
   return (
     <div className="pb-root">
       <div className="pb-page">
-        <div className="ih-hero">
-          <div className="pb-grow">
+        <div className="ih-hero" style={{ flexWrap: 'wrap' }}>
+          <div className="pb-grow" style={{ flex: '1 1 260px' }}>
             <h1>Drives</h1>
             <p>Placement drives you can apply to, and every application you have made. Before each interview, read what that company asked the candidates before you.</p>
           </div>
@@ -86,6 +86,9 @@ const StudentDrives: React.FC = () => {
                   {drives.map((d) => {
                     const on = applied(d);
                     const elig = d.eligibility || {};
+                    // Open until the end of the last day.
+                    const closed = !!d.applyDeadline && new Date(d.applyDeadline).setHours(23, 59, 59, 999) < Date.now();
+                    const count = d.applicantCount ?? d.applicants?.length ?? 0;
                     return (
                       <div key={d._id} className="pb-card ih-card" style={{ cursor: 'default' }}>
                         <div className="pb-row" style={{ alignItems: 'flex-start' }}>
@@ -106,16 +109,16 @@ const StudentDrives: React.FC = () => {
                         </div>
                         <div className="meta">
                           {d.driveDate && <>Drive on <b>{fmtDate(d.driveDate)}</b> · </>}
-                          {d.applyDeadline && <>Apply by <b>{fmtDate(d.applyDeadline)}</b> · </>}
-                          {d.applicantCount ?? d.applicants?.length ?? 0} applied
+                          {d.applyDeadline && <>{closed ? 'Closed on' : 'Apply by'} <b>{fmtDate(d.applyDeadline)}</b>{closed && !count ? '' : ' · '}</>}
+                          {count ? `${count} applied` : closed ? '' : 'Be the first to apply'}
                         </div>
                         {!!d.rounds?.length && <div className="pb-chips">{d.rounds.map((r, i) => <span key={i} className="pb-tag">{i + 1}. {r.name}</span>)}</div>}
                         <div className="pb-row" style={{ marginTop: 'auto', paddingTop: 6 }}>
                           <button className="pb-btn pb-btn-sm pb-grow" style={{ justifyContent: 'center' }} onClick={() => nav(`/interview-experiences/company/${slug(d.companyName)}`)}>
                             <i className="fa-regular fa-lightbulb" /> What they asked before
                           </button>
-                          <button className={`pb-btn pb-btn-sm ${on ? 'pb-btn-ghost' : 'pb-btn-primary'}`} disabled={busy === d._id} onClick={() => toggle(d)}>
-                            {busy === d._id ? <span className="pb-spinner" /> : on ? 'Withdraw' : 'Apply'}
+                          <button className={`pb-btn pb-btn-sm ${on ? 'pb-btn-ghost' : 'pb-btn-primary'}`} disabled={busy === d._id || (closed && !on)} onClick={() => toggle(d)}>
+                            {busy === d._id ? <span className="pb-spinner" /> : on ? 'Withdraw' : closed ? 'Applications closed' : 'Apply'}
                           </button>
                         </div>
                         {on && (

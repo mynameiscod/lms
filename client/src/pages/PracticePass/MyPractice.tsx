@@ -22,7 +22,7 @@ export const PracticeCalendar: React.FC<{ days: { date: string; met: boolean; ex
           <div key={d.date} className={`pp-day ${cls} ${isToday ? 'today' : ''}`} title={d.date}>
             <b>{Number(d.date.slice(8))}</b>
             {d.excused ? <small>{EXCUSE[d.excused] || d.excused}</small> : need.map(([k, v]) => (
-              <small key={k}>{((d.done as any)?.[k] || 0) >= (v as number) ? '✓' : '✗'} {TASK_SHORT[k]}</small>
+              <small key={k}>{((d.done as any)?.[k] || 0) >= (v as number) ? '✓' : '✗'}<span className="pp-day-t"> {TASK_SHORT[k]}</span></small>
             ))}
           </div>
         );

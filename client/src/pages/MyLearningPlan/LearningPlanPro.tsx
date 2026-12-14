@@ -196,7 +196,7 @@ const LearningPlanPro: React.FC = () => {
   const dayDone = items.filter(i => i.isCompleted).length;
   const dayPct = items.length ? Math.round((dayDone / items.length) * 100) : 0;
   const dayMinutes = items.reduce((a, i) => a + (itemMeta(i).duration || 0), 0);
-  const dayTitle = data.dayTitle || data.topic?.title || '';
+  const dayTitle = String(data.dayTitle || data.topic?.title || '').replace(/^\s*day\s*\d+\s*[:\-–—]\s*/i, '');
   // A demo student has no playground, assignments or class discussion; those tabs would only fail.
   const tabs = (demo ? ['description', 'notes', 'resources'] : ['description', 'notes', 'code', 'resources', 'submissions', 'discussion']) as Array<typeof tab>;
   const aiInfo = demo ? demoMe?.ai : undefined;

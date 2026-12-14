@@ -58,6 +58,13 @@ const HmsClassesPage: React.FC = () => {
     })();
   }, [isHost]);
 
+  // A student sees what is live, then the next class, then past ones newest first. A host keeps the list as sent.
+  const ordered = isHost ? items : [...items].sort((a, b) => {
+    const rank = (c: typeof a) => (c.status === 'live' ? 0 : c.status === 'scheduled' ? 1 : 2);
+    const at = (c: typeof a) => new Date(c.scheduledAt).getTime();
+    return rank(a) - rank(b) || (rank(a) === 1 ? at(a) - at(b) : at(b) - at(a));
+  });
+
   const create = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.title || !form.scheduledAt) { setMsg('Title and date/time are required'); return; }
@@ -139,9 +146,9 @@ const HmsClassesPage: React.FC = () => {
         </div>
       ) : (
         <div style={{ display: 'grid', gap: 14 }}>
-          {items.map(c => (
-            <div key={c._id} style={{ background: '#fff', border: '1px solid #e5e7eb', borderRadius: 12, padding: '18px 22px', display: 'flex', alignItems: 'center', gap: 18, boxShadow: '0 1px 3px rgba(0,0,0,.05)' }}>
-              <div style={{ flex: 1, minWidth: 0 }}>
+          {ordered.map(c => (
+            <div key={c._id} style={{ background: '#fff', border: '1px solid #e5e7eb', borderRadius: 12, padding: '18px 22px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 14, boxShadow: '0 1px 3px rgba(0,0,0,.05)' }}>
+              <div style={{ flex: '1 1 260px', minWidth: 0 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 4, flexWrap: 'wrap' }}>
                   <span style={{ fontWeight: 600, fontSize: 16, color: '#111827' }}>{c.title}</span>
                   <span style={{ padding: '2px 10px', borderRadius: 20, fontSize: 11, fontWeight: 700, background: `${STATUS_COLORS[c.status]}20`, color: STATUS_COLORS[c.status] }}>

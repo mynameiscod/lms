@@ -32,7 +32,7 @@
 
 .nc-mark-all-btn {
   padding: 0.45rem 1rem;
-  background: var(--bs-primary);
+  background: var(--lms-primary, var(--bs-primary));
   color: #fff;
   border: none;
   border-radius: 8px;
@@ -79,7 +79,7 @@
 }
 
 .nc-filter-active {
-  background: var(--bs-primary);
+  background: var(--lms-primary, var(--bs-primary));
   color: #fff;
 }
 
@@ -215,7 +215,7 @@
   background: none;
   border: none;
   font-size: 0.78rem;
-  color: var(--bs-primary);
+  color: var(--lms-primary, var(--bs-primary));
   cursor: pointer;
   padding: 0;
   font-weight: 500;
@@ -228,7 +228,7 @@
 .nc-unread-dot {
   width: 8px;
   height: 8px;
-  background: var(--bs-primary);
+  background: var(--lms-primary, var(--bs-primary));
   border-radius: 50%;
   flex-shrink: 0;
   margin-top: 0.35rem;

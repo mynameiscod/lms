@@ -649,7 +649,9 @@ const AssignmentWorkspace: React.FC = () => {
       : startKind === 'written'
         ? ['Answer every part of the brief', 'Put the link to your work first', 'Say what you built, and what you could not finish']
         : ['Check the brief for what to include', 'Name your files clearly', 'Add a short note if anything needs explaining'];
-    const typeLabel = (assignment.type || 'task').charAt(0).toUpperCase() + (assignment.type || 'task').slice(1) + ' Task';
+    const typeLabel = (({ mcq: 'Quiz', file_upload: 'File upload', sql: 'SQL' } as Record<string, string>)[assignment.type]
+      || (assignment.type || 'task').charAt(0).toUpperCase() + (assignment.type || 'task').slice(1)) + ' task';
+    const levelLabel = (assignment.difficulty || 'medium').charAt(0).toUpperCase() + (assignment.difficulty || 'medium').slice(1);
 
     return (
       <div className="asgn-detail">
@@ -666,7 +668,7 @@ const AssignmentWorkspace: React.FC = () => {
             )}
             <div className="asgn-hero-badges">
               <span className="asgn-hero-badge">🏆 {assignment.totalPoints} Points</span>
-              <span className="asgn-hero-badge">📊 {assignment.difficulty} Level</span>
+              <span className="asgn-hero-badge">📊 {levelLabel} level</span>
               <span className="asgn-hero-badge">{typeIcon} {typeLabel}</span>
             </div>
           </div>
@@ -716,7 +718,7 @@ const AssignmentWorkspace: React.FC = () => {
                 <h3 className="asgn-h3">📋 Description</h3>
                 <div
                   className="rich-content asgn-rich"
-                  dangerouslySetInnerHTML={{ __html: assignment.description || 'No description provided.' }}
+                  dangerouslySetInnerHTML={{ __html: briefHtml(assignment.description) || 'No description provided.' }}
                 />
               </div>
 
@@ -957,7 +959,7 @@ const AssignmentWorkspace: React.FC = () => {
           <div style={{ padding: '16px', overflow: 'auto', flex: 1 }}>
             {activeTab === 'instructions' ? (
               <>
-                <div style={{ marginBottom: '20px' }}>
+                {(assignment.description || '').replace(/<[^>]*>|&nbsp;/g, '').trim() && <div style={{ marginBottom: '20px' }}>
                   <h3 style={{ marginBottom: '8px' }}>📖 Problem Description</h3>
                   <div 
                     style={{ 
@@ -967,9 +969,9 @@ const AssignmentWorkspace: React.FC = () => {
                       lineHeight: 1.6
                     }}
                     className="rich-content"
-                    dangerouslySetInnerHTML={{ __html: assignment.description }}
+                    dangerouslySetInnerHTML={{ __html: briefHtml(assignment.description) }}
                   />
-                </div>
+                </div>}
 
                 {/* AI Hint — explain the problem's key concept before writing any code */}
                 {assignment.enableHints && (assignment.type === AssignmentType.CODING || assignment.type === AssignmentType.SQL || assignment.type === AssignmentType.WEB) && (
@@ -1638,7 +1640,8 @@ const AssignmentWorkspace: React.FC = () => {
                 borderRadius: '12px',
                 border: '1px solid #e5e7eb',
                 position: 'sticky',
-                bottom: 0
+                bottom: -24,
+                boxShadow: '0 -8px 20px rgba(15, 46, 77, .08)'
               }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
                   <h4 style={{ margin: 0 }}>Progress</h4>

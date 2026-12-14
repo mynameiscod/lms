@@ -2,6 +2,8 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { codeSnippetApi } from '../../api/codeSnippetApi';
 import ShareOnLinkedIn from '../../components/common/ShareOnLinkedIn';
 import './StudentCodeSnippets.css';
+// After the sheet above: these are the current colours, margins and table; loaded first, the old sheet won over them.
+import './StudentCodeSnippetsRedesign.css';
 
 const LANG_LABELS: Record<string, string> = {
   javascript: 'JavaScript', typescript: 'TypeScript', python: 'Python',
@@ -294,7 +296,7 @@ export default function StudentCodeSnippets() {
         <div className="scs-view-meta">
           <span className="scs-lang-badge">{LANG_LABELS[active.language] || active.language}</span>
           <span className="scs-meta-info">{active.totalMarks} marks</span>
-          {active.dueDate && <span className="scs-meta-info">Due: {new Date(active.dueDate).toLocaleDateString()}</span>}
+          {active.dueDate && <span className="scs-meta-info">Due: {new Date(active.dueDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</span>}
         </div>
 
         {/* Code block */}

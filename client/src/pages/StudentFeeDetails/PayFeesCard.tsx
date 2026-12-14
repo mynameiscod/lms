@@ -34,10 +34,10 @@ const PayFeesCard: React.FC = () => {
   };
 
   return (
-    <div style={{ background: '#fff', border: '1px solid #e0e7ff', borderRadius: 14, padding: '18px 20px', margin: '0 0 18px', boxShadow: '0 1px 3px rgba(16,24,40,.05)' }}>
+    <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 14, padding: '18px 20px', margin: '0 0 18px', boxShadow: '0 1px 3px rgba(16,24,40,.05)' }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
         <div>
-          <div style={{ fontSize: 15, fontWeight: 800, color: '#0f172a' }}>💳 Pay Fees Online</div>
+          <div style={{ fontSize: 15, fontWeight: 800, color: '#0f172a' }}>Pay fees online</div>
           <div style={{ fontSize: 13, color: '#64748b', marginTop: 2 }}>
             Outstanding due: <b style={{ color: '#dc2626' }}>{inr(fee.dueAmount)}</b>
             <span style={{ color: '#94a3b8' }}> · paid {inr(fee.paidAmount)} of {inr(fee.totalAmount)}</span>
@@ -45,7 +45,7 @@ const PayFeesCard: React.FC = () => {
         </div>
         {info.mode === 'full' && (
           <button disabled={busy !== ''} onClick={() => pay({}, 'full')}
-            style={{ background: 'linear-gradient(90deg,#6650d8,#14a89c)', color: '#fff', border: 'none', borderRadius: 10, padding: '11px 22px', fontWeight: 800, fontSize: 14, cursor: 'pointer', opacity: busy ? 0.6 : 1 }}>
+            style={{ background: '#051D64', color: '#fff', border: 'none', borderRadius: 10, padding: '11px 22px', fontWeight: 800, fontSize: 14, cursor: 'pointer', opacity: busy ? 0.6 : 1 }}>
             {busy === 'full' ? 'Opening…' : `Pay ${inr(fee.dueAmount)}`}
           </button>
         )}
@@ -57,7 +57,7 @@ const PayFeesCard: React.FC = () => {
           <input type="number" min={1} max={fee.dueAmount} value={amount} onChange={e => setAmount(e.target.value)}
             placeholder={String(fee.dueAmount)} style={{ width: 140, padding: '8px 10px', border: '1.5px solid #e2e8f0', borderRadius: 9, fontSize: 14 }} />
           <button disabled={busy !== '' || !amount || Number(amount) <= 0 || Number(amount) > fee.dueAmount} onClick={() => pay({ amount: Number(amount) }, 'partial')}
-            style={{ background: '#6650d8', color: '#fff', border: 'none', borderRadius: 10, padding: '9px 18px', fontWeight: 700, fontSize: 13.5, cursor: 'pointer', opacity: busy ? 0.6 : 1 }}>
+            style={{ background: '#051D64', color: '#fff', border: 'none', borderRadius: 10, padding: '9px 18px', fontWeight: 700, fontSize: 13.5, cursor: 'pointer', opacity: busy ? 0.6 : 1 }}>
             {busy === 'partial' ? 'Opening…' : 'Pay'}
           </button>
         </div>
@@ -77,7 +77,7 @@ const PayFeesCard: React.FC = () => {
               {inst.status === 'paid'
                 ? <span style={{ fontSize: 12, fontWeight: 700, color: '#16a34a' }}>Paid ✓</span>
                 : <button disabled={busy !== ''} onClick={() => pay({ installmentId: inst.id }, inst.id)}
-                    style={{ background: '#6650d8', color: '#fff', border: 'none', borderRadius: 8, padding: '7px 14px', fontWeight: 700, fontSize: 13, cursor: 'pointer', opacity: busy ? 0.6 : 1 }}>
+                    style={{ background: '#051D64', color: '#fff', border: 'none', borderRadius: 8, padding: '7px 14px', fontWeight: 700, fontSize: 13, cursor: 'pointer', opacity: busy ? 0.6 : 1 }}>
                     {busy === inst.id ? 'Opening…' : 'Pay'}
                   </button>}
             </div>

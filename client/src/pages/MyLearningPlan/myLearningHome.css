@@ -121,11 +121,11 @@
 .main-content > .mlh { padding-left: clamp(12px, 2vw, 28px); padding-right: clamp(12px, 2vw, 28px); padding-top: 16px; }
 
 @media (max-width: 1100px) {
-  .mlh-next { grid-template-columns: 1fr; }
+  .mlh-next { grid-template-columns: minmax(0, 1fr); }
   .mlh-next-side { padding-left: 0; border-left: 0; border-top: 1px solid var(--line); padding-top: 14px; }
 }
 @media (max-width: 900px) {
-  .mlh-grid { grid-template-columns: 1fr; }
+  .mlh-grid { grid-template-columns: minmax(0, 1fr); }
   .mlh-hero { padding: 22px 20px; }
   .mlh-hero-ring { width: 96px; height: 96px; }
   .mlh-hero-ring b { font-size: 22px; }
@@ -135,6 +135,7 @@
   .mlh-hero { grid-template-columns: 1fr; border-radius: 18px; }
   .mlh-hero-ring { display: none; }
   .mlh-next { padding: 18px 16px; border-radius: 18px; }
+  .mlh-next-items li b { white-space: normal; }
   .mlh-card-band { padding: 14px 16px; }
   .mlh-blurb, .mlh-pips { padding: 0 16px; }
   .mlh-pips span { width: 30px; height: 30px; font-size: 13px; }

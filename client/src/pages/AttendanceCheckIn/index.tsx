@@ -99,7 +99,7 @@ const AttendanceCheckIn: React.FC = () => {
   }, [loading, isAuthenticated, scanned, ticket, ticketErr, run]);
 
   const card: React.CSSProperties = { maxWidth: 420, margin: '8vh auto 0', background: '#fff', borderRadius: 18, padding: '28px 22px', textAlign: 'center', boxShadow: '0 10px 40px rgba(15,23,42,.12)' };
-  const wrap: React.CSSProperties = { minHeight: '100vh', background: '#f1f5f9', padding: 16, fontFamily: 'inherit', WebkitTextSizeAdjust: '100%' };
+  const wrap: React.CSSProperties = { minHeight: 'calc(100vh / var(--app-zoom, 1))', background: '#f1f5f9', padding: 16, fontFamily: 'inherit', WebkitTextSizeAdjust: '100%' };
   const btn: React.CSSProperties = { display: 'inline-block', marginTop: 14, background: '#2563eb', color: '#fff', padding: '12px 26px', borderRadius: 10, textDecoration: 'none', fontWeight: 700, border: 'none', fontSize: 16, cursor: 'pointer', WebkitAppearance: 'none' };
   const steps: React.CSSProperties = { textAlign: 'left', color: '#334155', fontSize: 14.5, lineHeight: 1.55, background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 12, padding: '12px 14px 12px 30px', margin: '12px 0 0' };
 

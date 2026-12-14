@@ -623,6 +623,10 @@ const AppRoutes: React.FC = () => {
     document.documentElement.classList.toggle('cp-route', /^\/(careerpilot|passport)(\/|$)/.test(boundaryPath)
       || /^\/(thinking-lab|ai-communication-lab|practice-library|question-books|visualizer|ai-mentor|playground)(\/|$)/.test(boundaryPath));
   }, [boundaryPath]);
+  // LMS learners get a smallest readable text size and CodeBegun button colours (index.css, --lms-fs), on every page
+  // they open, the full-screen assignment editor included. Staff and CareerPilot members keep theirs.
+  const isLmsStudent = boundaryUser?.role === 'STUDENT' && !(boundaryUser as any)?.isCareerPilot;
+  useEffect(() => { document.documentElement.classList.toggle('lms-student', isLmsStudent); }, [isLmsStudent]);
 
   if (crossing) return <Navigate to={crossing} replace />;
 

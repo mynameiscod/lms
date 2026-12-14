@@ -82,7 +82,7 @@ const Company: React.FC = () => {
           {tab === 'asked' ? (
             <div className="ihx-panel" style={{ padding: 0, overflow: 'hidden' }}>
               <div className="pb-row" style={{ padding: '10px 14px', borderBottom: '1px solid var(--pb-line)', flexWrap: 'wrap' }}>
-                <span className="pb-muted pb-grow" style={{ fontSize: 'max(13px, var(--fs-floor, 0px))' }}>Grouped across reports — the higher the count, the more likely you face it.</span>
+                <span className="pb-muted pb-grow" style={{ flex: '1 1 220px', fontSize: 'max(13px, var(--fs-floor, 0px))' }}>Grouped across reports — the higher the count, the more likely you face it.</span>
                 <div className="pb-chips">
                   <button className={`pb-chip ${!round ? 'on' : ''}`} onClick={() => setRound('')}>All rounds</button>
                   {c.roundPattern.map((r) => <button key={r.key} className={`pb-chip ${round === r.name ? 'on' : ''}`} onClick={() => setRound(r.name)}>{r.name}</button>)}

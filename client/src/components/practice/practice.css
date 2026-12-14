@@ -1,45 +1,36 @@
-/* Daily Practice Pass — student card + calendar. */
-.pp-card { background: #fff; border: 1px solid #e7eaf3; border-left: 5px solid #4f46e5; border-radius: 16px; padding: 18px 20px; margin: 0 0 18px; box-shadow: 0 4px 18px rgba(15,23,42,.05); }
-.pp-card.pp-done { border-left-color: #10b981; }
-.pp-card.pp-risk { border-left-color: #f59e0b; }
-.pp-card.pp-hold { border-left-color: #dc2626; }
-.pp-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-.pp-kicker { font-size: 11.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #64748b; }
-.pp-head h2 { margin: 3px 0 0; font-size: 20px; font-weight: 800; color: #0f172a; }
-.pp-streak { text-align: center; font-size: 22px; font-weight: 800; color: #ea580c; line-height: 1.1; }
-.pp-streak small { display: block; font-size: 11px; font-weight: 700; color: #94a3b8; }
-.pp-tasks { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin: 14px 0; }
-.pp-task { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border: 1px solid #e2e8f0; border-radius: 12px; background: #f8fafc; cursor: pointer; text-align: left; font-size: 14px; transition: border-color .12s, background .12s; }
-.pp-task:hover { border-color: #c7d2fe; background: #eef2ff; }
-.pp-task.ok { background: #ecfdf5; border-color: #a7f3d0; }
-.pp-check { width: 22px; height: 22px; border-radius: 50%; border: 2px solid #cbd5e1; display: grid; place-items: center; font-size: 13px; font-weight: 900; color: #fff; flex-shrink: 0; }
-.pp-task.ok .pp-check { background: #10b981; border-color: #10b981; }
-.pp-task-l { flex: 1; font-weight: 700; color: #0f172a; }
-.pp-task-r { font-size: 12.5px; font-weight: 700; color: #4f46e5; white-space: nowrap; }
-.pp-task.ok .pp-task-r { color: #047857; }
-.pp-foot { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: center; }
-.pp-meter-top { display: flex; justify-content: space-between; font-size: 13px; color: #475569; font-weight: 600; }
-.pp-meter-top b { font-size: 18px; color: #0f172a; }
-.pp-bar { position: relative; height: 9px; background: #eef0f6; border-radius: 99px; margin: 6px 0; overflow: visible; }
-.pp-bar span { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #6366f1, #10b981); }
-.pp-bar i { position: absolute; top: -4px; width: 2px; height: 17px; background: #0f172a; border-radius: 2px; }
-.pp-meter-sub { font-size: 12px; color: #64748b; }
-.pp-status { font-size: 13px; line-height: 1.45; padding: 10px 12px; border-radius: 10px; }
-.pp-s-ok { background: #ecfdf5; color: #065f46; }
-.pp-s-risk { background: #fffbeb; color: #92400e; }
-.pp-s-hold { background: #fef2f2; color: #991b1b; }
-.pp-s-exempt { background: #f1f5f9; color: #475569; }
-.pp-link { margin-top: 10px; background: none; border: 0; color: #4f46e5; font-weight: 700; font-size: 13px; cursor: pointer; padding: 0; }
-@media (max-width: 720px) { .pp-foot { grid-template-columns: 1fr; } }
+/* Daily practice: today's tasks (PracticeTodayCard, on the student kit) and the calendar. */
+.pt > * + * { margin-top: 16px; } .pt .su-box-head { margin-bottom: 0; } .pt > .su-link { margin: 8px 0 -10px; }
+.pt-tasks { display: flex; flex-direction: column; gap: 10px; }
+.pt-task { display: flex; align-items: center; gap: 13px; width: 100%; min-height: 56px; padding: 8px 16px; border: 1px solid var(--line); border-radius: 12px; background: #fff; color: var(--ink); font-size: inherit; text-align: left; cursor: pointer; transition: border-color .15s, background .15s; }
+.pt-task:hover { border-color: var(--navy); background: var(--tint); }
+.pt-check { flex: none; width: 26px; height: 26px; border: 2px solid #AFC0D3; border-radius: 50%; display: grid; place-items: center; font-size: 13px; color: #fff; }
+.pt-task.ok .pt-check { background: #1B8A5C; border-color: #1B8A5C; } .pt-label { flex: 1; font-weight: 700; } .pt-go { display: inline-flex; align-items: center; gap: 8px; color: var(--teal-ink); font-weight: 700; white-space: nowrap; } .pt-task.ok .pt-go { color: var(--ok); }
+.pt-meter > div:first-child { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; } .pt-meter b { color: var(--ink); font-size: calc(21px * var(--k)); } .pt-meter small { display: block; margin-top: 10px; color: var(--soft); font-size: calc(15.5px * var(--k)); }
+.pt-key { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 16px; color: var(--soft); font-size: calc(15.5px * var(--k)); } .pt-key span { display: inline-flex; align-items: center; gap: 8px; } .pt-key i { width: 14px; height: 14px; border-radius: 4px; background: #F1F5F9; border: 1px solid #D5DDE7; } .pt-key .met { background: #D1FAE5; border-color: #A7F3D0; } .pt-key .miss { background: #FEE2E2; border-color: #FECACA; }
+.su .pp-cal-h { text-transform: none; color: var(--soft); font-size: calc(15px * var(--k)); } .su .pp-day { padding: 12px 14px; min-height: 104px; font-size: calc(15px * var(--k)); } .su .pp-day b { font-size: calc(17px * var(--k)); } .su .pp-day.off { color: var(--soft); } .su .pp-day.today { outline-color: var(--navy); }
+
+/* My practice: today beside the calendar */
+.su .pp-split { grid-template-columns: minmax(0, 32%) minmax(0, 1fr); } @media (max-width: 1024px) { .su .pp-split { grid-template-columns: minmax(0, 1fr); } }
 
 /* Calendar */
 .pp-cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
-.pp-cal-h { font-size: 11px; font-weight: 800; color: #94a3b8; text-align: center; text-transform: uppercase; }
-.pp-day { border-radius: 10px; padding: 7px 6px; min-height: 58px; font-size: 11.5px; border: 1px solid #e7eaf3; background: #fff; }
-.pp-day b { display: block; font-size: 13px; color: #0f172a; }
+.pp-cal-h { font-size: max(11px, var(--lms-fs, 0px)); font-weight: 800; color: #94a3b8; text-align: center; text-transform: uppercase; }
+.pp-day { border-radius: 10px; padding: 7px 6px; min-height: 58px; font-size: max(11.5px, var(--lms-fs, 0px)); border: 1px solid #e7eaf3; background: #fff; }
+.pp-day b { display: block; font-size: max(13px, var(--lms-fs, 0px)); color: #0f172a; }
 .pp-day.met { background: #d1fae5; border-color: #a7f3d0; }
 .pp-day.miss { background: #fee2e2; border-color: #fecaca; }
 .pp-day.off { background: #f1f5f9; color: #94a3b8; }
-.pp-day.today { outline: 2px solid #4f46e5; }
+.pp-day.today { outline: 2px solid var(--lms-primary, #4f46e5); }
 .pp-day.empty { border: 0; background: transparent; }
 .pp-day small { display: block; color: #475569; }
+
+/* Phones: a day is ~45px wide, so it shows its number and marks; the task names do not fit. */
+@media (max-width: 1024px) { .pt-task { padding: 8px 12px; gap: 10px; } }
+@media (max-width: 600px) {
+  .pp-cal { gap: 4px; }
+  .pp-day { padding: 5px 3px; min-height: 52px; text-align: center; overflow: hidden; }
+  .pp-day small { display: inline-block; margin: 0; font-size: 11px; line-height: 1.2; }
+  .pp-day.off small { display: none; }
+  .pp-day-t { display: none; }
+  .su .pp-day { padding: 5px 3px; min-height: 52px; }
+}

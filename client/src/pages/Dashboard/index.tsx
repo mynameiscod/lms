@@ -213,7 +213,7 @@ const DashboardPage: React.FC = () => {
       if (!active) return;
       const day = active.currentDay || (active as any).todayPlanDay || 1;
       const plan = await enrollmentPlanApi.getDayPlan(active._id, day);
-      setTodayPlan({ ...plan, enrollmentId: active._id });
+      setTodayPlan({ ...plan, enrollmentId: active._id, totalDays: active.totalDays, completedDays: active.completedDays, curriculumTitle: active.curriculumTitle });
     } catch {
       // optional widget
     }
@@ -362,11 +362,8 @@ const DashboardPage: React.FC = () => {
 
   // Student Dashboard — data computed here, rendered by <StudentDashboard/>
   const data = dashboardData;
-  const totalPending = (data?.stats.pendingAssignments || 0) + (data?.stats.pendingQuizzes || 0) + (data?.stats.pendingSnippets || 0);
-
-  // Quiz average from recent activity
-  const quizScores = data?.recentActivity.filter(a => a.type === 'quiz' && a.score !== undefined).map(a => a.score!) || [];
-  const quizAvg = quizScores.length > 0 ? Math.round(quizScores.reduce((a, b) => a + b, 0) / quizScores.length) : 0;
+  // The server averages every finished quiz as a percentage, the same number the Quizzes page shows.
+  const quizAvg = (data?.stats as any)?.averageQuizScore ?? null;
 
   // Combined sorted deadline list
   const allDeadlines = [
@@ -383,7 +380,6 @@ const DashboardPage: React.FC = () => {
       todayPlan={todayPlan}
       allDeadlines={allDeadlines}
       quizAvg={quizAvg}
-      totalPending={totalPending}
       navigate={navigate}
     />
   );

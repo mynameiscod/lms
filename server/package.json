@@ -4,7 +4,7 @@
   "description": "LMS SaaS Backend Server",
   "main": "dist/server.js",
   "scripts": {
-    "dev": "ts-node src/server.ts",
+    "dev": "ts-node --transpile-only src/server.ts",
     "dev:runner": "node scripts/dev-code-runner.js",
     "build": "tsc && node -e \"require('fs').cpSync('src/seeds/topicLibrary/assets','dist/seeds/topicLibrary/assets',{recursive:true})\"",
     "start": "node dist/server.js",

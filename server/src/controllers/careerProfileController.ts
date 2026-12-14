@@ -26,10 +26,15 @@ export const getMyProfile = async (req: Request, res: Response) => {
       const user = await User.findById(sId).select('firstName lastName email batchId').lean() as any;
       let batchName: string | undefined;
       if (user?.batchId) { const b: any = await mongoose.model('Batch').findById(user.batchId).select('name').lean(); batchName = b?.name; }
+      const mine = { tenantId: oid(tId), studentId: oid(sId) };
       cp = await CareerProfile.create({
-        tenantId: oid(tId), studentId: oid(sId),
+        ...mine,
         studentName: `${user?.firstName || ''} ${user?.lastName || ''}`.trim(), studentEmail: user?.email || '',
         batchId: user?.batchId, batchName,
+      }).catch((e: any) => {
+        // Two requests on the first visit: the other one has just made it.
+        if (e?.code === 11000) return CareerProfile.findOne(mine);
+        throw e;
       });
     }
     res.json({ success: true, data: cp });

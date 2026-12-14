@@ -1,73 +1,68 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { leaveApi } from '../../api';
+import { Box, Empty, Field, Head, Loading, Note, Page, Tone, daysTo, longDay } from '../../components/studentUi';
 
-const STATUS_COLOR: Record<string, string> = { pending: '#f59e0b', approved: '#10b981', rejected: '#ef4444' };
-const fmt = (d: string) => new Date(d).toLocaleDateString();
+const STATUS: Record<string, [Tone, string]> = { pending: ['warn', 'Waiting for approval'], approved: ['ok', 'Approved'], rejected: ['bad', 'Not approved'] };
+const span = (a: string, b: string) => Math.round((+new Date(b.slice(0, 10)) - +new Date(a.slice(0, 10))) / 86_400_000) + 1;
+const days = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
 
+/** Ask for leave, and see what the institute said. Approved days are marked as leave in attendance. */
 const MyLeave: React.FC = () => {
-  const [fromDate, setFromDate] = useState('');
-  const [toDate, setToDate] = useState('');
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
   const [reason, setReason] = useState('');
-  const [list, setList] = useState<any[]>([]);
-  const [msg, setMsg] = useState('');
-  const [submitting, setSubmitting] = useState(false);
+  const [list, setList] = useState<any[] | null>(null);
+  const [msg, setMsg] = useState<{ tone: Tone; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
 
-  const load = useCallback(async () => {
-    try { const r = await leaveApi.my(); setList(r.data || []); } catch { /* ignore */ }
-  }, []);
+  const load = useCallback(async () => { try { const r = await leaveApi.my(); setList(r.data || []); } catch { setList([]); } }, []);
   useEffect(() => { load(); }, [load]);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!fromDate || !toDate || !reason.trim()) { setMsg('Please pick dates and enter a reason.'); return; }
-    if (toDate < fromDate) { setMsg('End date cannot be before start date.'); return; }
+    if (to < from) { setMsg({ tone: 'bad', text: 'The last day is before the first day. Check the dates.' }); return; }
+    setBusy(true); setMsg(null);
     try {
-      setSubmitting(true); setMsg('');
-      await leaveApi.apply({ fromDate, toDate, reason: reason.trim() });
-      setFromDate(''); setToDate(''); setReason('');
-      setMsg('✅ Leave request submitted — your admin will review it.');
+      await leaveApi.apply({ fromDate: from, toDate: to, reason: reason.trim() });
+      setFrom(''); setTo(''); setReason('');
+      setMsg({ tone: 'ok', text: 'Request sent. You will see the answer here.' });
       load();
-    } catch (err: any) { setMsg(err.message || 'Failed to submit'); }
-    finally { setSubmitting(false); }
+    } catch (x: any) { setMsg({ tone: 'bad', text: x.message || 'Could not send the request. Try again.' }); }
+    setBusy(false);
   };
 
-  const inp: React.CSSProperties = { width: '100%', border: '1px solid #cbd5e1', borderRadius: 8, padding: '10px 12px', fontSize: 14, marginTop: 6, boxSizing: 'border-box' };
-  const lbl: React.CSSProperties = { fontSize: 13, fontWeight: 600, color: '#334155' };
-
   return (
-    <div style={{ padding: 24, maxWidth: 760, margin: '0 auto' }}>
-      <h1 style={{ fontSize: 22, fontWeight: 700, color: '#0f172a', margin: 0 }}>📝 Apply for Leave</h1>
-      <p style={{ color: '#64748b', fontSize: 14, margin: '4px 0 18px' }}>Request leave for a date range. Once approved, those days are marked as leave in your attendance.</p>
-
-      <form onSubmit={submit} style={{ background: '#fff', border: '1px solid #e5e7eb', borderRadius: 12, padding: 20, marginBottom: 24 }}>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
-          <div><span style={lbl}>From *</span><input type="date" style={inp} value={fromDate} onChange={e => setFromDate(e.target.value)} /></div>
-          <div><span style={lbl}>To *</span><input type="date" style={inp} value={toDate} onChange={e => setToDate(e.target.value)} /></div>
-        </div>
-        <div style={{ marginTop: 14 }}><span style={lbl}>Reason *</span>
-          <textarea style={{ ...inp, minHeight: 90, resize: 'vertical' }} value={reason} onChange={e => setReason(e.target.value)} placeholder="e.g. Family function, medical, etc." />
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginTop: 14 }}>
-          <button type="submit" disabled={submitting} style={{ background: '#2563eb', color: '#fff', border: 'none', borderRadius: 8, padding: '10px 22px', fontWeight: 700, fontSize: 14, cursor: 'pointer', opacity: submitting ? 0.6 : 1 }}>
-            {submitting ? 'Submitting…' : 'Submit Request'}
-          </button>
-          {msg && <span style={{ fontSize: 13, color: msg.startsWith('✅') ? '#16a34a' : '#dc2626' }}>{msg}</span>}
-        </div>
-      </form>
-
-      <h2 style={{ fontSize: 16, fontWeight: 700, color: '#0f172a' }}>My Requests</h2>
-      {list.length === 0 ? <div style={{ color: '#94a3b8', padding: 20 }}>No leave requests yet.</div> : (
-        <div style={{ border: '1px solid #e5e7eb', borderRadius: 12, overflow: 'hidden', marginTop: 8 }}>
-          {list.map(l => (
-            <div key={l._id} style={{ display: 'grid', gridTemplateColumns: '180px 1fr 110px', gap: 10, padding: '12px 16px', borderBottom: '1px solid #f1f5f9', alignItems: 'center' }}>
-              <div style={{ fontSize: 13, fontWeight: 600, color: '#0f172a' }}>{fmt(l.fromDate)} → {fmt(l.toDate)}</div>
-              <div style={{ fontSize: 13, color: '#475569' }}>{l.reason}{l.reviewNote && <span style={{ color: '#94a3b8' }}> · note: {l.reviewNote}</span>}</div>
-              <span style={{ justifySelf: 'end', background: (STATUS_COLOR[l.status] || '#6b7280') + '22', color: STATUS_COLOR[l.status] || '#6b7280', padding: '3px 12px', borderRadius: 999, fontSize: 12, fontWeight: 700, textTransform: 'capitalize' }}>{l.status}</span>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
+    <Page>
+      <Head title="Apply for leave" sub="Once your institute approves it, those days are marked as leave in your attendance." />
+      <div className="su-split" style={{ ['--side' as any]: '50%' }}>
+      <Box title="New request">
+        <form onSubmit={submit} className="su-form">
+          <Field label="First day"><input type="date" className="su-input" required value={from} onChange={(e) => { setFrom(e.target.value); if (!to || to < e.target.value) setTo(e.target.value); }} /></Field>
+          <Field label="Last day" hint={from && to && to >= from ? days(span(from, to)) : undefined}><input type="date" className="su-input" required min={from || undefined} value={to} onChange={(e) => setTo(e.target.value)} /></Field>
+          <Field label="Reason" wide><textarea className="su-input" required value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Family function, medical, travel" /></Field>
+          {msg && <div className="wide"><Note tone={msg.tone}>{msg.text}</Note></div>}
+          <div className="wide"><button className="su-btn" disabled={busy || !reason.trim()}>{busy ? 'Sending' : 'Send request'}</button></div>
+        </form>
+      </Box>
+      <Box title="Your requests" side={list?.length ? <span>{list.length}</span> : undefined}>
+        {!list ? <Loading rows={2} height={60} /> : !list.length ? <Empty slim icon="calendar" title="No requests yet" /> : (
+          <ul className="su-rows">
+            {list.map((l) => {
+              const [tone, text] = STATUS[l.status] || ['', l.status];
+              const one = l.fromDate?.slice(0, 10) === l.toDate?.slice(0, 10);
+              return (
+                <li key={l._id} className="su-row" style={{ alignItems: 'flex-start', flexWrap: 'wrap' }}>
+                  <span className="su-row-main" style={{ flexBasis: 220 }}><span className="su-row-t">{one ? longDay(l.fromDate) : `${longDay(l.fromDate)} to ${longDay(l.toDate)}`}</span>
+                    <span className="su-row-s">{days(span(l.fromDate, l.toDate))}{daysTo(l.toDate) < 0 ? ', past' : ''}. {l.reason}</span>{l.reviewNote && <span className="su-row-s"><b>Reply:</b> {l.reviewNote}</span>}</span>
+                  <span className={`su-tag ${tone}`}>{text}</span>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </Box>
+      </div>
+    </Page>
   );
 };
 

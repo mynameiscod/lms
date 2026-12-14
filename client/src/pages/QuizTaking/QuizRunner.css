@@ -12,7 +12,7 @@
   --cb-orange: #f59e0b;
   --cb-red: #dc2626;
   width: 100%;
-  min-height: 100vh;
+  min-height: calc(100vh / var(--app-zoom, 1));
   padding: 18px;
   background: var(--cb-bg);
   color: var(--cb-text);

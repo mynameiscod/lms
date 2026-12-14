@@ -142,7 +142,7 @@ const MyJourney: React.FC = () => {
           <section className="jny-card jny-next">
             <span className="jny-next-ic"><i className="bi bi-book" /></span>
             <span className="jny-eyebrow dark">Up next</span>
-            <h3>Day {currentDay}{currentDayData?.title ? `: ${currentDayData.title}` : ''}</h3>
+            <h3>Day {currentDay}{currentDayData?.title ? `: ${currentDayData.title.replace(/^\s*day\s*\d+\s*[:\-–—]\s*/i, '')}` : ''}</h3>
             <p>Pick up where you left off and keep your momentum going.</p>
             <button type="button" className="jny-btn navy" onClick={() => openDay(currentDay, false)}>{completed ? 'Continue' : 'Start'} Day {currentDay} <i className="bi bi-arrow-right" /></button>
           </section>

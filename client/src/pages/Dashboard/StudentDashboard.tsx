@@ -1,11 +1,13 @@
 import React, { useEffect, useState } from 'react';
-import GamePanel from '../../components/dashboard/GamePanel';
-import PracticeTodayCard from '../../components/practice/PracticeTodayCard';
-import PrepPackCard from '../../components/interviewHub/PrepPackCard';
-import XpLeaderboard from '../../components/dashboard/XpLeaderboard';
-import './StudentDashboard.css';
-import { thinkingLabApi, DIFF_COLORS } from '../../api/thinkingLabApi';
+import { hmsClassApi, HmsClass } from '../../api';
+import { codingPracticeApi, LearnerSetSummary } from '../../api/problemSetApi';
 import { communicationApi } from '../../api/communicationApi';
+import { interviewHubApi } from '../../api/interviewHubApi';
+import { thinkingLabApi } from '../../api/thinkingLabApi';
+import PracticeTodayCard from '../../components/practice/PracticeTodayCard';
+import { Bar, Box, Empty, Figures, Icon, Page, Tone, clock, day, daysTo, whenWord } from '../../components/studentUi';
+import { useStudentFeatures } from '../../contexts/StudentFeaturesContext';
+import './StudentDashboard.css';
 
 interface Props {
   firstName: string;
@@ -13,255 +15,267 @@ interface Props {
   attendance: any;
   todayPlan: any;
   allDeadlines: any[];
-  quizAvg: number;
-  totalPending: number;
+  quizAvg: number | null;
   navigate: (to: string) => void;
 }
 
-const CT_LABEL: Record<string, string> = {
-  video: 'Video', notes: 'Notes', interactive_lesson: 'Interactive Lesson', interactive_activity: 'Activity',
-  tech_qa: 'Tech Q&A', behavioral_qa: 'Behavioral Q&A', practice_coding: 'Practice', practice_theory: 'Practice', aptitude: 'Aptitude',
+/** The LMS student's home. It answers, in order: what do I do now, what is due, how am I doing. */
+
+const LESSON: Record<string, string> = {
+  video: 'Video', notes: 'Notes', interactive_lesson: 'Interactive lesson', interactive_activity: 'Activity',
+  tech_qa: 'Technical Q&A', behavioral_qa: 'Behavioural Q&A', practice_coding: 'Coding practice', practice_theory: 'Practice', aptitude: 'Aptitude',
+};
+const KIND: Record<string, { icon: string; verb: string; label: string }> = {
+  content: { icon: 'book-open', verb: 'Open', label: 'Lesson' },
+  quiz: { icon: 'list-check', verb: 'Start', label: 'Quiz' },
+  assignment: { icon: 'clipboard', verb: 'Open', label: 'Assignment' },
+  snippet: { icon: 'code', verb: 'Solve', label: 'Code snippet' },
+  codeSnippet: { icon: 'code', verb: 'Solve', label: 'Code snippet' },
+  mockInterview: { icon: 'microphone', verb: 'Open', label: 'Mock interview' },
+};
+const LEVELS = ['Beginner', 'Explorer', 'Code Explorer', 'Problem Solver', 'Analyst', 'Strategist', 'Master'];
+const XP_PER_LEVEL = 250; // the server's own step
+
+const greeting = () => { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; };
+const bareTitle = (t?: string) => String(t || '').replace(/^\s*day\s*\d+\s*[:\-–—]\s*/i, '');
+const dueWord = (n: number) => (n <= 0 ? 'Due today' : n === 1 ? 'Due tomorrow' : `${n} days left`);
+const share = (a = 0, b = 0) => (b ? Math.round((a / b) * 100) : 0);
+const toneOf = (v: number): Tone => (v >= 75 ? 'ok' : v >= 50 ? 'warn' : 'bad');
+
+/** The class that is on now, else the next one still to come. */
+const nextClassOf = (list: HmsClass[]) => list.find((c) => c.status === 'live')
+  || list.filter((c) => c.status === 'scheduled' && +new Date(c.scheduledAt) + c.durationMin * 60000 > Date.now())
+    .sort((a, b) => +new Date(a.scheduledAt) - +new Date(b.scheduledAt))[0] || null;
+
+/** The open set that closes first and still has something to solve. */
+const nextSetOf = (list: LearnerSetSummary[]) => list
+  .filter((s) => s.status !== 'closed' && s.solved < s.problemCount && (s.allowLate || !s.dueAt || +new Date(s.dueAt) > Date.now()))
+  .sort((a, b) => +new Date(a.dueAt || '9999') - +new Date(b.dueAt || '9999'))[0] || null;
+
+const leaderboard = async () => {
+  const token = localStorage.getItem('token'); const tenant = localStorage.getItem('tenantId');
+  const r = await fetch(`${process.env.REACT_APP_API_URL || '/api/v1'}/lab-tracks/leaderboard?limit=3`, { headers: { ...(token && { Authorization: `Bearer ${token}` }), ...(tenant && { 'X-Tenant-Id': tenant }) } });
+  return r.ok ? (await r.json())?.data : null;
 };
 
-const KIND_META: Record<string, { icon: string; color: string; verb: string }> = {
-  content:       { icon: '🎬', color: '#7c3aed', verb: 'Open' },
-  video:         { icon: '🎬', color: '#7c3aed', verb: 'Open' },
-  quiz:          { icon: '❓', color: '#7c3aed', verb: 'Start Quiz' },
-  assignment:    { icon: '📋', color: '#2563eb', verb: 'Open Assignment' },
-  codeSnippet:   { icon: '⌨️', color: '#0ea5e9', verb: 'Solve' },
-  mockInterview: { icon: '🎤', color: '#f59e0b', verb: 'Review' },
-};
+const StudentDashboard: React.FC<Props> = ({ firstName, data, attendance, todayPlan, allDeadlines, quizAvg, navigate }) => {
+  const { isFeatureEnabled } = useStudentFeatures();
+  const [klass, setKlass] = useState<HmsClass | null>(null);
+  const [klassState, setKlassState] = useState<'loading' | 'ready' | 'failed'>('loading');
+  const [set, setSet] = useState<LearnerSetSummary | null>(null);
+  const [talk, setTalk] = useState<any>(null);
+  const [think, setThink] = useState<any>(null);
+  const [game, setGame] = useState<any>(null);
+  const [board, setBoard] = useState<any>(null);
+  const [prep, setPrep] = useState<any>(null);
 
-const isToday = (s: string) => { const d = new Date(s); const n = new Date(); return d.toDateString() === n.toDateString(); };
-const fmtRel = (days: number) => days <= 0 ? 'Today' : days === 1 ? '1 day' : `${days} days`;
+  const live = isFeatureEnabled('liveClasses');
+  const coding = isFeatureEnabled('codingPractice');
+  const speaking = isFeatureEnabled('aiCommunicationLab');
+  const thinking = isFeatureEnabled('thinkingLab');
+  const drives = isFeatureEnabled('drives');
+  // Every block is optional: one that fails or has nothing to say is simply not drawn.
+  useEffect(() => {
+    let alive = true;
+    const put = (p: Promise<any>, f: (v: any) => void) => { p.then((v) => { if (alive) f(v); }).catch(() => undefined); };
+    // The class box is always drawn, so it must not say "none" when the list never arrived.
+    if (live) {
+      hmsClassApi.list()
+        .then((r) => { if (alive) { setKlass(nextClassOf(r?.data || [])); setKlassState('ready'); } })
+        .catch(() => { if (alive) setKlassState('failed'); });
+    }
+    if (coding) put(codingPracticeApi.sets(), (r) => setSet(nextSetOf(r)));
+    if (speaking) put(communicationApi.coach(), setTalk);
+    if (thinking) put(thinkingLabApi.getToday(), (r) => setThink(r?.empty ? null : r?.challenge || null));
+    if (drives) put(interviewHubApi.prepList(), (r) => setPrep(r[0] || null));
+    put(thinkingLabApi.stats(), setGame);
+    put(leaderboard(), setBoard);
+    return () => { alive = false; };
+  }, [live, coding, speaking, thinking, drives]);
 
-const StudentDashboard: React.FC<Props> = ({ firstName, data, attendance, todayPlan, allDeadlines, quizAvg, totalPending, navigate }) => {
   const stats = data?.stats || {};
-  const present = attendance?.totalPresent || 0;
-  const absent = attendance?.totalAbsent || 0;
-  const totalAtt = present + absent;
+  const items: any[] = todayPlan?.items || [];
+  const left = items.filter((i) => !i.isCompleted).length;
+  const total: number = todayPlan?.totalDays || 0;
+  const doneDays: number[] = todayPlan?.completedDays || [];
+  const dayNo = todayPlan?.dayNumber;
+  const planPath = todayPlan ? `/my-learning/${todayPlan.enrollmentId}/day/${dayNo}` : '/my-learning';
+  const title = bareTitle(todayPlan?.dayTitle || todayPlan?.topic?.title);
+  const activity: any[] = (data?.recentActivity || []).slice(0, 4);
+
   const attPct = attendance?.attendancePercentage || 0;
-  const attLabel = attPct >= 85 ? 'Good' : attPct >= 75 ? 'Average' : attPct >= 50 ? 'Low' : 'Needs work';
+  const attDays = (attendance?.totalPresent || 0) + (attendance?.totalAbsent || 0);
+  const standing = [
+    isFeatureEnabled('attendance') && { label: 'Attendance', value: attDays ? `${attPct}%` : '—', note: attDays ? `${attendance.totalPresent} present, ${attendance.totalAbsent} absent` : 'No classes marked yet', pct: attPct, tone: toneOf(attPct), to: '/my-attendance' },
+    isFeatureEnabled('assignments') && { label: 'Assignments', value: `${stats.completedAssignments ?? 0} of ${stats.totalAssignments ?? 0}`, note: stats.pendingAssignments ? `${stats.pendingAssignments} still to submit` : 'Nothing pending', pct: share(stats.completedAssignments, stats.totalAssignments), tone: '' as Tone, to: '/assignments' },
+    isFeatureEnabled('quizzes') && { label: 'Quiz average', value: quizAvg === null ? '—' : `${quizAvg}%`, note: quizAvg === null ? 'Take your first quiz' : `${stats.completedQuizzes} ${stats.completedQuizzes === 1 ? 'quiz' : 'quizzes'} taken`, pct: quizAvg || 0, tone: toneOf(quizAvg || 0), to: '/quizzes' },
+    total > 0 && { label: 'Course', value: `${share(doneDays.length, total)}%`, note: `${doneDays.length} of ${total} days finished`, pct: share(doneDays.length, total), tone: '' as Tone, to: `/my-learning/${todayPlan.enrollmentId}/journey` },
+  ].filter(Boolean) as { label: string; value: string; note: string; pct: number; tone: Tone; to: string }[];
 
-  const todaySubs = (data?.recentActivity || []).filter((a: any) => a.timestamp && isToday(a.timestamp)).length;
-  const dueTomorrow = allDeadlines.filter(d => d.daysLeft === 1).length;
-  const dueThisWeek = allDeadlines.filter(d => d.daysLeft <= 7).length;
+  // What to practise besides the day's lessons: only what this student really has.
+  const talkDone = talk && talk.mode !== 'baseline' && talk.totalSteps > 0 && talk.stepsDone >= talk.totalSteps;
+  const practice = [
+    set && { icon: 'laptop-code', title: set.title, sub: `${set.solved} of ${set.problemCount} problems solved${set.dueAt ? `, due ${whenWord(set.dueAt).replace(/^To/, 'to')}` : ''}`, go: set.solved ? 'Continue' : 'Start', to: `/coding-practice/${set._id}${set.next ? `/${set.next._id}` : ''}`, done: false },
+    talk && { icon: 'microphone-lines', title: 'Speaking practice', sub: talk.mode === 'baseline' ? `Find your starting point: ${talk.baselineAreasDone} of 4 questions answered` : talkDone ? "Today's session is finished" : `${talk.stepsDone} of ${talk.totalSteps} steps done today`, go: talkDone ? 'Review' : 'Start', to: '/ai-communication-lab', done: talkDone },
+    think?.problem && { icon: 'brain', title: think.problem.title, sub: `Today's thinking challenge, ${think.problem.xp} XP`, go: think.status === 'solved' ? 'Review' : 'Solve', to: '/thinking-lab', done: think.status === 'solved' },
+    prep && { icon: 'building', title: `${prep.companyName} prep pack`, sub: prep.driveDate ? `Drive on ${day(prep.driveDate)}. See what they asked before.` : 'See what they asked the candidates before you.', go: 'Open', to: `/drives/${prep.driveId}/prep`, done: false },
+  ].filter(Boolean) as { icon: string; title: string; sub: string; go: string; to: string; done: boolean }[];
 
-  const planItems: any[] = todayPlan?.items || [];
-
-  const cards = [
-    { icon: '✓', bg: '#22c55e', label: 'Assignments Done', value: stats.completedAssignments ?? 0, sub: `of ${stats.totalAssignments ?? 0} total · ${stats.pendingAssignments ?? 0} pending`, badge: todaySubs > 0 ? `+${todaySubs} today` : 'On track', badgeCls: 'good' },
-    { icon: '⏰', bg: '#f59e0b', label: 'Pending Tasks', value: totalPending, sub: `${dueTomorrow} due tomorrow · ${dueThisWeek} this week`, badge: 'Due soon', badgeCls: 'warn' },
-    { icon: '★', bg: '#7c3aed', label: 'Quiz Avg Score', value: `${quizAvg}%`, sub: `${stats.completedQuizzes ?? 0} quizzes taken · ${quizAvg >= 50 ? 'Good' : 'Needs work'}`, badge: quizAvg >= 50 ? 'Good' : 'Needs work', badgeCls: quizAvg >= 50 ? 'good' : 'purple' },
-    { icon: '📈', bg: '#2563eb', label: 'Attendance', value: `${attPct}%`, sub: `${present} Present · ${absent} Absent · ${totalAtt} Total`, badge: attLabel, badgeCls: 'blue' },
-  ];
+  const xp = game?.xpTotal ?? 0;
+  const level = game?.level ?? 1;
+  const onAir = klass?.status === 'live';
+  // Thirteen days around today, so a 90 day course still fits in one line.
+  const firstDay = Math.max(1, Math.min((dayNo || 1) - 6, total - 12));
+  const lastDay = Math.min(total, firstDay + 12);
 
   return (
-    <div className="sd2">
-      <GamePanel />
+    <Page className="sdb">
+      <header className="sdb-top-line">
+        <div>
+          <span>{new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}</span>
+          <h1>{greeting()}, {firstName}</h1>
+          <p>{!todayPlan ? "You are not in a learning plan yet. Once your institute adds you, each day's lessons appear here."
+            : items.length === 0 ? `Nothing is planned for day ${dayNo}.` : left === 0 ? `You have finished everything for day ${dayNo}.` : `${left} of ${items.length} ${items.length === 1 ? 'task' : 'tasks'} left on day ${dayNo}${title ? `, ${title}` : ''}.`}</p>
+        </div>
+        {todayPlan && <button type="button" className="su-btn" onClick={() => navigate(planPath)}>{left === 0 && items.length ? 'Review' : left < items.length ? 'Continue' : 'Start'} day {dayNo} <Icon name="arrow-right" /></button>}
+      </header>
 
-      <div className="sd2-welcome">
-        <h1>Welcome back, {firstName}! 👋</h1>
-        <p>Let's continue your learning journey. Stay consistent and achieve your goals.</p>
-      </div>
+      {total > 0 && (
+        <Box title={todayPlan.curriculumTitle || 'Your course'} className="sdb-course" side={<button type="button" className="su-link" onClick={() => navigate(`/my-learning/${todayPlan.enrollmentId}/journey`)}>All {total} days</button>}>
+          <ol className="sdb-days" aria-label={`${doneDays.length} of ${total} days finished`}>
+            {Array.from({ length: lastDay - firstDay + 1 }, (_, i) => firstDay + i).map((n) => {
+              const done = doneDays.includes(n), now = n === dayNo;
+              const inner = <><b>{done && !now ? <Icon name="check" /> : n}</b><span>{now ? 'Today' : `Day ${n}`}</span></>;
+              return (
+                <li key={n} className={`${done ? 'done' : ''} ${now ? 'now' : ''} ${Math.abs(n - dayNo) > 2 ? 'd-off-phone' : ''} ${Math.abs(n - dayNo) > 4 ? 'd-off-tab' : ''}`}>
+                  {done || now ? <button type="button" aria-label={`Open day ${n}${done ? ', finished' : ''}`} onClick={() => navigate(`/my-learning/${todayPlan.enrollmentId}/day/${n}`)}>{inner}</button> : <div>{inner}</div>}
+                </li>
+              );
+            })}
+          </ol>
+        </Box>
+      )}
 
-      {/* Daily Practice Pass — today's required tasks and placement standing, above everything else */}
-      <PracticeTodayCard />
+      {standing.length > 0 && <Figures label="How you are doing" items={standing.map(({ to, ...s }) => ({ ...s, onClick: () => navigate(to) }))} />}
 
-      {/* Next placement drive's prep pack — only when the student has one */}
-      <PrepPackCard />
+      <div className="sdb-cols">
+        <div className="sdb-col">
+          <Box title="Today's plan" className="sdb-first" side={todayPlan && <span>Day {dayNo}{todayPlan.dayDate ? `, ${day(todayPlan.dayDate)}` : ''}</span>}>
+            {items.length === 0 ? <Empty slim icon="calendar-check" title="Nothing planned for today"><p>{todayPlan ? 'Use the time to catch up on anything due.' : 'You are not in a learning plan yet.'}</p></Empty> : (
+              <ul className="su-rows">
+                {items.map((it, i) => {
+                  const kind = it.kind || 'content';
+                  const inPerson = kind === 'mockInterview' && (it.sourceModel === 'physical' || it.moduleStatus === 'in_person');
+                  const k = KIND[kind] || KIND.content;
+                  const what = [
+                    it.slot && it.slot !== 'anytime' && it.slot.charAt(0).toUpperCase() + it.slot.slice(1),
+                    inPerson ? 'Mock interview in person' : kind === 'content' ? LESSON[it.contentType] || 'Lesson' : k.label,
+                    kind === 'content' && it.estimatedDuration && `${it.estimatedDuration} min`,
+                  ].filter(Boolean).join(', ');
+                  return (
+                    <li key={it._id || i} className={`su-row sdb-item ${it.isCompleted ? 'is-done' : ''}`}>
+                      <span className={`su-ic ${it.isCompleted ? 'ok' : kind === 'content' ? 'teal' : ''}`}><Icon name={it.isCompleted ? 'check' : it.contentType === 'video' ? 'play' : k.icon} /></span>
+                      <span className="su-row-main"><span className="su-row-t">{it.content?.title || it.contentTitle || 'Activity'}</span><span className="su-row-s">{what}</span></span>
+                      {it.isCompleted ? <span className="su-due ok">Done</span>
+                        : <button type="button" className="su-btn small quiet" onClick={() => navigate(kind === 'content' ? planPath : it.launchPath || '/my-tasks')}>{inPerson ? 'Details' : k.verb}</button>}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Box>
 
-      {/* Stat cards */}
-      <div className="sd2-stats">
-        {cards.map((c, i) => (
-          <div className="sd2-stat" key={i}>
-            <div className="sd2-stat-top">
-              <div className="sd2-stat-ic" style={{ background: c.bg }}>{c.icon}</div>
-              <span className={`sd2-badge ${c.badgeCls}`}>{c.badge}</span>
-            </div>
-            <div className="sd2-stat-val">{c.value}</div>
-            <div className="sd2-stat-label">{c.label}</div>
-            <div className="sd2-stat-sub">{c.sub}</div>
-          </div>
-        ))}
-      </div>
+          {practice.length > 0 && (
+            <Box title="Practise next">
+              <ul className="su-rows">
+                {practice.map((p) => (
+                  <li key={p.to}>
+                    <button type="button" className="su-row sdb-item" onClick={() => navigate(p.to)}>
+                      <span className={`su-ic ${p.done ? 'ok' : ''}`}><Icon name={p.done ? 'check' : p.icon} /></span>
+                      <span className="su-row-main"><span className="su-row-t">{p.title}</span><span className="su-row-s">{p.sub}</span></span>
+                      <span className="su-link">{p.go} <Icon name="arrow-right" /></span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </Box>
+          )}
 
-      {/* Today's Logical Challenge — the daily brain-gym anchor */}
-      <TodayChallengeBanner navigate={navigate} />
-      <CommunicationChallengeCard navigate={navigate} />
+          {activity.length > 0 && (
+            <Box title="Recent results">
+              <ul className="su-rows">
+                {activity.map((a) => ({ ...a, score: a.type === 'quiz' ? a.percentage : a.score })).map((a, i) => (
+                  <li key={i} className="su-row">
+                    <span className="su-row-main"><span className="su-row-t">{a.title}</span><span className="su-row-s">{(KIND[a.type] || KIND.content).label}{a.timestamp ? `, ${day(a.timestamp)}` : ''}</span></span>
+                    {typeof a.score === 'number' ? <b className="sdb-score">{Math.round(a.score)}{a.type === 'quiz' ? '%' : <small> marks</small>}</b> : <span className="su-tag">Submitted</span>}
+                  </li>
+                ))}
+              </ul>
+            </Box>
+          )}
+        </div>
 
-      <XpLeaderboard />
-
-      {/* Main two-column */}
-      <div className="sd2-main">
-        <div className="sd2-col">
-          {/* Today's Plan */}
-          <div className="sd2-card">
-            <div className="sd2-card-head">
-              <span className="sd2-card-title">Today's Plan</span>
-              {todayPlan && <span className="sd2-day-label">Day {todayPlan.dayNumber} · {todayPlan.dayDate ? new Date(todayPlan.dayDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : ''}</span>}
-            </div>
-            <div className="sd2-plan">
-              {!todayPlan || planItems.length === 0 ? (
-                <div className="sd2-empty">No plan for today. {todayPlan ? '' : 'You are not enrolled in a learning plan yet.'}</div>
-              ) : planItems.map((it, idx) => {
-                const kind = it.kind || 'content';
-                const physical = kind === 'mockInterview' && (it.sourceModel === 'physical' || it.moduleStatus === 'in_person');
-                const m = physical ? { icon: '🧑‍💼', color: '#f59e0b', verb: 'View Schedule' } : (KIND_META[kind] || KIND_META.content);
-                const title = it.content?.title || it.contentTitle || 'Activity';
-                const typeLabel = physical ? 'Mock Interview · In-person'
-                  : kind === 'content' ? (CT_LABEL[it.contentType] || 'Lesson')
-                  : kind === 'codeSnippet' ? 'Code Snippet' : kind === 'mockInterview' ? 'Mock Interview' : kind.charAt(0).toUpperCase() + kind.slice(1);
-                const slot = it.slot && it.slot !== 'anytime' ? it.slot.charAt(0).toUpperCase() + it.slot.slice(1) : '';
-                const dueToday = !physical && it.dueAt && new Date(it.dueAt).toDateString() === new Date().toDateString();
-                const go = () => navigate(kind === 'content' ? `/my-learning/${todayPlan.enrollmentId}/day/${todayPlan.dayNumber}` : (it.launchPath || '/my-tasks'));
-                return (
-                  <div className="sd2-prow" key={idx}>
-                    <span className="sd2-prow-dot" style={it.isCompleted ? { background: '#22c55e', borderColor: '#22c55e' } : { borderColor: m.color }}>
-                      {it.isCompleted ? <span style={{ color: '#fff', fontSize: 9 }}>✓</span> : null}
-                    </span>
-                    <div className="sd2-prow-ic" style={{ background: `${m.color}15` }}>{m.icon}</div>
-                    <div className="sd2-prow-main">
-                      <div className="sd2-prow-title">{title}</div>
-                      <div className="sd2-prow-meta">
-                        {slot && <span>{slot} · </span>}
-                        <span>{typeLabel}</span>
-                        {kind === 'content' && it.estimatedDuration ? <span> · {it.estimatedDuration} min</span> : null}
-                        {dueToday && <span className="due"> · Due today</span>}
-                      </div>
-                    </div>
-                    {it.isCompleted
-                      ? <span className="sd2-done2">✓ Done</span>
-                      : <button className="sd2-act2" style={{ color: m.color, borderColor: `${m.color}55` }} onClick={go}>{m.verb} →</button>}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Recent Activity */}
-          <div className="sd2-card">
-            <div className="sd2-card-head">
-              <span className="sd2-card-title">🗂 Recent Activity</span>
-              <button className="sd2-link" onClick={() => navigate('/my-tasks')}>View all</button>
-            </div>
-            <div className="sd2-acts">
-              {(data?.recentActivity || []).length === 0 ? (
-                <div className="sd2-empty">No recent activity.</div>
-              ) : (data.recentActivity.slice(0, 5)).map((a: any, i: number) => (
-                <div className="sd2-act-row" key={i}>
-                  <span className="sd2-act-dot">{a.status === 'completed' || a.status === 'submitted' ? '✓' : '•'}</span>
-                  <span className="sd2-act-title">{a.title}</span>
-                  <span className="sd2-act-tag">{a.type}</span>
-                  <span className="sd2-act-time">{a.timestamp ? new Date(a.timestamp).toLocaleDateString('en-IN', { month: 'short', day: 'numeric' }) + ' · ' + new Date(a.timestamp).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }) : ''}</span>
+        <div className="sdb-col">
+          {live && (
+            <Box title={onAir ? 'Live now' : 'Next class'} className={`sdb-class ${onAir ? 'live' : ''}`} side={!onAir && klass ? <button type="button" className="su-link" onClick={() => navigate('/hms-classes')}>All classes</button> : undefined}>
+              {klass ? (
+                <div className="sdb-class-in">
+                  <span className="sdb-when"><b>{new Date(klass.scheduledAt).getDate()}</b>{day(klass.scheduledAt, { month: 'short' })}</span>
+                  <span className="su-row-main"><span className="su-row-t">{klass.title}</span><span className="su-row-s">{onAir ? `With ${klass.instructorName}` : `${whenWord(klass.scheduledAt)}, ${clock(klass.scheduledAt)}. ${klass.instructorName}`}</span></span>
+                  {onAir && <button type="button" className="su-btn" onClick={() => navigate(`/hms-classes/${klass._id}/room`)}><Icon name="video" /> Join class</button>}
                 </div>
-              ))}
-            </div>
-          </div>
-        </div>
+              ) : klassState === 'loading' ? <p className="su-soft" role="status">Loading your classes</p>
+                : klassState === 'ready' ? <p className="su-soft">No class is scheduled. New classes show here as soon as they are added.</p>
+                  : <p className="su-soft">Could not load your classes. <button type="button" className="su-link" onClick={() => navigate('/hms-classes')}>Open live classes</button></p>}
+            </Box>
+          )}
 
-        {/* Right column */}
-        <div className="sd2-col">
-          {/* Upcoming Deadlines */}
-          <div className="sd2-card">
-            <div className="sd2-card-head">
-              <span className="sd2-card-title">Upcoming Deadlines</span>
-              <button className="sd2-link" onClick={() => navigate('/my-tasks')}>View all</button>
-            </div>
-            <div className="sd2-deads">
-              {allDeadlines.length === 0 ? (
-                <div className="sd2-empty">Nothing due soon. 🎉</div>
-              ) : allDeadlines.map((d, i) => (
-                <div className="sd2-dead" key={i}>
-                  <span className="sd2-dead-bar" style={{ background: d.daysLeft <= 1 ? '#ef4444' : d.daysLeft <= 3 ? '#f59e0b' : '#0ea5b7' }} />
-                  <div className="sd2-dead-main">
-                    <div className="sd2-dead-title">{d.title}</div>
-                    {d.due && <div className="sd2-dead-due">Due {new Date(d.due).toLocaleDateString('en-IN', { month: 'short', day: 'numeric' })}</div>}
-                  </div>
-                  <span className="sd2-dead-badge" style={{ color: d.daysLeft <= 1 ? '#dc2626' : '#b45309', background: d.daysLeft <= 1 ? '#fee2e2' : '#fef3c7' }}>{fmtRel(d.daysLeft)}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </div>
+          <PracticeTodayCard />
 
-      {/* Pro Tip */}
-      <div className="sd2-tip">💡 <b>Pro Tip</b>&nbsp; Break your tasks into small steps and complete them one by one. You're doing great!</div>
-    </div>
-  );
-};
+          <Box title="Due next" className="sdb-second" side={<button type="button" className="su-link" onClick={() => navigate('/my-tasks')}>All tasks</button>}>
+            {allDeadlines.length === 0 ? <Empty slim icon="circle-check" title="Nothing due soon"><p>You are up to date.</p></Empty> : (
+              <ul className="su-rows">
+                {allDeadlines.map((d) => {
+                  const n = d.due ? Math.max(0, daysTo(d.due)) : d.daysLeft;
+                  const to = d.kind === 'assignment' ? `/assignments/${d._id}/workspace` : d.kind === 'quiz' ? `/quiz/${d._id}/take` : '/coding-snippets';
+                  return (
+                    <li key={`${d.kind}${d._id}`}>
+                      <button type="button" className="su-row" onClick={() => navigate(to)}>
+                        <span className="su-row-main"><span className="su-row-t">{d.title}</span><span className="su-row-s">{KIND[d.kind].label}{d.due ? `, ${day(d.due)}` : ''}</span></span>
+                        <span className={`su-due ${n <= 1 ? 'bad' : n <= 3 ? 'warn' : ''}`}>{dueWord(n)}</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Box>
 
-// Daily Logical Thinking challenge banner — self-contained (fetches its own data).
-const TodayChallengeBanner: React.FC<{ navigate: (to: string) => void }> = ({ navigate }) => {
-  const [ch, setCh] = useState<any>(null);
-  const [streak, setStreak] = useState(0);
-  const [loaded, setLoaded] = useState(false);
-  const [empty, setEmpty] = useState(false);
-
-  useEffect(() => {
-    let alive = true;
-    (async () => {
-      try {
-        const [t, s] = await Promise.all([thinkingLabApi.getToday(), thinkingLabApi.stats().catch(() => null)]);
-        if (!alive) return;
-        if (t.empty || !t.challenge) setEmpty(true); else setCh(t.challenge);
-        if (s) setStreak(s.streak);
-      } catch { if (alive) setEmpty(true); }
-      finally { if (alive) setLoaded(true); }
-    })();
-    return () => { alive = false; };
-  }, []);
-
-  if (!loaded || empty) return null; // don't show a broken/empty card
-  const p = ch?.problem;
-  const solved = ch?.status === 'solved';
-  const diffColor = p ? (DIFF_COLORS[p.difficulty] || '#2563eb') : '#2563eb';
-
-  return (
-    <div style={{ background: 'linear-gradient(120deg,#2563eb,#4f46e5)', color: '#fff', borderRadius: 16, padding: 18, margin: '4px 0 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
-      <div>
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-          <span style={{ fontSize: 12, fontWeight: 800, letterSpacing: .3 }}>🧠 TODAY'S LOGICAL CHALLENGE</span>
-          {streak > 0 && <span style={{ fontSize: 11.5, background: 'rgba(255,255,255,.2)', borderRadius: 999, padding: '2px 9px', fontWeight: 700 }}>🔥 {streak}-day streak</span>}
-        </div>
-        <div style={{ fontSize: 17, fontWeight: 800, marginTop: 6 }}>{p?.title || 'Sharpen your thinking'}</div>
-        <div style={{ fontSize: 12.5, opacity: .92, marginTop: 2 }}>
-          {p && <span style={{ background: diffColor, borderRadius: 999, padding: '1px 8px', fontWeight: 700, fontSize: 11, textTransform: 'capitalize' }}>{p.difficulty}</span>}
-          {p && <span style={{ marginLeft: 8 }}>{p.category} · ⚡ {p.xp} XP</span>}
+          {game && (
+            <Box title="Your progress" side={board?.me?.rank ? <span>Rank {board.me.rank} of {board.me.of}</span> : undefined}>
+              <div className="sdb-level">
+                <div><b>Level {level}</b><span>{LEVELS[Math.min(Math.max(level - 1, 0), LEVELS.length - 1)]}</span></div>
+                <Bar pct={((xp - (level - 1) * XP_PER_LEVEL) / XP_PER_LEVEL) * 100} label={`${xp} XP`} />
+                <small>{xp.toLocaleString('en-IN')} XP, {Math.max(0, level * XP_PER_LEVEL - xp).toLocaleString('en-IN')} more to level {level + 1}</small>
+              </div>
+              <dl className="sdb-facts">
+                <div><dt>Day streak</dt><dd>{game.streak ?? 0}</dd></div>
+                <div><dt>Best streak</dt><dd>{game.longestStreak ?? 0}</dd></div>
+                <div><dt>Badges</dt><dd>{game.badgeCount ?? 0}</dd></div>
+              </dl>
+              {board?.top?.length > 0 && (
+                <>
+                  <h3 className="sdb-top-h">Top performers</h3>
+                  <ol className="sdb-top">
+                    {board.top.map((r: any) => <li key={r.rank}><i>{r.rank}</i><span>{r.name}</span><b>{(r.xp || 0).toLocaleString('en-IN')} XP</b></li>)}
+                  </ol>
+                </>
+              )}
+            </Box>
+          )}
         </div>
       </div>
-      <button onClick={() => navigate('/thinking-lab')} style={{ background: '#fff', color: '#2563eb', border: 'none', borderRadius: 10, padding: '11px 22px', fontWeight: 800, fontSize: 14, cursor: 'pointer', whiteSpace: 'nowrap' }}>
-        {solved ? '✓ Solved — do another →' : ch?.status === 'in_progress' || ch?.status === 'thinking_done' ? 'Continue challenge →' : 'Start challenge →'}
-      </button>
-    </div>
-  );
-};
-
-// Today's speaking session (Communication Coach) — self-contained (fetches its own data).
-const CommunicationChallengeCard: React.FC<{ navigate: (to: string) => void }> = ({ navigate }) => {
-  const [c, setC] = useState<any>(null);
-  useEffect(() => {
-    let alive = true;
-    communicationApi.coach().then((r) => { if (alive) setC(r); }).catch(() => {});
-    return () => { alive = false; };
-  }, []);
-  if (!c) return null;
-  const baseline = c.mode === 'baseline';
-  const allDone = c.totalSteps > 0 && c.stepsDone >= c.totalSteps && !baseline;
-  const title = baseline ? 'Find your starting point' : allDone ? "Today's session is done" : `Session: ${c.stepsDone} of ${c.totalSteps} done`;
-  const sub = baseline ? `Baseline: ${c.baselineAreasDone} of 4 questions answered. About 10 minutes.` : `Readiness ${c.readiness.score}/100${c.readiness.ready ? ' · ready for companies' : ` · needs ${c.readiness.threshold}`}`;
-  return (
-    <div style={{ background: 'linear-gradient(120deg,#0891b2,#0e7490)', color: '#fff', borderRadius: 16, padding: 18, margin: '0 0 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
-      <div>
-        <span style={{ fontSize: 12, fontWeight: 800, letterSpacing: .3 }}>🎙 YOUR SPEAKING PRACTICE</span>
-        <div style={{ fontSize: 17, fontWeight: 800, marginTop: 6 }}>{title}</div>
-        <div style={{ fontSize: 12.5, opacity: .92, marginTop: 2 }}>{sub}</div>
-      </div>
-      <button onClick={() => navigate('/ai-communication-lab')} style={{ background: '#fff', color: '#0e7490', border: 'none', borderRadius: 10, padding: '11px 22px', fontWeight: 800, fontSize: 14, cursor: 'pointer' }}>
-        {allDone ? '✓ Done — see progress →' : baseline ? 'Start baseline →' : 'Start session →'}
-      </button>
-    </div>
+    </Page>
   );
 };
 

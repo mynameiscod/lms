@@ -5,14 +5,17 @@ import { buildStudentContext, mentorReply, MENTOR_SUGGESTIONS } from '../service
 const tId = (req: Request) => (req as any).tenantId as string;
 const uId = (req: Request) => (req as any).user?.id as string;
 
+/** The student's one chat, made on first use. An upsert, because two requests at once both found none and the second failed on the unique index. */
+const ownChat = async (req: Request) => {
+  const key = { tenantId: tId(req), studentId: uId(req) };
+  const upsert = () => MentorChat.findOneAndUpdate(key, { $setOnInsert: { messages: [] } }, { new: true, upsert: true });
+  try { return (await upsert())!; } catch (e: any) { if (e?.code === 11000) return (await upsert())!; throw e; }
+};
+
 // GET /ai-mentor — the student's running conversation (creates an empty one if none).
 export const getChat = async (req: Request, res: Response) => {
   try {
-    let chat = await MentorChat.findOne({ tenantId: tId(req), studentId: uId(req) }).lean();
-    if (!chat) {
-      const created = await MentorChat.create({ tenantId: tId(req), studentId: uId(req), messages: [] });
-      chat = created.toObject();
-    }
+    const chat = await ownChat(req);
     res.json({ messages: chat.messages || [], suggestions: MENTOR_SUGGESTIONS });
   } catch (err) {
     res.status(500).json({ message: 'Failed to load mentor chat', error: String(err) });
@@ -26,8 +29,7 @@ export const sendMessage = async (req: Request, res: Response) => {
     if (!message) return res.status(400).json({ message: 'message is required' });
     if (message.length > 4000) return res.status(400).json({ message: 'message too long' });
 
-    let chat = await MentorChat.findOne({ tenantId: tId(req), studentId: uId(req) });
-    if (!chat) chat = await MentorChat.create({ tenantId: tId(req), studentId: uId(req), messages: [] });
+    const chat = await ownChat(req);
 
     // An LMS demo student: each reply comes out of the day's AI allowance.
     { const { takeDemoAi } = await import('../services/lmsDemoService'); const use = await takeDemoAi(String(uId(req))); if (use.demo && !use.ok) return res.status(429).json({ code: 'DEMO_AI_LIMIT', message: `You have used today's ${use.limit} AI questions. More tomorrow.` }); }

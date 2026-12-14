@@ -84,6 +84,18 @@ body {
 /* <small> with no size of its own (the browser's "smaller") obeys the same floor. */
 html.cp-route small { font-size: max(.85em, var(--fs-floor, 0px)); }
 
+/*
+ * LMS STUDENTS ONLY (html.lms-student, set in App.tsx). The same idea for the learner's own menu, tasks,
+ * quizzes, assignments and snippets, whose labels read at 6-8 real pixels on a laptop. A separate variable,
+ * so staff and CareerPilot pages that share the menu keep the sizes they have. A page that zooms itself back
+ * up (.mq-page, .sa-page) sets a smaller floor of its own.
+ */
+@media screen and (min-width: 1025px) { html.lms-student { --lms-fs: 13.5px; } }
+@media screen and (max-width: 1024px) { html.lms-student { --lms-fs: 11px; } }
+/* Buttons on shared pages (notifications) are CodeBegun navy for a learner, not the app's default purple. */
+html.lms-student { --lms-primary: #051D64; }
+html.lms-student .pb-root { --pb-accent: #051D64; --pb-accent-ink: #0A2A7A; --pb-accent-soft: #EAF1FB; --pb-accent-line: #C9D8E5; }
+
 @media (max-width: 1024px) {
   #root {
     --app-zoom: 1;

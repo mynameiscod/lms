@@ -16,6 +16,7 @@ import { Spinner } from './components/common';
 
 import { captureCareerPilotAttribution } from './utils/careerPilotAttribution';
 import AdminLogPanel from './components/AdminLogPanel';
+import { ForLmsStudent } from './components/studentUi';
 import CelebrationHost from './components/Celebration/CelebrationHost';
 
 /*
@@ -88,6 +89,13 @@ const QuestionBookEditor = lazy(() => import('./pages/QuestionBooks/Admin').then
 const PlacementAnalyticsPage = lazy(() => import('./pages/PlacementAnalytics'));
 const TenantManagementPage = lazy(() => import('./pages/TenantManagement'));
 const NotificationCenterPage = lazy(() => import('./pages/NotificationCenter'));
+// LMS students' own versions of pages that staff or CareerPilot also use.
+const LmsLiveClasses = lazy(() => import('./pages/LmsStudent/LiveClasses'));
+const LmsJobTracker = lazy(() => import('./pages/LmsStudent/JobTracker'));
+const LmsNotifications = lazy(() => import('./pages/LmsStudent/Notifications'));
+const LmsProjectBuilder = lazy(() => import('./pages/LmsStudent/ProjectBuilder'));
+const LmsCareerProfile = lazy(() => import('./pages/LmsStudent/CareerProfile'));
+const LmsResumeBuilder = lazy(() => import('./pages/LmsStudent/ResumeBuilder'));
 const StudentFeeDetailsPage = lazy(() => import('./pages/StudentFeeDetails'));
 const BulkUploadPage = lazy(() => import('./pages/BulkUpload'));
 const RecordingDiagnostics = lazy(() => import('./pages/RecordingDiagnostics'));
@@ -128,6 +136,10 @@ const InterviewHubAdmin = lazy(() => import('./pages/InterviewHub/Admin'));
 const CodingMySets = lazy(() => import('./pages/CodingPractice').then((m) => ({ default: m.MySets })));
 const CodingSetView = lazy(() => import('./pages/CodingPractice').then((m) => ({ default: m.SetView })));
 const CodingSolve = lazy(() => import('./pages/CodingPractice/Solve'));
+// LMS students' coding pages; CodingMySets / CodingSetView / CodingSolve above are CareerPilot's.
+const LmsCodingSets = lazy(() => import('./pages/LmsCodingPractice').then((m) => ({ default: m.MySets })));
+const LmsCodingSet = lazy(() => import('./pages/LmsCodingPractice').then((m) => ({ default: m.SetView })));
+const LmsCodingSolve = lazy(() => import('./pages/LmsCodingPractice/Solve'));
 const PracticeLibrary = lazy(() => import('./pages/CodingPractice/Library'));
 const LibraryProblemOr = lazy(() => import('./pages/CodingPractice/Library').then((m) => ({ default: m.LibraryProblemOr })));
 const MyLeave = lazy(() => import('./pages/MyLeave'));
@@ -619,6 +631,10 @@ const AppRoutes: React.FC = () => {
     document.documentElement.classList.toggle('cp-route', /^\/(careerpilot|passport)(\/|$)/.test(boundaryPath)
       || /^\/(thinking-lab|ai-communication-lab|practice-library|question-books|visualizer|ai-mentor|playground)(\/|$)/.test(boundaryPath));
   }, [boundaryPath]);
+  // LMS learners get a smallest readable text size and CodeBegun button colours (index.css, --lms-fs), on every page
+  // they open, the full-screen assignment editor included. Staff and CareerPilot members keep theirs.
+  const isLmsStudent = boundaryUser?.role === 'STUDENT' && !(boundaryUser as any)?.isCareerPilot;
+  useEffect(() => { document.documentElement.classList.toggle('lms-student', isLmsStudent); }, [isLmsStudent]);
 
   if (crossing) return <Navigate to={crossing} replace />;
 
@@ -1260,7 +1276,7 @@ const AppRoutes: React.FC = () => {
         element={
           <ProtectedRoute requiredRoles={['STUDENT', 'SUPER_ADMIN', 'TENANT_ADMIN', 'INSTRUCTOR', 'STAFF']}>
             <Layout>
-              <CodingMySets base="/coding-practice" />
+              <LmsCodingSets base="/coding-practice" />
             </Layout>
           </ProtectedRoute>
         }
@@ -1270,7 +1286,7 @@ const AppRoutes: React.FC = () => {
         element={
           <ProtectedRoute requiredRoles={['STUDENT', 'SUPER_ADMIN', 'TENANT_ADMIN', 'INSTRUCTOR', 'STAFF']}>
             <Layout>
-              <CodingSetView base="/coding-practice" />
+              <LmsCodingSet base="/coding-practice" />
             </Layout>
           </ProtectedRoute>
         }
@@ -1280,7 +1296,7 @@ const AppRoutes: React.FC = () => {
         element={
           <ProtectedRoute requiredRoles={['STUDENT', 'SUPER_ADMIN', 'TENANT_ADMIN', 'INSTRUCTOR', 'STAFF']}>
             <Layout>
-              <CodingSolve base="/coding-practice" />
+              <LmsCodingSolve base="/coding-practice" />
             </Layout>
           </ProtectedRoute>
         }
@@ -1376,7 +1392,7 @@ const AppRoutes: React.FC = () => {
         element={
           <ProtectedRoute requiredRoles={['STUDENT', 'SUPER_ADMIN', 'TENANT_ADMIN', 'INSTRUCTOR']}>
             <Layout>
-              <ProjectBuilder />
+              <ForLmsStudent lms={<LmsProjectBuilder />}><ProjectBuilder /></ForLmsStudent>
             </Layout>
           </ProtectedRoute>
         }
@@ -1387,7 +1403,7 @@ const AppRoutes: React.FC = () => {
         element={
           <ProtectedRoute requiredRoles={['STUDENT', 'SUPER_ADMIN', 'TENANT_ADMIN', 'INSTRUCTOR']}>
             <Layout>
-              <JobTracker />
+              <ForLmsStudent lms={<LmsJobTracker />}><JobTracker /></ForLmsStudent>
             </Layout>
           </ProtectedRoute>
         }
@@ -1486,7 +1502,7 @@ const AppRoutes: React.FC = () => {
         element={
           <ProtectedRoute requiredRoles={['STUDENT', 'SUPER_ADMIN', 'TENANT_ADMIN', 'INSTRUCTOR']}>
             <Layout>
-              <HmsClassesPage />
+              <ForLmsStudent lms={<LmsLiveClasses />}><HmsClassesPage /></ForLmsStudent>
             </Layout>
           </ProtectedRoute>
         }
@@ -1969,7 +1985,7 @@ const AppRoutes: React.FC = () => {
         element={
           <ProtectedRoute>
             <Layout>
-              <NotificationCenterPage />
+              <ForLmsStudent lms={<LmsNotifications />}><NotificationCenterPage /></ForLmsStudent>
             </Layout>
           </ProtectedRoute>
         }
@@ -2295,7 +2311,7 @@ const AppRoutes: React.FC = () => {
         element={
           <ProtectedRoute>
             <Layout>
-              <ResumeBuilderPage />
+              <ForLmsStudent lms={<LmsResumeBuilder />}><ResumeBuilderPage /></ForLmsStudent>
             </Layout>
           </ProtectedRoute>
         }
@@ -2307,7 +2323,7 @@ const AppRoutes: React.FC = () => {
         element={
           <ProtectedRoute>
             <Layout>
-              <CareerProfilePage />
+              <ForLmsStudent lms={<LmsCareerProfile />}><CareerProfilePage /></ForLmsStudent>
             </Layout>
           </ProtectedRoute>
         }

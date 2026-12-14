@@ -173,7 +173,7 @@ class DashboardController {
         status: { $in: ['submitted', 'graded'] }
       })
         .populate('assignment', 'title type')
-        .select('submittedAt status grading')
+        .select('submittedAt status finalScore')
         .sort({ submittedAt: -1 })
         .limit(5)
         .lean();
@@ -183,7 +183,7 @@ class DashboardController {
         studentId: userId,
         status: { $in: ['submitted', 'grading'] }
       })
-        .select('quizId submittedAt obtainedMarks status')
+        .select('quizId submittedAt obtainedMarks percentage status')
         .sort({ submittedAt: -1 })
         .limit(5)
         .lean();
@@ -241,7 +241,7 @@ class DashboardController {
           title: s.assignment?.title || 'Assignment',
           timestamp: s.submittedAt,
           status: s.status,
-          score: s.grading?.score,
+          score: s.status === 'graded' ? s.finalScore : undefined,
           icon: '✏️'
         })),
         ...recentQuizAttempts.map((a: any) => ({
@@ -250,6 +250,7 @@ class DashboardController {
           timestamp: a.submittedAt,
           status: a.status,
           score: a.obtainedMarks,
+          percentage: a.percentage,
           icon: '📝'
         })),
         ...recentSnippetSubmissions.map((s: any) => ({
@@ -271,11 +272,8 @@ class DashboardController {
         $or: assignmentAccessOr
       });
 
-      const completedAssignments = await Submission.countDocuments({
-        student: userObjectId,
-        tenant: tenantObjectId,
-        status: { $in: ['submitted', 'graded'] }
-      });
+      // One per assignment, however many attempts were handed in.
+      const completedAssignments = submittedAssignmentIds.length;
 
       const totalQuizzes = await Quiz.countDocuments({
         tenantId: tenantObjectId,
@@ -285,10 +283,14 @@ class DashboardController {
         $or: quizAccessOr
       });
 
-      const completedQuizzes = await QuizAttempt.countDocuments({
-        studentId: userId,
-        status: { $in: ['submitted', 'grading'] }
-      });
+      const completedQuizzes = attemptedQuizIds.length;
+
+      // The average percentage, the same number My Quizzes shows (raw marks are not a percentage).
+      const [quizScore] = await QuizAttempt.aggregate([
+        { $match: { studentId: String(userId), status: 'submitted', percentage: { $type: 'number' } } },
+        { $group: { _id: null, average: { $avg: '$percentage' } } },
+      ]);
+      const averageQuizScore = quizScore ? Math.round(quizScore.average) : null;
 
       const totalSnippets = await CodeSnippetAssessment.countDocuments({
         tenantId: tenantObjectId,
@@ -324,6 +326,7 @@ class DashboardController {
             totalQuizzes,
             completedQuizzes,
             pendingQuizzes,
+            averageQuizScore,
             totalSnippets,
             completedSnippets,
             pendingSnippets,

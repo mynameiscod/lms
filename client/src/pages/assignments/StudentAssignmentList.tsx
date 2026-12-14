@@ -10,7 +10,10 @@ import './StudentAssignmentList.css';
 
 /** Descriptions are written in the rich editor; a one-line preview shows their text, not their tags. */
 const plainText = (html?: string) => String(html || '').replace(/<[^>]*>/g, ' ')
-  .replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+  .replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/\*\*|__|`+|^#+\s/gm, '').replace(/\s+/g, ' ').trim();
+
+const TYPE_LABEL: Record<string, string> = { coding: 'Coding', mcq: 'Quiz', theory: 'Theory', project: 'Project', file_upload: 'File upload', sql: 'SQL', web: 'Web', exam: 'Exam' };
+const typeName = (t: string) => TYPE_LABEL[t] || String(t || '').replace(/_/g, ' ');
 
 interface StudentAssignment extends Assignment {
   submission?: {
@@ -79,12 +82,12 @@ const StudentAssignmentList: React.FC = () => {
 
   const formatDate = (value?: string | null) => {
     if (!value) return 'No deadline';
-    return new Date(value).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    return new Date(value).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
   };
 
   const formatTime = (value?: string | null) => {
     if (!value) return '';
-    return new Date(value).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+    return new Date(value).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
   };
 
   const timeRemaining = (a: StudentAssignment) => {
@@ -241,7 +244,7 @@ const StudentAssignmentList: React.FC = () => {
         <div className="sa-stat warning"><span className="sa-stat-ic amber"><i className="bi bi-clock" /></span><div><div className="sa-stat-label">Due Soon</div><div className="sa-stat-val">{stats.dueSoon}</div><div className="sa-stat-sub">Next 7 days</div></div></div>
         <div className="sa-stat"><span className="sa-stat-ic teal"><i className="bi bi-send" /></span><div><div className="sa-stat-label">Submitted</div><div className="sa-stat-val">{stats.submitted}</div><div className="sa-stat-sub">Awaiting evaluation</div></div></div>
         <div className="sa-stat"><span className="sa-stat-ic green"><i className="bi bi-check-circle" /></span><div><div className="sa-stat-label">Evaluated</div><div className="sa-stat-val">{stats.evaluated}</div><div className="sa-stat-sub">Completed</div></div></div>
-        <div className="sa-stat"><span className="sa-stat-ic violet"><i className="bi bi-bar-chart" /></span><div><div className="sa-stat-label">Average Score</div><div className="sa-stat-val">{stats.averageScore}%</div><div className="sa-stat-sub">Across evaluated work</div></div></div>
+        <div className="sa-stat"><span className="sa-stat-ic violet"><i className="bi bi-bar-chart" /></span><div><div className="sa-stat-label">Average Score</div><div className="sa-stat-val">{stats.evaluated ? `${stats.averageScore}%` : '—'}</div><div className="sa-stat-sub">Across evaluated work</div></div></div>
       </div>
 
       {featured && (
@@ -250,7 +253,7 @@ const StudentAssignmentList: React.FC = () => {
             <span className={`sa-badge ${statusMeta(featured).cls}`}>{statusMeta(featured).label}</span>
             <h2>{featured.title}</h2>
             <div className="sa-feature-meta">
-              <span>{featured.topics?.[0] || 'Assignment'}</span><span>•</span><span className="sa-cap">{featured.type}</span><span>•</span><span className="sa-cap">{featured.difficulty}</span>
+              <span>{featured.topics?.[0] || 'Assignment'}</span><span>•</span><span>{typeName(featured.type)}</span><span>•</span><span className="sa-cap">{featured.difficulty}</span>
             </div>
             <p>{plainText(featured.description) || 'Complete this assignment to strengthen the concepts covered in your learning plan.'}</p>
             <div className="sa-feature-facts">
@@ -292,7 +295,7 @@ const StudentAssignmentList: React.FC = () => {
 
             {calendarMode ? (
               <div className="sa-calendar-view">
-                {upcoming.length ? upcoming.map(a => <button key={a._id} className="sa-calendar-item" onClick={() => openAssignment(a)}><span className="sa-calendar-date"><b>{new Date(dueOf(a) as string).getDate()}</b>{new Date(dueOf(a) as string).toLocaleDateString('en-US', { month: 'short' })}</span><span><strong>{a.title}</strong><small>{formatTime(dueOf(a))} · {a.topics?.[0] || a.type}</small></span><i className="bi bi-chevron-right" /></button>) : <div className="sa-empty">No upcoming deadlines.</div>}
+                {upcoming.length ? upcoming.map(a => <button key={a._id} className="sa-calendar-item" onClick={() => openAssignment(a)}><span className="sa-calendar-date"><b>{new Date(dueOf(a) as string).getDate()}</b>{new Date(dueOf(a) as string).toLocaleDateString('en-US', { month: 'short' })}</span><span><strong>{a.title}</strong><small>{formatTime(dueOf(a))} · {a.topics?.[0] || typeName(a.type)}</small></span><i className="bi bi-chevron-right" /></button>) : <div className="sa-empty">No upcoming deadlines.</div>}
               </div>
             ) : pageRows.length === 0 ? (
               <div className="sa-empty"><i className="bi bi-clipboard-check" /><h3>No assignments found</h3><p>Try another filter or check back later.</p></div>
@@ -305,12 +308,12 @@ const StudentAssignmentList: React.FC = () => {
                       const status = statusMeta(a);
                       const action = actionMeta(a);
                       return <tr key={a._id}>
-                        <td><div className="sa-assignment-cell"><span className={`sa-type-tile type-${a.type}`}><i className={`bi ${typeIcon(a.type)}`} /></span><div><strong>{a.title}</strong><small>{plainText(a.description) || `${a.type} assignment`}</small></div></div></td>
-                        <td><strong className="sa-topic">{a.topics?.[0] || 'General'}</strong><small className="sa-row-sub">{a.topics?.[1] || a.difficulty}</small></td>
-                        <td><span className={isOverdue(a) ? 'sa-date overdue' : 'sa-date'}>{formatDate(dueOf(a))}</span><small className="sa-row-sub">{formatTime(dueOf(a))}</small></td>
-                        <td><span className={`sa-badge ${status.cls}`}>{status.label}</span></td>
-                        <td>{typeof a.submission?.percentage === 'number' ? <div className="sa-score"><strong>{Math.round(a.submission.percentage)}%</strong><small>{a.submission.finalScore ?? '—'} / {a.totalPoints}</small></div> : <span className="sa-muted">—</span>}</td>
-                        <td><button className="sa-action" disabled={statusOf(a) === 'missed'} onClick={() => openAssignment(a)}>{action.label} <i className={`bi ${action.icon}`} /></button></td>
+                        <td><div className="sa-assignment-cell"><span className={`sa-type-tile type-${a.type}`}><i className={`bi ${typeIcon(a.type)}`} /></span><div><strong>{a.title}</strong><small>{plainText(a.description) || `${typeName(a.type)} assignment`}</small></div></div></td>
+                        <td data-label="Topic"><strong className="sa-topic">{a.topics?.[0] || 'General'}</strong><small className="sa-row-sub sa-cap">{a.topics?.[1] || a.difficulty}</small></td>
+                        <td data-label="Due"><span className={isOverdue(a) ? 'sa-date overdue' : 'sa-date'}>{formatDate(dueOf(a))}</span><small className="sa-row-sub">{formatTime(dueOf(a))}</small></td>
+                        <td data-label="Status"><span className={`sa-badge ${status.cls}`}>{status.label}</span></td>
+                        <td data-label="Score">{typeof a.submission?.percentage === 'number' ? <div className="sa-score"><strong>{Math.round(a.submission.percentage)}%</strong><small>{a.submission.finalScore ?? '—'} / {a.totalPoints}</small></div> : <span className="sa-muted">—</span>}</td>
+                        <td className="sa-cell-action"><button className="sa-action" disabled={statusOf(a) === 'missed'} onClick={() => openAssignment(a)}>{action.label} <i className={`bi ${action.icon}`} /></button></td>
                       </tr>;
                     })}</tbody>
                   </table>
@@ -320,7 +323,7 @@ const StudentAssignmentList: React.FC = () => {
             )}
           </div>
 
-          <div className="sa-motivation"><span className="sa-motivation-icon"><i className="bi bi-trophy" /></span><div><strong>Great things take consistency!</strong><p>Submit on time, learn better and earn higher scores.</p></div><button onClick={() => navigate('/my-journey')}>View My Journey <i className="bi bi-arrow-right" /></button></div>
+          <div className="sa-motivation"><span className="sa-motivation-icon"><i className="bi bi-trophy" /></span><div><strong>Great things take consistency!</strong><p>Submit on time, learn better and earn higher scores.</p></div><button onClick={() => navigate('/my-learning')}>View My Journey <i className="bi bi-arrow-right" /></button></div>
         </main>
 
         <aside className="sa-side-col">

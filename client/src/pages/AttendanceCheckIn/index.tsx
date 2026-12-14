@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
+import { Icon, Tone } from '../../components/studentUi';
+import './checkIn.css';
 import { studentRulesApi, CheckInResult, deviceId } from '../../api/studentRulesApi';
 
 /**
@@ -40,6 +42,33 @@ const errOf = (e: any): { text: string; code?: string } => {
   if (!e?.response) return { text: e?.message && !/network/i.test(e.message) ? e.message : 'No internet connection. Check that your phone is connected to the office Wi-Fi, then tap Try again.', code: e?.message ? undefined : 'OFFLINE' };
   return { text: e.response.data?.message || 'Could not check you in. Tap Try again.', code };
 };
+
+/** How to scan, shown beside any answer that needs a fresh scan. */
+const HOW: [string, string, string][] = [
+  ['mobile-screen-button', 'Open your phone camera', 'The normal camera app. You do not need another app.'],
+  ['qrcode', 'Point it at the classroom screen', 'The code changes every few seconds, so scan the one showing now.'],
+  ['circle-check', 'Tap the link that appears', 'You are marked present straight away.'],
+];
+
+/** The answer on one side, what to do or the details on the other. On a phone the answer comes first. */
+const Check: React.FC<{ icon?: string; tone?: Tone; busy?: boolean; title: string; sub?: React.ReactNode; act?: React.ReactNode; children?: React.ReactNode }> = ({ icon = 'circle-info', tone = '', busy, title, sub, act, children }) => (
+  <main className="su ck">
+    <header><img src="/assets/logo.png" alt="CodeBegun" /><span>{new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}</span></header>
+    <div className={`ck-card ${children ? '' : 'one'}`}>
+      <section className={`ck-say ${busy ? 'busy' : tone}`} aria-live="polite">
+        <span className="ck-ic">{busy ? <i className="ck-spin" aria-hidden /> : <Icon name={icon} />}</span>
+        <h1>{title}</h1>
+        {sub && <p>{sub}</p>}
+        {act && <div className="ck-act">{act}</div>}
+      </section>
+      {children && <section className="ck-more">{children}</section>}
+    </div>
+  </main>
+);
+
+const HowTo: React.FC = () => (
+  <><h2>How to check in</h2><ol className="ck-how">{HOW.map(([icon, t, d]) => <li key={t}><span className="su-ic teal"><Icon name={icon} /></span><span><b>{t}</b>{d}</span></li>)}</ol></>
+);
 
 const AttendanceCheckIn: React.FC = () => {
   const [params, setParams] = useSearchParams();
@@ -98,86 +127,72 @@ const AttendanceCheckIn: React.FC = () => {
     run();
   }, [loading, isAuthenticated, scanned, ticket, ticketErr, run]);
 
-  const card: React.CSSProperties = { maxWidth: 420, margin: '8vh auto 0', background: '#fff', borderRadius: 18, padding: '28px 22px', textAlign: 'center', boxShadow: '0 10px 40px rgba(15,23,42,.12)' };
-  const wrap: React.CSSProperties = { minHeight: '100vh', background: '#f1f5f9', padding: 16, fontFamily: 'inherit', WebkitTextSizeAdjust: '100%' };
-  const btn: React.CSSProperties = { display: 'inline-block', marginTop: 14, background: '#2563eb', color: '#fff', padding: '12px 26px', borderRadius: 10, textDecoration: 'none', fontWeight: 700, border: 'none', fontSize: 16, cursor: 'pointer', WebkitAppearance: 'none' };
-  const steps: React.CSSProperties = { textAlign: 'left', color: '#334155', fontSize: 14.5, lineHeight: 1.55, background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 12, padding: '12px 14px 12px 30px', margin: '12px 0 0' };
-
-  if (loading) return <div style={wrap}><div style={card}>Loading…</div></div>;
+  if (loading) return <Check busy title="Loading…" />;
 
   if (!isAuthenticated) {
     // Come straight back here after logging in, with the ticket (valid 15 minutes) still in the link.
     const next = `/attendance/check-in?t=${encodeURIComponent(ticket || scanned)}`;
     return (
-      <div style={wrap}>
-        <div style={card}>
-          <div style={{ fontSize: 44 }}>🔐</div>
-          <h2 style={{ margin: '8px 0' }}>Log in to mark attendance</h2>
-          {ticketErr
-            ? <p style={{ color: '#b91c1c' }}>{ticketErr.text}</p>
-            : <p style={{ color: '#475569' }}>Your scan is saved for 15 minutes. Log in on this phone and you will come straight back here and be checked in — no need to scan again.</p>}
-          {isIos() && !ticketErr && <p style={{ color: '#64748b', fontSize: 13 }}>On iPhone the camera opens Safari. Log in here in Safari once; next time Safari will remember you.</p>}
-          <Link to={`/login?next=${encodeURIComponent(next)}`} style={btn}>Log in</Link>
-        </div>
-      </div>
+      <Check icon={ticketErr ? 'triangle-exclamation' : 'user-lock'} tone={ticketErr ? 'bad' : ''} title="Log in to mark attendance"
+        sub={ticketErr ? ticketErr.text : 'Your scan is saved for 15 minutes. Log in on this phone and you come straight back here to be checked in. You do not need to scan again.'}
+        act={<><Link to={`/login?next=${encodeURIComponent(next)}`} className="su-btn">Log in</Link>{isIos() && !ticketErr && <small>On iPhone the camera opens Safari. Log in here once and Safari remembers you next time.</small>}</>}>
+        {ticketErr && <HowTo />}
+      </Check>
     );
   }
 
-  const network = state.kind === 'error' && state.code === 'NOT_OFFICE_NETWORK';
-  const offline = state.kind === 'error' && state.code === 'OFFLINE';
-  const rescan = state.kind === 'error' && (state.code === 'QR_EXPIRED' || state.code === 'QR_INVALID' || !scanned);
-  const canRetry = state.kind === 'error' && !!ticket && !rescan && !['PHONE_USED', 'WRONG_BATCH', 'NOT_STUDENT', 'NO_BATCH', 'OFF'].includes(state.code || '');
+  const mine = <Link to="/my-attendance" className="su-btn quiet">See my attendance</Link>;
 
+  if (state.kind === 'working') return <Check busy title={state.text} />;
+
+  if (state.kind === 'done') {
+    const r = state.result;
+    const title = r.action === 'in' ? `Checked in at ${r.time}` : r.action === 'out' ? `Checked out at ${r.time}` : 'Already done';
+    return (
+      <Check icon={r.action === 'in' ? (r.late ? 'clock' : 'check') : r.action === 'out' ? 'person-walking-arrow-right' : 'circle-info'} tone={r.action === 'in' ? (r.late ? 'warn' : 'ok') : r.action === 'out' ? 'ok' : ''} title={title}
+        sub={<>
+          {r.action === 'in' && <>{r.late ? 'You are marked present, but late today.' : `You are marked present, ${r.name || user?.firstName || ''}.`}</>}
+          {r.action === 'out' && <>You were in from {r.inTime} to {r.time}. See you tomorrow.</>}
+          {r.action === 'already' && r.message}
+        </>} act={mine}>
+        <h2>Today</h2>
+        <dl className="ck-facts">
+          <div><dt>Status</dt><dd>{r.action === 'out' ? 'Checked out' : r.action === 'already' ? 'Already marked' : r.late ? 'Present, late' : 'Present'}</dd></div>
+          {(r.inTime || r.action === 'in') && <div><dt>In</dt><dd>{r.inTime || r.time}</dd></div>}
+          {r.action === 'out' && <div><dt>Out</dt><dd>{r.time}</dd></div>}
+        </dl>
+        {r.action === 'in' && r.checkOutExpected && <div className="su-note warn"><Icon name="bell" /><div>Remember to scan again when you leave.</div></div>}
+      </Check>
+    );
+  }
+
+  const network = state.code === 'NOT_OFFICE_NETWORK';
+  const offline = state.code === 'OFFLINE';
+  const rescan = state.code === 'QR_EXPIRED' || state.code === 'QR_INVALID' || !scanned;
+  const canRetry = !!ticket && !rescan && !['PHONE_USED', 'WRONG_BATCH', 'NOT_STUDENT', 'NO_BATCH', 'OFF'].includes(state.code || '');
+  const retry = canRetry && <button type="button" className="su-btn" onClick={run}>Try again</button>;
+
+  if (network) return (
+    <Check icon="wifi" tone="warn" title="Connect to the office Wi-Fi" sub="Attendance is marked only from the office Wi-Fi. Your phone is not on it right now." act={<>{retry}{mine}</>}>
+      <h2>What to do</h2>
+      <ol className="ck-steps">
+        <li>Turn off mobile data.</li>
+        <li>Connect to the office Wi-Fi.</li>
+        {isIos() ? <>
+          <li>On iPhone, open Settings, then Wi-Fi. Tap the info button next to the office Wi-Fi and turn off “Limit IP Address Tracking”.</li>
+          <li>If you use iCloud+, open Settings, your name, iCloud, and turn Private Relay off.</li>
+        </> : <li>Turn off any VPN app.</li>}
+        <li>Come back here and tap Try again.</li>
+      </ol>
+    </Check>
+  );
+  const early = state.code === 'TOO_EARLY';
   return (
-    <div style={wrap}>
-      <div style={card}>
-        {state.kind === 'working' && <>
-          <div style={{ fontSize: 44 }}>⏳</div>
-          <h2 style={{ margin: '8px 0' }}>{state.text}</h2>
-        </>}
-        {state.kind === 'done' && (() => {
-          const r = state.result;
-          const icon = r.action === 'in' ? (r.late ? '🟡' : '✅') : r.action === 'out' ? '👋' : 'ℹ️';
-          const title = r.action === 'in' ? `Checked in at ${r.time}` : r.action === 'out' ? `Checked out at ${r.time}` : 'Already done';
-          return <>
-            <div style={{ fontSize: 56 }}>{icon}</div>
-            <h2 style={{ margin: '8px 0' }}>{title}</h2>
-            <p style={{ color: '#475569' }}>
-              {r.action === 'in' && <>{r.late ? 'You are marked present, but late today.' : `You are marked present, ${r.name || user?.firstName || ''}.`}{r.checkOutExpected ? ' Remember to scan again when you leave.' : ''}</>}
-              {r.action === 'out' && <>See you tomorrow! You were in from {r.inTime} to {r.time}.</>}
-              {r.action === 'already' && r.message}
-            </p>
-          </>;
-        })()}
-        {state.kind === 'error' && network && <>
-          <div style={{ fontSize: 52 }}>📶</div>
-          <h2 style={{ margin: '8px 0', color: '#b45309' }}>Please connect to the office Wi-Fi</h2>
-          <p style={{ color: '#475569', margin: 0 }}>Attendance is marked only from the office Wi-Fi. Your phone is not on it right now.</p>
-          <ol style={steps}>
-            <li>Turn <b>off mobile data</b>.</li>
-            <li>Connect to the <b>office Wi-Fi</b>.</li>
-            {isIos() ? <>
-              <li>iPhone: Settings → Wi-Fi → tap <b>ⓘ</b> next to the office Wi-Fi → turn <b>off “Limit IP Address Tracking”</b>.</li>
-              <li>If you use iCloud+: Settings → your name → iCloud → <b>Private Relay → Off</b>.</li>
-            </> : <li>Turn off any <b>VPN</b> app.</li>}
-            <li>Come back here and tap <b>Try again</b>.</li>
-          </ol>
-        </>}
-        {state.kind === 'error' && offline && <>
-          <div style={{ fontSize: 52 }}>📶</div>
-          <h2 style={{ margin: '8px 0', color: '#b45309' }}>No internet</h2>
-          <p style={{ color: '#475569' }}>{state.text}</p>
-        </>}
-        {state.kind === 'error' && !network && !offline && <>
-          <div style={{ fontSize: 52 }}>{state.code === 'TOO_EARLY' ? '⏰' : '⚠️'}</div>
-          <h2 style={{ margin: '8px 0' }}>{state.code === 'TOO_EARLY' ? 'Too early to check out' : 'Not checked in'}</h2>
-          <p style={{ color: '#475569' }}>{state.text}</p>
-          {rescan && <p style={{ color: '#64748b', fontSize: 13.5 }}>Open your camera and scan the code on the screen again.</p>}
-        </>}
-        {canRetry && <div><button type="button" style={btn} onClick={run}>Try again</button></div>}
-        <Link to="/my-attendance" style={{ display: 'inline-block', marginTop: 14, color: '#2563eb', textDecoration: 'none', fontWeight: 600 }}>My attendance →</Link>
-      </div>
-    </div>
+    <Check icon={offline ? 'plug-circle-xmark' : early ? 'clock' : 'triangle-exclamation'} tone={offline || early ? 'warn' : 'bad'}
+      title={offline ? 'No internet' : early ? 'Too early to check out' : 'Not checked in'}
+      sub={<>{state.text}{rescan && scanned ? ' Open your camera and scan the code on the screen again.' : ''}</>} act={<>{retry}{mine}</>}>
+      {rescan && <HowTo />}
+    </Check>
   );
 };
 

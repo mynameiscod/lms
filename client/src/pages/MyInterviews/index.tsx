@@ -130,7 +130,7 @@ const MyInterviews: React.FC = () => {
                   <div className="myi-meta">
                     {a.templateId?.totalDuration ? <span><i className="bi bi-clock" /> {a.templateId.totalDuration} min</span> : null}
                     <span><i className="bi bi-arrow-repeat" /> Attempts {a.attemptsUsed ?? 0}/{a.maxAttempts ?? 1}</span>
-                    {a.dueDate ? <span><i className="bi bi-calendar" /> Due {new Date(a.dueDate).toLocaleDateString()}</span> : null}
+                    {a.dueDate ? <span><i className="bi bi-calendar" /> Due {new Date(a.dueDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</span> : null}
                   </div>
                 </div>
                 <button type="button" className="myi-btn navy" disabled={a.attemptsUsed >= a.maxAttempts}
@@ -156,7 +156,7 @@ const MyInterviews: React.FC = () => {
                   <h3>{att.templateId?.title || 'AI Interview'} <TypeChip ai /></h3>
                   <div className="myi-meta">
                     <span className="myi-score">Score {att.overallPercentage != null ? `${att.overallPercentage.toFixed(0)}%` : '—'}</span>
-                    {att.startedAt ? <span><i className="bi bi-calendar" /> {new Date(att.startedAt).toLocaleDateString()}</span> : null}
+                    {att.startedAt ? <span><i className="bi bi-calendar" /> {new Date(att.startedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</span> : null}
                   </div>
                 </div>
                 <button type="button" className="myi-btn ghost" onClick={() => navigate(`/student/interviews/report/${att._id}`)}>View report <i className="bi bi-arrow-right" /></button>

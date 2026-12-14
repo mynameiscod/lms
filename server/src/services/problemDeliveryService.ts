@@ -112,12 +112,18 @@ export async function mySets(l: Learner) {
   const out = [];
   for (const s of sets) {
     const best = await bestByProblem(l.userId, String(s._id));
-    const problems = await CodingProblem.find({ _id: { $in: s.items.map((i) => i.problemId) } }).select('marks difficulty').lean();
+    const problems = await CodingProblem.find({ _id: { $in: s.items.map((i) => i.problemId) } }).select('title marks difficulty').lean();
     const pm = new Map(problems.map((p: any) => [String(p._id), p]));
     const total = s.items.reduce((sum, i) => sum + itemMarks(i, pm.get(String(i.problemId))), 0);
     let score = 0, solved = 0;
-    for (const i of s.items) {
+    /** Per problem, in the set's order — the learner's progress strip — and the first one still to solve. */
+    const steps: ('todo' | 'attempted' | 'solved')[] = [];
+    let next: { _id: string; order: number; title: string } | null = null;
+    for (const [idx, i] of s.items.entries()) {
       const b: any = best.get(String(i.problemId));
+      steps.push(b ? (b.solved ? 'solved' : 'attempted') : 'todo');
+      const prob: any = pm.get(String(i.problemId));
+      if (!next && prob && !b?.solved) next = { _id: String(i.problemId), order: idx + 1, title: prob.title };
       if (!b) continue;
       const m = itemMarks(i, pm.get(String(i.problemId)));
       score += b.maxScore ? (b.bestScore / b.maxScore) * m : 0;
@@ -126,7 +132,7 @@ export async function mySets(l: Learner) {
     out.push({
       _id: s._id, title: s.title, description: s.description, kind: s.kind, status: s.status,
       opensAt: s.opensAt, dueAt: s.dueAt, allowLate: s.allowLate,
-      problemCount: s.items.length, solved, score: Math.round(score * 100) / 100, totalMarks: total,
+      problemCount: s.items.length, solved, score: Math.round(score * 100) / 100, totalMarks: total, steps, next,
       counts: {
         easy: problems.filter((p: any) => p.difficulty === 'easy').length,
         medium: problems.filter((p: any) => p.difficulty === 'medium').length,

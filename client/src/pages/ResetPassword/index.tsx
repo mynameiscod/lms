@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import './ResetPassword.css';
+import { DoorPage, PasswordField } from '../../components/studentUi/DoorPage';
+import { Icon, Note } from '../../components/studentUi';
 
 export const ResetPassword: React.FC = () => {
   const [searchParams] = useSearchParams();
@@ -13,16 +14,8 @@ export const ResetPassword: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   const token = searchParams.get('token');
-
-  useEffect(() => {
-    if (!token) {
-      setError('Invalid reset link. Please request a new password reset.');
-    }
-  }, [token]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
@@ -38,17 +31,17 @@ export const ResetPassword: React.FC = () => {
     setError('');
 
     if (!formData.password.trim()) {
-      setError('Password is required');
+      setError('Enter a new password.');
       return;
     }
 
     if (formData.password.length < 8) {
-      setError('Password must be at least 8 characters long');
+      setError('Use at least 8 characters.');
       return;
     }
 
     if (formData.password !== formData.confirmPassword) {
-      setError('Passwords do not match');
+      setError('The two passwords are not the same.');
       return;
     }
 
@@ -90,106 +83,29 @@ export const ResetPassword: React.FC = () => {
     }
   };
 
+  const back = <p className="door-foot"><Link to="/login" className="su-link"><Icon name="arrow-left" /> Back to login</Link></p>;
+
+  if (!token) return (
+    <DoorPage icon="link-slash" tone="warn" title="This link does not work" sub="It may be incomplete or too old. Ask for a new one and use the latest email.">
+      <Link to="/forgot-password" className="su-btn">Send a new link</Link>
+      {back}
+    </DoorPage>
+  );
+  if (success) return (
+    <DoorPage icon="circle-check" tone="ok" title="Password changed" sub="Log in with your new password. We will take you there in a moment.">
+      <Link to="/login" className="su-btn">Log in</Link>
+    </DoorPage>
+  );
   return (
-    <div className="reset-password-container">
-      <div className="reset-password-card">
-        <div className="reset-password-header">
-          <div className="reset-icon">🔐</div>
-          <h1>Reset Password</h1>
-          <p>Enter your new password below</p>
-        </div>
-
-        {!token ? (
-          <div className="invalid-token-state">
-            <div className="error-message">{error}</div>
-            <p className="hint">
-              The password reset link is invalid or has expired.
-            </p>
-            <Link to="/forgot-password" className="reset-link-btn">
-              Request New Reset Link
-            </Link>
-            <Link to="/login" className="back-to-login">
-              ← Back to Login
-            </Link>
-          </div>
-        ) : success ? (
-          <div className="success-state">
-            <div className="success-icon">✅</div>
-            <h2>Password Reset Successful!</h2>
-            <p>
-              Your password has been changed successfully.
-              You will be redirected to login shortly.
-            </p>
-            <Link to="/login" className="login-btn">
-              Go to Login
-            </Link>
-          </div>
-        ) : (
-          <form onSubmit={handleSubmit} className="reset-form">
-            {error && <div className="error-message">{error}</div>}
-
-            <div className="form-group">
-              <label htmlFor="password">New Password</label>
-              <div className="password-input-wrapper">
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  id="password"
-                  name="password"
-                  value={formData.password}
-                  onChange={handleChange}
-                  placeholder="Enter new password"
-                  disabled={loading}
-                  autoComplete="new-password"
-                />
-                <button
-                  type="button"
-                  className="toggle-password"
-                  onClick={() => setShowPassword(!showPassword)}
-                >
-                  {showPassword ? '👁️' : '👁️‍🗨️'}
-                </button>
-              </div>
-              <p className="help-text">Minimum 8 characters</p>
-            </div>
-
-            <div className="form-group">
-              <label htmlFor="confirmPassword">Confirm Password</label>
-              <div className="password-input-wrapper">
-                <input
-                  type={showConfirmPassword ? 'text' : 'password'}
-                  id="confirmPassword"
-                  name="confirmPassword"
-                  value={formData.confirmPassword}
-                  onChange={handleChange}
-                  placeholder="Confirm new password"
-                  disabled={loading}
-                  autoComplete="new-password"
-                />
-                <button
-                  type="button"
-                  className="toggle-password"
-                  onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                >
-                  {showConfirmPassword ? '👁️' : '👁️‍🗨️'}
-                </button>
-              </div>
-            </div>
-
-            <button 
-              type="submit" 
-              className="submit-btn"
-              disabled={loading}
-            >
-              {loading ? 'Resetting...' : 'Reset Password'}
-            </button>
-
-            <Link to="/login" className="back-to-login">
-              ← Back to Login
-            </Link>
-          </form>
-        )}
-      </div>
-    </div>
+    <DoorPage title="Set a new password">
+      <form onSubmit={handleSubmit} noValidate>
+        {error && <Note tone="bad">{error}</Note>}
+        <PasswordField label="New password" hint="At least 8 characters." id="password" name="password" value={formData.password} onChange={handleChange} disabled={loading} autoComplete="new-password" autoFocus />
+        <PasswordField label="New password again" id="confirmPassword" name="confirmPassword" value={formData.confirmPassword} onChange={handleChange} disabled={loading} autoComplete="new-password" />
+        <button type="submit" className="su-btn" disabled={loading}>{loading ? 'Saving…' : 'Save password'}</button>
+      </form>
+      {back}
+    </DoorPage>
   );
 };
 

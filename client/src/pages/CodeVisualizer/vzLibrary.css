@@ -126,3 +126,7 @@
   .vz-root .vzl-section { font-size: 18px; margin-top: 18px; }
 }
 @media (prefers-reduced-motion: reduce) { .vzl-card, .vzl-pic > i, .vzl-go i { transition: none !important; } }
+
+/* LMS learners see the library straight inside the shell, which adds no margin of its own. */
+html.lms-student .main-content > .vz-root.vzl { padding: 20px 24px 32px; }
+@media (max-width: 760px) { html.lms-student .main-content > .vz-root.vzl { padding: 14px 16px 28px; } }

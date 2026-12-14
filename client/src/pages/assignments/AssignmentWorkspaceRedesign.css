@@ -418,3 +418,20 @@
   .workspace-editor .code-editor-container { min-height: 480px; }
   .workspace-editor .theory-editor { padding: 14px !important; }
 }
+
+/* ── LMS learners ──────────────────────────────────────────────────────────
+   The colour rules above count buttons from the end, so they painted "Back" green as if it were Run. */
+html.lms-student .workspace-header > div:first-child > button {
+  flex: none;
+  background: #fff !important;
+  color: #0f2f5f !important;
+  border: 1px solid #d5dfe9 !important;
+  box-shadow: none !important;
+}
+html.lms-student .workspace-header > div:first-child > div > span { text-transform: capitalize; }
+html.lms-student .workspace-container,
+html.lms-student .workspace-layout { background: #f4f8fc !important; }
+@media (max-width: 760px) {
+  html.lms-student .workspace-header > div:last-child { width: 100%; flex-wrap: wrap; }
+  html.lms-student .workspace-header > div:last-child .btn { flex: 1; justify-content: center; }
+}

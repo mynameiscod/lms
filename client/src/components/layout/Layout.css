@@ -2,8 +2,8 @@
   /* #root is intentionally zoomed to 0.75 in index.css. Any child sized to 100vh
      therefore renders at only 75% of the physical viewport. Compensate the app shell
      so it still reaches the real bottom edge of the browser. */
-  min-height: 133.333dvh;
-  min-height: 133.333vh;
+  min-height: calc(100dvh / var(--app-zoom, 1));
+  min-height: calc(100vh / var(--app-zoom, 1));
   display: flex;
   flex-direction: column;
   background: #F8FAFC;
@@ -53,8 +53,8 @@
 
 @media (max-width: 768px) {
   .layout {
-    min-height: 133.333dvh;
-    min-height: 133.333vh;
+    min-height: calc(100dvh / var(--app-zoom, 1));
+    min-height: calc(100vh / var(--app-zoom, 1));
   }
   .main-content,
   .layout.sidebar-collapsed .main-content {

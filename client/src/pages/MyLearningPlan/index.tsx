@@ -27,6 +27,9 @@ const typeIcon = (t: string) => (t === 'video' ? 'bi-play-btn-fill' : t === 'not
   : t === 'quiz' ? 'bi-patch-question' : t === 'assignment' ? 'bi-clipboard-check' : t?.startsWith('practice') || t === 'codeSnippet' ? 'bi-code-slash' : 'bi-hand-index-thumb');
 const typeTone = (t: string) => (t === 'video' ? 'red' : t === 'notes' || t === 'worked_example' ? 'teal' : t === 'quiz' ? 'violet' : t === 'assignment' ? 'amber' : 'navy');
 
+/** Some curricula already name a day "Day 8: Loops"; the page writes the number itself. */
+export const withoutDayPrefix = (title?: string) => String(title || '').replace(/^\s*day\s*\d+\s*[:\-–—]\s*/i, '');
+
 export default function MyLearningPlan() {
   const navigate = useNavigate();
   const { user } = useAuth() as any;
@@ -73,7 +76,7 @@ export default function MyLearningPlan() {
   const features = demo ? demoFeaturesOn(demoMe) : [];
   const nd = next && featured && next.enrollmentId === featured._id ? next : null;
   const ndItems: any[] = nd?.data?.items || [];
-  const ndTitle = nd?.data?.dayTitle || nd?.data?.topic?.title || '';
+  const ndTitle = withoutDayPrefix(nd?.data?.dayTitle || nd?.data?.topic?.title);
   const ndMins = ndItems.reduce((a, i) => a + (i.content?.estimatedDuration || i.estimatedDuration || 0), 0);
   const fc = featured ? byCurriculum.get(String(featured.curriculumId)) : undefined;
 

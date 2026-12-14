@@ -47,6 +47,9 @@ export interface SetReport {
 export interface LearnerSetSummary {
   _id: string; title: string; description: string; kind: string; status: string; opensAt?: string; dueAt?: string; allowLate: boolean;
   problemCount: number; solved: number; score: number; totalMarks: number; counts: { easy: number; medium: number; hard: number };
+  /** One entry per problem, in order. Optional: a server not yet deployed does not send these two. */
+  steps?: ('todo' | 'attempted' | 'solved')[];
+  next?: { _id: string; order: number; title: string } | null;
 }
 
 export interface LearnerSetDetail {

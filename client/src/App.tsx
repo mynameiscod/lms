@@ -128,6 +128,10 @@ const InterviewHubAdmin = lazy(() => import('./pages/InterviewHub/Admin'));
 const CodingMySets = lazy(() => import('./pages/CodingPractice').then((m) => ({ default: m.MySets })));
 const CodingSetView = lazy(() => import('./pages/CodingPractice').then((m) => ({ default: m.SetView })));
 const CodingSolve = lazy(() => import('./pages/CodingPractice/Solve'));
+// LMS students' coding pages; CodingMySets / CodingSetView / CodingSolve above are CareerPilot's.
+const LmsCodingSets = lazy(() => import('./pages/LmsCodingPractice').then((m) => ({ default: m.MySets })));
+const LmsCodingSet = lazy(() => import('./pages/LmsCodingPractice').then((m) => ({ default: m.SetView })));
+const LmsCodingSolve = lazy(() => import('./pages/LmsCodingPractice/Solve'));
 const PracticeLibrary = lazy(() => import('./pages/CodingPractice/Library'));
 const LibraryProblemOr = lazy(() => import('./pages/CodingPractice/Library').then((m) => ({ default: m.LibraryProblemOr })));
 const MyLeave = lazy(() => import('./pages/MyLeave'));
@@ -1260,7 +1264,7 @@ const AppRoutes: React.FC = () => {
         element={
           <ProtectedRoute requiredRoles={['STUDENT', 'SUPER_ADMIN', 'TENANT_ADMIN', 'INSTRUCTOR', 'STAFF']}>
             <Layout>
-              <CodingMySets base="/coding-practice" />
+              <LmsCodingSets base="/coding-practice" />
             </Layout>
           </ProtectedRoute>
         }
@@ -1270,7 +1274,7 @@ const AppRoutes: React.FC = () => {
         element={
           <ProtectedRoute requiredRoles={['STUDENT', 'SUPER_ADMIN', 'TENANT_ADMIN', 'INSTRUCTOR', 'STAFF']}>
             <Layout>
-              <CodingSetView base="/coding-practice" />
+              <LmsCodingSet base="/coding-practice" />
             </Layout>
           </ProtectedRoute>
         }
@@ -1280,7 +1284,7 @@ const AppRoutes: React.FC = () => {
         element={
           <ProtectedRoute requiredRoles={['STUDENT', 'SUPER_ADMIN', 'TENANT_ADMIN', 'INSTRUCTOR', 'STAFF']}>
             <Layout>
-              <CodingSolve base="/coding-practice" />
+              <LmsCodingSolve base="/coding-practice" />
             </Layout>
           </ProtectedRoute>
         }

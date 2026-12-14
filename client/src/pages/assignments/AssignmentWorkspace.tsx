@@ -19,6 +19,9 @@ import { careerpilotReturn, withReturn, returnLabel } from '../../utils/careerpi
 import WebWorkspace from './web/WebWorkspace';
 import WebDesignPanel from './web/WebDesignPanel';
 import { useWorkspaceSecurity, DEFAULT_SECURITY } from './workspaceSecurity';
+import AssignmentWork from '../LmsStudent/AssignmentWork';
+import { useIsLmsStudent } from '../../components/studentUi';
+import { appZoom } from '../LmsCodingPractice/SolveParts';
 import './assignments.css';
 
 /** The server sends a student only the count of hidden tests, never the tests; an author's full document still carries them. */
@@ -30,6 +33,7 @@ const AssignmentWorkspace: React.FC = () => {
   const location = useLocation();
   const { assignmentId } = useParams<{ assignmentId: string }>();
   const editorRef = useRef<any>(null);
+  const lmsStudent = useIsLmsStudent();
 
   /*
    * WHERE EVERY EXIT GOES. These pages are shared with the LMS, whose exits lead to /assignments —
@@ -213,7 +217,8 @@ const AssignmentWorkspace: React.FC = () => {
         submission.status === SubmissionStatus.GRADED));
 
   useEffect(() => {
-    if (!inSplitEditor) return;
+    // The LMS look scrolls its own panes, and on a phone the page itself must scroll.
+    if (!inSplitEditor || (lmsStudent && !cpMode && assignment?.type !== AssignmentType.WEB)) return;
     const { style } = document.body;
     const prevOverflow = style.overflow;
     const prevHtmlOverflow = document.documentElement.style.overflow;
@@ -223,7 +228,7 @@ const AssignmentWorkspace: React.FC = () => {
       style.overflow = prevOverflow;
       document.documentElement.style.overflow = prevHtmlOverflow;
     };
-  }, [inSplitEditor]);
+  }, [inSplitEditor, lmsStudent, cpMode, assignment?.type]);
 
   // Timer countdown
   useEffect(() => {
@@ -555,6 +560,107 @@ const AssignmentWorkspace: React.FC = () => {
     active: codeWorkspace && !showInstructionsPage && submission?.status === SubmissionStatus.IN_PROGRESS,
     onAutoSubmit: () => { submitRef.current(true); },
   });
+
+  /** The code editor, the same for every look of this page. */
+  const codeEditor = (fontSize: number) => (
+    <Editor
+      key={selectedLanguage}
+      height="100%"
+      language={getLanguageForMonaco(selectedLanguage)}
+      value={code}
+      onChange={(value) => setCode(value || '')}
+      theme="vs-dark"
+      onMount={(editor, monaco) => {
+        editorRef.current = editor;
+
+        // Anti-cheat: block pasting external code into the editor, unless the trainer
+        // turned that off in the assignment's test security.
+        if (codingSecurity.blockCopyPaste) {
+        const notifyPasteBlocked = () => {
+          setError('📋 Pasting is disabled — please type your code.');
+          window.setTimeout(() => setError(null), 2500);
+        };
+        // Override the paste keybinding (Ctrl/Cmd+V)
+        editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyV, () => notifyPasteBlocked());
+        editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.KeyV, () => notifyPasteBlocked());
+        // Catch context-menu / drag paste at the DOM level (capture phase)
+        const dom = editor.getDomNode();
+        if (dom) {
+          dom.addEventListener('paste', (e) => {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            notifyPasteBlocked();
+          }, true);
+          dom.addEventListener('drop', (e) => {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            notifyPasteBlocked();
+          }, true);
+        }
+        }
+
+        // Disable built-in JS/TS diagnostics for non-JS/TS languages to avoid false errors
+        const ts = (monaco.languages as any).typescript;
+        if (ts) {
+          ts.javascriptDefaults?.setDiagnosticsOptions({
+            noSemanticValidation: true,
+            noSyntaxValidation: true,
+          });
+          ts.typescriptDefaults?.setDiagnosticsOptions({
+            noSemanticValidation: true,
+            noSyntaxValidation: true,
+          });
+        }
+      }}
+      options={{
+        minimap: { enabled: false },
+        fontSize,
+        lineNumbers: 'on',
+        scrollBeyondLastLine: false,
+        automaticLayout: true,
+        tabSize: 2,
+        wordWrap: 'on',
+        padding: { top: 16, bottom: 16 },
+        fontFamily: "'Fira Code', 'Consolas', 'Monaco', monospace",
+        fontLigatures: true,
+        cursorBlinking: 'smooth',
+        smoothScrolling: true,
+        renderLineHighlight: 'all',
+        suggestOnTriggerCharacters: true,
+        quickSuggestions: { other: true, comments: false, strings: true },
+        acceptSuggestionOnEnter: 'on',
+        snippetSuggestions: 'inline',
+        wordBasedSuggestions: 'currentDocument',
+        parameterHints: { enabled: true },
+        bracketPairColorization: { enabled: true },
+        autoClosingBrackets: 'always',
+        autoClosingQuotes: 'always',
+        autoIndent: 'full',
+        formatOnPaste: true,
+        formatOnType: true,
+      }}
+    />
+  );
+
+  /* An LMS student gets the LMS look (pages/LmsStudent/AssignmentWork). CareerPilot, and the web workspace, keep theirs. */
+  const submitted = !!submission && (submission.status === SubmissionStatus.SUBMITTED || submission.status === SubmissionStatus.GRADED || (submission.status as string) === 'late');
+  const attemptLimit = assignment?.settings?.maxAttempts || assignment?.maxAttempts || 0;
+  const webWorkOpen = assignment?.type === AssignmentType.WEB && !showInstructionsPage && !!submission && !submitted;
+  if (!cpMode && lmsStudent && !webWorkOpen) return (
+    <AssignmentWork v={{
+      assignment, submission, loading, error, clearError: () => setError(null), previewMode, exitLabel, onExit: exit,
+      phase: submitted ? 'submitted' : showInstructionsPage ? 'brief' : 'work', starting, onStart: handleStartAssignment,
+      canRetry: attemptLimit === 0 || (submission?.attemptNumber || 1) < attemptLimit, attemptLimit, retrying, onRetry: handleRetry, onResult: () => navigate(resultPath),
+      timeRemaining, timeText: timeRemaining !== null ? formatTime(timeRemaining) : '', lastSaved, saving, onSave: () => handleSave(false), running, onRun: handleRun, submitting, onSubmit: () => handleSubmit(),
+      tab: activeTab, setTab: setActiveTab, hiddenTests: assignment ? hiddenTestCount(assignment) : 0, noSelect: codingSecurity.blockCopyTask,
+      language: selectedLanguage, setLanguage: handleLanguageChange, editor: () => codeEditor(Math.round(13.5 / appZoom())),
+      testResults, output, consoleOutput, runtimeError, hintLanguage, setHintLanguage, hintError, hintsUsed, maxHints,
+      conceptHints, conceptHintLoading, onConceptHint: requestConceptHint, hintsByTestCase, hintLoadingIndex, onHint: requestHint,
+      mcqAnswers, setMcqAnswers, theoryAnswer, setTheoryAnswer,
+      onPasteBlocked: (e) => { e.preventDefault(); setError('Pasting is turned off. Type your answer.'); window.setTimeout(() => setError(null), 2500); },
+      uploading, onUpload: handleUpload, onRemoveFile: handleRemoveFile, securityLayer,
+    }} />
+  );
 
   if (loading) {
     return (
@@ -1521,83 +1627,7 @@ const AssignmentWorkspace: React.FC = () => {
               </div>
               
               <div className="code-editor-container">
-                <Editor
-                  key={selectedLanguage}
-                  height="100%"
-                  language={getLanguageForMonaco(selectedLanguage)}
-                  value={code}
-                  onChange={(value) => setCode(value || '')}
-                  theme="vs-dark"
-                  onMount={(editor, monaco) => {
-                    editorRef.current = editor;
-
-                    // Anti-cheat: block pasting external code into the editor, unless the trainer
-                    // turned that off in the assignment's test security.
-                    if (codingSecurity.blockCopyPaste) {
-                    const notifyPasteBlocked = () => {
-                      setError('📋 Pasting is disabled — please type your code.');
-                      window.setTimeout(() => setError(null), 2500);
-                    };
-                    // Override the paste keybinding (Ctrl/Cmd+V)
-                    editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyV, () => notifyPasteBlocked());
-                    editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.KeyV, () => notifyPasteBlocked());
-                    // Catch context-menu / drag paste at the DOM level (capture phase)
-                    const dom = editor.getDomNode();
-                    if (dom) {
-                      dom.addEventListener('paste', (e) => {
-                        e.preventDefault();
-                        e.stopImmediatePropagation();
-                        notifyPasteBlocked();
-                      }, true);
-                      dom.addEventListener('drop', (e) => {
-                        e.preventDefault();
-                        e.stopImmediatePropagation();
-                        notifyPasteBlocked();
-                      }, true);
-                    }
-                    }
-
-                    // Disable built-in JS/TS diagnostics for non-JS/TS languages to avoid false errors
-                    const ts = (monaco.languages as any).typescript;
-                    if (ts) {
-                      ts.javascriptDefaults?.setDiagnosticsOptions({
-                        noSemanticValidation: true,
-                        noSyntaxValidation: true,
-                      });
-                      ts.typescriptDefaults?.setDiagnosticsOptions({
-                        noSemanticValidation: true,
-                        noSyntaxValidation: true,
-                      });
-                    }
-                  }}
-                  options={{
-                    minimap: { enabled: false },
-                    fontSize: 14,
-                    lineNumbers: 'on',
-                    scrollBeyondLastLine: false,
-                    automaticLayout: true,
-                    tabSize: 2,
-                    wordWrap: 'on',
-                    padding: { top: 16, bottom: 16 },
-                    fontFamily: "'Fira Code', 'Consolas', 'Monaco', monospace",
-                    fontLigatures: true,
-                    cursorBlinking: 'smooth',
-                    smoothScrolling: true,
-                    renderLineHighlight: 'all',
-                    suggestOnTriggerCharacters: true,
-                    quickSuggestions: { other: true, comments: false, strings: true },
-                    acceptSuggestionOnEnter: 'on',
-                    snippetSuggestions: 'inline',
-                    wordBasedSuggestions: 'currentDocument',
-                    parameterHints: { enabled: true },
-                    bracketPairColorization: { enabled: true },
-                    autoClosingBrackets: 'always',
-                    autoClosingQuotes: 'always',
-                    autoIndent: 'full',
-                    formatOnPaste: true,
-                    formatOnType: true,
-                  }}
-                />
+                {codeEditor(14)}
               </div>
             </>
           )}

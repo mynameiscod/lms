@@ -9,4 +9,5 @@
 .fee-next form { margin-top: 16px; } .fee-next form label { display: block; margin-bottom: 7px; color: var(--ink); font-weight: 700; } .fee-next form > div { display: flex; gap: 10px; }
 .fee-amt { text-align: right; } .fee-amt b { display: block; color: var(--ink); font-size: calc(19px * var(--k)); font-variant-numeric: tabular-nums; } .fee-amt .su-due { font-size: calc(15.5px * var(--k)); }
 .fee-facts { display: flex; flex-wrap: wrap; gap: 14px 44px; margin: 0; } .fee-facts dt { color: var(--soft); font-size: calc(15.5px * var(--k)); font-weight: 400; } .fee-facts dd { margin: 2px 0 0; color: var(--ink); font-weight: 700; } .fee-facts + .su-note { margin-top: 18px; }
-@media (max-width: 760px) { .su .fee-sum { padding: 20px 18px; gap: 20px; } .fee-next { flex: 1 1 100%; padding: 18px 0 0; border-left: 0; border-top: 1px solid #E3EAF2; } }
+@media (max-width: 1024px) { .fee-next { flex: 1 1 100%; padding: 18px 0 0; border-left: 0; border-top: 1px solid #E3EAF2; } }
+@media (max-width: 760px) { .su .fee-sum { padding: 20px 18px; gap: 20px; } }

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import './ForgotPassword.css';
+import { DoorPage } from '../../components/studentUi/DoorPage';
+import { Field, Icon, Note } from '../../components/studentUi';
 
 export const ForgotPassword: React.FC = () => {
   const [email, setEmail] = useState('');
@@ -13,13 +14,13 @@ export const ForgotPassword: React.FC = () => {
     setError('');
 
     if (!email.trim()) {
-      setError('Email is required');
+      setError('Enter your email.');
       return;
     }
 
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(email)) {
-      setError('Please enter a valid email address');
+      setError('That does not look like an email address. Check it and try again.');
       return;
     }
 
@@ -48,71 +49,23 @@ export const ForgotPassword: React.FC = () => {
     }
   };
 
+  const back = <p className="door-foot"><Link to="/login" className="su-link"><Icon name="arrow-left" /> Back to login</Link></p>;
+
+  if (success) return (
+    <DoorPage icon="envelope-circle-check" tone="ok" title="Check your email" sub={<>If {email} has an account, a link to set a new password is on its way. It can take a few minutes. Look in spam too.</>}>
+      <button type="button" className="su-btn quiet" onClick={() => { setSuccess(false); setEmail(''); }}>Use another email</button>
+      {back}
+    </DoorPage>
+  );
   return (
-    <div className="forgot-password-container">
-      <div className="forgot-password-card">
-        <div className="forgot-password-header">
-          <div className="forgot-icon">🔑</div>
-          <h1>Forgot Password?</h1>
-          <p>No worries, we'll send you reset instructions</p>
-        </div>
-
-        {success ? (
-          <div className="success-state">
-            <div className="success-icon">✉️</div>
-            <h2>Check your email</h2>
-            <p>
-              If an account exists for <strong>{email}</strong>, we've sent a password reset link.
-            </p>
-            <p className="hint">
-              Didn't receive the email? Check your spam folder or try again.
-            </p>
-            <button 
-              className="reset-btn secondary"
-              onClick={() => {
-                setSuccess(false);
-                setEmail('');
-              }}
-            >
-              Try again
-            </button>
-            <Link to="/login" className="back-to-login">
-              ← Back to Login
-            </Link>
-          </div>
-        ) : (
-          <form onSubmit={handleSubmit} className="forgot-form">
-            {error && <div className="error-message">{error}</div>}
-
-            <div className="form-group">
-              <label htmlFor="email">Email Address</label>
-              <input
-                type="email"
-                id="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="Enter your email address"
-                disabled={loading}
-                autoComplete="email"
-                autoFocus
-              />
-            </div>
-
-            <button 
-              type="submit" 
-              className="reset-btn primary"
-              disabled={loading}
-            >
-              {loading ? 'Sending...' : 'Send Reset Link'}
-            </button>
-
-            <Link to="/login" className="back-to-login">
-              ← Back to Login
-            </Link>
-          </form>
-        )}
-      </div>
-    </div>
+    <DoorPage title="Forgot your password?" sub="Enter the email you log in with. We will send you a link to set a new one.">
+      <form onSubmit={handleSubmit} noValidate>
+        {error && <Note tone="bad">{error}</Note>}
+        <Field label="Email"><input type="email" className="su-input" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" disabled={loading} autoComplete="email" autoFocus /></Field>
+        <button type="submit" className="su-btn" disabled={loading}>{loading ? 'Sending…' : 'Send the link'}</button>
+      </form>
+      {back}
+    </DoorPage>
   );
 };
 

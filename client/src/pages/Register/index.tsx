@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
-import { Button, Input, Card, Alert } from '../../components/common';
-import './RegisterPage.css';
+import { DoorPage, PasswordField } from '../../components/studentUi/DoorPage';
+import { Field, Note } from '../../components/studentUi';
 
 const RegisterPage: React.FC = () => {
   const [firstName, setFirstName] = useState('');
@@ -14,8 +14,6 @@ const RegisterPage: React.FC = () => {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [isJoiningOrg, setIsJoiningOrg] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const { register } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -34,12 +32,12 @@ const RegisterPage: React.FC = () => {
     setError('');
 
     if (password.length < 8) {
-      setError('Password must be at least 8 characters long');
+      setError('Use at least 8 characters for your password.');
       return;
     }
 
     if (password !== confirmPassword) {
-      setError('Passwords do not match');
+      setError('The two passwords are not the same.');
       return;
     }
 
@@ -59,113 +57,31 @@ const RegisterPage: React.FC = () => {
     }
   };
 
-  // No invite — show a redirect notice instead of a broken form
-  if (!isJoiningOrg) {
-    return (
-      <div className="auth-container">
-        <div className="auth-card">
-          <Card title="Join Organization" subtitle="You need an invite link to register">
-            <div className="register-no-invite">
-              <p>This page is for users who have received an <strong>invitation link</strong> from their organization.</p>
-              <p>Want to create a new organization?</p>
-              <Link to="/create-organization" className="register-cta-btn">
-                Create Organization
-              </Link>
-              <p style={{ marginTop: '16px' }}>
-                Already have an account?{' '}
-                <Link to="/login" className="auth-link">Sign in</Link>
-              </p>
-            </div>
-          </Card>
-        </div>
-      </div>
-    );
-  }
+  const login = <p className="door-foot">Already have an account? <Link to="/login" className="su-link">Log in</Link></p>;
+
+  // No invite: say so instead of showing a form that cannot work.
+  if (!isJoiningOrg) return (
+    <DoorPage icon="envelope-open-text" title="You need an invite link" sub="Your institute sends you a link to create your account. Open that link on this device. If you do not have it, ask your institute.">
+      <Link to="/login" className="su-btn">Log in</Link>
+      <p className="door-foot">Setting up an institute? <Link to="/create-organization" className="su-link">Create an organization</Link></p>
+    </DoorPage>
+  );
 
   return (
-    <div className="auth-container">
-      <div className="auth-card">
-        <Card title="Join Organization" subtitle="Complete your profile to join">
-          {error && <Alert type="error" message={error} onClose={() => setError('')} />}
-
-          <form onSubmit={handleSubmit}>
-            <div className="form-row">
-              <Input
-                type="text"
-                name="firstName"
-                label="First Name"
-                placeholder="John"
-                value={firstName}
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setFirstName(e.target.value)}
-                required
-              />
-              <Input
-                type="text"
-                name="lastName"
-                label="Last Name"
-                placeholder="Doe"
-                value={lastName}
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setLastName(e.target.value)}
-                required
-              />
-            </div>
-
-            <Input
-              type="email"
-              name="email"
-              label="Email Address"
-              placeholder="john@example.com"
-              value={email}
-              onChange={(e: React.ChangeEvent<HTMLInputElement>) => setEmail(e.target.value)}
-              required
-            />
-
-            <div className="register-pw-field">
-              <Input
-                type={showPassword ? 'text' : 'password'}
-                name="password"
-                label="Password (min. 8 characters)"
-                placeholder="••••••••"
-                value={password}
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setPassword(e.target.value)}
-                required
-              />
-              <button type="button" className="register-pw-toggle" onClick={() => setShowPassword(v => !v)} aria-label={showPassword ? 'Hide password' : 'Show password'}>
-                {showPassword ? '🙈' : '👁️'}
-              </button>
-            </div>
-
-            <div className="register-pw-field">
-              <Input
-                type={showConfirmPassword ? 'text' : 'password'}
-                name="confirmPassword"
-                label="Confirm Password"
-                placeholder="••••••••"
-                value={confirmPassword}
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setConfirmPassword(e.target.value)}
-                required
-              />
-              <button type="button" className="register-pw-toggle" onClick={() => setShowConfirmPassword(v => !v)} aria-label={showConfirmPassword ? 'Hide password' : 'Show password'}>
-                {showConfirmPassword ? '🙈' : '👁️'}
-              </button>
-            </div>
-
-            <Button type="submit" loading={loading} className="auth-button">
-              Create Account
-            </Button>
-          </form>
-
-          <div className="auth-footer">
-            <p>
-              Already have an account?{' '}
-              <Link to="/login" className="auth-link">
-                Sign in
-              </Link>
-            </p>
-          </div>
-        </Card>
-      </div>
-    </div>
+    <DoorPage wide title="Create your account" sub="You were invited to join your institute. This takes a minute.">
+      <form onSubmit={handleSubmit}>
+        {error && <Note tone="bad">{error}</Note>}
+        <div className="su-form">
+          <Field label="First name"><input className="su-input" name="firstName" value={firstName} onChange={(e) => setFirstName(e.target.value)} autoComplete="given-name" required /></Field>
+          <Field label="Last name"><input className="su-input" name="lastName" value={lastName} onChange={(e) => setLastName(e.target.value)} autoComplete="family-name" required /></Field>
+          <Field wide label="Email"><input className="su-input" type="email" name="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" autoComplete="email" required /></Field>
+          <PasswordField label="Password" hint="At least 8 characters." id="password" name="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" required />
+          <PasswordField label="Password again" id="confirmPassword" name="confirmPassword" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} autoComplete="new-password" required />
+        </div>
+        <button type="submit" className="su-btn" disabled={loading}>{loading ? 'Creating your account…' : 'Create account'}</button>
+      </form>
+      {login}
+    </DoorPage>
   );
 };
 

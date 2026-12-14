@@ -61,6 +61,7 @@ const leaderboard = async () => {
 const StudentDashboard: React.FC<Props> = ({ firstName, data, attendance, todayPlan, allDeadlines, quizAvg, navigate }) => {
   const { isFeatureEnabled } = useStudentFeatures();
   const [klass, setKlass] = useState<HmsClass | null>(null);
+  const [klassState, setKlassState] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [set, setSet] = useState<LearnerSetSummary | null>(null);
   const [talk, setTalk] = useState<any>(null);
   const [think, setThink] = useState<any>(null);
@@ -77,7 +78,12 @@ const StudentDashboard: React.FC<Props> = ({ firstName, data, attendance, todayP
   useEffect(() => {
     let alive = true;
     const put = (p: Promise<any>, f: (v: any) => void) => { p.then((v) => { if (alive) f(v); }).catch(() => undefined); };
-    if (live) put(hmsClassApi.list(), (r) => setKlass(nextClassOf(r?.data || [])));
+    // The class box is always drawn, so it must not say "none" when the list never arrived.
+    if (live) {
+      hmsClassApi.list()
+        .then((r) => { if (alive) { setKlass(nextClassOf(r?.data || [])); setKlassState('ready'); } })
+        .catch(() => { if (alive) setKlassState('failed'); });
+    }
     if (coding) put(codingPracticeApi.sets(), (r) => setSet(nextSetOf(r)));
     if (speaking) put(communicationApi.coach(), setTalk);
     if (thinking) put(thinkingLabApi.getToday(), (r) => setThink(r?.empty ? null : r?.challenge || null));
@@ -144,7 +150,9 @@ const StudentDashboard: React.FC<Props> = ({ firstName, data, attendance, todayP
                 <span className="sdb-class-s">{onAir ? `With ${klass.instructorName}` : `${whenWord(klass.scheduledAt)}, ${clock(klass.scheduledAt)} with ${klass.instructorName}`}</span>
                 <button type="button" className={onAir ? 'su-btn on-navy' : 'sdb-ghost'} onClick={() => navigate(onAir ? `/hms-classes/${klass._id}/room` : '/hms-classes')}>{onAir ? 'Join class' : 'All classes'}</button>
               </>
-            ) : <><b>No class scheduled</b><span className="sdb-class-s">New classes show here as soon as they are added.</span></>}
+            ) : klassState === 'ready' ? <><b>No class scheduled</b><span className="sdb-class-s">New classes show here as soon as they are added.</span></>
+              : klassState === 'loading' ? <span className="sdb-class-s" role="status">Loading your classes</span>
+                : <><b>Could not load your classes</b><button type="button" className="sdb-ghost" onClick={() => navigate('/hms-classes')}>Open live classes</button></>}
           </div>
         )}
         {total > 0 && (

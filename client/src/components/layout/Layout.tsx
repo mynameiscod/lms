@@ -26,7 +26,7 @@ const STUDENT_CORE_REMAINING_ROUTES = [
 ];
 
 /** Redesigned for LMS students on the student kit: the older per-route repaint must not touch them (CareerPilot still gets it). */
-const LMS_REDESIGNED = ['/student/fee-details', '/notifications', '/my-leave', '/project-builder', '/job-tracker', '/resource-library', '/hms-classes', '/career-profile'];
+const LMS_REDESIGNED = ['/student/fee-details', '/notifications', '/my-leave', '/project-builder', '/job-tracker', '/resource-library', '/hms-classes', '/career-profile', '/resume-builder'];
 
 const routeKeyFor = (pathname: string) => {
   const match = STUDENT_CORE_REMAINING_ROUTES.find(route => pathname === route || pathname.startsWith(`${route}/`));

@@ -95,6 +95,7 @@ const LmsJobTracker = lazy(() => import('./pages/LmsStudent/JobTracker'));
 const LmsNotifications = lazy(() => import('./pages/LmsStudent/Notifications'));
 const LmsProjectBuilder = lazy(() => import('./pages/LmsStudent/ProjectBuilder'));
 const LmsCareerProfile = lazy(() => import('./pages/LmsStudent/CareerProfile'));
+const LmsResumeBuilder = lazy(() => import('./pages/LmsStudent/ResumeBuilder'));
 const StudentFeeDetailsPage = lazy(() => import('./pages/StudentFeeDetails'));
 const BulkUploadPage = lazy(() => import('./pages/BulkUpload'));
 const RecordingDiagnostics = lazy(() => import('./pages/RecordingDiagnostics'));
@@ -2310,7 +2311,7 @@ const AppRoutes: React.FC = () => {
         element={
           <ProtectedRoute>
             <Layout>
-              <ResumeBuilderPage />
+              <ForLmsStudent lms={<LmsResumeBuilder />}><ResumeBuilderPage /></ForLmsStudent>
             </Layout>
           </ProtectedRoute>
         }

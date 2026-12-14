@@ -135,6 +135,8 @@ router.get('/bunny/config',  bunny.bunnyConfigured);
 router.post('/bunny/videos', bunny.createBunnyVideo);
 // Mirrors Bunny's encode status onto our records — surfaces failed uploads.
 router.post('/bunny/refresh-status', AUTHOR, bunny.refreshBunnyStatus);
+// Point a video at a different (working) Bunny video — checked with Bunny before saving.
+router.post('/:id/bunny/relink', AUTHOR, bunny.relinkBunnyVideoHandler);
 // Bunny content item — pure JSON (no multer), so the body reaches the controller intact
 router.post('/bunny/content', AUTHOR, ctrl.createContent);
 

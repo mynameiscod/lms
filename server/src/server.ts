@@ -34,6 +34,7 @@ import { startSalesTeamScheduler } from './services/salesTeamService';
 import { registerUserSocket } from './realtime/userSocket';
 import { startAssessmentMissedSweep } from './jobs/assessmentMissedSweepCron';
 import { startRecordingAlertScheduler } from './jobs/recordingAlertCron';
+import { startBunnyStatusScheduler } from './jobs/bunnyStatusCron';
 import { startPracticePassScheduler } from './jobs/practicePassCron';
 import { startWeeklyReportScheduler } from './jobs/weeklyReportCron';
 import { startInactivityScheduler } from './jobs/inactivityCron';
@@ -448,6 +449,9 @@ const startServer = async () => {
 
     // Start stale class-recording alert scheduler (in-app, every 10 min)
     startRecordingAlertScheduler();
+
+    // Bunny videos: mirror encode status (failed vs processing) for every institute (every 10 min)
+    startBunnyStatusScheduler();
 
     // The old speaking module's daily reminder is off (2026-11-28): the AI Communication Lab replaced it, and
     // its pages are off the menu, so students were reminded about a page they could not reach.

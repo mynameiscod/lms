@@ -84,3 +84,27 @@ export const refreshBunnyStatus = async (req: any, res: any) => {
     return res.status(500).json({ message: 'Could not refresh video status.' });
   }
 };
+
+/**
+ * POST /learning-library/:id/bunny/relink  { videoId }
+ *
+ * Point a library video at a different Bunny video — the working copy, when the one it
+ * links to failed. Bunny is asked first: an id that is not in the library, or a video that
+ * failed too, is refused with a reason the author can act on.
+ */
+export const relinkBunnyVideoHandler = async (req: any, res: any) => {
+  try {
+    const tenantId = String(req.user?.tenantId || '');
+    if (!tenantId) return res.status(401).json({ message: 'Not authenticated' });
+    const { relinkBunnyVideo } = await import('../services/bunnyVideoStatusService');
+    const r = await relinkBunnyVideo(tenantId, String(req.params.id), req.body?.videoId);
+    if (!r.ok) {
+      const http = r.code === 'NOT_FOUND' ? 404 : r.code === 'BUNNY_DOWN' ? 502 : r.code === 'NOT_CONFIGURED' ? 500 : 400;
+      return res.status(http).json({ message: r.message, code: r.code });
+    }
+    return res.json({ message: r.message, status: r.status, item: r.item });
+  } catch (e: any) {
+    console.error('[bunny] relink:', e?.message || e);
+    return res.status(500).json({ message: 'Could not relink the video.' });
+  }
+};

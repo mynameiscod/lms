@@ -193,6 +193,18 @@ export const learningContentLibraryApi = {
     return data;
   },
 
+  /** Ask Bunny for every video's encode status now (the server also does this every 10 min). */
+  refreshBunnyStatus: async (): Promise<{ scanned: number; updated: number; pending: number; failed: { guid: string; title: string; encodeProgress: number }[] }> => {
+    const { data } = await axios.post(`${BASE}/bunny/refresh-status`, {}, { headers: authHeader() });
+    return data;
+  },
+
+  /** Point a video at a different (working) Bunny video; the server checks it with Bunny first. */
+  relinkBunnyVideo: async (id: string, videoId: string): Promise<{ message: string; status: number; item: ContentLibraryItem }> => {
+    const { data } = await axios.post(`${BASE}/${id}/bunny/relink`, { videoId }, { headers: authHeader() });
+    return data;
+  },
+
   update: async (id: string, formData: FormData, contentType?: string): Promise<ContentLibraryItem> => {
     const q = contentType ? `?type=${encodeURIComponent(contentType)}` : '';
     const { data } = await axios.put(`${BASE}/${id}${q}`, formData, {

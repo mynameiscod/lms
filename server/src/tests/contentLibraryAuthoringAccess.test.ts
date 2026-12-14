@@ -44,6 +44,7 @@ const AUTHORING: Array<[string, string]> = [
   ['patch', '/lib/abc/publish'],
   ['post', '/lib/bunny/content'],
   ['post', '/lib/bunny/refresh-status'],
+  ['post', '/lib/abc/bunny/relink'],
   ['get', '/lib/tags/topics'],
   ['get', '/lib/skill-options'],
 ];

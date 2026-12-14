@@ -55,14 +55,14 @@ const CareerProfile: React.FC = () => {
   const review = async () => { if (await act('review', async () => { await careerProfileApi.updateMy(f); return careerProfileApi.runReview(); }, 'Your review is ready.')) setEditing(false); };
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<any>) => setF({ ...f, [k]: e.target.value });
 
-  if (loading) return <Page narrow><Head title="Career profile" /><Loading rows={2} height={220} /></Page>;
+  if (loading) return <Page><Head title="Career profile" /><Loading rows={2} height={220} /></Page>;
   const p = cp?.[tab];
   const issues = [...(p?.issues || [])].sort((a, b) => (ORDER[a.severity || 'low'] ?? 2) - (ORDER[b.severity || 'low'] ?? 2));
   const checks = p?.checklist || [];
   const pieces = Object.entries(p?.improved || {}).filter(([, v]) => v && (!Array.isArray(v) || v.length) && (typeof v !== 'object' || Object.keys(v as object).length));
 
   return (
-    <Page narrow>
+    <Page>
       <Head title="Career profile" sub="Get your resume, GitHub and LinkedIn reviewed together, with text you can copy straight in.">
         {reviewed && !editing && <><button type="button" className="su-btn quiet small" onClick={() => cp && downloadMarkdown(`career-profile-${(cp.studentName || 'me').replace(/\s+/g, '-')}.md`, buildMarkdown(cp))}><Icon name="download" /> Download</button><button type="button" className="su-btn small" onClick={() => setEditing(true)}>Update and review again</button></>}
       </Head>
@@ -70,6 +70,7 @@ const CareerProfile: React.FC = () => {
       {cp?.reviewerNotes && <Note icon="comment"><b>From your trainer:</b> {cp.reviewerNotes}</Note>}
 
       {(!reviewed || editing) && (
+        <div className="su-split" style={{ ['--side' as any]: '32%' }}>
         <Box title="Your details">
           <form className="su-form" onSubmit={(e) => { e.preventDefault(); review(); }}>
             <Field label="Job you want" wide><input className="su-input" list="cpf-roles" value={f.targetRole} onChange={set('targetRole')} placeholder="Full Stack Developer" /></Field>
@@ -82,6 +83,14 @@ const CareerProfile: React.FC = () => {
               <button type="button" className="su-btn quiet" disabled={!!busy} onClick={save}>{busy === 'save' ? 'Saving' : 'Save for later'}</button>{editing && <button type="button" className="su-btn quiet" disabled={!!busy} onClick={() => setEditing(false)}>Cancel</button>}</div>
           </form>
         </Box>
+        <Box title="What you get">
+          <ul className="cpf-get">
+            <li><Icon name="gauge-high" /><span><b>A score for each one</b>Resume, GitHub and LinkedIn are marked out of 100.</span></li>
+            <li><Icon name="list-check" /><span><b>What to fix first</b>The biggest problems are at the top, each with how to fix it.</span></li>
+            <li><Icon name="copy" /><span><b>Text ready to use</b>A better summary, headline and project points that you can copy.</span></li>
+          </ul>
+        </Box>
+        </div>
       )}
 
       {reviewed && cp && !editing && <>
@@ -93,12 +102,14 @@ const CareerProfile: React.FC = () => {
               <ul className="cpf-checks">{checks.map((c, i) => <li key={i} className={c.status}><Icon name={c.status === 'pass' ? 'circle-check' : c.status === 'warn' ? 'circle-exclamation' : 'circle-xmark'} /><span><b>{c.label}</b>{c.status !== 'pass' && <small>{c.hint}</small>}</span></li>)}</ul>
             </Box>
           )}
+          <div className={pieces.length ? 'su-split' : 'su-col'} style={{ ['--side' as any]: '50%' }}>
           <Box title="What to fix">
             {!issues.length ? <Empty slim icon="circle-check" title="Nothing to fix here" /> : (
               <ul className="su-rows">{issues.map((x, i) => <li key={i} className="su-row cpf-fix"><span className="su-row-main"><span className="su-row-t">{x.problem}</span>{x.fix && <span className="cpf-how">{x.fix}</span>}</span><span className={`su-tag ${x.severity === 'high' ? 'bad' : x.severity === 'medium' ? 'warn' : ''}`}>{x.area || 'General'}</span></li>)}</ul>
             )}
           </Box>
           {pieces.length > 0 && <Box title="Ready to use">{pieces.map(([k, v]) => <Piece key={k} title={name(k)} value={v} busy={busy === k} onRedo={() => act(k, () => careerProfileApi.regenerateMySection(tab, k))} />)}</Box>}
+          </div>
         </>}
       </>}
     </Page>

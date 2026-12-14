@@ -92,14 +92,14 @@ export default function StudentCodeSnippets() {
     const sub = viewing.submission!;
     const marked = sub.status === 'graded';
     return (
-      <Page narrow>
+      <Page>
         <button type="button" className="su-link sn-back" onClick={() => setViewing(null)}><Icon name="arrow-left" /> All code snippets</button>
         <Head title={viewing.title} sub={viewing.description}>
           {marked && sub.shareToken && <ShareOnLinkedIn shareToken={sub.shareToken} title={viewing.title} type="snippet" percentage={viewing.totalMarks > 0 ? pctOf(viewing) : undefined} />}
         </Head>
         {marked ? <Box className="sn-score"><div><b>{sub.totalMarksAwarded}</b><span>of {viewing.totalMarks} marks</span></div><Bar pct={pctOf(viewing)} tone={toneOf(pctOf(viewing))} label={`${pctOf(viewing)}%`} />{sub.overallFeedback && <p><b>From your instructor.</b> {sub.overallFeedback}</p>}</Box>
           : <Note icon="clock">Submitted. Your instructor has not marked it yet.</Note>}
-        <Code a={viewing} />
+        <div className="sn-work"><Code a={viewing} /><div className="sn-qs">
         {viewErr ? <Note tone="bad">{viewErr}</Note> : !sub.answers ? <Loading rows={2} height={140} /> : viewing.questions.map((q, i) => {
           const ans = sub.answers?.find((a: any) => a.questionId?.toString() === q._id.toString());
           const grade = sub.grades?.find((g: any) => g.questionId?.toString() === q._id.toString());
@@ -112,6 +112,7 @@ export default function StudentCodeSnippets() {
             </Box>
           );
         })}
+        </div></div>
       </Page>
     );
   }
@@ -163,7 +164,7 @@ export default function StudentCodeSnippets() {
   const rows = all.filter((a) => (tab === 'all' || stateOf(a) === tab) && (!lang || a.language === lang) && (!q || `${a.title} ${a.description || ''}`.toLowerCase().includes(q)));
 
   return (
-    <Page narrow>
+    <Page>
       <Head title="Code snippets" sub="Read a piece of code, answer the questions and explain why. This is what interviewers ask you to do out loud." />
       {sent && <Note tone="ok" icon="circle-check">You submitted {sent}. Your marks show here when your instructor has checked it.</Note>}
       {loadErr && <Note tone="bad">{loadErr}</Note>}
@@ -172,23 +173,23 @@ export default function StudentCodeSnippets() {
         {all.length > 6 && <div className="su-filter"><input className="su-input" type="search" aria-label="Search" placeholder="Search by name" value={search} onChange={(e) => setSearch(e.target.value)} />
           {languages.length > 1 && <select className="su-input sn-lang" aria-label="Language" value={lang} onChange={(e) => setLang(e.target.value)}><option value="">All languages</option>{languages.map((l) => <option key={l} value={l}>{langOf(l)}</option>)}</select>}</div>}
         {!rows.length ? <Empty icon="magnifying-glass" title="Nothing here"><p>Try another tab{q || lang ? ' or clear the search' : ''}.</p></Empty> : (
-          <Box><ul className="su-rows">
+          <div className="su-grid sn-grid">
             {rows.map((a) => {
               const s = stateOf(a);
               const late = s === 'todo' && a.dueDate && daysTo(a.dueDate) < 0;
               return (
-                <li key={a._id} className="su-row sn-row">
-                  <span className="su-ic"><Icon name="code" /></span>
-                  <span className="su-row-main"><span className="su-row-t">{a.title}</span>
-                    <span className="su-row-s">{langOf(a.language)}, {plural(a.questions.length, 'question')}, {a.totalMarks} marks
-                      {s === 'todo' && a.dueDate && <>. <span className={`su-due ${late ? 'bad' : daysTo(a.dueDate) <= 1 ? 'warn' : ''}`}>{late ? 'Was due' : 'Due'} {whenWord(a.dueDate).replace(/^(Today|Tomorrow|Yesterday)$/, (w) => w.toLowerCase())}</span></>}</span></span>
-                  {s === 'marked' && <span className={`su-tag ${toneOf(pctOf(a))}`}>{a.submission!.totalMarksAwarded} of {a.totalMarks}</span>}
-                  {s === 'waiting' && <span className="su-tag info">Waiting for marks</span>}
-                  <button type="button" className={`su-btn small ${s === 'todo' ? '' : 'quiet'}`} onClick={() => open(a)}>{s === 'todo' ? 'Start' : s === 'marked' ? 'See result' : 'See answers'}</button>
-                </li>
+                <article key={a._id} className="su-box su-card sn-card">
+                  <div className="su-card-top"><span className="su-ic teal"><Icon name="code" /></span>
+                    <div><h3>{a.title}</h3><span className="su-soft su-small">{langOf(a.language)}</span></div>
+                    {s === 'marked' ? <span className={`su-tag ${toneOf(pctOf(a))}`}>{a.submission!.totalMarksAwarded} of {a.totalMarks}</span> : s === 'waiting' ? <span className="su-tag info">Waiting for marks</span> : <span className="su-tag">To do</span>}</div>
+                  {a.description && <p>{a.description}</p>}
+                  <dl><div><dt>Questions</dt><dd>{a.questions.length}</dd></div><div><dt>Marks</dt><dd>{a.totalMarks}</dd></div>
+                    <div><dt>{late ? 'Was due' : 'Due'}</dt><dd className={s === 'todo' && a.dueDate ? `su-due ${late ? 'bad' : daysTo(a.dueDate) <= 1 ? 'warn' : 'plain'}` : ''}>{a.dueDate ? whenWord(a.dueDate) : 'No date'}</dd></div></dl>
+                  <div className="su-card-foot"><button type="button" className={`su-btn small ${s === 'todo' ? '' : 'quiet'}`} onClick={() => open(a)}>{s === 'todo' ? 'Start' : s === 'marked' ? 'See result' : 'See answers'}{s === 'todo' && <Icon name="arrow-right" />}</button></div>
+                </article>
               );
             })}
-          </ul></Box>
+          </div>
         )}
       </>}
     </Page>

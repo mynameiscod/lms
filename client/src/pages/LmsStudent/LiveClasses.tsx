@@ -26,18 +26,19 @@ const LiveClasses: React.FC = () => {
   const days = Array.from(new Set(coming.map((c) => new Date(c.scheduledAt).toDateString())));
 
   return (
-    <Page narrow>
+    <Page>
       <Head title="Live classes" sub="Join your class when it starts. The button appears here by itself." />
       {bad && <Note tone="bad">Could not load your classes. The page tries again every minute.</Note>}
       {!list ? <Loading rows={3} height={130} /> : <>
         {live.map((c) => (
           <section key={c._id} className="lc-live">
             <div><span><i /> Live now</span><h2>{c.title}</h2><p>{c.instructorName}, started {clock(c.scheduledAt)}</p></div>
-            <button type="button" className="su-btn on-navy" onClick={() => nav(`/hms-classes/${c._id}/room`)}><Icon name="video" /> Join class</button>
+            <button type="button" className="su-btn" onClick={() => nav(`/hms-classes/${c._id}/room`)}><Icon name="video" /> Join class</button>
           </section>
         ))}
 
-        {!coming.length && !live.length ? <Empty icon="calendar" title="No class scheduled"><p>Your next class shows here as soon as your trainer adds it.</p></Empty> : coming.length > 0 && (
+        <div className={past.length ? 'su-split' : 'su-col'}>
+        {!coming.length ? <Empty icon="calendar" title={live.length ? 'Nothing after this class yet' : 'No class scheduled'}><p>Your next class shows here as soon as your trainer adds it.</p></Empty> : (
           <Box title="Coming up">
             {days.map((d) => (
               <div key={d} className="lc-day">
@@ -68,6 +69,7 @@ const LiveClasses: React.FC = () => {
             {!all && past.length > 8 && <button type="button" className="su-link" onClick={() => setAll(true)}>Show all {past.length} classes</button>}
           </Box>
         )}
+        </div>
       </>}
     </Page>
   );

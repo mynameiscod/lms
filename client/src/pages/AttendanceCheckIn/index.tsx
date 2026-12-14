@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
-import { DoorPage } from '../../components/studentUi/DoorPage';
+import { Icon, Tone } from '../../components/studentUi';
+import './checkIn.css';
 import { studentRulesApi, CheckInResult, deviceId } from '../../api/studentRulesApi';
 
 /**
@@ -41,6 +42,33 @@ const errOf = (e: any): { text: string; code?: string } => {
   if (!e?.response) return { text: e?.message && !/network/i.test(e.message) ? e.message : 'No internet connection. Check that your phone is connected to the office Wi-Fi, then tap Try again.', code: e?.message ? undefined : 'OFFLINE' };
   return { text: e.response.data?.message || 'Could not check you in. Tap Try again.', code };
 };
+
+/** How to scan, shown beside any answer that needs a fresh scan. */
+const HOW: [string, string, string][] = [
+  ['mobile-screen-button', 'Open your phone camera', 'The normal camera app. You do not need another app.'],
+  ['qrcode', 'Point it at the classroom screen', 'The code changes every few seconds, so scan the one showing now.'],
+  ['circle-check', 'Tap the link that appears', 'You are marked present straight away.'],
+];
+
+/** The answer on one side, what to do or the details on the other. On a phone the answer comes first. */
+const Check: React.FC<{ icon?: string; tone?: Tone; busy?: boolean; title: string; sub?: React.ReactNode; act?: React.ReactNode; children?: React.ReactNode }> = ({ icon = 'circle-info', tone = '', busy, title, sub, act, children }) => (
+  <main className="su ck">
+    <header><img src="/assets/logo.png" alt="CodeBegun" /><span>{new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}</span></header>
+    <div className={`ck-card ${children ? '' : 'one'}`}>
+      <section className={`ck-say ${busy ? 'busy' : tone}`} aria-live="polite">
+        <span className="ck-ic">{busy ? <i className="ck-spin" aria-hidden /> : <Icon name={icon} />}</span>
+        <h1>{title}</h1>
+        {sub && <p>{sub}</p>}
+        {act && <div className="ck-act">{act}</div>}
+      </section>
+      {children && <section className="ck-more">{children}</section>}
+    </div>
+  </main>
+);
+
+const HowTo: React.FC = () => (
+  <><h2>How to check in</h2><ol className="ck-how">{HOW.map(([icon, t, d]) => <li key={t}><span className="su-ic teal"><Icon name={icon} /></span><span><b>{t}</b>{d}</span></li>)}</ol></>
+);
 
 const AttendanceCheckIn: React.FC = () => {
   const [params, setParams] = useSearchParams();
@@ -99,36 +127,42 @@ const AttendanceCheckIn: React.FC = () => {
     run();
   }, [loading, isAuthenticated, scanned, ticket, ticketErr, run]);
 
-  if (loading) return <DoorPage busy title="Loading…" />;
+  if (loading) return <Check busy title="Loading…" />;
 
   if (!isAuthenticated) {
     // Come straight back here after logging in, with the ticket (valid 15 minutes) still in the link.
     const next = `/attendance/check-in?t=${encodeURIComponent(ticket || scanned)}`;
     return (
-      <DoorPage icon={ticketErr ? 'triangle-exclamation' : 'user-lock'} tone={ticketErr ? 'bad' : ''} title="Log in to mark attendance"
-        sub={ticketErr ? ticketErr.text : 'Your scan is saved for 15 minutes. Log in on this phone and you come straight back here to be checked in. You do not need to scan again.'}>
-        {isIos() && !ticketErr && <p className="door-sub">On iPhone the camera opens Safari. Log in here once and Safari remembers you next time.</p>}
-        <Link to={`/login?next=${encodeURIComponent(next)}`} className="su-btn">Log in</Link>
-      </DoorPage>
+      <Check icon={ticketErr ? 'triangle-exclamation' : 'user-lock'} tone={ticketErr ? 'bad' : ''} title="Log in to mark attendance"
+        sub={ticketErr ? ticketErr.text : 'Your scan is saved for 15 minutes. Log in on this phone and you come straight back here to be checked in. You do not need to scan again.'}
+        act={<><Link to={`/login?next=${encodeURIComponent(next)}`} className="su-btn">Log in</Link>{isIos() && !ticketErr && <small>On iPhone the camera opens Safari. Log in here once and Safari remembers you next time.</small>}</>}>
+        {ticketErr && <HowTo />}
+      </Check>
     );
   }
 
-  const foot = <p className="door-foot"><Link to="/my-attendance" className="su-link">See my attendance</Link></p>;
+  const mine = <Link to="/my-attendance" className="su-btn quiet">See my attendance</Link>;
 
-  if (state.kind === 'working') return <DoorPage busy title={state.text}>{foot}</DoorPage>;
+  if (state.kind === 'working') return <Check busy title={state.text} />;
 
   if (state.kind === 'done') {
     const r = state.result;
     const title = r.action === 'in' ? `Checked in at ${r.time}` : r.action === 'out' ? `Checked out at ${r.time}` : 'Already done';
     return (
-      <DoorPage icon={r.action === 'in' ? (r.late ? 'clock' : 'circle-check') : r.action === 'out' ? 'person-walking-arrow-right' : 'circle-info'} tone={r.action === 'in' ? (r.late ? 'warn' : 'ok') : r.action === 'out' ? 'ok' : ''} title={title}
+      <Check icon={r.action === 'in' ? (r.late ? 'clock' : 'check') : r.action === 'out' ? 'person-walking-arrow-right' : 'circle-info'} tone={r.action === 'in' ? (r.late ? 'warn' : 'ok') : r.action === 'out' ? 'ok' : ''} title={title}
         sub={<>
-          {r.action === 'in' && <>{r.late ? 'You are marked present, but late today.' : `You are marked present, ${r.name || user?.firstName || ''}.`}{r.checkOutExpected ? ' Remember to scan again when you leave.' : ''}</>}
+          {r.action === 'in' && <>{r.late ? 'You are marked present, but late today.' : `You are marked present, ${r.name || user?.firstName || ''}.`}</>}
           {r.action === 'out' && <>You were in from {r.inTime} to {r.time}. See you tomorrow.</>}
           {r.action === 'already' && r.message}
-        </>}>
-        {foot}
-      </DoorPage>
+        </>} act={mine}>
+        <h2>Today</h2>
+        <dl className="ck-facts">
+          <div><dt>Status</dt><dd>{r.action === 'out' ? 'Checked out' : r.action === 'already' ? 'Already marked' : r.late ? 'Present, late' : 'Present'}</dd></div>
+          {(r.inTime || r.action === 'in') && <div><dt>In</dt><dd>{r.inTime || r.time}</dd></div>}
+          {r.action === 'out' && <div><dt>Out</dt><dd>{r.time}</dd></div>}
+        </dl>
+        {r.action === 'in' && r.checkOutExpected && <div className="su-note warn"><Icon name="bell" /><div>Remember to scan again when you leave.</div></div>}
+      </Check>
     );
   }
 
@@ -139,8 +173,9 @@ const AttendanceCheckIn: React.FC = () => {
   const retry = canRetry && <button type="button" className="su-btn" onClick={run}>Try again</button>;
 
   if (network) return (
-    <DoorPage icon="wifi" tone="warn" title="Connect to the office Wi-Fi" sub="Attendance is marked only from the office Wi-Fi. Your phone is not on it right now.">
-      <ol className="door-steps">
+    <Check icon="wifi" tone="warn" title="Connect to the office Wi-Fi" sub="Attendance is marked only from the office Wi-Fi. Your phone is not on it right now." act={<>{retry}{mine}</>}>
+      <h2>What to do</h2>
+      <ol className="ck-steps">
         <li>Turn off mobile data.</li>
         <li>Connect to the office Wi-Fi.</li>
         {isIos() ? <>
@@ -149,16 +184,15 @@ const AttendanceCheckIn: React.FC = () => {
         </> : <li>Turn off any VPN app.</li>}
         <li>Come back here and tap Try again.</li>
       </ol>
-      {retry}{foot}
-    </DoorPage>
+    </Check>
   );
   const early = state.code === 'TOO_EARLY';
   return (
-    <DoorPage icon={offline ? 'plug-circle-xmark' : early ? 'clock' : 'triangle-exclamation'} tone={offline || early ? 'warn' : 'bad'}
+    <Check icon={offline ? 'plug-circle-xmark' : early ? 'clock' : 'triangle-exclamation'} tone={offline || early ? 'warn' : 'bad'}
       title={offline ? 'No internet' : early ? 'Too early to check out' : 'Not checked in'}
-      sub={<>{state.text}{rescan && scanned ? ' Open your camera and scan the code on the screen again.' : ''}</>}>
-      {retry}{foot}
-    </DoorPage>
+      sub={<>{state.text}{rescan && scanned ? ' Open your camera and scan the code on the screen again.' : ''}</>} act={<>{retry}{mine}</>}>
+      {rescan && <HowTo />}
+    </Check>
   );
 };
 

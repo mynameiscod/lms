@@ -7,7 +7,10 @@
 .pt-task.ok .pt-check { background: #1B8A5C; border-color: #1B8A5C; } .pt-label { flex: 1; font-weight: 700; } .pt-go { display: inline-flex; align-items: center; gap: 8px; color: var(--teal-ink); font-weight: 700; white-space: nowrap; } .pt-task.ok .pt-go { color: var(--ok); }
 .pt-meter > div:first-child { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; } .pt-meter b { color: var(--ink); font-size: calc(21px * var(--k)); } .pt-meter small { display: block; margin-top: 10px; color: var(--soft); font-size: calc(15.5px * var(--k)); }
 .pt-key { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 16px; color: var(--soft); font-size: calc(15.5px * var(--k)); } .pt-key span { display: inline-flex; align-items: center; gap: 8px; } .pt-key i { width: 14px; height: 14px; border-radius: 4px; background: #F1F5F9; border: 1px solid #D5DDE7; } .pt-key .met { background: #D1FAE5; border-color: #A7F3D0; } .pt-key .miss { background: #FEE2E2; border-color: #FECACA; }
-.su .pp-cal-h { text-transform: none; color: var(--soft); font-size: calc(15px * var(--k)); } .su .pp-day { padding: 10px; min-height: 84px; font-size: calc(15px * var(--k)); } .su .pp-day b { font-size: calc(17px * var(--k)); } .su .pp-day.off { color: var(--soft); } .su .pp-day.today { outline-color: var(--navy); }
+.su .pp-cal-h { text-transform: none; color: var(--soft); font-size: calc(15px * var(--k)); } .su .pp-day { padding: 12px 14px; min-height: 104px; font-size: calc(15px * var(--k)); } .su .pp-day b { font-size: calc(17px * var(--k)); } .su .pp-day.off { color: var(--soft); } .su .pp-day.today { outline-color: var(--navy); }
+
+/* My practice: today beside the calendar */
+.su .pp-split { grid-template-columns: minmax(0, 32%) minmax(0, 1fr); } @media (max-width: 1024px) { .su .pp-split { grid-template-columns: minmax(0, 1fr); } }
 
 /* Calendar */
 .pp-cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }

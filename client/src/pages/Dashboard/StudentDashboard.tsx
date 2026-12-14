@@ -5,7 +5,7 @@ import { communicationApi } from '../../api/communicationApi';
 import { interviewHubApi } from '../../api/interviewHubApi';
 import { thinkingLabApi } from '../../api/thinkingLabApi';
 import PracticeTodayCard from '../../components/practice/PracticeTodayCard';
-import { Bar, Box, Empty, Figures, Icon, Page, Strip, Tone, clock, day, daysTo, whenWord } from '../../components/studentUi';
+import { Bar, Box, Empty, Figures, Icon, Page, Tone, clock, day, daysTo, whenWord } from '../../components/studentUi';
 import { useStudentFeatures } from '../../contexts/StudentFeaturesContext';
 import './StudentDashboard.css';
 
@@ -124,44 +124,37 @@ const StudentDashboard: React.FC<Props> = ({ firstName, data, attendance, todayP
   const xp = game?.xpTotal ?? 0;
   const level = game?.level ?? 1;
   const onAir = klass?.status === 'live';
+  // Thirteen days around today, so a 90 day course still fits in one line.
+  const firstDay = Math.max(1, Math.min((dayNo || 1) - 6, total - 12));
+  const lastDay = Math.min(total, firstDay + 12);
 
   return (
     <Page className="sdb">
-      <section className="sdb-hero">
-        <div className="sdb-hero-main">
-          <span className="sdb-date">{new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}</span>
+      <header className="sdb-top-line">
+        <div>
+          <span>{new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}</span>
           <h1>{greeting()}, {firstName}</h1>
-          {todayPlan ? (
-            <>
-              <p>Day {dayNo}{title ? `: ${title}` : ''}. {items.length === 0 ? 'Nothing is planned for this day.' : left === 0 ? 'You have finished everything for this day.' : `${left} of ${items.length} ${items.length === 1 ? 'task' : 'tasks'} left.`}</p>
-              <div className="sdb-hero-act">
-                <button type="button" className="su-btn on-navy" onClick={() => navigate(planPath)}>{left === 0 && items.length ? 'Review' : left < items.length ? 'Continue' : 'Start'} day {dayNo} <Icon name="arrow-right" /></button>
-                <button type="button" className="sdb-ghost" onClick={() => navigate(`/my-learning/${todayPlan.enrollmentId}/journey`)}>See all days</button>
-              </div>
-            </>
-          ) : <p>You are not in a learning plan yet. Once your institute adds you, each day's lessons appear here.</p>}
+          <p>{!todayPlan ? "You are not in a learning plan yet. Once your institute adds you, each day's lessons appear here."
+            : items.length === 0 ? `Nothing is planned for day ${dayNo}.` : left === 0 ? `You have finished everything for day ${dayNo}.` : `${left} of ${items.length} ${items.length === 1 ? 'task' : 'tasks'} left on day ${dayNo}${title ? `, ${title}` : ''}.`}</p>
         </div>
-        {live && (
-          <div className={`sdb-class ${onAir ? 'live' : ''}`}>
-            <span className="sdb-class-k">{onAir ? <><i /> Live now</> : 'Next class'}</span>
-            {klass ? (
-              <>
-                <b>{klass.title}</b>
-                <span className="sdb-class-s">{onAir ? `With ${klass.instructorName}` : `${whenWord(klass.scheduledAt)}, ${clock(klass.scheduledAt)} with ${klass.instructorName}`}</span>
-                <button type="button" className={onAir ? 'su-btn on-navy' : 'sdb-ghost'} onClick={() => navigate(onAir ? `/hms-classes/${klass._id}/room` : '/hms-classes')}>{onAir ? 'Join class' : 'All classes'}</button>
-              </>
-            ) : klassState === 'ready' ? <><b>No class scheduled</b><span className="sdb-class-s">New classes show here as soon as they are added.</span></>
-              : klassState === 'loading' ? <span className="sdb-class-s" role="status">Loading your classes</span>
-                : <><b>Could not load your classes</b><button type="button" className="sdb-ghost" onClick={() => navigate('/hms-classes')}>Open live classes</button></>}
-          </div>
-        )}
-        {total > 0 && (
-          <div className="sdb-days">
-            <div><span>{todayPlan.curriculumTitle || 'Your course'}</span><span>{doneDays.length} of {total} days done</span></div>
-            <Strip label={`${doneDays.length} of ${total} days finished`} steps={Array.from({ length: total }, (_, i) => (doneDays.includes(i + 1) ? 'done' : i + 1 === dayNo ? 'now' : ''))} />
-          </div>
-        )}
-      </section>
+        {todayPlan && <button type="button" className="su-btn" onClick={() => navigate(planPath)}>{left === 0 && items.length ? 'Review' : left < items.length ? 'Continue' : 'Start'} day {dayNo} <Icon name="arrow-right" /></button>}
+      </header>
+
+      {total > 0 && (
+        <Box title={todayPlan.curriculumTitle || 'Your course'} className="sdb-course" side={<button type="button" className="su-link" onClick={() => navigate(`/my-learning/${todayPlan.enrollmentId}/journey`)}>All {total} days</button>}>
+          <ol className="sdb-days" aria-label={`${doneDays.length} of ${total} days finished`}>
+            {Array.from({ length: lastDay - firstDay + 1 }, (_, i) => firstDay + i).map((n) => {
+              const done = doneDays.includes(n), now = n === dayNo;
+              const inner = <><b>{done && !now ? <Icon name="check" /> : n}</b><span>{now ? 'Today' : `Day ${n}`}</span></>;
+              return (
+                <li key={n} className={`${done ? 'done' : ''} ${now ? 'now' : ''} ${Math.abs(n - dayNo) > 2 ? 'd-off-phone' : ''} ${Math.abs(n - dayNo) > 4 ? 'd-off-tab' : ''}`}>
+                  {done || now ? <button type="button" aria-label={`Open day ${n}${done ? ', finished' : ''}`} onClick={() => navigate(`/my-learning/${todayPlan.enrollmentId}/day/${n}`)}>{inner}</button> : <div>{inner}</div>}
+                </li>
+              );
+            })}
+          </ol>
+        </Box>
+      )}
 
       {standing.length > 0 && <Figures label="How you are doing" items={standing.map(({ to, ...s }) => ({ ...s, onClick: () => navigate(to) }))} />}
 
@@ -220,6 +213,43 @@ const StudentDashboard: React.FC<Props> = ({ firstName, data, attendance, todayP
               </ul>
             </Box>
           )}
+        </div>
+
+        <div className="sdb-col">
+          {live && (
+            <Box title={onAir ? 'Live now' : 'Next class'} className={`sdb-class ${onAir ? 'live' : ''}`} side={!onAir && klass ? <button type="button" className="su-link" onClick={() => navigate('/hms-classes')}>All classes</button> : undefined}>
+              {klass ? (
+                <div className="sdb-class-in">
+                  <span className="sdb-when"><b>{new Date(klass.scheduledAt).getDate()}</b>{day(klass.scheduledAt, { month: 'short' })}</span>
+                  <span className="su-row-main"><span className="su-row-t">{klass.title}</span><span className="su-row-s">{onAir ? `With ${klass.instructorName}` : `${whenWord(klass.scheduledAt)}, ${clock(klass.scheduledAt)}. ${klass.instructorName}`}</span></span>
+                  {onAir && <button type="button" className="su-btn" onClick={() => navigate(`/hms-classes/${klass._id}/room`)}><Icon name="video" /> Join class</button>}
+                </div>
+              ) : klassState === 'loading' ? <p className="su-soft" role="status">Loading your classes</p>
+                : klassState === 'ready' ? <p className="su-soft">No class is scheduled. New classes show here as soon as they are added.</p>
+                  : <p className="su-soft">Could not load your classes. <button type="button" className="su-link" onClick={() => navigate('/hms-classes')}>Open live classes</button></p>}
+            </Box>
+          )}
+
+          <PracticeTodayCard />
+
+          <Box title="Due next" className="sdb-second" side={<button type="button" className="su-link" onClick={() => navigate('/my-tasks')}>All tasks</button>}>
+            {allDeadlines.length === 0 ? <Empty slim icon="circle-check" title="Nothing due soon"><p>You are up to date.</p></Empty> : (
+              <ul className="su-rows">
+                {allDeadlines.map((d) => {
+                  const n = d.due ? Math.max(0, daysTo(d.due)) : d.daysLeft;
+                  const to = d.kind === 'assignment' ? `/assignments/${d._id}/workspace` : d.kind === 'quiz' ? `/quiz/${d._id}/take` : '/coding-snippets';
+                  return (
+                    <li key={`${d.kind}${d._id}`}>
+                      <button type="button" className="su-row" onClick={() => navigate(to)}>
+                        <span className="su-row-main"><span className="su-row-t">{d.title}</span><span className="su-row-s">{KIND[d.kind].label}{d.due ? `, ${day(d.due)}` : ''}</span></span>
+                        <span className={`su-due ${n <= 1 ? 'bad' : n <= 3 ? 'warn' : ''}`}>{dueWord(n)}</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Box>
 
           {game && (
             <Box title="Your progress" side={board?.me?.rank ? <span>Rank {board.me.rank} of {board.me.of}</span> : undefined}>
@@ -243,29 +273,6 @@ const StudentDashboard: React.FC<Props> = ({ firstName, data, attendance, todayP
               )}
             </Box>
           )}
-        </div>
-
-        <div className="sdb-col">
-          <PracticeTodayCard />
-
-          <Box title="Due next" className="sdb-second" side={<button type="button" className="su-link" onClick={() => navigate('/my-tasks')}>All tasks</button>}>
-            {allDeadlines.length === 0 ? <Empty slim icon="circle-check" title="Nothing due soon"><p>You are up to date.</p></Empty> : (
-              <ul className="su-rows">
-                {allDeadlines.map((d) => {
-                  const n = d.due ? Math.max(0, daysTo(d.due)) : d.daysLeft;
-                  const to = d.kind === 'assignment' ? `/assignments/${d._id}/workspace` : d.kind === 'quiz' ? `/quiz/${d._id}/take` : '/coding-snippets';
-                  return (
-                    <li key={`${d.kind}${d._id}`}>
-                      <button type="button" className="su-row" onClick={() => navigate(to)}>
-                        <span className="su-row-main"><span className="su-row-t">{d.title}</span><span className="su-row-s">{KIND[d.kind].label}{d.due ? `, ${day(d.due)}` : ''}</span></span>
-                        <span className={`su-due ${n <= 1 ? 'bad' : n <= 3 ? 'warn' : ''}`}>{dueWord(n)}</span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </Box>
         </div>
       </div>
     </Page>

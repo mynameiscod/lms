@@ -47,7 +47,7 @@ const StudentFeeDetailsPage: React.FC = () => {
   }, []);
   useEffect(() => { load(); }, [load]);
 
-  if (!isFeatureEnabled('feeDetails')) return <Page narrow><Empty icon="lock" title="Fee details are not available"><p>Your institute has not switched on fee details for students.</p></Empty></Page>;
+  if (!isFeatureEnabled('feeDetails')) return <Page><Empty icon="lock" title="Fee details are not available"><p>Your institute has not switched on fee details for students.</p></Empty></Page>;
 
   const fee = info?.fee || null;
   const sum = (k: 'finalPrice' | 'paidAmount' | 'balanceAmount') => reservations.reduce((n, r) => n + (r[k] || 0), 0);
@@ -82,7 +82,7 @@ const StudentFeeDetailsPage: React.FC = () => {
   };
 
   return (
-    <Page narrow>
+    <Page>
       <Head title="Fee details" sub="Your course fee, what you have paid and what is left.">
         {paid > 0 && <>
           <button type="button" className="su-btn quiet small" onClick={() => receipt(false)} disabled={!!busy}><Icon name="download" /> {busy === 'print' ? 'Preparing' : 'Receipt'}</button>
@@ -120,9 +120,9 @@ const StudentFeeDetailsPage: React.FC = () => {
 
         {plan.length > 0 && (
           <Box title="Installments" side={<span>{plan.filter((i) => i.status === 'paid').length} of {plan.length} paid</span>}>
-            <ul className="su-rows">
+            <ul className="fee-plan">
               {plan.map((i, n) => (
-                <li key={i.id || n} className="su-row">
+                <li key={i.id || n} className={i === next ? 'next' : ''}>
                   <span className={`su-ic ${dueTone(i)}`}><Icon name={i.status === 'paid' ? 'check' : dueTone(i) === 'bad' ? 'exclamation' : 'clock'} /></span>
                   <span className="su-row-main"><span className="su-row-t">{i.label}</span><span className="su-row-s">{i.dueDate ? `Due ${longDay(i.dueDate)}` : 'No due date'}</span></span>
                   <span className="fee-amt"><b>{rupees(i.amount)}</b><span className={`su-due ${dueTone(i)}`}>{dueText(i)}</span></span>

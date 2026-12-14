@@ -177,30 +177,44 @@ const Brief: React.FC<{ v: WorkView }> = ({ v }) => {
   const web = a.type === AssignmentType.WEB, files = a.type === AssignmentType.FILE_UPLOAD, mcq = a.type === AssignmentType.MCQ;
   const what = web ? 'Web page' : a.type === AssignmentType.SQL ? 'SQL' : mcq ? 'Questions' : files ? 'File upload' : a.type === AssignmentType.PROJECT ? 'Project' : a.type === AssignmentType.CODING ? 'Coding' : 'Written answer';
   const late = a.dueDate ? +new Date(a.dueDate) < Date.now() : false;
-  const notes = [
-    mins > 0 ? `You have ${plural(mins, 'minute')} once you start.` : '',
-    isCode(a) || web ? 'Your work saves by itself while you are on the page.' : files ? '' : 'Your answers are kept on this device until you submit.',
-    isCode(a) ? 'Run your code on the examples as often as you like. Only Submit is marked.' : mcq ? 'You can change any answer until you submit.' : '',
-    v.attemptLimit > 0 ? `You can submit ${plural(v.attemptLimit, 'time')}.` : 'You can try again after you submit.',
-  ].filter(Boolean);
+  const notes = ([
+    mins > 0 && ['clock', plural(mins, 'minute'), 'The clock starts when you press Start and does not stop if you leave.'],
+    mcq && ['list-check', 'Choose one answer each', 'You can change any answer until you submit.'],
+    files && ['file-arrow-up', 'Up to 10 files', 'Documents, images, zip files or code, 25 MB each.'],
+    isCode(a) && ['play', 'Run it as often as you like', 'Run tries your code on the examples. Only Submit is marked.'],
+    isCode(a) || web ? ['floppy-disk', 'Saved for you', 'Your work saves by itself while you are on the page.']
+      : files ? ['comment', 'Add a note', 'Tell your reviewer anything they should know.'] : ['floppy-disk', 'Kept on this device', 'Your answers stay here if the page closes before you submit.'],
+    ['rotate', v.attemptLimit > 0 ? plural(v.attemptLimit, 'attempt') : 'No limit on attempts', v.attemptLimit === 1 ? 'Check everything before you submit.' : 'You can try again for a better score.'],
+  ].filter(Boolean) as string[][]);
+  // More than one box of reading: the Start box stays in view beside it instead of growing as tall.
+  const long = (hasText(a.description) && hasText(a.instructions)) || web || (isCode(a) && (a.testCases || []).some((t) => !t.isHidden));
   const start = <button type="button" className="su-btn" disabled={v.starting} onClick={v.onStart}>{v.starting ? 'Opening…' : v.submission ? 'Continue' : 'Start'} <Icon name="arrow-right" /></button>;
   return (
-    <div className="aw-brief"><Page narrow>
+    <div className="aw-brief"><Page>
       <button type="button" className="su-link aw-back" onClick={v.onExit}><Icon name="arrow-left" /> {v.exitLabel}</button>
       {v.previewMode && <Note icon="eye">This is what a student sees. Nothing here is saved or submitted.</Note>}
-      <Head title={a.title} sub={[what, a.topics?.slice(0, 3).join(', ')].filter(Boolean).join('. ')}>{start}</Head>
+      <Head title={a.title} sub={[what, a.topics?.slice(0, 3).join(', ')].filter(Boolean).join('. ')} />
       {v.error && <Note tone="bad">{v.error}</Note>}
       <Figures label="About this assignment" items={[
         { label: 'Due', value: a.dueDate ? whenWord(a.dueDate) : 'No due date', note: a.dueDate ? <span className={late ? 'su-due bad' : ''}>{late && daysTo(a.dueDate) < 0 ? 'This date has passed' : clock(a.dueDate)}</span> : undefined },
+        ...(mcq ? [{ label: 'Questions', value: a.mcqQuestions.length }] : []),
         { label: 'Points', value: a.totalPoints, note: a.difficulty ? `${a.difficulty[0].toUpperCase()}${a.difficulty.slice(1)} level` : undefined },
         { label: 'Time', value: mins ? (mins >= 60 && mins % 30 === 0 ? `${mins / 60} ${mins === 60 ? 'hour' : 'hours'}` : `${mins} min`) : 'No limit' },
         { label: 'Attempts', value: v.attemptLimit || 'No limit' },
       ]} />
+      <div className={`su-split ${long ? '' : 'even'}`} style={{ ['--side' as any]: '36%' }}>
+      <div className="su-col aw-main">
+      {!hasText(a.description) && !hasText(a.instructions) && <Box title="What to do"><p>{mcq ? 'Read each question and choose one answer.' : files ? 'Upload your finished work.' : 'Open the assignment to see the task.'}</p></Box>}
       {hasText(a.description) && <Box title="What to do"><Rich html={a.description} /></Box>}
       {hasText(a.instructions) && <Box title="Instructions"><Rich html={a.instructions} /></Box>}
       {web && a.web && <Box title="Design"><WebDesignPanel web={a.web} /></Box>}
       {(isCode(a) || web) && (a.testCases || []).some((t) => !t.isHidden) && <Box title="Examples"><Examples a={a} /></Box>}
-      <Box title="Before you start"><ul className="aw-notes">{notes.map((n) => <li key={n}><Icon name="check" /><span>{n}</span></li>)}</ul></Box>
+      </div>
+      <Box title={v.submission ? 'Carry on' : 'Ready?'} className="aw-ready">
+        <p>{v.submission ? 'Your work is as you left it.' : mins ? `You have ${plural(mins, 'minute')} once you start.` : 'There is no timer. Take the time you need.'}</p>{start}
+      </Box>
+      </div>
+      <ul className="aw-notes" aria-label="Before you start">{notes.map(([icon, t, d]) => <li key={t} className="su-box"><span className="su-ic teal"><Icon name={icon} /></span><span><b>{t}</b>{d}</span></li>)}</ul>
     </Page></div>
   );
 };
@@ -209,14 +223,14 @@ const AssignmentWork: React.FC<{ v: WorkView }> = ({ v }) => {
   useDraft(v);
   const a = v.assignment;
   const back = <button type="button" className="su-btn quiet" onClick={v.onExit}><Icon name="arrow-left" /> {v.exitLabel}</button>;
-  if (v.loading) return <div className="aw-brief"><Page narrow><Loading rows={3} height={150} /></Page></div>;
-  if (!a) return <div className="aw-brief"><Page narrow><Empty icon="lock" title={v.error ? 'This assignment is not open' : 'Assignment not found'}><p>{v.error || 'It may have been removed, or the link is wrong.'}</p><div className="aw-after">{back}</div></Empty></Page></div>;
+  if (v.loading) return <div className="aw-brief"><Page><Loading rows={3} height={150} /></Page></div>;
+  if (!a) return <div className="aw-brief"><Page><Empty icon="lock" title={v.error ? 'This assignment is not open' : 'Assignment not found'}><p>{v.error || 'It may have been removed, or the link is wrong.'}</p><div className="aw-after">{back}</div></Empty></Page></div>;
 
   if (v.phase === 'submitted') {
     const s = v.submission!;
     const n = s.attemptNumber || 1;
     return (
-      <div className="aw-brief"><Page narrow>
+      <div className="aw-brief"><Page>
         <Empty icon="circle-check" title={`You submitted ${a.title}`}>
           <p>{v.attemptLimit > 0 ? `That was attempt ${n} of ${v.attemptLimit}` : `That was attempt ${n}`}{s.submittedAt ? `, on ${longDay(s.submittedAt)} at ${clock(s.submittedAt)}` : ''}.{v.canRetry ? ' You can try again for a better score.' : ''}</p>
           {v.error && <div className="aw-after"><Note tone="bad">{v.error}</Note></div>}
@@ -244,7 +258,7 @@ const AssignmentWork: React.FC<{ v: WorkView }> = ({ v }) => {
         </div>
       </header>
       {(v.previewMode || v.error) && <div className="aw-say">{v.previewMode && <Note icon="eye">This is what a student sees. Nothing here is saved or submitted.</Note>}{v.error && <Note tone="bad"><span className="aw-err">{v.error}<button type="button" onClick={v.clearError} aria-label="Dismiss"><Icon name="xmark" /></button></span></Note>}</div>}
-      <SplitWorkspace storageKey="lms-assignment" className="aw-split" stackBelow={900} defaultPct={42} leftLabel="Task" rightLabel={code ? 'Code' : 'Answer'} rightIcon={code ? undefined : 'fa-solid fa-pen'}
+      <SplitWorkspace storageKey={code ? 'lms-assignment' : 'lms-assignment-read'} className="aw-split" stackBelow={900} defaultPct={code ? 42 : 28} leftLabel="Task" rightLabel={code ? 'Code' : 'Answer'} rightIcon={code ? undefined : 'fa-solid fa-pen'}
         left={<div className="aw-pane" data-noselect={v.noSelect ? '' : undefined}>
           {code && <div className="aw-tabs"><Tabs label="Task and result" value={v.tab} onChange={(t) => v.setTab(t as any)} items={[{ key: 'instructions', label: 'Task' }, { key: 'output', label: 'Result', count: v.testResults.length ? `${passed}/${v.testResults.length}` : undefined }]} /></div>}
           <div className="aw-scroll">{code && v.tab === 'output' ? <Results v={v} /> : <Task v={v} />}</div>

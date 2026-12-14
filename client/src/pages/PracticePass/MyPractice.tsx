@@ -37,17 +37,17 @@ const MyPractice: React.FC = () => {
   const [p, setP] = useState<MyPracticeData | null>(null);
   useEffect(() => { practicePassApi.me().then(setP).catch(() => setP({ enabled: false })); }, []);
   return (
-    <Page narrow>
+    <Page>
       <Head title="My practice" sub="Complete the tasks your institute sets on every working day. Your practice attendance decides placement support." />
       {!p ? <Loading rows={2} height={220} /> : !p.enabled ? (
         <Empty icon="calendar-check" title="Daily practice is not switched on"><p>Your institute has not started daily practice tracking yet.</p></Empty>
-      ) : <>
+      ) : <div className="su-split pp-split">
         <PracticeTodayCard compact />
         <Box title={`Last ${p.policy?.windowDays ?? 30} days`}>
           <PracticeCalendar days={p.calendar || []} today={p.today} />
           <div className="pt-key"><span><i className="met" /> Practice day</span><span><i className="miss" /> Missed</span><span><i /> Day off, holiday or leave</span></div>
         </Box>
-      </>}
+      </div>}
     </Page>
   );
 };

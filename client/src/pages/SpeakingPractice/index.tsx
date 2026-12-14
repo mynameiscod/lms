@@ -123,12 +123,13 @@ const SpeakingPractice: React.FC = () => {
   useEffect(() => { load(); }, [load]);
 
   return (
-    <Page narrow>
+    <Page>
       <Head title="Speaking practice" sub="Record a short answer to each task. An AI coach scores it and tells you what to work on." />
       {err && <Note tone="bad">{err}</Note>}
       {!todo ? <Loading rows={3} height={130} /> : <>
         {me && me.count > 0 && <Figures label="Your speaking so far" items={[
           { label: 'Average score', value: me.avg, pct: me.avg, tone: toneOf(me.avg) }, { label: 'Recordings', value: me.count }, { label: 'Streak', value: `${me.streak} ${me.streak === 1 ? 'week' : 'weeks'}` }, { label: 'Rank', value: me.rank || '—' }]} />}
+        <div className={past.length || top.length ? 'su-split' : 'su-col'}>
         <Box title="To record" side={todo.length ? <span>{todo.length}</span> : undefined}>
           {!todo.length ? <Empty slim icon="circle-check" title="Nothing to record right now"><p>Your next speaking task shows here on its day.</p></Empty> : (
             <ul className="su-rows">
@@ -141,6 +142,7 @@ const SpeakingPractice: React.FC = () => {
             </ul>
           )}
         </Box>
+        {(past.length > 0 || top.length > 0) && <div className="su-col">
         {past.length > 0 && <Box title="Your recordings"><ul className="su-rows">{past.map((s) => <HistoryRow key={s._id} s={s} />)}</ul></Box>}
         {top.length > 0 && (
           <Box title="Top speakers">
@@ -148,6 +150,8 @@ const SpeakingPractice: React.FC = () => {
               <tbody>{top.slice(0, 5).map((r) => <tr key={r.rank}><td data-l="Rank">{r.rank}</td><td data-l="Name"><b>{r.name}</b></td><td data-l="Recordings" className="num">{r.count}</td><td data-l="Average" className="num">{r.avg}</td></tr>)}</tbody></table>
           </Box>
         )}
+        </div>}
+        </div>
       </>}
       {active && <Recorder task={active} onClose={() => setActive(null)} onDone={(s) => { setActive(null); setResult(s); load(); }} />}
       {result && <Sheet title={`You scored ${result.score?.overall ?? '—'} out of 100`} sub={result.taskTitle} onClose={() => setResult(null)} footer={<button type="button" className="su-btn" onClick={() => setResult(null)}>Done</button>}><Review s={result} /></Sheet>}

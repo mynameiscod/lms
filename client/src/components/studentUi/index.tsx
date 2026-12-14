@@ -6,8 +6,8 @@ import './studentUi.css';
 
 export type Tone = '' | 'ok' | 'warn' | 'bad' | 'info';
 
-export const Page: React.FC<{ children: React.ReactNode; narrow?: boolean; className?: string }> = ({ children, narrow, className = '' }) => (
-  <div className={`su ${className}`}><div className={`su-page ${narrow ? 'narrow' : ''}`}>{children}</div></div>
+export const Page: React.FC<{ children: React.ReactNode; className?: string }> = ({ children, className = '' }) => (
+  <div className={`su ${className}`}><div className="su-page">{children}</div></div>
 );
 
 export const Head: React.FC<{ title: string; sub?: React.ReactNode; children?: React.ReactNode }> = ({ title, sub, children }) => (

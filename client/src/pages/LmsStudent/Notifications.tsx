@@ -29,7 +29,7 @@ const Notifications: React.FC = () => {
   const groups = Array.from(new Set(shown.map((n) => group(n.createdAt))));
 
   return (
-    <Page narrow>
+    <Page>
       <Head title="Notifications" sub={list ? (unread ? `${unread} you have not read yet.` : 'You have read everything.') : ' '}>
         {unread > 0 && <button type="button" className="su-btn quiet small" onClick={readAll}><Icon name="check-double" /> Mark all as read</button>}
       </Head>
@@ -44,7 +44,8 @@ const Notifications: React.FC = () => {
               return (
                 <li key={n._id}><button type="button" className={`nt-row ${n.read ? '' : 'new'}`} onClick={() => open(n)}>
                   <span className={`su-ic ${tone}`}><Icon name={icon} /></span>
-                  <span className="su-row-main"><span className="su-row-t">{n.title}</span><span className="nt-body">{n.body}</span><span className="su-row-s">{g === 'Today' || g === 'Yesterday' ? '' : `${whenWord(n.createdAt)}, `}{clock(n.createdAt)}</span></span>
+                  <span className="su-row-main"><span className="su-row-t">{n.title}</span><span className="nt-body">{n.body}</span></span>
+                  <span className="nt-time">{g === 'Today' || g === 'Yesterday' ? '' : `${whenWord(n.createdAt)}, `}{clock(n.createdAt)}</span>
                   {!n.read && <span className="nt-dot" role="img" aria-label="Not read" />}
                   {n.link && <Icon name="chevron-right" />}
                 </button></li>

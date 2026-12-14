@@ -198,23 +198,25 @@ const MyProject: React.FC = () => {
   if (!data) return <Page><Head title="My project" /><Loading rows={3} height={140} /></Page>;
   if (!e || !t) return <Page><Head title="My project" sub="Pick one project and build it from start to finish. It goes on your resume." /><Catalog items={data.catalog || []} onPicked={load} /></Page>;
 
+  const nextState = next && statusOf(next.task);
+  const repo = <Repo key={e.repoUrl || ''} repoUrl={e.repoUrl} title={t.title} onSaved={(u) => setData({ ...data, enrollment: { ...e, repoUrl: u } })} />;
+
   return (
     <Page>
-      <Head title={t.title} sub={`${doneCount} of ${flat.length} tasks done.${t.reviewMode !== 'auto' ? ' A mentor checks each task.' : ''}`} />
-      <section className="mp-now">
-        <div>
-          <span>{next ? statusOf(next.task) === 'changes' ? 'Changes asked for' : statusOf(next.task) === 'submitted' ? 'Waiting for review' : doneCount ? 'Next task' : 'Start here' : 'Project finished'}</span>
-          <h2>{next ? next.task.title : 'You finished every task'}</h2>
-          <p>{next ? next.where : 'Add the project to your resume and practise the interview questions below.'}</p>
-        </div>
-        {next && <button type="button" className="su-btn on-navy" onClick={() => setOpenTask(String(next.task._id))}>Open the task <Icon name="arrow-right" /></button>}
-        <div className="mp-bar"><Bar pct={e.completionPct} tone={e.completionPct >= 100 ? 'ok' : ''} label={`${e.completionPct}% complete`} /><b>{e.completionPct}%</b></div>
-      </section>
-
-      <Repo key={e.repoUrl || ''} repoUrl={e.repoUrl} title={t.title} onSaved={(u) => setData({ ...data, enrollment: { ...e, repoUrl: u } })} />
+      <Head title={t.title} sub={t.reviewMode !== 'auto' ? 'Build it one task at a time. A mentor checks each task.' : 'Build it one task at a time.'} />
+      {!e.repoUrl && repo}
 
       <div className="mp-cols">
         <div className="mp-main">
+          <section className="su-box mp-now">
+            <span className={`su-ic ${!next ? 'ok' : nextState === 'changes' ? 'bad' : 'teal'}`}><Icon name={!next ? 'flag-checkered' : nextState === 'changes' ? 'pen' : nextState === 'submitted' ? 'clock' : 'play'} /></span>
+            <div className="su-row-main">
+              <span className="mp-kick">{next ? nextState === 'changes' ? 'Changes asked for' : nextState === 'submitted' ? 'Waiting for review' : doneCount ? 'Next task' : 'Start here' : 'Project finished'}</span>
+              <h2>{next ? next.task.title : 'You finished every task'}</h2>
+              <p>{next ? next.task.story || next.where : 'Add the project to your resume and practise the interview questions below.'}</p>
+            </div>
+            {next && <button type="button" className="su-btn" onClick={() => setOpenTask(String(next.task._id))}>Open the task <Icon name="arrow-right" /></button>}
+          </section>
           {t.sprints.map((s) => {
             const tasks = s.days.flatMap((d) => d.tasks);
             const done = tasks.filter((k) => statusOf(k) === 'done').length;
@@ -243,7 +245,12 @@ const MyProject: React.FC = () => {
             );
           })}
         </div>
-        <aside>
+        <aside className="su-col">
+          <Box title="Progress" className="mp-prog">
+            <div><b>{e.completionPct}%</b><span>{doneCount} of {flat.length} tasks done</span></div>
+            <Bar pct={e.completionPct} tone={e.completionPct >= 100 ? 'ok' : ''} label={`${e.completionPct}% complete`} />
+          </Box>
+          {e.repoUrl && repo}
           <Box title="About this project">
             <div className="su-chips">{t.techStack.map((s) => <span key={s} className="su-chip">{s}</span>)}</div>
             {t.summary && <div className="mp-about"><Markdown text={t.summary} empty="" /></div>}

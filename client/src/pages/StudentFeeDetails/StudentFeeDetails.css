@@ -7,6 +7,8 @@
 .fee-next > b { display: block; margin: 2px 0 4px; color: var(--ink); font-size: calc(28px * var(--k)); line-height: 1.2; font-variant-numeric: tabular-nums; }
 .su .fee-next small { white-space: normal; } .fee-next small:not(.su-due) { margin-top: 12px; color: var(--soft); } .fee-next > .su-btn { width: 100%; margin-top: 18px; }
 .fee-next form { margin-top: 16px; } .fee-next form label { display: block; margin-bottom: 7px; color: var(--ink); font-weight: 700; } .fee-next form > div { display: flex; gap: 10px; }
+/* One card per installment, side by side; the next one to pay is outlined */
+.fee-plan { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 16px; list-style: none; margin: 0; padding: 0; } .fee-plan li { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; padding: 20px; border: 1px solid var(--line); border-radius: 14px; } .fee-plan li.next { border-color: #E8B978; background: #FFFBF4; } .fee-plan .su-row-main { flex: 1 1 96px; } .fee-plan .fee-amt { margin-left: auto; } .fee-plan li > .su-btn { width: 100%; }
 .fee-amt { text-align: right; } .fee-amt b { display: block; color: var(--ink); font-size: calc(19px * var(--k)); font-variant-numeric: tabular-nums; } .fee-amt .su-due { font-size: calc(15.5px * var(--k)); }
 .fee-facts { display: flex; flex-wrap: wrap; gap: 14px 44px; margin: 0; } .fee-facts dt { color: var(--soft); font-size: calc(15.5px * var(--k)); font-weight: 400; } .fee-facts dd { margin: 2px 0 0; color: var(--ink); font-weight: 700; } .fee-facts + .su-note { margin-top: 18px; }
 @media (max-width: 1024px) { .fee-next { flex: 1 1 100%; padding: 18px 0 0; border-left: 0; border-top: 1px solid #E3EAF2; } }

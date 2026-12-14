@@ -13,8 +13,10 @@
 .su h1, .su h2, .su h3 { margin: 0; color: var(--ink); font-weight: 700; letter-spacing: -.012em; text-wrap: balance; }
 .su p { margin: 0; }
 .su :focus-visible { outline: 3px solid rgba(53, 154, 173, .6); outline-offset: 2px; }
-.su-page { max-width: 1480px; margin: 0 auto; padding: 32px 36px 56px; display: flex; flex-direction: column; gap: 24px; }
-.su-page.narrow { max-width: 1120px; }
+.su-page { max-width: 2200px; margin: 0 auto; padding: 32px 36px 56px; display: flex; flex-direction: column; gap: 24px; }
+/* Two columns that share the page, so nothing sits alone in the middle. The side one is --side wide. */
+.su-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, var(--side, 38%)); gap: 24px; align-items: start; }
+.su-split.even { align-items: stretch; } .su-col { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
 
 /* Heading */
 .su-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 18px 28px; flex-wrap: wrap; }
@@ -128,11 +130,11 @@ button.su-row { cursor: pointer; } button.su-row:hover .su-row-t { color: var(--
 /* Table: rows become stacked blocks on a phone */
 .su-table { width: 100%; border-collapse: collapse; } .su-table th { padding: 0 14px 10px 0; color: var(--soft); font-size: calc(15.5px * var(--k)); font-weight: 600; text-align: left; } .su-table td { padding: 13px 14px 13px 0; border-top: 1px solid #E8EEF5; vertical-align: middle; } .su-table .num { text-align: right; font-variant-numeric: tabular-nums; } .su-table th:last-child, .su-table td:last-child { padding-right: 0; }
 
-@media (max-width: 1024px) { .su { --k: .9; } .su-page { padding: 24px 24px 44px; gap: 20px; } .su-box { padding: 20px 22px; } }
+@media (max-width: 1024px) { .su-split { grid-template-columns: minmax(0, 1fr); gap: 20px; } .su-col { gap: 20px; } .su { --k: .9; } .su-page { padding: 24px 24px 44px; gap: 20px; } .su-box { padding: 20px 22px; } }
 @media (max-width: 640px) {
-  .su { --k: .88; } .su-page { padding: 18px 14px 36px; gap: 16px; } .su-box { padding: 18px 16px; border-radius: 16px; }
+  .su { --k: .88; } .su-page { padding: 18px 14px 36px; gap: 16px; } .su-split, .su-col { gap: 16px; } .su-box { padding: 18px 16px; border-radius: 16px; }
   .su-acts { width: 100%; } .su-acts > .su-btn { flex: 1 1 140px; padding: 0 14px; }
-  .su .su-figs { grid-template-columns: 1fr 1fr; } .su-figs > * { padding: 16px; } .su-figs b { font-size: 23px; overflow-wrap: anywhere; } .su-grid { gap: 14px; }
+  .su .su-figs { grid-template-columns: 1fr 1fr; } .su-figs > :last-child:nth-child(odd) { grid-column: 1 / -1; } .su-figs > * { padding: 16px; } .su-figs b { font-size: 23px; overflow-wrap: anywhere; } .su-grid { gap: 14px; }
   .su-veil { padding: 12px 10px; } .su-sheet > header { padding: 18px 16px 12px; } .su-sheet-body { padding: 16px; } .su-sheet > footer { padding: 14px 16px 18px; } .su-sheet > footer > .su-btn { flex: 1 1 130px; }
   .su-table thead { display: none; } .su-table tr { display: block; padding: 12px 0; border-top: 1px solid #E8EEF5; } .su-table tbody tr:first-child { border-top: 0; padding-top: 0; } .su-table td { display: flex; justify-content: space-between; gap: 16px; padding: 3px 0; border: 0; text-align: right; overflow-wrap: anywhere; } .su-table td::before { content: attr(data-l); color: var(--soft); text-align: left; white-space: nowrap; }
   .su-form { grid-template-columns: minmax(0, 1fr); }

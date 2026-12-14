@@ -32,8 +32,9 @@ const MyLeave: React.FC = () => {
   };
 
   return (
-    <Page narrow>
+    <Page>
       <Head title="Apply for leave" sub="Once your institute approves it, those days are marked as leave in your attendance." />
+      <div className="su-split" style={{ ['--side' as any]: '50%' }}>
       <Box title="New request">
         <form onSubmit={submit} className="su-form">
           <Field label="First day"><input type="date" className="su-input" required value={from} onChange={(e) => { setFrom(e.target.value); if (!to || to < e.target.value) setTo(e.target.value); }} /></Field>
@@ -60,6 +61,7 @@ const MyLeave: React.FC = () => {
           </ul>
         )}
       </Box>
+      </div>
     </Page>
   );
 };

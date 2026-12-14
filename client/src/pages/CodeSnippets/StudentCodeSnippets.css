@@ -1,6 +1,8 @@
 /* Code reading, the student side. Shared pieces come from components/studentUi. */
 .sn-back { align-self: flex-start; margin-bottom: -12px; }
 .su .sn-lang { flex: 0 1 220px; }
+.su .sn-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr)); }
+.sn-card dl { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 8px 20px; margin: 4px 0; padding: 14px 0; border-block: 1px solid #E8EEF5; } .sn-card dt { color: var(--soft); font-size: calc(15.5px * var(--k)); font-weight: 400; } .sn-card dd { margin: 1px 0 0; color: var(--ink); font-weight: 700; } .sn-card dd.bad { color: var(--bad); } .sn-card dd.warn { color: var(--warn); } .sn-card .su-btn { width: 100%; }
 .sn-work { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 24px; align-items: start; } .sn-work > .sn-code { position: sticky; top: 16px; } .sn-qs { display: grid; gap: 20px; min-width: 0; }
 .sn-code { min-width: 0; border-radius: 18px; overflow: hidden; background: #0E1F42; } .sn-code header { padding: 12px 22px; border-bottom: 1px solid rgba(255, 255, 255, .12); color: #9FD6E1; font-size: calc(16px * var(--k)); font-weight: 700; }
 .sn-code pre { margin: 0; padding: 18px 22px 22px 0; max-height: calc(78vh / var(--app-zoom, 1)); overflow: auto; background: none; border: 0; color: #E3EBF7; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: calc(17px * var(--k)); line-height: 1.6; counter-reset: ln; }
@@ -12,4 +14,4 @@
 .sn-send { position: sticky; bottom: 12px; display: flex; align-items: center; gap: 24px; padding: 16px 22px; border: 1px solid var(--line-2); border-radius: 16px; background: #fff; box-shadow: 0 10px 30px rgba(5, 29, 100, .12); } .sn-send > div { flex: 1; min-width: 0; } .sn-send b { color: var(--ink); } .sn-send .su-bar { margin: 8px 0; } .sn-send small { color: var(--soft); font-size: calc(15px * var(--k)); }
 .sn-score > div:first-child { display: flex; align-items: baseline; gap: 10px; margin-bottom: 10px; } .sn-score > div > b { color: var(--ink); font-size: calc(40px * var(--k)); line-height: 1; } .sn-score > div > span { color: var(--soft); } .su .sn-score p { margin-top: 18px; }
 @media (max-width: 1024px) { .sn-work { grid-template-columns: minmax(0, 1fr); } .sn-work > .sn-code { position: static; } .sn-code pre { max-height: 60vh; } }
-@media (max-width: 640px) { .sn-row { flex-wrap: wrap; gap: 10px 12px; } .sn-row .su-row-main { flex-basis: calc(100% - 60px); } .sn-row .su-btn { flex: 1 1 120px; } .sn-code pre span { padding-left: 46px; } .sn-code pre span::before { width: 32px; } .sn-send { gap: 14px; padding: 14px; } .sn-send small { display: none; } .sn-back { margin-bottom: -6px; } }
+@media (max-width: 640px) { .sn-code pre span { padding-left: 46px; } .sn-code pre span::before { width: 32px; } .sn-send { gap: 14px; padding: 14px; } .sn-send small { display: none; } .sn-back { margin-bottom: -6px; } }

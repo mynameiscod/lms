@@ -258,10 +258,18 @@ export async function handleComeback(tenantId: string, leadId: any, how: string,
     const ownerOk = prev ? await ownerStillWorks(tenantId, prev) : false;
     const longAgo = s.reassignAfterDays > 0 && days !== undefined && days >= s.reassignAfterDays;
     if (!ownerOk || longAgo) {
+      const before: any = await Lead.findById(lead._id).select('assignedTo assignment createdAt').lean();
       await Lead.updateOne({ _id: lead._id }, { $set: { assignedTo: null, 'assignment.assignedTo': null } });
       const { assignLead } = await import('./leadAssignmentService');
       const picked = await assignLead(tenantId, String(lead._id));
       if (picked) out.reassignedTo = picked;
+      // Someone new has it: the old owner's time (and their first call) goes into the owner history.
+      if (picked && prev && picked !== prev) {
+        await Lead.updateOne({ _id: lead._id }, { $push: { 'assignment.previousAssignees': {
+          userId: oid(prev), from: before?.assignment?.assignedAt || before?.createdAt || now, to: now, reason: 'came back after Lost',
+          firstCallAt: before?.assignment?.firstCallAt || null,
+        } } });
+      }
       else if (prev && ownerOk) {
         // Lead Assignment picks nobody (manual mode): the counsellor who had it keeps it.
         await Lead.updateOne({ _id: lead._id }, { $set: { assignedTo: oid(prev), 'assignment.assignedTo': oid(prev) } });

@@ -7,6 +7,7 @@ import User from '../models/User';
 import { permissionsOf } from '../middleware/roleGuard';
 import { createNotifications } from '../notifications/notificationService';
 import { emitWaThread, emitWaUser } from '../realtime/whatsAppChatRealtime';
+import { ownerChange } from './leadFirstCallService';
 
 /**
  * The shared WhatsApp inbox: every conversation of an institute in one list, who owns each one,
@@ -137,11 +138,11 @@ export async function effectiveOwner(tenantId: string, t: { assignedTo?: any; li
 async function setLeadCounsellor(tenantId: string, leadId: any, toUserId: string | null, actorId: string) {
   const now = new Date();
   const who = toUserId ? fullName(await User.findById(toUserId).select('firstName lastName').lean()) || 'a team member' : null;
+  const before: any = await Lead.findOne({ _id: leadId, tenantId: oid(tenantId) }).select('assignedTo assignment createdAt').lean();
+  const change = toUserId ? ownerChange(before, toUserId, now, 'reassigned (WhatsApp inbox)', actorId) : null;
   await Lead.updateOne({ _id: leadId, tenantId: oid(tenantId) }, {
-    $set: toUserId
-      ? { assignedTo: oid(toUserId), 'assignment.assignedTo': oid(toUserId), 'assignment.assignedAt': now }
-      : { assignedTo: null },
-    $push: { activities: { type: 'assignment', description: toUserId ? `Counsellor set to ${who} from the WhatsApp inbox` : 'Counsellor removed from the WhatsApp inbox', createdBy: mongoose.isValidObjectId(actorId) ? oid(actorId) : undefined, createdAt: now } },
+    $set: change ? change.$set : { assignedTo: null },
+    $push: { ...(change?.$push || {}), activities: { type: 'assignment', description: toUserId ? `Counsellor set to ${who} from the WhatsApp inbox` : 'Counsellor removed from the WhatsApp inbox', createdBy: mongoose.isValidObjectId(actorId) ? oid(actorId) : undefined, createdAt: now } },
   });
 }
 

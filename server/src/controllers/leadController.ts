@@ -27,6 +27,8 @@ import { onCallLogged } from '../services/leadAutomationService';
 import { listCounsellors, listCounsellorsWithLoad, isCounsellor, COUNSELLOR_RULE_TEXT } from '../services/leadCounsellorService';
 import { teamManagerIndex } from '../services/salesTeamService';
 import { createMentions, parseMentionIds } from '../services/leadMentionService';
+import { markOwnerCall, firstCallInfo, ownerPeriods } from '../services/leadFirstCallService';
+import { savedOfficeHours } from '../services/workflow/officeHoursStore';
 
 /** GET /leads/counsellors — who can be assigned leads (Super Admin, System Admin, BDM roles). */
 /** GET /leads/team-managers: the Lead Dashboard's "Team manager" filter. */
@@ -285,6 +287,10 @@ export const getLeads = async (req: AuthenticatedRequest, res: Response<ApiRespo
 
     const scope = await resolveLeadScope(req);
     attachTeamManagers(leads, teamIndex);
+    // "Called 12 min after assigned" under Last contact: the current owner's own speed.
+    const oh = await savedOfficeHours(String(req.tenantId)).catch(() => null);
+    const now = new Date();
+    for (const l of leads as any[]) l.firstCall = firstCallInfo(l, oh, now);
 
     res.json({
       success: true,
@@ -543,7 +549,16 @@ export const getLeadById = async (req: AuthenticatedRequest, res: Response<ApiRe
       leadAIService.getOrGenerateSummary(lead._id as mongoose.Types.ObjectId).catch(console.error);
     }
 
-    res.json({ success: true, message: 'Lead fetched', data: lead });
+    // The lead page's "Owners": every owner, when they got it and their own first call.
+    const data: any = lead.toJSON();
+    const names = new Map<string, string>();
+    const addName = (u: any) => { if (u && u._id && (u.firstName || u.lastName)) names.set(String(u._id), `${u.firstName || ''} ${u.lastName || ''}`.trim()); };
+    addName(data.assignedTo);
+    for (const p of data.assignment?.previousAssignees || []) addName(p.userId);
+    const oh = await savedOfficeHours(String(req.tenantId)).catch(() => null);
+    data.owners = ownerPeriods(data, names, oh);
+
+    res.json({ success: true, message: 'Lead fetched', data });
   } catch (error: any) {
     res.status(500).json({ success: false, message: 'Failed to fetch lead', error: error.message });
   }
@@ -791,7 +806,7 @@ export const updateLead = async (req: AuthenticatedRequest, res: Response<ApiRes
         ...(source && { source }),
         ...(assignedTo !== undefined && { assignedTo: assignedTo || null }),
         // keep the assignment record in step, so a reassign is never undone by a stale 'assignment.assignedTo'
-        ...(assignedTo !== undefined && String(assignedTo || '') !== String(oldAssignedToId || '') && { 'assignment.assignedTo': assignedTo || null, 'assignment.assignedBy': req.user!.id, 'assignment.assignedAt': new Date() }),
+        ...(assignedTo !== undefined && String(assignedTo || '') !== String(oldAssignedToId || '') && { 'assignment.assignedTo': assignedTo || null, 'assignment.assignedBy': req.user!.id, 'assignment.assignedAt': new Date(), 'assignment.firstCallAt': null }),
         ...(nextFollowUp !== undefined && { nextFollowUp: nextFollowUp || null }),
         ...(notes !== undefined && { notes }),
         ...(interestConcerns !== undefined && { interestConcerns }),
@@ -808,7 +823,7 @@ export const updateLead = async (req: AuthenticatedRequest, res: Response<ApiRes
         ...interestSet(interests),
         // Owner history (2026-12-12): keep who had the lead before, for the Assignments history.
         ...(assignedTo !== undefined && oldAssignedToId && String(assignedTo || '') !== String(oldAssignedToId) && {
-          $push: { 'assignment.previousAssignees': { userId: oldAssignedToId, from: (currentLead as any).assignment?.assignedAt || currentLead.createdAt, to: new Date(), reason: 'reassigned' } },
+          $push: { 'assignment.previousAssignees': { userId: oldAssignedToId, from: (currentLead as any).assignment?.assignedAt || currentLead.createdAt, to: new Date(), reason: 'reassigned', firstCallAt: (currentLead as any).assignment?.firstCallAt || null } },
         }),
       },
       { new: true, runValidators: true }
@@ -997,6 +1012,7 @@ const recordClick = (type: 'call' | 'whatsapp', description: string, marker: 'di
         $set,
         $inc: { 'telecallerMetrics.totalActions': 1 },
       });
+      if (type === 'call') await markOwnerCall(req.tenantId, leadId, req.user!.id, now);
       res.json({ success: true, message: 'Logged', data: { logged: true } });
     } catch (error: any) {
       res.status(500).json({ success: false, message: 'Failed to log the action', error: error.message });
@@ -1134,6 +1150,7 @@ export const addLeadActivity = async (req: AuthenticatedRequest, res: Response<A
           .populate('assignedTo', 'firstName lastName email')
           .populate('activities.createdBy', 'firstName lastName');
         if (done) {
+          await markOwnerCall(req.tenantId, leadId, req.user!.id, new Date(prev.createdAt));
           if (activityData.callOutcome) onCallLogged(String(req.tenantId), done._id, activityData.callOutcome, (existing.activities as any)[idx]._id).catch(() => {});
           await tagFromActivity();
           return res.json({ success: true, message: 'Activity added', data: done });
@@ -1164,6 +1181,7 @@ export const addLeadActivity = async (req: AuthenticatedRequest, res: Response<A
     if (!lead) {
       return res.status(404).json({ success: false, message: 'Lead not found' });
     }
+    if (type === 'call') await markOwnerCall(req.tenantId, leadId, req.user!.id, now);
     // Automation: schedule the next try after an unanswered call (if switched on).
     if (type === 'call' && activityData.callOutcome) {
       const added: any = lead.activities[lead.activities.length - 1];
@@ -2111,21 +2129,21 @@ export const bulkAssignLeads = async (req: AuthenticatedRequest, res: Response<A
     const actor: any = await User.findById(req.user!.id).select('firstName lastName');
     const actorName = actor ? `${actor.firstName || ''} ${actor.lastName || ''}`.trim() : 'Someone';
     const scope = await buildLeadScopeFilter(req);
-    const leads = await Lead.find({ _id: { $in: ids }, tenantId: req.tenantId, ...scope }).select('assignedTo assignment.assignedAt createdAt');
+    const leads = await Lead.find({ _id: { $in: ids }, tenantId: req.tenantId, ...scope }).select('assignedTo assignment.assignedAt assignment.firstCallAt createdAt');
     const now = new Date();
     let changed = 0;
     for (const l of leads) {
       const from = l.assignedTo ? String(l.assignedTo) : null;
       if (String(from || '') === String(assignedTo || '')) continue;
       await Lead.updateOne({ _id: l._id, tenantId: req.tenantId }, {
-        $set: { assignedTo, 'assignment.assignedTo': assignedTo, 'assignment.assignedBy': req.user!.id, 'assignment.assignedAt': now },
+        $set: { assignedTo, 'assignment.assignedTo': assignedTo, 'assignment.assignedBy': req.user!.id, 'assignment.assignedAt': now, 'assignment.firstCallAt': null },
         $push: {
           activities: {
             type: 'assignment', createdBy: req.user!.id, createdAt: now,
             description: assignedTo ? `Lead assigned to ${assigneeName} by ${actorName} (bulk)` : `Lead unassigned by ${actorName} (bulk)`,
             metadata: { from, to: assignedTo, bulk: true },
           },
-          ...(from ? { 'assignment.previousAssignees': { userId: from, from: (l as any).assignment?.assignedAt || (l as any).createdAt, to: now, reason: 'reassigned (bulk)' } } : {}),
+          ...(from ? { 'assignment.previousAssignees': { userId: from, from: (l as any).assignment?.assignedAt || (l as any).createdAt, to: now, reason: 'reassigned (bulk)', firstCallAt: (l as any).assignment?.firstCallAt || null } } : {}),
         },
       });
       changed++;

@@ -152,6 +152,7 @@ const LeadActivityFeed: React.FC<Props> = ({ rows, empty = 'Nothing here yet.', 
                       <span className={`ldx-icon tone-${TONE[t] || 'slate'}`} aria-hidden="true"><i className={`bi ${r.icon}`} /></span>
                       <div className="ldx-what">
                         <strong>{r.title}</strong>
+                        {r.firstCall && <span className="ldx-firstcall"><i className="bi bi-lightning-charge-fill" aria-hidden="true" /> {r.firstCall}</span>}
                         {r.text && <span className="ldx-text">{r.text}</span>}
                         {r.recordingUrl && <audio className="ldx-audio" controls preload="none" src={r.recordingUrl}>Recording</audio>}
                       </div>

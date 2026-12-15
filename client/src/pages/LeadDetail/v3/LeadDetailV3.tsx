@@ -16,9 +16,9 @@ import SalesCallRecordingCard from '../../../components/leads/SalesCallRecording
 import ChatPanel from '../../../components/WhatsAppChat/ChatPanel';
 import LeadAiCalls from '../LeadAiCalls';
 import LeadLifecycle from './LeadLifecycle';
-import { toRows } from './LeadTimeline';
+import { toRows, tagFirstCalls } from './LeadTimeline';
 import LeadActivityFeed from './LeadActivityFeed';
-import { assignmentHistory, CurrentAssignmentCard, AssignmentHistoryCard, LeadOverviewCard, QuickActionsCard, ActivitySummary, fmtWhen } from './LeadSideCards';
+import { assignmentHistory, CurrentAssignmentCard, AssignmentHistoryCard, OwnersCard, LeadOverviewCard, QuickActionsCard, ActivitySummary, fmtWhen, spanText } from './LeadSideCards';
 import QualificationChecklist from './QualificationChecklist';
 import EditLeadModal from './EditLeadModal';
 import GiveDemoFromLead from '../../../components/lmsDemo/GiveDemoFromLead';
@@ -184,7 +184,7 @@ const LeadDetailV3: React.FC = () => {
     return m;
   }, [pipeline]);
   const outcomeLabel = useCallback((code: string) => outcomes.find(o => o.code === code)?.label || code.replace(/_/g, ' '), [outcomes]);
-  const rows = useMemo(() => toRows(lead?.activities || [], outcomeLabel), [lead, outcomeLabel]);
+  const rows = useMemo(() => tagFirstCalls(toRows(lead?.activities || [], outcomeLabel), lead?.owners, spanText), [lead, outcomeLabel]);
   const openFollowUps = useMemo(() => followUps.filter(f => ['scheduled', 'pending', 'rescheduled'].includes(f.status))
     .sort((a, b) => new Date(a.scheduledAt).getTime() - new Date(b.scheduledAt).getTime()), [followUps]);
   const nextTask = openFollowUps[0];
@@ -583,6 +583,7 @@ const LeadDetailV3: React.FC = () => {
         {/* ── right column ── */}
         <aside className="ldx-side">
           <CurrentAssignmentCard lead={lead} latest={history.find(h => h.kind !== 'created')} canReassign={canReassign} onReassign={openAssign} />
+          <OwnersCard owners={lead.owners} />
           <AssignmentHistoryCard items={history} limit={4} onViewAll={() => setTab('assignments')} />
           <LeadOverviewCard lead={lead} stage={stage} sourceLabel={SOURCE_LABEL[source] || source.replace(/_/g, ' ')} lastActivity={lastActivity} ageDays={ageDays} priority={priorityNode} />
           <QualificationChecklist leadId={lead._id} questions={questions} answers={answers} onSaved={m => { notify('success', m); load(); }} onError={m => notify('danger', m)} />

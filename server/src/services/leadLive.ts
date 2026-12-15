@@ -13,6 +13,7 @@ import Lead from '../models/Lead';
 import User from '../models/User';
 import StaffPresence from '../models/StaffPresence';
 import { savedOfficeHours } from './workflow/officeHoursStore';
+import { ownerFirstCallAt, ownerFirstCallIn } from './leadFirstCallService';
 import { OfficeHours, DEFAULT_OFFICE_HOURS, dayWindow, localParts, zonedTimeToUtc, clockStart } from './workflow/officeHours';
 import { listCounsellors } from './leadCounsellorService';
 import { istDay } from '../utils/istTime';
@@ -112,22 +113,36 @@ export async function liveSnapshot(tenantId: any, scope: Record<string, any>, vi
   const priority = { hot: 0, warm: 0, cold: 0 } as Record<string, number>;
   for (const r of prioRows) if (r._id in priority) priority[r._id] = r.n;
 
-  // Time to first call, counted in office hours only.
-  const firstCalls: any[] = await Lead.find({ ...base, createdAt: win, 'telecallerMetrics.firstCallAt': { $ne: null } })
-    .select('createdAt telecallerMetrics.firstCallAt').limit(3000).lean();
-  const waits = firstCalls.map((l) => minutes(new Date(l.telecallerMetrics.firstCallAt).getTime() - clockStart(new Date(l.createdAt), oh).getTime())).sort((a, b) => a - b);
+  // Time to first call, counted in office hours only: each owner's own first call, from the time
+  // they were given the lead (a reassigned old lead counts from the reassignment, not from the enquiry).
+  const firstCalls: any[] = await Lead.find({ ...base, $and: [...(base.$and || []), ownerFirstCallIn(win)] })
+    .select('createdAt assignment.assignedAt assignment.firstCallAt telecallerMetrics.firstCallAt').limit(3000).lean();
+  const waits = firstCalls.map((l) => {
+    const at = ownerFirstCallAt(l);
+    return at ? minutes(at.getTime() - clockStart(new Date(l.assignment?.assignedAt || l.createdAt), oh).getTime()) : null;
+  }).filter((m): m is number => m !== null).sort((a, b) => a - b);
   const avgFirstCallMin = waits.length ? Math.round(waits.reduce((a, b) => a + b, 0) / waits.length) : null;
   const medianFirstCallMin = waits.length ? waits[Math.floor(waits.length / 2)] : null;
 
-  // Waiting to be called: open, never called, from the last few days. Hot first, then the longest wait.
-  const waitingRows: any[] = await Lead.find({
-    ...base, 'telecallerMetrics.firstCallAt': null, 'milestones.lostAt': null, 'milestones.enrolledAt': null,
-    createdAt: { $gte: new Date(now.getTime() - WAIT_LOOKBACK_DAYS * 86_400_000) },
-  }).select('name phone priority courseInterest source sourceDetails.campaignName utmParams.campaign assignedTo createdAt').populate('assignedTo', 'firstName lastName email').limit(500).lean();
+  // Waiting to be called: open, not called by its current owner yet, given to them (or enquired)
+  // in the last few days. Hot first, then the longest wait. A reassigned lead waits from the reassignment.
+  const lookback = { $gte: new Date(now.getTime() - WAIT_LOOKBACK_DAYS * 86_400_000) };
+  const waitingRows: any[] = (await Lead.find({
+    ...base, 'milestones.lostAt': null, 'milestones.enrolledAt': null,
+    $or: [
+      { 'telecallerMetrics.firstCallAt': null, createdAt: lookback },
+      { assignedTo: { $ne: null }, 'assignment.firstCallAt': null, 'assignment.assignedAt': lookback },
+    ],
+  }).select('name phone priority courseInterest source sourceDetails.campaignName utmParams.campaign assignedTo createdAt assignment.assignedAt assignment.firstCallAt telecallerMetrics.firstCallAt')
+    .populate('assignedTo', 'firstName lastName email').limit(500).lean())
+    .filter((l: any) => (l.assignedTo ? !ownerFirstCallAt(l) : !l.telecallerMetrics?.firstCallAt));
   const waiting = waitingRows.map((l) => {
-    const from = clockStart(new Date(l.createdAt), oh);
+    const since = new Date((l.assignedTo && l.assignment?.assignedAt) || l.createdAt);
+    const reassigned = since.getTime() - new Date(l.createdAt).getTime() > 60_000 && !!l.telecallerMetrics?.firstCallAt;
+    const from = clockStart(since, oh);
     const waitMin = from > now ? 0 : minutes(now.getTime() - from.getTime());
     return {
+      assignedAt: since, reassigned,
       id: String(l._id), name: l.name || 'New lead', phone: l.phone || '', priority: l.priority || 'warm', course: (l.courseInterest || [])[0] || '',
       source: l.source || '', campaign: l.sourceDetails?.campaignName || l.utmParams?.campaign || '', ownerId: l.assignedTo?._id ? String(l.assignedTo._id) : null,
       owner: ownerName(l.assignedTo), createdAt: l.createdAt, waitMin, clockStartsAt: from > now ? from : null,
@@ -179,7 +194,7 @@ export async function liveSnapshot(tenantId: any, scope: Record<string, any>, vi
   const ids = people.map((u) => oid(u._id));
   const [assignedRows, firstCallRows, connectedRows, actionRows, presence] = await Promise.all([
     Lead.aggregate([{ $match: { ...base, assignedTo: { $in: ids }, $or: [{ 'assignment.assignedAt': win }, { createdAt: win }] } }, { $group: { _id: '$assignedTo', n: { $sum: 1 } } }]),
-    Lead.aggregate([{ $match: { ...base, assignedTo: { $in: ids }, 'telecallerMetrics.firstCallAt': win } }, { $group: { _id: '$assignedTo', n: { $sum: 1 } } }]),
+    Lead.aggregate([{ $match: { ...base, assignedTo: { $in: ids }, $and: [...(base.$and || []), ownerFirstCallIn(win)] } }, { $group: { _id: '$assignedTo', n: { $sum: 1 } } }]),
     Lead.aggregate([{ $match: { ...base, assignedTo: { $in: ids }, 'milestones.connectedAt': win } }, { $group: { _id: '$assignedTo', n: { $sum: 1 } } }]),
     Lead.aggregate([
       { $match: { ...base, updatedAt: { $gte: w.start } } },

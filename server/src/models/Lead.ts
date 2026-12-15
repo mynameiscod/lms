@@ -83,11 +83,15 @@ export interface IAssignment {
   assignedTo?: mongoose.Types.ObjectId;
   assignedBy?: mongoose.Types.ObjectId;
   assignedAt?: Date;
+  /** The current owner's first call after assignedAt (leadFirstCallService). Cleared on every new owner. */
+  firstCallAt?: Date | null;
   previousAssignees?: Array<{
     userId: mongoose.Types.ObjectId;
     from: Date;
     to: Date;
     reason?: string;
+    /** That owner's first call while they had the lead. */
+    firstCallAt?: Date | null;
   }>;
 }
 
@@ -620,11 +624,13 @@ const LeadSchema: Schema = new Schema(
       assignedTo: { type: mongoose.Types.ObjectId, ref: 'User' },
       assignedBy: { type: mongoose.Types.ObjectId, ref: 'User' },
       assignedAt: { type: Date },
+      firstCallAt: { type: Date, default: undefined },
       previousAssignees: [{
         userId: { type: mongoose.Types.ObjectId, ref: 'User' },
         from: { type: Date },
         to: { type: Date },
-        reason: { type: String, trim: true }
+        reason: { type: String, trim: true },
+        firstCallAt: { type: Date }
       }]
     },
     

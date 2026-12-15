@@ -246,7 +246,7 @@ export async function assignLead(tenantId: string, leadId: string, opts: AssignO
     const res = await Lead.updateOne(
       { _id: leadId, tenantId, assignedTo: null, 'assignment.assignedTo': null },
       {
-        $set: { assignedTo: oid(chosen), 'assignment.assignedTo': oid(chosen), 'assignment.assignedAt': now, ...(guessedNow && leadGender ? { gender: leadGender, genderSource: 'guessed' } : {}) },
+        $set: { assignedTo: oid(chosen), 'assignment.assignedTo': oid(chosen), 'assignment.assignedAt': now, 'assignment.firstCallAt': null, ...(guessedNow && leadGender ? { gender: leadGender, genderSource: 'guessed' } : {}) },
         $push: { activities: { type: 'assignment', description: `Assigned automatically by ${how}${opts.afterCall ? ' after the AI call' : ''}`, createdBy: lead.createdBy, createdAt: now } },
       },
     );

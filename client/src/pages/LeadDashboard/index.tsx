@@ -92,6 +92,26 @@ const prettyRange = (r: { from?: string; to?: string }) => {
 };
 const initials = (name = '') => name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?';
 const sameDay = (a: Date, b: Date) => istIso(a) === istIso(b);
+/** "12 min", "3 h 5 min", "2 days". */
+const spanText = (m: number) => (m < 60 ? `${m} min` : m < 1440 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}` : `${Math.floor(m / 1440)} day${Math.floor(m / 1440) === 1 ? '' : 's'}`);
+
+/** The current owner's time to first call, under Last contact: from when they got the lead. */
+const FirstCallLine: React.FC<{ fc: any }> = ({ fc }) => {
+  if (!fc) return null;
+  const assigned = fc.assignedAt ? new Date(fc.assignedAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '';
+  if (fc.minutes != null) {
+    return <span className={`ldb-fc ${fc.level}`} title={`Assigned ${assigned}; first call by the current owner ${new Date(fc.calledAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })} (office hours counted)`}>
+      <i className="bi bi-telephone-outbound" aria-hidden="true" /> Called {spanText(fc.minutes)} after assigned
+    </span>;
+  }
+  if (fc.clockStartsAt) {
+    return <span className="ldb-fc ok" title={`Assigned ${assigned}, after office hours`}><i className="bi bi-clock" aria-hidden="true" /> Not called · clock starts {new Date(fc.clockStartsAt).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}</span>;
+  }
+  return <span className={`ldb-fc ${fc.level}`} title={`Assigned ${assigned}; the current owner has not called yet`}>
+    <i className="bi bi-hourglass-split" aria-hidden="true" /> Not called · assigned {spanText(fc.waitingMin || 0)} ago
+  </span>;
+};
+
 const when = (iso?: string) => {
   if (!iso) return '';
   const d = new Date(iso); const now = new Date();
@@ -739,7 +759,7 @@ const LeadDashboard: React.FC = () => {
                     <span className="ldb-stage" style={{ ['--stage' as any]: stage?.color || '#64748b' }}>{stage?.name || '—'}</span>
                     {l.subStageId?.name && <span className="ldb-sub">{l.subStageId.name}</span>}
                   </td>
-                  <td className="ldb-nowrap ldb-c-last" data-label="Last contact">{lastContact ? when(lastContact) : <span className="ldb-muted">—</span>}</td>
+                  <td className="ldb-nowrap ldb-c-last" data-label="Last contact">{lastContact ? when(lastContact) : <span className="ldb-muted">—</span>}<FirstCallLine fc={l.firstCall} /></td>
                   <td className="ldb-nowrap ldb-c-fu" data-label="Follow-up">{fu ? <span className={`ldb-fu ${fuTone}`}><i className="bi bi-calendar3" aria-hidden="true" /> {when(l.nextFollowUp)}</span> : <span className="ldb-muted">—</span>}</td>
                   <td className="ldb-nowrap ldb-c-owner" data-label="Counsellor">{owner ? <><span className="ldb-avatar ldb-avatar-sm" aria-hidden="true">{initials(owner)}</span> {owner}</> : <span className="ldb-muted">Unassigned</span>}</td>
                   <td className="ldb-nowrap ldb-c-mgr" data-label="Team manager" title={l.teamManager?.team ? `Team: ${l.teamManager.team}` : undefined}>{l.teamManager ? <><span className="ldb-avatar ldb-avatar-sm ldb-avatar-mgr" aria-hidden="true">{initials(l.teamManager.name)}</span> {l.teamManager.name}</> : <span className="ldb-muted">—</span>}</td>

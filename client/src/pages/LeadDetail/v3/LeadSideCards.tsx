@@ -65,6 +65,36 @@ export const CurrentAssignmentCard: React.FC<{ lead: any; latest?: HistoryItem; 
   );
 };
 
+/** "12 min", "3 h 5 min", "2 days". */
+export const spanText = (m: number) => (m < 60 ? `${m} min` : m < 1440 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}` : `${Math.floor(m / 1440)} day${Math.floor(m / 1440) === 1 ? '' : 's'}`);
+const callTone = (m: number | null) => (m == null ? 'slate' : m >= 15 ? 'bad' : m >= 5 ? 'warn' : 'good');
+
+/* ── Owners: every owner, when they got the lead and their own first call ── */
+export interface OwnerPeriod { userId: string | null; name: string; current: boolean; assignedAt: string | null; until: string | null; firstCallAt: string | null; minutes: number | null; reason?: string }
+export const OwnersCard: React.FC<{ owners?: OwnerPeriod[] }> = ({ owners }) => {
+  if (!owners?.length) return null;
+  return (
+    <section className="ldv-card ldx-card">
+      <div className="ldx-card-head"><h3>Owners <span className="ldx-muted">(time to first call)</span></h3></div>
+      <ol className="ldx-owners">
+        {owners.map((o, i) => (
+          <li key={`${o.userId || 'none'}-${o.assignedAt || i}`} className={o.current ? 'current' : ''}>
+            <span className="ldx-avatar sm" aria-hidden="true">{initial(o.name)}</span>
+            <div className="ldx-owner-main">
+              <div className="ldx-owner-name"><strong>{o.name}</strong>{o.current ? <span className="ldx-pill good">Now</span> : null}</div>
+              <span className="ldx-muted">Assigned {fmtWhen(o.assignedAt)}{!o.current && o.until ? ` · until ${fmtWhen(o.until)}` : ''}</span>
+              <span className="ldx-muted">First call {o.firstCallAt ? fmtWhen(o.firstCallAt) : o.current ? 'not yet' : 'none'}</span>
+            </div>
+            <span className={`ldx-chip ${callTone(o.minutes)}`} title="From being assigned to their own first call, office hours counted">
+              {o.minutes != null ? spanText(o.minutes) : o.current ? 'Not called' : 'No call'}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+};
+
 /* ── Assignment & Transfer History ── */
 export const AssignmentHistoryCard: React.FC<{ items: HistoryItem[]; limit?: number; onViewAll?: () => void; title?: boolean }> = ({ items, limit, onViewAll, title = true }) => {
   const list = limit ? items.slice(0, limit) : items;

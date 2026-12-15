@@ -9,6 +9,7 @@ import * as settings from './settingsService';
 import * as bunny from './bunnyStorageService';
 import { runWithTenant } from './requestContext';
 import { onCallLogged } from './leadAutomationService';
+import { markOwnerCall } from './leadFirstCallService';
 
 /**
  * Callyzer → CRM. Callyzer is an app on each counsellor's phone that reads the call log and uploads
@@ -458,6 +459,7 @@ async function attach(tenantId: string, call: any, c: NormCall) {
     if (outcome) update.$set = { lastCallOutcome: outcome };
   }
   await Lead.updateOne({ _id: call.leadId, tenantId: tid }, update);
+  if (dir === 'outgoing') await markOwnerCall(tenantId, call.leadId, by, at);
   await CallyzerCall.updateOne({ _id: call._id }, { $set: { matchedBy: 'new' } });
   if (outcome) onCallLogged(tenantId, call.leadId, outcome, actId).catch(() => {});
 }

@@ -28,6 +28,29 @@ export interface TimelineRow {
   type?: string;
   /** Call length in seconds, when logged. */
   durationSec?: number;
+  /** Set on the call that was an owner's first after being assigned: "Ravi's first call · 12 min after assigned". */
+  firstCall?: string;
+}
+
+/**
+ * Tag each owner's first call (from lead.owners) on the timeline. The call row is the one by that
+ * person closest to the recorded time (a dial click and its activity are written moments apart).
+ */
+export function tagFirstCalls(rows: TimelineRow[], owners: any[] | undefined, fmtMin: (m: number) => string): TimelineRow[] {
+  if (!owners?.length) return rows;
+  const tags = new Map<string, string>();
+  for (const o of owners) {
+    if (!o.firstCallAt) continue;
+    const at = new Date(o.firstCallAt).getTime();
+    let best: TimelineRow | null = null; let gap = 5 * 60_000;
+    for (const r of rows) {
+      if (r.type !== 'call' || (r.by && o.name && r.by !== o.name)) continue;
+      const d = Math.abs(new Date(r.at).getTime() - at);
+      if (d <= gap) { best = r; gap = d; }
+    }
+    if (best && !tags.has(best.key)) tags.set(best.key, `${o.current ? 'First call by the current owner' : `${o.name}'s first call`}${o.minutes != null ? ` · ${fmtMin(o.minutes)} after assigned` : ''}`);
+  }
+  return tags.size ? rows.map((r) => (tags.has(r.key) ? { ...r, firstCall: tags.get(r.key) } : r)) : rows;
 }
 
 export function toRows(activities: any[], outcomeLabel: (code: string) => string): TimelineRow[] {

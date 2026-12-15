@@ -128,7 +128,8 @@
 /* ── Row 2: Tab Cards ──────────────────────────── */
 .qr-tab-cards-row {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  /* Five cards since "Done / Not done" (2026-12-15); they wrap on narrower screens. */
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
   gap: 14px;
   margin-bottom: 20px;
 }

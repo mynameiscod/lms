@@ -956,6 +956,48 @@ class AssignmentController {
     }
   }
 
+  // GET /assignments/:id/done-report — "Done / Not done" tab: who submitted (with late) and who
+  // did not, with batch names, for copying into WhatsApp. Same students and same "completed" as
+  // the Completion tab above. Read only.
+  getDoneReport = async (req: AuthRequest, res: Response) => {
+    try {
+      const tenantId = req.tenantId;
+      if (!tenantId) return res.status(401).json({ message: 'Unauthorized' });
+      if (!Types.ObjectId.isValid(String(req.params.id))) return res.status(404).json({ success: false, message: 'Assignment not found' });
+      const tenantObjectId = new Types.ObjectId(tenantId);
+      const Assignment = require('../models/Assignment').default;
+      const Submission = require('../models/Submission').default;
+      const { buildDoneReport } = require('../services/doneReportService');
+      const a = await Assignment.findOne({ _id: req.params.id, tenant: tenantObjectId })
+        .select('title dueDate accessibleTo selectedBatches selectedStudents batch').lean();
+      if (!a) return res.status(404).json({ success: false, message: 'Assignment not found' });
+
+      const students = await this.resolveTargetStudents(tenantObjectId, a);
+      const COMPLETED = new Set(['submitted', 'graded', 'grading', 'late']);
+      const subs: any[] = await Submission.find({ tenant: tenantObjectId, assignment: a._id, student: { $in: students.map((s: any) => s._id) } })
+        .select('student status submittedAt').lean();
+      const states = new Map<string, any>();
+      for (const sub of subs) {
+        const sid = String(sub.student);
+        const cur = states.get(sid) || { done: false, started: false, submittedAt: null, lateFlag: false };
+        if (COMPLETED.has(sub.status)) {
+          // The first submitted try decides on time / late.
+          const at = sub.submittedAt ? new Date(sub.submittedAt) : null;
+          if (!cur.done || (at && (!cur.submittedAt || at < cur.submittedAt))) {
+            cur.submittedAt = at || cur.submittedAt; cur.lateFlag = sub.status === 'late';
+          }
+          cur.done = true;
+        } else if (sub.status === 'in_progress') cur.started = true;
+        states.set(sid, cur);
+      }
+      const data = await buildDoneReport({ tenantId: String(tenantId), kind: 'assignment', item: { _id: a._id, title: a.title, dueDate: a.dueDate }, students, states });
+      res.json({ success: true, data });
+    } catch (error) {
+      console.error('Get done report error:', error);
+      res.status(500).json({ success: false, message: error instanceof Error ? error.message : 'Failed to get the report' });
+    }
+  }
+
   // POST /assignments/:id/remind  { studentIds?: string[], batch?: string }
   // Re-notify pending students (email + in-app). Defaults to all not-completed students.
   remindPending = async (req: AuthRequest, res: Response) => {

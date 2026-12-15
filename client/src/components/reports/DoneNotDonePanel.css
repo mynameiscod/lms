@@ -1,0 +1,50 @@
+/* Done / Not done panel (Assignment Reports, Quiz Reports). Scoped under .dnd. CodeBegun navy #051D64, teal #359AAD. */
+.dnd { --dnd-navy: #051d64; --dnd-teal: #359aad; --dnd-line: #e5e7eb; --dnd-muted: #64748b; color: #1f2937; font-size: 0.9rem; }
+.dnd-top { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.dnd-title { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.dnd-title strong { color: var(--dnd-navy); font-size: 1.02rem; }
+.dnd-title span { color: var(--dnd-muted); font-size: 0.82rem; }
+.dnd-batch { display: flex; flex-direction: column; gap: 4px; font-size: 0.78rem; font-weight: 700; color: var(--dnd-muted); margin: 0; }
+.dnd-batch select { padding: 7px 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.86rem; min-width: 240px; max-width: 100%; color: #1f2937; background: #fff; }
+.dnd-msg { background: #e6f4f6; color: #0f3d47; border-radius: 8px; padding: 8px 12px; margin-bottom: 10px; font-size: 0.86rem; }
+.dnd-empty, .dnd-error { padding: 28px; text-align: center; color: var(--dnd-muted); }
+.dnd-error { color: #b91c1c; }
+
+.dnd-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.dnd-col { border: 1px solid var(--dnd-line); border-radius: 12px; background: #fff; overflow: hidden; min-width: 0; }
+.dnd-col header { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 12px; border-bottom: 1px solid var(--dnd-line); }
+.dnd-col.pending header { background: #fff7ed; }
+.dnd-col.done header { background: #ecfdf5; }
+.dnd-col h4 { margin: 0; font-size: 0.92rem; font-weight: 700; display: flex; align-items: center; gap: 6px; }
+.dnd-col.pending h4 { color: #9a3412; }
+.dnd-col.done h4 { color: #065f46; }
+.dnd-col h4 span { background: #fff; border-radius: 999px; padding: 0 9px; font-size: 0.82rem; }
+.dnd-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.dnd-actions button { border: 1px solid #cbd5e1; background: #fff; border-radius: 8px; padding: 5px 10px; font-size: 0.8rem; font-weight: 600; color: #334155; display: inline-flex; gap: 5px; align-items: center; cursor: pointer; }
+.dnd-actions button:hover:not(:disabled) { border-color: var(--dnd-teal); color: var(--dnd-navy); }
+.dnd-actions button:disabled { opacity: 0.5; cursor: default; }
+
+.dnd-col ul { list-style: none; margin: 0; padding: 0; max-height: 460px; overflow-y: auto; }
+.dnd-col li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid #f1f5f9; }
+.dnd-col li:last-child { border-bottom: 0; }
+.dnd-col li label { display: flex; align-items: center; gap: 8px; margin: 0; cursor: pointer; min-width: 0; flex: 1; }
+.dnd-col li input { accent-color: var(--dnd-teal); flex-shrink: 0; }
+.dnd-name { display: flex; flex-direction: column; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.dnd-name small { font-weight: 400; color: var(--dnd-muted); font-size: 0.76rem; }
+.dnd-when { display: inline-flex; align-items: center; gap: 6px; color: var(--dnd-muted); font-size: 0.78rem; white-space: nowrap; }
+.dnd-tag { border-radius: 999px; padding: 1px 8px; font-size: 0.72rem; font-weight: 700; white-space: nowrap; }
+.dnd-tag.started { background: #fef3c7; color: #b45309; }
+.dnd-tag.late { background: #fee2e2; color: #b91c1c; }
+.dnd-none { padding: 18px 12px; margin: 0; color: var(--dnd-muted); text-align: center; }
+
+@media (max-width: 760px) {
+  .dnd-cols { grid-template-columns: 1fr; }
+  .dnd-batch, .dnd-batch select { width: 100%; min-width: 0; }
+}
+
+/* The pickers above the panel (Assignment Reports tab). */
+.dnd-pickers { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+.dnd-pickers label { display: flex; flex-direction: column; gap: 4px; font-size: 0.78rem; font-weight: 700; color: #64748b; margin: 0; min-width: 220px; }
+.dnd-pickers label.grow { flex: 1 1 320px; }
+.dnd-pickers select { padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.88rem; color: #1f2937; background: #fff; width: 100%; }
+@media (max-width: 760px) { .dnd-pickers label { min-width: 0; flex: 1 1 100%; } }

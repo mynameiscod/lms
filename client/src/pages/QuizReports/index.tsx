@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { quizApi } from '../../api';
+import DoneNotDonePanel from '../../components/reports/DoneNotDonePanel';
 import { Alert, Spinner } from '../../components/common';
 import './QuizReportsPage.css';
 
@@ -76,7 +77,7 @@ const QuizReportsPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [dataLoading, setDataLoading] = useState(false);
   const [error, setError] = useState('');
-  const [viewType, setViewType] = useState<'overview' | 'distribution' | 'students' | 'performers'>('overview');
+  const [viewType, setViewType] = useState<'overview' | 'distribution' | 'students' | 'performers' | 'done'>('overview');
   const [sortBy, setSortBy] = useState<'name' | 'score' | 'attempts'>('score');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
 
@@ -243,6 +244,13 @@ const QuizReportsPage: React.FC = () => {
       subMetric: topPerformers.length > 0
         ? `${topPerformers[0]?.percentage ?? 0}% top score`
         : '',
+    },
+    {
+      key: 'done' as const,
+      icon: '📋',
+      label: 'Done / Not done',
+      metric: distributionStats ? `${distributionStats.pending} not done` : 'Select a quiz',
+      subMetric: distributionStats ? 'Copy names for WhatsApp' : '',
     },
   ];
 
@@ -633,6 +641,8 @@ const QuizReportsPage: React.FC = () => {
                 )}
               </div>
             )}
+
+            {viewType === 'done' && <DoneNotDonePanel kind="quiz" itemId={selectedQuizId} />}
 
             {viewType === 'performers' && (
               <div className="performers-section">

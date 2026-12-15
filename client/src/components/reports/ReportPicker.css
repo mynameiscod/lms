@@ -1,0 +1,51 @@
+/* Report picker: search + newest given first (Quiz Reports, Assignment Reports → Done / Not done). */
+.rp { position: relative; width: 100%; min-width: 0; }
+.rp-trigger {
+  width: 100%; display: flex; align-items: center; gap: 10px; text-align: left;
+  min-height: 44px; padding: 6px 12px; border: 1px solid #cbd5e1; border-radius: 10px; background: #fff;
+  color: #051D64; cursor: pointer; font: inherit;
+}
+.rp-trigger:hover:not(:disabled), .rp.open .rp-trigger { border-color: #359AAD; box-shadow: 0 0 0 3px rgba(53, 154, 173, .15); }
+.rp-trigger:disabled { background: #f8fafc; cursor: default; color: #94a3b8; }
+.rp-trigger-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.rp-trigger-text b { font-weight: 700; font-size: .95rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rp-trigger-text small { color: #64748b; font-size: .78rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rp-placeholder { color: #64748b; }
+.rp-trigger .bi { color: #64748b; transition: transform .15s; }
+.rp.open .rp-trigger .bi-chevron-down { transform: rotate(180deg); }
+
+.rp-pop {
+  position: absolute; z-index: 1050; top: calc(100% + 6px); left: 0; right: 0;
+  background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; box-shadow: 0 16px 40px rgba(5, 29, 100, .16);
+  display: flex; flex-direction: column; max-height: min(460px, 70vh); overflow: hidden;
+}
+.rp-search { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid #eef2f7; }
+.rp-search .bi-search { color: #64748b; }
+.rp .rp-search input { flex: 1; min-width: 0; width: auto; height: auto; margin: 0; padding: 4px 0; border: 0 !important; outline: none !important; box-shadow: none !important; border-radius: 0; font: inherit; font-size: .95rem; color: #051D64; background: transparent; }
+.rp-clear { border: 0; background: #f1f5f9; color: #475569; width: 26px; height: 26px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; font-size: .7rem; }
+.rp-count { padding: 6px 14px; font-size: .74rem; color: #64748b; background: #f8fafc; border-bottom: 1px solid #eef2f7; }
+.rp-list { list-style: none; margin: 0; padding: 4px; overflow-y: auto; }
+.rp-list li {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; align-items: center;
+  padding: 8px 10px; border-radius: 8px; cursor: pointer;
+}
+.rp-list li.hi { background: #eef7f9; }
+.rp-list li.sel .rp-title { color: #0f6b7c; }
+.rp-list li.muted .rp-title { color: #94a3b8; }
+.rp-title { grid-column: 1; font-weight: 600; font-size: .9rem; color: #051D64; overflow-wrap: anywhere; }
+.rp-meta { grid-column: 1; font-size: .76rem; color: #64748b; }
+.rp-tick { grid-column: 2; grid-row: 1 / span 2; color: #359AAD; font-size: 1.1rem; }
+.rp-none { margin: 0; padding: 18px 14px; color: #64748b; font-size: .88rem; }
+
+.rp-backdrop { display: none; }
+/* Phones: a sheet near the top (the keyboard opens at the bottom) over a dimmed page. */
+@media (max-width: 600px) {
+  .rp-backdrop { display: block; position: fixed; inset: 0; z-index: 1049; background: rgba(5, 29, 100, .28); }
+  .rp-pop { position: fixed; left: 8px; right: 8px; top: 12px; bottom: auto; max-height: 62vh; }
+}
+/* Beats the admin surface's global input:focus border (AdminCore.css) — the search box sits inside the panel's own frame. */
+.rp .rp-search .rp-q.rp-q.rp-q, .rp .rp-search .rp-q.rp-q.rp-q:focus, .rp .rp-search .rp-q.rp-q.rp-q:focus-visible {
+  border: 0 !important; box-shadow: none !important; outline: none !important; border-radius: 0 !important; min-height: 0; background: transparent;
+}
+.rp .rp-search .rp-q::-webkit-search-cancel-button { display: none; }
+.rp-search:focus-within { background: #fbfdfe; }

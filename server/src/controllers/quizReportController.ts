@@ -287,11 +287,16 @@ export const getQuizzesForReporting = async (req: Request, res: Response) => {
           completedAttempts: submittedAttempts.length,
           averageScore: Math.round(averageScore * 100) / 100,
           passRate: Math.round(passRate * 100) / 100,
-          createdAt: quiz.createdAt
+          createdAt: quiz.createdAt,
+          // When it was last given to a batch (assigning it again counts): the report picker lists it first.
+          lastAssignedAt: (quiz as any).lastAssignedAt || null,
         };
       })
     );
 
+    // Most recently given (or, never given, created) first.
+    const recentAt = (q: any) => Math.max(q.lastAssignedAt ? new Date(q.lastAssignedAt).getTime() : 0, q.createdAt ? new Date(q.createdAt).getTime() : 0);
+    quizzesWithStats.sort((a, b) => recentAt(b) - recentAt(a));
     res.json(quizzesWithStats);
   } catch (error: any) {
     res.status(500).json({ message: error.message });

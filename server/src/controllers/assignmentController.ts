@@ -887,9 +887,12 @@ class AssignmentController {
       if (type && type !== 'all') match.type = type;
 
       const assignments = await Assignment.find(match)
-        .select('title type difficulty dueDate totalPoints accessibleTo selectedBatches selectedStudents batch createdAt')
+        .select('title type difficulty dueDate totalPoints accessibleTo selectedBatches selectedStudents batch createdAt lastAssignedAt')
         .sort({ createdAt: -1 })
         .lean();
+      // Most recently given to a batch first (assigning it again counts); never given = by creation.
+      const recentAt = (a: any) => Math.max(a.lastAssignedAt ? new Date(a.lastAssignedAt).getTime() : 0, a.createdAt ? new Date(a.createdAt).getTime() : 0);
+      assignments.sort((x: any, y: any) => recentAt(y) - recentAt(x));
 
       const rows: any[] = [];
       for (const a of assignments) {
@@ -904,7 +907,7 @@ class AssignmentController {
         const notStarted = Math.max(0, total - completed - inProgress);
         rows.push({
           _id: a._id, title: a.title, type: a.type, difficulty: a.difficulty, dueDate: a.dueDate,
-          createdAt: a.createdAt, totalPoints: a.totalPoints, accessibleTo,
+          createdAt: a.createdAt, lastAssignedAt: a.lastAssignedAt || null, totalPoints: a.totalPoints, accessibleTo,
           total, completed, inProgress, notStarted,
           completionRate: total ? Math.round((completed / total) * 100) : 0,
         });

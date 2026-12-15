@@ -62,6 +62,8 @@
   min-width: 280px;
 }
 
+.qr-quiz-picker { flex: 1; min-width: 0; }
+
 .qr-quiz-select {
   flex: 1;
   padding: 12px 16px;

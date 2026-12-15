@@ -2,17 +2,17 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { assignmentApi } from '../../api/assignmentApi';
 import { batchApi } from '../../api';
 import DoneNotDonePanel from '../../components/reports/DoneNotDonePanel';
+import ReportPicker, { newestFirst } from '../../components/reports/ReportPicker';
 
 /**
- * Assignment Reports → "Done / Not done": pick a batch and an assignment (newest due date first),
+ * Assignment Reports → "Done / Not done": pick a batch and an assignment (most recently given first, with search),
  * see who submitted and who did not, and copy the names for the batch's WhatsApp group.
  * The assignment list is the Completion tab's (published, given to that batch).
  */
 
-interface Row { _id: string; title: string; dueDate?: string; createdAt?: string; total: number; completed: number }
+interface Row { _id: string; title: string; dueDate?: string; createdAt?: string; lastAssignedAt?: string | null; total: number; completed: number }
 
 const fmtDay = (d?: string) => (d ? new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : 'no due date');
-const when = (r: Row) => new Date(r.dueDate || r.createdAt || 0).getTime();
 
 const DoneNotDoneTab: React.FC<{ typeFilter: string }> = ({ typeFilter }) => {
   const [batches, setBatches] = useState<{ _id: string; name: string }[]>([]);
@@ -38,11 +38,15 @@ const DoneNotDoneTab: React.FC<{ typeFilter: string }> = ({ typeFilter }) => {
     return () => { live = false; };
   }, [batch, typeFilter]);
 
-  const sorted = useMemo(() => [...rows].filter(r => r.total > 0).sort((a, b) => when(b) - when(a)), [rows]);
+  // Most recently given to a batch first (assigning it again counts), with search in the picker.
+  const items = useMemo(() => newestFirst(rows.filter(r => r.total > 0).map(r => ({
+    id: r._id, title: r.title, givenAt: r.lastAssignedAt || null, createdAt: r.createdAt,
+    meta: `${r.dueDate ? `due ${fmtDay(r.dueDate)} · ` : ''}${r.completed} of ${r.total} done`,
+  }))), [rows]);
   // Keep the picked assignment if it is still in the list; otherwise start with the newest.
   useEffect(() => {
-    if (!sorted.some(r => r._id === itemId)) setItemId(sorted[0]?._id || '');
-  }, [sorted, itemId]);
+    if (!items.some(r => r.id === itemId)) setItemId(items[0]?.id || '');
+  }, [items, itemId]);
 
   return (
     <div>
@@ -54,14 +58,17 @@ const DoneNotDoneTab: React.FC<{ typeFilter: string }> = ({ typeFilter }) => {
             {batches.map(b => <option key={b._id} value={b._id}>{b.name}</option>)}
           </select>
         </label>
-        <label className="grow">
-          Assignment
-          <select value={itemId} onChange={e => setItemId(e.target.value)} disabled={loading || !sorted.length}>
-            {loading && <option value="">Loading…</option>}
-            {!loading && !sorted.length && <option value="">No assignments given{batch ? ' to this batch' : ''} yet</option>}
-            {!loading && sorted.map(r => <option key={r._id} value={r._id}>{r.title} · due {fmtDay(r.dueDate)} · {r.completed} of {r.total} done</option>)}
-          </select>
-        </label>
+        <div className="dnd-pick grow">
+          <span>Assignment</span>
+          <ReportPicker
+            items={loading ? [] : items}
+            value={itemId}
+            onChange={setItemId}
+            label="Choose an assignment"
+            disabled={loading || !items.length}
+            emptyText={loading ? 'Loading…' : `No assignments given${batch ? ' to this batch' : ''} yet`}
+          />
+        </div>
       </div>
       {itemId && <DoneNotDonePanel kind="assignment" itemId={itemId} preferBatch={batch} />}
     </div>

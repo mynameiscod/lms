@@ -43,6 +43,8 @@ export const leadArchiveApi = {
   getRun: (id: string) => axios.get(`${BASE}/runs/${id}`, h()).then(d) as Promise<ArchiveRun>,
   archived: (q: { search?: string; page?: number; runId?: string }) =>
     axios.get(`${BASE}/archived`, { ...h(), params: q }).then(d) as Promise<{ rows: ArchiveLeadRow[]; total: number; page: number; pages: number }>,
+  /** One lead, from its page (admins only). */
+  archiveOne: (leadId: string, reason: string) => axios.post(`${BASE}/lead/${leadId}`, { reason }, h()).then(d) as Promise<{ archived: number; runId: string }>,
   restore: (body: { leadIds?: string[]; runId?: string }) => axios.post(`${BASE}/restore`, body, h()).then(d) as Promise<{ restored: number }>,
   purgePreview: () => axios.get(`${BASE}/purge/preview`, h()).then(d) as Promise<{ count: number; cutoff: string; sample: { name: string; archivedAt: string }[] }>,
   purge: (confirm: number) => axios.post(`${BASE}/purge`, { confirm }, h()).then(d) as Promise<ArchiveRun>,

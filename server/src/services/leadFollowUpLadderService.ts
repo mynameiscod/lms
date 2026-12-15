@@ -123,10 +123,27 @@ export async function isAttemptSubStage(tenantId: string, subStageId: any): Prom
 
 /** The ladder's open follow-up tasks for a lead are closed (the lead answered or moved on). */
 async function closeLadderTasks(tenantId: string, leadId: any, note: string) {
-  await FollowUpReminder.updateMany(
+  const open: any[] = await FollowUpReminder.find(
     { tenantId: oid(tenantId), leadId: oid(leadId), automationKey: { $regex: `^${LADDER_KEY}` }, status: { $in: OPEN_FOLLOW_UP_STATUSES } },
-    { $set: { status: 'cancelled', notes: note } },
-  );
+  ).select('_id scheduledAt').lean();
+  if (!open.length) return;
+  await FollowUpReminder.updateMany({ _id: { $in: open.map((t) => t._id) } }, { $set: { status: 'cancelled', notes: note } });
+  await dropLadderDate(tenantId, leadId, open.map((t) => t.scheduledAt));
+}
+
+/**
+ * The ladder saved its next call on the lead too (lead.nextFollowUp — the "Next follow-up" card).
+ * When its task is closed, that date goes with it: the lead shows the counsellor's own open
+ * follow-up if there is one, otherwise none. A date that is not the ladder's is left alone.
+ * (Bug 2026-12-15: a lead moved to Lost after "No answer 3 of 6" still showed the 6:02 pm call.)
+ */
+export async function dropLadderDate(tenantId: string, leadId: any, ladderTimes: (Date | null | undefined)[]) {
+  const lead: any = await Lead.findOne({ _id: oid(leadId), tenantId: oid(tenantId) }).select('nextFollowUp').lean();
+  const cur = lead?.nextFollowUp ? new Date(lead.nextFollowUp).getTime() : null;
+  if (cur === null || !ladderTimes.some((t) => t && Math.abs(new Date(t).getTime() - cur) < 1000)) return;
+  const next: any = await FollowUpReminder.findOne({ tenantId: oid(tenantId), leadId: oid(leadId), status: { $in: OPEN_FOLLOW_UP_STATUSES } })
+    .sort({ scheduledAt: 1 }).select('scheduledAt').lean();
+  await Lead.updateOne({ _id: oid(leadId) }, { $set: { nextFollowUp: next?.scheduledAt || null } });
 }
 
 /** One open follow-up per lead: the ladder's task replaces older open ones. */
@@ -155,11 +172,9 @@ export async function afterStageChange(input: {
   const tz = (await officeHoursOf(tenantId)).timezone;
 
   if (plan.kind === 'none') {
-    // Answered, or moved somewhere the ladder does not cover: stop it.
-    if ((lead.noAnswer?.count || 0) > 0) {
-      await Lead.updateOne({ _id: lead._id }, { $set: { 'noAnswer.count': 0 } });
-      await closeLadderTasks(tenantId, lead._id, 'The lead was reached or moved on');
-    }
+    // Answered, or moved somewhere the ladder does not cover: stop it (a pending "call back" too).
+    if ((lead.noAnswer?.count || 0) > 0) await Lead.updateOne({ _id: lead._id }, { $set: { 'noAnswer.count': 0 } });
+    await closeLadderTasks(tenantId, lead._id, 'The lead was reached or moved on');
     return plan;
   }
 
@@ -188,7 +203,7 @@ export async function afterStageChange(input: {
         note: `Follow-up ladder: ${plan.attempt - 1} follow-ups were not answered. Moved to Lost automatically.`,
         actor: { id: String(owner), role: 'SYSTEM' }, source: 'automation',
       });
-      await Lead.updateOne({ _id: lead._id }, { $set: { 'noAnswer.count': plan.attempt, 'noAnswer.of': plan.of, 'noAnswer.lastAt': now, nextFollowUp: null } });
+      await Lead.updateOne({ _id: lead._id }, { $set: { 'noAnswer.count': plan.attempt, 'noAnswer.of': plan.of, 'noAnswer.lastAt': now } });
     } catch (e: any) {
       console.error('[follow-up-ladder] could not move to Lost:', e?.message);
     }

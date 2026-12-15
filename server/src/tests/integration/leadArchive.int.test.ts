@@ -131,3 +131,29 @@ describe('permanent delete after three years', () => {
     if (thread) expect((await WhatsAppThread.findById(thread._id).lean() as any).leadId).toBeUndefined();
   });
 });
+
+describe('archive one lead from its page (2026-12-15)', () => {
+  it('an admin archives it with a reason and can restore it', async () => {
+    const l = await mk({ name: 'Duplicate', stageId: fresh._id });
+    const r = await svc.archiveFromLeadPage(String(T), String(admin._id), 'TENANT_ADMIN', String(l._id), 'Duplicate of another lead');
+    expect(r.archived).toBe(1);
+    const doc: any = await Lead.findById(l._id).lean();
+    expect(doc.archivedAt).toBeTruthy();
+    expect(doc.archiveReason).toBe('Duplicate of another lead');
+    await expect(svc.archiveFromLeadPage(String(T), String(admin._id), 'TENANT_ADMIN', String(l._id), 'again')).rejects.toMatchObject({ status: 404 });
+    await svc.restore(String(T), String(admin._id), { leadIds: [String(l._id)] });
+    expect(((await Lead.findById(l._id).lean()) as any).archivedAt).toBeFalsy();
+  });
+
+  it('a counsellor is refused, and a reason is required', async () => {
+    const l = await mk({ stageId: fresh._id });
+    await expect(svc.archiveFromLeadPage(String(T), String(admin._id), 'STAFF', String(l._id), 'x')).rejects.toMatchObject({ status: 403 });
+    await expect(svc.archiveFromLeadPage(String(T), String(admin._id), 'TENANT_ADMIN', String(l._id), '  ')).rejects.toMatchObject({ status: 400 });
+    expect(((await Lead.findById(l._id).lean()) as any).archivedAt).toBeFalsy();
+  });
+
+  it('cannot reach another institute\'s lead', async () => {
+    const other = await Lead.create({ tenantId: new mongoose.Types.ObjectId(), name: 'Other', phone: '9811122233', source: 'meta_form', stageId: fresh._id, createdBy: admin._id, courseInterest: [] } as any);
+    await expect(svc.archiveFromLeadPage(String(T), String(admin._id), 'TENANT_ADMIN', String(other._id), 'x')).rejects.toMatchObject({ status: 404 });
+  });
+});

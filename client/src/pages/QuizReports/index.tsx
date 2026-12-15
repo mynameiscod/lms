@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { quizApi } from '../../api';
 import DoneNotDonePanel from '../../components/reports/DoneNotDonePanel';
+import ReportPicker, { newestFirst } from '../../components/reports/ReportPicker';
 import { Alert, Spinner } from '../../components/common';
 import './QuizReportsPage.css';
 
@@ -13,6 +14,8 @@ interface QuizSummary {
   averageScore: number;
   passRate: number;
   createdAt: string;
+  /** Last time it was given to a batch (assigning again counts). */
+  lastAssignedAt?: string | null;
 }
 
 interface StudentPerformance {
@@ -255,6 +258,11 @@ const QuizReportsPage: React.FC = () => {
   ];
 
   const selectedQuiz = quizzes.find(q => q._id === selectedQuizId);
+  // Most recently given first; quizzes nobody has taken yet go last.
+  const pickerItems = newestFirst(quizzes.map(q => ({
+    id: q._id, title: q.title, givenAt: q.lastAssignedAt || null, createdAt: q.createdAt,
+    meta: `${q.completedAttempts || 0} completed, ${q.totalAttempts} total`, muted: !q.totalAttempts,
+  })));
 
   return (
     <div className="quiz-reports-page">
@@ -273,18 +281,16 @@ const QuizReportsPage: React.FC = () => {
             </div>
           </div>
           <div className="qr-selector-right">
-            <select
-              value={selectedQuizId}
-              onChange={(e) => handleQuizSelect(e.target.value)}
-              className="qr-quiz-select"
-            >
-              <option value="">— Choose a quiz —</option>
-              {quizzes.map(quiz => (
-                <option key={quiz._id} value={quiz._id}>
-                  {quiz.title} ({quiz.completedAttempts || 0} completed, {quiz.totalAttempts} total)
-                </option>
-              ))}
-            </select>
+            <div className="qr-quiz-picker">
+              <ReportPicker
+                items={pickerItems}
+                value={selectedQuizId}
+                onChange={handleQuizSelect}
+                label="Choose a quiz"
+                placeholder="— Choose a quiz —"
+                emptyText="No quizzes yet"
+              />
+            </div>
             {selectedQuizId && (
               <button className="qr-export-btn" onClick={exportToCSV} title="Export to CSV">
                 📥 Export CSV

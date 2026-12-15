@@ -21,6 +21,7 @@ import QuizAttempt from '../../models/QuizAttempt';
 import AssessmentSchedule from '../../models/AssessmentSchedule';
 import assignmentController from '../../controllers/assignmentController';
 import { getDoneReport as quizDoneReport, getNonAttendees } from '../../controllers/quizController';
+import { getQuizzesForReporting } from '../../controllers/quizReportController';
 
 const T = new mongoose.Types.ObjectId();
 let B1: mongoose.Types.ObjectId, B2: mongoose.Types.ObjectId;
@@ -95,4 +96,24 @@ it('quiz: one submitted try is done, a try in progress is "started", and the sam
 it('404 for an unknown or invalid id', async () => {
   expect((await call(assignmentController.getDoneReport, { id: 'nope' })).code).toBe(404);
   expect((await call(quizDoneReport, { quizId: String(new mongoose.Types.ObjectId()) })).code).toBe(404);
+});
+
+it('the report pickers list the most recently given first (an old one given again today goes on top)', async () => {
+  const day = (n: number) => new Date(Date.now() - n * 86_400_000);
+  await Assignment.collection.insertMany([
+    { tenant: T, title: 'New but not given', type: 'coding', status: 'published', accessibleTo: 'everyone', createdAt: day(2) },
+    { tenant: T, title: 'Old, given again today', type: 'coding', status: 'published', accessibleTo: 'everyone', createdAt: day(60), lastAssignedAt: day(0) },
+    { tenant: T, title: 'Given last week', type: 'coding', status: 'published', accessibleTo: 'everyone', createdAt: day(30), lastAssignedAt: day(7) },
+  ] as any);
+  const a = await call(assignmentController.getCompletionReport, {});
+  expect(a.body.data.map((r: any) => r.title)).toEqual(['Old, given again today', 'New but not given', 'Given last week']);
+  expect(a.body.data[0].lastAssignedAt).toBeTruthy();
+
+  const quiz = (title: string, createdAt: Date, lastAssignedAt?: Date) => ({
+    title, tenantId: String(T), createdBy: 'x', accessibleTo: 'everyone', startDate: day(90), endDate: day(-30), startTime: '09:00', endTime: '18:00',
+    totalMarks: 10, totalTime: 20, createdAt, ...(lastAssignedAt ? { lastAssignedAt } : {}),
+  });
+  await Quiz.collection.insertMany([quiz('Quiz new', day(3)), quiz('Quiz old, given today', day(80), day(0)), quiz('Quiz oldest', day(90))] as any);
+  const q = await call(getQuizzesForReporting, {});
+  expect(q.body.map((r: any) => r.title)).toEqual(['Quiz old, given today', 'Quiz new', 'Quiz oldest']);
 });

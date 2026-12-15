@@ -44,7 +44,7 @@
 
 /* The pickers above the panel (Assignment Reports tab). */
 .dnd-pickers { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
-.dnd-pickers label { display: flex; flex-direction: column; gap: 4px; font-size: 0.78rem; font-weight: 700; color: #64748b; margin: 0; min-width: 220px; }
-.dnd-pickers label.grow { flex: 1 1 320px; }
+.dnd-pickers label, .dnd-pickers .dnd-pick { display: flex; flex-direction: column; gap: 4px; font-size: 0.78rem; font-weight: 700; color: #64748b; margin: 0; min-width: 220px; }
+.dnd-pickers label.grow, .dnd-pickers .dnd-pick.grow { flex: 1 1 320px; }
 .dnd-pickers select { padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.88rem; color: #1f2937; background: #fff; width: 100%; }
-@media (max-width: 760px) { .dnd-pickers label { min-width: 0; flex: 1 1 100%; } }
+@media (max-width: 760px) { .dnd-pickers label, .dnd-pickers .dnd-pick { min-width: 0; flex: 1 1 100%; } }

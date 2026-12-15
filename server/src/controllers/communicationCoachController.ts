@@ -8,7 +8,7 @@ import CommunicationProfile from '../models/CommunicationProfile';
 import CommunicationStreak from '../models/CommunicationStreak';
 import User from '../models/User';
 import * as bunny from '../services/bunnyStorageService';
-import { transcribeFile } from '../services/speakingService';
+import { transcribeFile, isNoAudio, STT_BUSY_MESSAGE } from '../services/speakingService';
 import { computeSpeechMetrics } from '../services/communicationEvalService';
 import { computeSignals } from '../services/communicationSignalsService';
 import { coachCompare, coachStudentDetail, setReadinessOverride } from '../services/communicationCoachService';
@@ -75,7 +75,10 @@ export const submitCoach = async (req: Request, res: Response) => {
 
     // 1) Words with timings → measured hesitation
     let transcript = ''; let durationSec = 0; let words: any[] | undefined;
-    try { const t = await transcribeFile(file.path, tenantId, 'communication_stt', { words: true }); transcript = t.text; durationSec = t.durationSec; words = t.words; } catch { /* handled below */ }
+    try { const t = await transcribeFile(file.path, tenantId, 'communication_stt', { words: true }); transcript = t.text; durationSec = t.durationSec; words = t.words; } catch (e: any) {
+      // The speech service failing is not the student's silence: say so, and keep the step open.
+      if (!isNoAudio(e)) { cleanup(file.path); return res.status(503).json({ message: STT_BUSY_MESSAGE }); }
+    }
     // Nothing to judge: a muted or wrong microphone gives digital silence, which the speech service turns into "you you you".
     if (transcript.trim().length < 10 || isNoSpeechTranscript(transcript, durationSec) || isSilentAudio(file.size, durationSec, recordingType)) {
       cleanup(file.path);

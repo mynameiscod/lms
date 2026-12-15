@@ -16,6 +16,7 @@ import CommunicationSchedule from '../../models/CommunicationSchedule';
 import CommunicationAttempt from '../../models/CommunicationAttempt';
 import CommunicationJob from '../../models/CommunicationJob';
 import * as bunny from '../../services/bunnyStorageService';
+import { TranscribeError } from '../../services/speakingService';
 import { getToday, submit, getJob, processRecording, takesAllowed, expireStaleJobs } from '../../controllers/communicationController';
 
 jest.setTimeout(120_000);
@@ -110,6 +111,21 @@ describe('scoring in the background', () => {
     await getToday(reqFor(STUDENT), res);
     expect(res.body).toMatchObject({ status: 'not_started', takesUsed: 0 });
     expect(res.body.lastFailure).toMatch(/could not hear your voice/);
+  });
+
+  it('a speech service failure is not called silence: the student is told it is our side, and the take is not used', async () => {
+    const { job, attempt } = await runJob(STUDENT, { transcribe: async () => { throw new TranscribeError('Speech-to-text failed: 413 Maximum content size limit exceeded', 'service'); } });
+    expect(attempt).toBeNull();
+    expect(job.status).toBe('failed');
+    expect(job.message).toMatch(/problem on our side, not your microphone/);
+    expect(job.message).not.toMatch(/could not hear your voice/);
+    expect(await CommunicationAttempt.countDocuments({})).toBe(0);
+  });
+
+  it('a recording with no sound track at all is the microphone message', async () => {
+    const { job } = await runJob(STUDENT, { transcribe: async () => { throw new TranscribeError('The recording has no sound track.', 'no_audio'); } });
+    expect(job.status).toBe('failed');
+    expect(job.message).toMatch(/could not hear your voice/);
   });
 
   it('when the AI cannot score, the student never gets a report of zeros', async () => {

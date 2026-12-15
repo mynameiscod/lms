@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { speakingApi, PendingTask, SpeakingSubmission, LeaderRow, MyStats } from '../../api/speakingApi';
 import { Bar, Box, Empty, Figures, Head, Icon, Loading, Note, Page, Sheet, Tone, daysTo, longDay, whenWord } from '../../components/studentUi';
 import '../LmsStudent/lmsStudent.css';
+import { VIDEO, REC_BITRATE } from '../../utils/answerRecording';
 
 const toneOf = (n: number): Tone => (n >= 75 ? 'ok' : n >= 50 ? 'warn' : 'bad');
 const pickMime = () => ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4'].find((m) => (window as any).MediaRecorder?.isTypeSupported?.(m)) || '';
@@ -60,11 +61,11 @@ const Recorder: React.FC<{ task: PendingTask; onClose: () => void; onDone: (s: S
   const start = async () => {
     setErr('');
     try {
-      const st = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+      const st = await navigator.mediaDevices.getUserMedia({ video: VIDEO, audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
       stream.current = st;
       if (video.current) { video.current.srcObject = st; video.current.muted = true; await video.current.play().catch(() => undefined); }
       chunks.current = [];
-      const r = new MediaRecorder(st, { mimeType: pickMime() || undefined });
+      const r = new MediaRecorder(st, { mimeType: pickMime() || undefined, ...REC_BITRATE });
       r.ondataavailable = (e) => { if (e.data.size) chunks.current.push(e.data); };
       r.onstop = () => {
         const b = new Blob(chunks.current, { type: chunks.current[0]?.type || 'video/webm' });

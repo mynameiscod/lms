@@ -1,0 +1,63 @@
+/* Bulk reassign dialog (Lead Dashboard). Scoped under .bra. Colours: CodeBegun navy #051D64, teal #359AAD. */
+.bra { --bra-navy: #051d64; --bra-teal: #359aad; --bra-soft: #eaf5f7; --bra-line: #e5e7eb; --bra-muted: #6b7280; font-size: 0.88rem; color: #1f2937; }
+.bra section { margin-bottom: 18px; }
+.bra h6 { font-size: 0.9rem; font-weight: 700; color: var(--bra-navy); margin: 0 0 8px; }
+.bra-muted { color: var(--bra-muted); font-weight: 400; font-size: 0.82rem; }
+.bra-warn { color: #b45309; margin: 6px 0 0; font-size: 0.84rem; }
+.bra-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.bra-head h6 { margin: 0; }
+.bra-head-links .btn { padding: 0 6px; font-size: 0.82rem; }
+
+.bra-choices { display: grid; gap: 8px; }
+.bra-choices.two { grid-template-columns: 1fr 1fr; }
+.bra-choice { display: flex; gap: 10px; align-items: flex-start; border: 1px solid var(--bra-line); border-radius: 10px; padding: 10px 12px; cursor: pointer; background: #fff; margin: 0; }
+.bra-choice.on { border-color: var(--bra-teal); background: var(--bra-soft); }
+.bra-choice input { margin-top: 3px; accent-color: var(--bra-teal); flex-shrink: 0; }
+.bra-choice span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.bra-choice small { color: var(--bra-muted); font-size: 0.8rem; }
+
+.bra-people { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px; max-height: 240px; overflow-y: auto; padding: 2px; }
+.bra-person { display: flex; align-items: center; gap: 8px; border: 1px solid var(--bra-line); border-radius: 8px; padding: 7px 10px; cursor: pointer; margin: 0; background: #fff; min-width: 0; }
+.bra-person.on { border-color: var(--bra-teal); background: var(--bra-soft); }
+.bra-person input { accent-color: var(--bra-teal); flex-shrink: 0; }
+.bra-person-name { display: flex; flex-direction: column; min-width: 0; flex: 1; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bra-person-name small { font-weight: 400; color: var(--bra-muted); font-size: 0.76rem; overflow: hidden; text-overflow: ellipsis; }
+.bra-person-meta { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-size: 0.76rem; color: var(--bra-muted); white-space: nowrap; }
+
+.bra-pill { display: inline-block; border-radius: 999px; padding: 0 8px; font-size: 0.72rem; font-weight: 600; background: #f1f5f9; color: #475569; margin-left: 6px; }
+.bra-pill.warn { background: #fff7ed; color: #c2410c; }
+.bra-pill.live { background: var(--bra-soft); color: #1f6f7d; }
+.bra-person-meta .bra-pill { margin-left: 0; }
+
+.bra-check { display: flex; gap: 8px; align-items: flex-start; margin-top: 10px; cursor: pointer; }
+.bra-check input { margin-top: 3px; accent-color: var(--bra-teal); flex-shrink: 0; }
+.bra-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.bra-row select { flex: 1 1 200px; width: auto; }
+
+.bra-preview { border: 1px solid var(--bra-teal); background: #f7fbfc; border-radius: 10px; padding: 12px 14px; }
+.bra-table { width: 100%; border-collapse: collapse; margin: 4px 0 8px; }
+.bra-table th { font-size: 0.78rem; font-weight: 700; color: var(--bra-muted); border-bottom: 1px solid var(--bra-line); padding: 6px 8px; text-align: left; }
+.bra-table td { padding: 6px 8px; border-bottom: 1px solid #f1f2f4; }
+.bra-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.bra-line { margin: 4px 0; }
+
+.bra-actions { display: flex; gap: 8px; align-items: center; justify-content: flex-end; flex-wrap: wrap; margin-top: 12px; }
+.bra-confirm { display: inline-flex; gap: 6px; align-items: center; font-weight: 600; color: #991b1b; flex-wrap: wrap; }
+
+.bra-run-title { font-weight: 700; color: var(--bra-navy); margin-bottom: 8px; }
+.bra-bar { height: 10px; border-radius: 999px; background: #eef2f4; overflow: hidden; }
+.bra-bar > div { height: 100%; background: var(--bra-teal); transition: width 0.4s ease; }
+.bra-run .bra-muted { margin-top: 8px; }
+.bra-done { display: flex; gap: 10px; align-items: flex-start; background: #ecfdf5; color: #065f46; border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; }
+.bra-done > i { font-size: 1.2rem; }
+.bra-done.warn { background: #fff7ed; color: #9a3412; }
+
+.bra-history { list-style: none; padding: 0; margin: 0; }
+.bra-history li { display: flex; gap: 10px; justify-content: space-between; align-items: center; border-bottom: 1px solid #f1f2f4; padding: 10px 0; flex-wrap: wrap; }
+.bra-history-main { min-width: 0; flex: 1 1 300px; }
+
+@media (max-width: 600px) {
+  .bra-choices.two { grid-template-columns: 1fr; }
+  .bra-people { grid-template-columns: 1fr; }
+  .bra-actions .me-auto { width: 100%; text-align: left; }
+}

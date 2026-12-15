@@ -83,6 +83,8 @@ export interface IAssignment {
   assignedTo?: mongoose.Types.ObjectId;
   assignedBy?: mongoose.Types.ObjectId;
   assignedAt?: Date;
+  /** Set when the owner came from a bulk reassignment (LeadBulkReassign); not counted as a new lead today. */
+  bulkRunId?: mongoose.Types.ObjectId | null;
   previousAssignees?: Array<{
     userId: mongoose.Types.ObjectId;
     from: Date;
@@ -620,6 +622,7 @@ const LeadSchema: Schema = new Schema(
       assignedTo: { type: mongoose.Types.ObjectId, ref: 'User' },
       assignedBy: { type: mongoose.Types.ObjectId, ref: 'User' },
       assignedAt: { type: Date },
+      bulkRunId: { type: mongoose.Types.ObjectId, ref: 'LeadBulkReassign', default: undefined },
       previousAssignees: [{
         userId: { type: mongoose.Types.ObjectId, ref: 'User' },
         from: { type: Date },

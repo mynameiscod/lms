@@ -7,6 +7,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { Modal } from '../../components/common';
 import LeadAssigneePicker from '../../components/LeadAssigneePicker';
 import StageChangeDialog from '../../components/leads/StageChangeDialog';
+import BulkReassignDialog from '../../components/leads/BulkReassignDialog';
 import FunnelChart, { FUNNEL_RAMP } from './FunnelChart';
 import TrendChart, { SERIES } from './TrendChart';
 import LeadKanbanPage from '../LeadKanban';
@@ -113,6 +114,7 @@ const LeadDashboard: React.FC = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
   const myId = (user as any)?._id || (user as any)?.id || '';
+  const [reassignOpen, setReassignOpen] = useState(false);
   const canBulk = !!user && (['SUPER_ADMIN', 'TENANT_ADMIN'].includes(user.role) || ((user as any).permissions || []).some((p: string) => ['manage_leads', 'assign_leads'].includes(p)));
 
   const [rangeKey, setRangeKey] = useState<RangeKey>(saved.rangeKey && saved.rangeKey in RANGE_LABEL ? saved.rangeKey : 'this_month');
@@ -665,6 +667,7 @@ const LeadDashboard: React.FC = () => {
           <button type="button" className="ldb-link" onClick={clearFilters} title="Reset every filter and the search"><i className="bi bi-x-circle" /> Clear filters</button>
         )}
         <div className="ldb-filters-right">
+          {canBulk && <button className="ldb-reassign-btn" onClick={() => setReassignOpen(true)} title="Share leads between counsellors (round robin), optionally changing their stage"><i className="bi bi-people" /> Bulk reassign</button>}
           <button className="ldb-icon-btn" onClick={exportExcel} title="Export to Excel" aria-label="Export to Excel"><i className="bi bi-download" /></button>
         </div>
       </div>
@@ -674,6 +677,7 @@ const LeadDashboard: React.FC = () => {
           <strong>{selected.size} selected</strong>
           {canBulk && <button onClick={() => setStageDialog({ leadIds: Array.from(selected) })}>Move stage</button>}
           {canBulk && <button onClick={() => { setAssignIds(null); setAssignTo(''); setAssignOpen(true); }}>Assign</button>}
+          {canBulk && <button onClick={() => setReassignOpen(true)}>Share between counsellors</button>}
           <button onClick={() => { setWaMsg(''); setWaOpen(true); }}><i className="bi bi-whatsapp" /> WhatsApp</button>
           <button className="ldb-link" onClick={() => setSelected(new Set())}>Clear</button>
         </div>
@@ -807,6 +811,15 @@ const LeadDashboard: React.FC = () => {
           <button className="btn btn-success btn-sm" onClick={sendWhatsApp}><i className="bi bi-whatsapp" /> Open {selected.size} chat{selected.size === 1 ? '' : 's'}</button>
         </div>
       </Modal>
+
+      <BulkReassignDialog
+        open={reassignOpen}
+        onClose={() => setReassignOpen(false)}
+        selectedIds={Array.from(selected)}
+        filterParams={listParams}
+        matchingTotal={total}
+        onChanged={(message) => { notify('success', message); setSelected(new Set()); refreshAll(); }}
+      />
 
       <StageChangeDialog
         open={!!stageDialog}

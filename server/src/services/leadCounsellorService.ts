@@ -128,6 +128,7 @@ export async function counsellorWorkload(tenantId: string, userIds: string[]): P
       assignedTo: 1,
       open: { $not: [{ $in: ['$stageId', closed] }] },
       since: { $ifNull: ['$assignment.assignedAt', '$createdAt'] },
+      bulk: { $ne: [{ $ifNull: ['$assignment.bulkRunId', null] }, null] },
       follow: { $ifNull: ['$nextFollowUp', null] },
       back: { $eq: ['$reEnquiryUnseen', true] },
       everCalled: { $or: [{ $not: [none('$telecallerMetrics.firstCallAt')] }, some(isCall)] },
@@ -138,7 +139,8 @@ export async function counsellorWorkload(tenantId: string, userIds: string[]): P
     } },
     { $project: {
       assignedTo: 1,
-      newToday: { $and: [{ $gte: ['$since', start] }, { $lte: ['$since', end] }] },
+      // A bulk reassignment is not a new lead (it does not count towards the daily limit either).
+      newToday: { $and: [{ $not: ['$bulk'] }, { $gte: ['$since', start] }, { $lte: ['$since', end] }] },
       dueToday: { $and: ['$open', { $gte: ['$follow', start] }, { $lte: ['$follow', end] }] },
       overdue: { $and: ['$open', { $ne: ['$follow', null] }, { $lt: ['$follow', start] }] },
       toCall: { $and: ['$open', { $or: [

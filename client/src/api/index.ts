@@ -2189,6 +2189,15 @@ export const leadApi = {
   bulkAssign: async (leadIds: string[], assignedTo: string | null) => {
     return authenticatedFetch(`${API_BASE_URL}/leads/bulk/assign`, { method: 'POST', body: JSON.stringify({ leadIds, assignedTo }) });
   },
+  /** Bulk reassign: counsellors to pick from (with open leads), who is ticked by default. */
+  bulkReassignOptions: async () => authenticatedFetch(`${API_BASE_URL}/leads/bulk-reassign/options`),
+  /** Who would get how many (nothing changes). Pass leadIds (ticked) or filters (the table's params). */
+  bulkReassignPreview: async (payload: any) => authenticatedFetch(`${API_BASE_URL}/leads/bulk-reassign/preview`, { method: 'POST', body: JSON.stringify(payload) }),
+  /** Start a bulk reassign; returns { runId }. Read the run for progress. */
+  bulkReassign: async (payload: any) => authenticatedFetch(`${API_BASE_URL}/leads/bulk-reassign`, { method: 'POST', body: JSON.stringify(payload) }),
+  bulkReassignRuns: async () => authenticatedFetch(`${API_BASE_URL}/leads/bulk-reassign/runs`),
+  bulkReassignRun: async (runId: string) => authenticatedFetch(`${API_BASE_URL}/leads/bulk-reassign/runs/${runId}`),
+  undoBulkReassign: async (runId: string) => authenticatedFetch(`${API_BASE_URL}/leads/bulk-reassign/runs/${runId}/undo`, { method: 'POST' }),
   changeStage: async (leadId: string, stageId: string, notInterestedReason?: string) => {
     return authenticatedFetch(`${API_BASE_URL}/leads/${leadId}/stage`, {
       method: 'PATCH',

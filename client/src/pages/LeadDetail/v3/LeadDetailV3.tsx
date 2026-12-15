@@ -16,9 +16,9 @@ import SalesCallRecordingCard from '../../../components/leads/SalesCallRecording
 import ChatPanel from '../../../components/WhatsAppChat/ChatPanel';
 import LeadAiCalls from '../LeadAiCalls';
 import LeadLifecycle from './LeadLifecycle';
-import { toRows } from './LeadTimeline';
+import { toRows, tagFirstCalls } from './LeadTimeline';
 import LeadActivityFeed from './LeadActivityFeed';
-import { assignmentHistory, CurrentAssignmentCard, AssignmentHistoryCard, LeadOverviewCard, QuickActionsCard, ActivitySummary, fmtWhen } from './LeadSideCards';
+import { assignmentHistory, CurrentAssignmentCard, AssignmentHistoryCard, OwnersCard, LeadOverviewCard, QuickActionsCard, ActivitySummary, fmtWhen, spanText } from './LeadSideCards';
 import QualificationChecklist from './QualificationChecklist';
 import EditLeadModal from './EditLeadModal';
 import GiveDemoFromLead from '../../../components/lmsDemo/GiveDemoFromLead';
@@ -122,7 +122,10 @@ const LeadDetailV3: React.FC = () => {
   const [stageDialog, setStageDialog] = useState<{ open: boolean; stageId: string | null }>({ open: false, stageId: null });
   const [meetingsVersion, setMeetingsVersion] = useState(0);
   const [showChat, setShowChat] = useState(false);
-  const [modal, setModal] = useState<null | 'activity' | 'followup' | 'demo' | 'edit' | 'assign' | 'convert' | 'lmsdemo'>(null);
+  const [modal, setModal] = useState<null | 'activity' | 'followup' | 'demo' | 'edit' | 'assign' | 'convert' | 'lmsdemo' | 'archive'>(null);
+  const [archiveReason, setArchiveReason] = useState('');
+  const [archiveBusy, setArchiveBusy] = useState(false);
+  const [archiveErr, setArchiveErr] = useState('');
   const [sendOpen, setSendOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [act, setAct] = useState({ type: 'call', text: '', outcome: '', file: null as File | null });
@@ -184,7 +187,7 @@ const LeadDetailV3: React.FC = () => {
     return m;
   }, [pipeline]);
   const outcomeLabel = useCallback((code: string) => outcomes.find(o => o.code === code)?.label || code.replace(/_/g, ' '), [outcomes]);
-  const rows = useMemo(() => toRows(lead?.activities || [], outcomeLabel), [lead, outcomeLabel]);
+  const rows = useMemo(() => tagFirstCalls(toRows(lead?.activities || [], outcomeLabel), lead?.owners, spanText), [lead, outcomeLabel]);
   const openFollowUps = useMemo(() => followUps.filter(f => ['scheduled', 'pending', 'rescheduled'].includes(f.status))
     .sort((a, b) => new Date(a.scheduledAt).getTime() - new Date(b.scheduledAt).getTime()), [followUps]);
   const nextTask = openFollowUps[0];
@@ -379,6 +382,7 @@ const LeadDetailV3: React.FC = () => {
                 current: lead.priority === p, onSelect: () => run(() => leadApi.updateLead(lead._id, { priority: p }), `Priority set to ${p}`, false),
               })),
               { label: 'Convert to student', icon: 'bi-mortarboard', hidden: !(canConvert && !lead.convertedStudentId), onSelect: () => setModal('convert') },
+              { label: 'Archive lead', icon: 'bi-archive', hidden: !isAdmin || !!lead.archivedAt, onSelect: () => { setArchiveReason(''); setArchiveErr(''); setModal('archive'); } },
             ]}
           />
         </div>
@@ -583,6 +587,7 @@ const LeadDetailV3: React.FC = () => {
         {/* ── right column ── */}
         <aside className="ldx-side">
           <CurrentAssignmentCard lead={lead} latest={history.find(h => h.kind !== 'created')} canReassign={canReassign} onReassign={openAssign} />
+          <OwnersCard owners={lead.owners} />
           <AssignmentHistoryCard items={history} limit={4} onViewAll={() => setTab('assignments')} />
           <LeadOverviewCard lead={lead} stage={stage} sourceLabel={SOURCE_LABEL[source] || source.replace(/_/g, ' ')} lastActivity={lastActivity} ageDays={ageDays} priority={priorityNode} />
           <QualificationChecklist leadId={lead._id} questions={questions} answers={answers} onSaved={m => { notify('success', m); load(); }} onError={m => notify('danger', m)} />
@@ -687,6 +692,21 @@ const LeadDetailV3: React.FC = () => {
         <label className="small fw-semibold d-block mb-3">Temporary password<input className="form-control" value={convertPassword} onChange={e => setConvertPassword(e.target.value)} /></label>
         <div className="d-flex justify-content-end gap-2"><button className="btn btn-outline-secondary btn-sm" onClick={() => setModal(null)}>Cancel</button>
           <button className="btn btn-primary btn-sm" disabled={busy || convertPassword.length < 8} onClick={() => run(() => leadApi.convertToStudent(lead._id, convertPassword), 'Converted to student')}>{busy ? 'Converting…' : 'Convert'}</button></div>
+      </Modal>
+
+      <Modal isOpen={modal === 'archive'} onClose={() => setModal(null)} title="Archive this lead" size="small">
+        <p className="small text-muted">{lead.name} will be hidden from lead lists, counts, reports and messages. Nothing is deleted: you can restore it from this page or from Leads → Lead Archive.</p>
+        <label className="small fw-semibold d-block mb-2">Why are you archiving it?
+          <input className="form-control" value={archiveReason} maxLength={300} autoFocus placeholder="e.g. Duplicate lead, test entry, not a real enquiry" onChange={e => setArchiveReason(e.target.value)} />
+        </label>
+        {archiveErr && <div className="alert alert-danger py-2 small mb-2">{archiveErr}</div>}
+        <div className="d-flex justify-content-end gap-2"><button className="btn btn-outline-secondary btn-sm" onClick={() => setModal(null)}>Cancel</button>
+          <button className="btn btn-danger btn-sm" disabled={archiveBusy || !archiveReason.trim()} onClick={async () => {
+            setArchiveBusy(true); setArchiveErr('');
+            try { await leadArchiveApi.archiveOne(lead._id, archiveReason.trim()); setModal(null); notify('success', 'Lead archived.'); load(); }
+            catch (e) { setArchiveErr(archiveError(e, 'Only an admin can archive a lead.')); }
+            finally { setArchiveBusy(false); }
+          }}>{archiveBusy ? 'Archiving…' : 'Archive lead'}</button></div>
       </Modal>
 
       {showChat && lead.phone && (

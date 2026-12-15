@@ -5,6 +5,9 @@ import User from '../models/User';
 import FollowUpReminder from '../models/FollowUpReminder';
 import StaffPresence from '../models/StaffPresence';
 import { istRange, istDay } from '../utils/istTime';
+import { firstCallsFromHistory } from './leadFirstCallService';
+import { savedOfficeHours } from './workflow/officeHoursStore';
+import { clockStart } from './workflow/officeHours';
 
 /**
  * The Team Activity report: what each person did, how long they were actually working in the app, which of their
@@ -30,7 +33,7 @@ export async function teamOverview(tenantId: string, from?: string, to?: string)
 
   const closedStages = await LeadStage.distinct('_id', { tenantId: tid, category: { $in: ['converted', 'lost'] } });
 
-  const [acts, presence, coverage, fuRange, fuOverdue, speed] = await Promise.all([
+  const [acts, presence, coverage, fuRange, fuOverdue, speedRows] = await Promise.all([
     Lead.aggregate([
       { $match: { tenantId: tid, 'activities.createdAt': { $gte: start, $lte: end } } },
       { $unwind: '$activities' },
@@ -88,20 +91,39 @@ export async function teamOverview(tenantId: string, from?: string, to?: string)
       { $match: { tenantId: tid, assignedTo: { $ne: null }, status: { $in: ['scheduled', 'pending', 'rescheduled'] }, scheduledAt: { $lt: now } } },
       { $group: { _id: '$assignedTo', overdue: { $sum: 1 } } },
     ]),
-    // How fast new leads get their first call.
-    Lead.aggregate([
-      { $match: { tenantId: tid, createdAt: { $gte: start, $lte: end }, assignedTo: { $ne: null } } },
-      { $project: { assignedTo: 1, createdAt: 1, firstCall: { $min: { $map: { input: { $filter: { input: { $ifNull: ['$activities', []] }, cond: { $eq: ['$$this.type', 'call'] } } }, in: '$$this.createdAt' } } } } },
-      {
-        $group: {
-          _id: '$assignedTo',
-          newLeads: { $sum: 1 },
-          called: { $sum: { $cond: [{ $eq: [{ $ifNull: ['$firstCall', null] }, null] }, 0, 1] } },
-          avgMin: { $avg: { $cond: [{ $eq: [{ $ifNull: ['$firstCall', null] }, null] }, null, { $max: [0, { $divide: [{ $subtract: ['$firstCall', '$createdAt'] }, 60000] }] }] } },
-        },
-      },
-    ]),
+    // How fast each person calls the leads given to them: from the time they got the lead (a reassigned
+    // old lead counts from the reassignment) to their own first call. Earlier owners keep their own periods.
+    Lead.find({
+      tenantId: tid,
+      $or: [
+        { assignedTo: { $ne: null }, 'assignment.assignedAt': { $gte: start, $lte: end } },
+        { assignedTo: { $ne: null }, 'assignment.assignedAt': null, createdAt: { $gte: start, $lte: end } },
+        { 'assignment.previousAssignees.from': { $gte: start, $lte: end } },
+      ],
+    }).select('assignedTo createdAt assignment.assignedAt assignment.firstCallAt assignment.previousAssignees activities.type activities.createdBy activities.createdAt activities.metadata.direction activities.metadata.automation activities.metadata.workflowId activities.metadata.aiCall activities.metadata.outperoCallId activities.metadata.source activities.metadata.startedAt activities.description').limit(20000).lean(),
   ]);
+
+  const oh = await savedOfficeHours(tenantId).catch(() => null);
+  const speedBy: Record<string, { _id: string; newLeads: number; called: number; total: number }> = {};
+  const addSpeed = (user: any, given: any, call: Date | null) => {
+    if (!user || !given) return;
+    const g = new Date(given);
+    if (g < start || g > end) return;
+    const k = String(user);
+    const e = speedBy[k] || (speedBy[k] = { _id: k, newLeads: 0, called: 0, total: 0 });
+    e.newLeads++;
+    if (call) { e.called++; e.total += Math.max(0, (call.getTime() - clockStart(g, oh).getTime()) / 60000); }
+  };
+  for (const l of speedRows as any[]) {
+    // Stored first calls where they exist; a lead saved before 2026-12-15 is read from its own timeline.
+    const prev: any[] = l.assignment?.previousAssignees || [];
+    const legacy = (l.assignedTo && l.assignment?.firstCallAt === undefined) || prev.some((p) => p.firstCallAt === undefined);
+    const hist = legacy ? firstCallsFromHistory(l) : null;
+    const stored = (v: any) => (v ? new Date(v) : null);
+    if (l.assignedTo) addSpeed(l.assignedTo, l.assignment?.assignedAt || l.createdAt, l.assignment?.firstCallAt === undefined ? hist!.current : stored(l.assignment.firstCallAt));
+    prev.forEach((p, i) => addSpeed(p.userId, p.from, p.firstCallAt === undefined ? hist!.past[i] : stored(p.firstCallAt)));
+  }
+  const speed = Object.values(speedBy).map((e) => ({ ...e, avgMin: e.called ? e.total / e.called : null }));
 
   const byId = <T extends { _id: any }>(list: T[]) => { const m: Record<string, T> = {}; list.forEach((r) => { m[String(r._id)] = r; }); return m; };
   const A = byId(acts as any[]); const C = byId(coverage as any[]); const FR = byId(fuRange as any[]); const FO = byId(fuOverdue as any[]); const S = byId(speed as any[]);

@@ -180,3 +180,24 @@ it('refuses a non-counsellor and a bulk move to Enrolled', async () => {
   await expect(planReassign(input({ counsellorIds: [trainer] }))).rejects.toThrow(/cannot be assigned leads/);
   await expect(planReassign(input({ stageId: ENROLLED }))).rejects.toThrow(/cannot be enrolled in bulk/);
 });
+
+it('the new owner\'s first-call clock starts at the bulk reassignment; the old owner keeps their first call, undo too', async () => {
+  const called = new Date(Date.now() - 86_400_000);
+  const id = await lead(OLD);
+  await Lead.updateOne({ _id: id }, { $set: { 'assignment.assignedAt': new Date(Date.now() - 2 * 86_400_000), 'assignment.firstCallAt': called } });
+  const r: any = await run({ leadFilter: { tenantId: T, _id: new mongoose.Types.ObjectId(id) }, counsellorIds: [A] });
+  let l = await get(id);
+  expect(String(l.assignedTo)).toBe(A);
+  expect(l.assignment.firstCallAt).toBeNull();
+  expect(new Date(l.assignment.previousAssignees.at(-1).firstCallAt).getTime()).toBe(called.getTime());
+
+  const aCall = new Date();
+  await Lead.updateOne({ _id: id }, { $set: { 'assignment.firstCallAt': aCall } });
+  const u = await startUndo(TID, String(r._id), { id: OLD, role: 'TENANT_ADMIN', name: 'Admin' } as any); await (u as any).done;
+  l = await get(id);
+  expect(String(l.assignedTo)).toBe(OLD);
+  expect(l.assignment.firstCallAt).toBeNull();
+  const last = l.assignment.previousAssignees.at(-1);
+  expect(String(last.userId)).toBe(A);
+  expect(new Date(last.firstCallAt).getTime()).toBe(aCall.getTime());
+});

@@ -175,3 +175,73 @@ describe('the ladder', () => {
     await expect(ladder.saveSettings(String(T), String(OWNER), { enabled: true, noAnswer: [cna._id], steps: [{ kind: 'hours', value: 3 }], lostStageId: contacted._id })).rejects.toThrow(/lost stage/);
   });
 });
+
+describe('leaving the ladder clears its date from the lead (bug 2026-12-15)', () => {
+  const called = async (lead: any) => Lead.updateOne({ _id: lead._id }, { $push: { activities: { type: 'call', description: 'No answer', createdBy: OWNER, createdAt: new Date() } } });
+
+  it('"No answer 3 of 6", then moved to Lost by hand: no follow-up left on the card', async () => {
+    await enable();
+    const lead = await newLead(); await called(lead);
+    await move(lead, cna); await move(lead, cna); await move(lead, cna);
+    expect((await reload(lead)).nextFollowUp).toBeTruthy();
+    await move(lead, tried, { reasonText: 'Not interested' });
+    const after = await reload(lead);
+    expect(after.nextFollowUp).toBeNull();
+    expect(await openTasks(lead)).toHaveLength(0);
+    expect(after.noAnswer.count).toBe(0);
+  });
+
+  it('a follow-up the counsellor added by hand stays, and the card shows it', async () => {
+    await enable();
+    const lead = await newLead(); await called(lead);
+    await move(lead, cna);
+    const mine = new Date(Date.now() + 5 * 86_400_000);
+    await FollowUpReminder.create({ tenantId: T, leadId: lead._id, assignedTo: OWNER, createdBy: OWNER, type: 'call', title: 'My call', scheduledAt: mine } as any);
+    await move(lead, interested);
+    const after = await reload(lead);
+    expect(new Date(after.nextFollowUp).getTime()).toBe(mine.getTime());
+    const open = await openTasks(lead);
+    expect(open.map((t: any) => t.title)).toEqual(['My call']);
+  });
+
+  it('a pending call back is closed too when the lead moves on', async () => {
+    await enable();
+    const lead = await newLead(); await called(lead);
+    await move(lead, callback);
+    expect(await openTasks(lead)).toHaveLength(1);
+    await move(lead, interested);
+    expect(await openTasks(lead)).toHaveLength(0);
+    expect((await reload(lead)).nextFollowUp).toBeNull();
+  });
+
+  it('a date the counsellor typed in the move itself is kept', async () => {
+    await enable();
+    const lead = await newLead(); await called(lead);
+    await move(lead, cna);
+    const typed = new Date(Date.now() + 2 * 86_400_000);
+    await move(lead, interested, { nextFollowUp: typed });
+    expect(new Date((await reload(lead)).nextFollowUp).getTime()).toBe(typed.getTime());
+  });
+});
+
+describe('clean-up script for leads already affected', () => {
+  it('clears only a leftover ladder date; a hand-added date stays; a second run changes nothing', async () => {
+    const { clearStaleLadderFollowUps } = await import('../../scripts/clearStaleLadderFollowUps');
+    const at = new Date(Date.now() + 3 * 3600_000);
+    const stale = await newLead();
+    await FollowUpReminder.create({ tenantId: T, leadId: stale._id, assignedTo: OWNER, createdBy: OWNER, type: 'call', title: 'ladder', scheduledAt: at, status: 'cancelled', automationKey: `ladder:${stale._id}:3:1` } as any);
+    await Lead.updateOne({ _id: stale._id }, { $set: { nextFollowUp: at } });
+    const own = await newLead();
+    const mine = new Date(Date.now() + 86_400_000);
+    await FollowUpReminder.create({ tenantId: T, leadId: own._id, assignedTo: OWNER, createdBy: OWNER, type: 'call', title: 'ladder', scheduledAt: at, status: 'cancelled', automationKey: `ladder:${own._id}:1:1` } as any);
+    await Lead.updateOne({ _id: own._id }, { $set: { nextFollowUp: mine } });
+
+    const quiet = { log: () => undefined };
+    expect(await clearStaleLadderFollowUps(quiet)).toMatchObject({ cleared: 1, moved: 0 });
+    expect((await reload(stale)).nextFollowUp).toBeTruthy(); // dry run
+    await clearStaleLadderFollowUps({ ...quiet, apply: true });
+    expect((await reload(stale)).nextFollowUp).toBeNull();
+    expect(new Date((await reload(own)).nextFollowUp).getTime()).toBe(mine.getTime());
+    expect(await clearStaleLadderFollowUps({ ...quiet, apply: true })).toMatchObject({ cleared: 0, moved: 0 });
+  });
+});

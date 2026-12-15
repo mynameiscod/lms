@@ -235,6 +235,16 @@ export async function archiveLeadIds(tenantId: string, userId: string, leadIds: 
   return { archived: r.modifiedCount, runId: String(run._id) };
 }
 
+/** One lead, from its page (More → Archive lead, 2026-12-15): admins only, a reason is required. */
+export async function archiveFromLeadPage(tenantId: string, userId: string, role: string, leadId: string, rawReason: unknown) {
+  if (!['SUPER_ADMIN', 'TENANT_ADMIN'].includes(role)) throw new ArchiveError('Only an admin can archive a lead.', 403);
+  const reason = String(rawReason || '').trim();
+  if (!reason) throw new ArchiveError('Type why this lead is being archived.');
+  const r = await archiveLeadIds(tenantId, userId, [leadId], reason);
+  if (!r.archived) throw new ArchiveError('This lead is already archived, or was not found.', 404);
+  return r;
+}
+
 /** Bring leads back — chosen ones, or everything one archive run took. */
 export async function restore(tenantId: string, userId: string, input: { leadIds?: unknown; runId?: unknown }) {
   const q: any = { tenantId: oid(tenantId), archivedAt: { $ne: null } };

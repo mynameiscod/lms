@@ -85,11 +85,15 @@ export interface IAssignment {
   assignedAt?: Date;
   /** Set when the owner came from a bulk reassignment (LeadBulkReassign); not counted as a new lead today. */
   bulkRunId?: mongoose.Types.ObjectId | null;
+  /** The current owner's first call after assignedAt (leadFirstCallService). Cleared on every new owner. */
+  firstCallAt?: Date | null;
   previousAssignees?: Array<{
     userId: mongoose.Types.ObjectId;
     from: Date;
     to: Date;
     reason?: string;
+    /** That owner's first call while they had the lead. */
+    firstCallAt?: Date | null;
   }>;
 }
 
@@ -623,11 +627,13 @@ const LeadSchema: Schema = new Schema(
       assignedBy: { type: mongoose.Types.ObjectId, ref: 'User' },
       assignedAt: { type: Date },
       bulkRunId: { type: mongoose.Types.ObjectId, ref: 'LeadBulkReassign', default: undefined },
+      firstCallAt: { type: Date, default: undefined },
       previousAssignees: [{
         userId: { type: mongoose.Types.ObjectId, ref: 'User' },
         from: { type: Date },
         to: { type: Date },
-        reason: { type: String, trim: true }
+        reason: { type: String, trim: true },
+        firstCallAt: { type: Date }
       }]
     },
     

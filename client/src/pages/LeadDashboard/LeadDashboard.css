@@ -146,6 +146,11 @@
 .ldb-avatar-mgr { background: #e6f4f6; color: #1f6f7d; }
 .ldb-name { display: block; font-weight: 700; color: var(--ldb-ink); }
 .ldb-sub { display: block; font-size: 0.78rem; color: var(--ldb-muted); }
+/* "Called 12 min after assigned" under Last contact: the current owner's own speed. */
+.ldb-fc { display: flex; align-items: center; gap: 4px; margin-top: 3px; font-size: 0.74rem; font-weight: 600; white-space: nowrap; color: var(--ldb-good); }
+.ldb-fc.amber { color: var(--ldb-warn); }
+.ldb-fc.red { color: var(--ldb-bad); }
+.ldb-fc .bi { font-size: 0.72rem; }
 .ldb-chip { display: inline-block; background: var(--ldb-accent-soft); color: var(--ldb-info); border-radius: 999px; padding: 2px 10px; font-size: 0.78rem; font-weight: 600; margin: 1px 4px 1px 0; white-space: nowrap; }
 .ldb-src-icon { color: var(--ldb-ink-2); margin-right: 4px; }
 .ldb-stage { --stage: #64748b; display: inline-block; border-radius: 999px; padding: 3px 12px; font-weight: 600; font-size: 0.8rem; white-space: nowrap;
@@ -263,6 +268,8 @@
   .ldb-c-course { grid-area: course; }
   .ldb-c-source { grid-area: source; overflow: hidden; text-overflow: ellipsis; }
   .ldb-c-last { grid-area: last; }
+  .ldb-c-last .ldb-fc { white-space: normal; align-items: flex-start; }
+  .ldb-c-last .ldb-fc .bi { margin-top: 2px; }
   .ldb-table td[data-label]::before { content: attr(data-label); display: block; font-size: 0.7rem; font-weight: 700; color: var(--ldb-muted); text-transform: uppercase; letter-spacing: .03em; margin-bottom: 2px; }
   /* Call and ⋯ sit in the card's top-right corner; the pencil duplicates tapping the name, so it goes. */
   .ldb-table td.ldb-actions { position: absolute; top: 10px; right: 8px; display: flex; gap: 2px; }

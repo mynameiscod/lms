@@ -11,7 +11,7 @@ import './leadLive.css';
  * re-read every 30 s anyway. Admins see everyone; a counsellor sees their own leads.
  */
 type Prio = 'hot' | 'warm' | 'cold';
-interface Waiting { id: string; name: string; phone: string; priority: Prio; course: string; source: string; campaign: string; owner: string | null; createdAt: string; waitMin: number; clockStartsAt: string | null; level: 'ok' | 'amber' | 'red' }
+interface Waiting { id: string; name: string; phone: string; priority: Prio; course: string; source: string; campaign: string; owner: string | null; createdAt: string; assignedAt?: string; reassigned?: boolean; waitMin: number; clockStartsAt: string | null; level: 'ok' | 'amber' | 'red' }
 interface FeedItem { id: string; name: string; priority: Prio; course: string; source: string; campaign: string; owner: string | null; createdAt: string; calledAt: string | null; year: number | null; degree: string | null;
   /** An old lead that enquired again today (createdAt is then when it came back). */
   reEnquired?: { firstAt: string; channel: string | null; wasLost: boolean; lostDays: number | null; reopened: boolean } }
@@ -197,12 +197,12 @@ const LeadLive: React.FC = () => {
             <ul className="ll-wait-list">
               {waiting.map((l) => (
                 <li key={l.id} className={`ll-wait ${l.level}`}>
-                  <span className={`ll-timer ${l.level}`} title={l.startsLater ? 'Arrived after hours: the wait starts when the office opens' : 'Waiting since it arrived (or since the office opened)'}>
+                  <span className={`ll-timer ${l.level}`} title={l.startsLater ? 'Arrived after hours: the wait starts when the office opens' : l.reassigned ? 'Waiting since it was reassigned (or since the office opened)' : 'Waiting since it arrived (or since the office opened)'}>
                     {l.startsLater ? `from ${time(l.clockStartsAt)}` : waitText(l.waitMin)}
                   </span>
                   <div className="ll-wait-main">
                     <div className="ll-wait-name"><PrioChip p={l.priority} /> <Link to={`/leads/${l.id}`}>{l.name}</Link></div>
-                    <div className="ll-muted ll-small">{[l.course, src(l.source), l.campaign].filter(Boolean).join(' · ')}{' · '}{l.owner ? l.owner : <b className="ll-unassigned">unassigned</b>}</div>
+                    <div className="ll-muted ll-small">{[l.course, src(l.source), l.campaign].filter(Boolean).join(' · ')}{' · '}{l.owner ? l.owner : <b className="ll-unassigned">unassigned</b>}{l.reassigned && <span className="ll-reassigned"> · reassigned {time(l.assignedAt || null)}</span>}</div>
                   </div>
                   <div className="ll-wait-act">
                     {l.phone && <a className="ll-call" href={`tel:${l.phone}`} aria-label={`Call ${l.name}`}><i className="fa-solid fa-phone" aria-hidden="true" /> Call</a>}

@@ -31,6 +31,8 @@ router.get('/archived', wrap((req) => svc.listArchived(tId(req), {
   page: Number(req.query.page) || 1,
   runId: req.query.runId ? String(req.query.runId) : undefined,
 })));
+// One lead, from its own page (More → Archive lead, 2026-12-15). Admins only, with a reason.
+router.post('/lead/:leadId', wrap((req) => svc.archiveFromLeadPage(tId(req), uId(req), String((req as any).user?.role || ''), String(req.params.leadId), req.body?.reason)));
 router.post('/restore', wrap((req) => svc.restore(tId(req), uId(req), req.body || {})));
 router.get('/purge/preview', wrap((req) => svc.previewPurge(tId(req))));
 router.post('/purge', wrap((req) => svc.startPurge(tId(req), uId(req), req.body?.confirm)));

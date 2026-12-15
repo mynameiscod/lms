@@ -277,13 +277,15 @@ async function executeRun(run: ILeadBulkReassign, plan: ReassignPlan, input: Rea
       fromStageId: p.fromStageId ? oid(p.fromStageId) : null, fromSubStageId: p.fromSubStageId ? oid(p.fromSubStageId) : null,
       stageResult: '', movedTaskIds: [], contactTaskId: null, applied: false,
     };
+    // The old owner keeps their own first call in the history (leadFirstCallService).
+    const cur: any = p.from ? await Lead.findById(item.leadId).select('assignment.firstCallAt').lean() : null;
     // Only if the owner is still the one planned: someone may have reassigned it meanwhile.
     const res = await Lead.updateOne(
       { _id: item.leadId, tenantId: t, assignedTo: p.from ? oid(p.from) : null },
       {
         $set: {
           assignedTo: oid(p.to), 'assignment.assignedTo': oid(p.to), 'assignment.assignedBy': oid(actor.id), 'assignment.assignedAt': now,
-          'assignment.bulkRunId': runId,
+          'assignment.bulkRunId': runId, 'assignment.firstCallAt': null,
           // The one-hour "no call yet" note is for a fresh lead; a pile of old leads would flood it.
           untouchedAlertAt: now,
         },
@@ -301,7 +303,7 @@ async function executeRun(run: ILeadBulkReassign, plan: ReassignPlan, input: Rea
               ...(note && !input.stageId ? [{ type: 'note', description: note, createdBy: oid(actor.id), createdAt: now }] : []),
             ],
           },
-          ...(p.from ? { 'assignment.previousAssignees': { userId: oid(p.from), from: p.fromSince || now, to: now, reason: 'reassigned (bulk)' } } : {}),
+          ...(p.from ? { 'assignment.previousAssignees': { userId: oid(p.from), from: p.fromSince || now, to: now, reason: 'reassigned (bulk)', firstCallAt: cur?.assignment?.firstCallAt || null } } : {}),
         },
       },
     );
@@ -452,7 +454,7 @@ async function executeUndo(run: ILeadBulkReassign, actor: Actor): Promise<void> 
     processed++;
     if (processed % CHUNK === 0) await LeadBulkReassign.updateOne({ _id: runId }, { $set: { processed } });
     if (!item.applied || item.undone) continue;
-    const lead: any = await Lead.findOne({ _id: item.leadId, tenantId: t }).select('assignedTo stageId assignment.bulkRunId').lean();
+    const lead: any = await Lead.findOne({ _id: item.leadId, tenantId: t }).select('assignedTo stageId assignment.bulkRunId assignment.assignedAt assignment.firstCallAt').lean();
     const leftAs = item.stageResult === 'moved' ? run.stageId : item.fromStageId;
     if (!lead || String(lead.assignedTo || '') !== String(item.toOwner) || String(lead.assignment?.bulkRunId || '') !== String(runId)
       || String(lead.stageId || '') !== String(leftAs || '')) {
@@ -470,14 +472,14 @@ async function executeUndo(run: ILeadBulkReassign, actor: Actor): Promise<void> 
     const now = new Date();
     const back = item.fromOwner ? oid(item.fromOwner) : null;
     await Lead.updateOne({ _id: item.leadId, tenantId: t, assignedTo: item.toOwner }, {
-      $set: { assignedTo: back, 'assignment.assignedTo': back, 'assignment.assignedBy': oid(actor.id), 'assignment.assignedAt': now, 'assignment.bulkRunId': null },
+      $set: { assignedTo: back, 'assignment.assignedTo': back, 'assignment.assignedBy': oid(actor.id), 'assignment.assignedAt': now, 'assignment.bulkRunId': null, 'assignment.firstCallAt': null },
       $push: {
         activities: {
           type: 'assignment', createdBy: oid(actor.id), createdAt: now,
           description: `Bulk reassignment undone by ${actor.name}: back to ${item.fromOwner ? names.get(String(item.fromOwner)) || 'the previous owner' : 'unassigned'}`,
           metadata: { from: String(item.toOwner), to: item.fromOwner ? String(item.fromOwner) : null, bulk: true, bulkRunId: String(runId), undo: true },
         },
-        'assignment.previousAssignees': { userId: item.toOwner, from: now, to: now, reason: 'bulk reassignment undone' },
+        'assignment.previousAssignees': { userId: item.toOwner, from: lead.assignment?.assignedAt || now, to: now, reason: 'bulk reassignment undone', firstCallAt: lead.assignment?.firstCallAt || null },
       },
     });
     if (item.movedTaskIds?.length && back) {

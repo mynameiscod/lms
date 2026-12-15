@@ -288,7 +288,7 @@ const TeamActivity: React.FC = () => {
               <th>💬 WhatsApp</th><th>📝 Notes</th><th>🔄 Stage moves</th>
               <th title="Assigned leads nobody has worked in 24 hours">🚫 Untouched</th>
               <th title="Done of due in this period, and overdue now">⏰ Follow-ups</th>
-              <th title="Average time from a new lead arriving to the first call">⚡ First call</th>
+              <th title="Average time from a lead being assigned to this person to their own first call (office hours)">⚡ First call</th>
             </tr></thead>
             <tbody>
               {rows.map((r) => {
@@ -312,7 +312,7 @@ const TeamActivity: React.FC = () => {
                     <MetricCell value={r.stageMoves} userId={r.userId} type="stageMoves" name={r.name} />
                     <td>{r.assigned ? <><b className={r.untouched24h ? 'ta2-bad' : ''}>{r.untouched24h}</b><div className="ta2-sub">of {r.assigned}{r.neverTouched ? ` · ${r.neverTouched} never` : ''}</div></> : <span className="ta-zero">—</span>}</td>
                     <td>{r.followUpsDue || r.followUpsOverdue ? <><b>{r.followUpsDone}/{r.followUpsDue}</b><div className={`ta2-sub ${r.followUpsOverdue ? 'ta2-bad' : ''}`}>{r.followUpsOverdue ? `${r.followUpsOverdue} overdue` : 'none overdue'}</div></> : <span className="ta-zero">—</span>}</td>
-                    <td>{r.avgFirstCallMin != null ? <><b>{r.avgFirstCallMin < 60 ? `${r.avgFirstCallMin}m` : dur(r.avgFirstCallMin * 60)}</b><div className="ta2-sub">{r.newLeadsCalled}/{r.newLeads} new called</div></> : r.newLeads ? <><b className="ta2-bad">none</b><div className="ta2-sub">0/{r.newLeads} new called</div></> : <span className="ta-zero">—</span>}</td>
+                    <td>{r.avgFirstCallMin != null ? <><b>{r.avgFirstCallMin < 60 ? `${r.avgFirstCallMin}m` : dur(r.avgFirstCallMin * 60)}</b><div className="ta2-sub">{r.newLeadsCalled}/{r.newLeads} assigned called</div></> : r.newLeads ? <><b className="ta2-bad">none</b><div className="ta2-sub">0/{r.newLeads} assigned called</div></> : <span className="ta-zero">—</span>}</td>
                   </tr>
                 );
               })}

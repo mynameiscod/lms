@@ -585,7 +585,7 @@ async function runStep(ctx: Ctx, step: GNode, nextId: string | null): Promise<St
         if (ctx.lead.assignedTo && c.onlyIfUnassigned !== false) return next('Already assigned — left as is');
         const u: any = await User.findOne({ _id: c.userId, tenantId: ctx.run.tenantId }).select('firstName lastName').lean();
         if (!u) return next('That person no longer exists', false);
-        await Lead.updateOne({ _id: ctx.lead._id }, { $set: { assignedTo: oid(c.userId), 'assignment.assignedTo': oid(c.userId), 'assignment.assignedAt': new Date() } });
+        await Lead.updateOne({ _id: ctx.lead._id }, { $set: { assignedTo: oid(c.userId), 'assignment.assignedTo': oid(c.userId), 'assignment.assignedAt': new Date(), 'assignment.bulkRunId': null } });
         return next(`Assigned to ${[u.firstName, u.lastName].filter(Boolean).join(' ')}`);
       }
       const { assignLead } = await import('../leadAssignmentService');

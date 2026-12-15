@@ -235,24 +235,37 @@ async function resolveAutoDateField(query: any, tenantId: string) {
   query.dateField = ENQUIRED_DATE_FIELD;
 }
 
+/**
+ * The Lead Dashboard table's filter (its query params, the viewer's lead scope, archived left out).
+ * Shared by the list and by "Bulk reassign → all leads matching the filters", so both pick the
+ * same leads.
+ */
+export async function resolveLeadListFilter(req: AuthenticatedRequest, params: any) {
+  const scopeFilter = await buildLeadScopeFilter(req);
+  const query: any = { ...(params || {}) };
+  // Server-only keys are never taken from the request.
+  for (const k of ['_milestoneStageIds', '_closedStageIds', '_lostStageIds', '_teamOwnerIds']) delete query[k];
+  const milestone = String(query.milestone || '');
+  if (milestone && isMilestone(milestone)) {
+    // Stages carrying this milestone (or, for stages saved before milestones, the one it is guessed from).
+    const all = await LeadStage.find({ tenantId: req.tenantId }).select('milestone category isLostStage').lean();
+    query._milestoneStageIds = all.filter((s: any) => milestoneFromLegacy(s) === milestone).map((s: any) => s._id);
+  } else if (String(query.openOnly || '') === '1') {
+    const all = await LeadStage.find({ tenantId: req.tenantId }).select('milestone category isLostStage').lean();
+    query._closedStageIds = all.filter((s: any) => ['lost', 'enrolled'].includes(milestoneFromLegacy(s))).map((s: any) => s._id);
+    query._lostStageIds = all.filter((s: any) => milestoneFromLegacy(s) === 'lost').map((s: any) => s._id);
+  }
+  await resolveAutoDateField(query, String(req.tenantId));
+  const teamIndex = await withTeamOwners(query, String(req.tenantId));
+  return { filter: buildLeadFilter(query, req.tenantId!, scopeFilter), teamIndex };
+}
+
 // Get all leads for tenant with filters + data scope
 export const getLeads = async (req: AuthenticatedRequest, res: Response<ApiResponse<any>>) => {
   try {
-    const { page = '1', limit = '50', sort, dir, milestone } = req.query as Record<string, string>;
-    const scopeFilter = await buildLeadScopeFilter(req);
-    const query: any = { ...req.query };
-    if (milestone && isMilestone(milestone)) {
-      // Stages carrying this milestone (or, for stages saved before milestones, the one it is guessed from).
-      const all = await LeadStage.find({ tenantId: req.tenantId }).select('milestone category isLostStage').lean();
-      query._milestoneStageIds = all.filter((s: any) => milestoneFromLegacy(s) === milestone).map((s: any) => s._id);
-    } else if (req.query.openOnly === '1') {
-      const all = await LeadStage.find({ tenantId: req.tenantId }).select('milestone category isLostStage').lean();
-      query._closedStageIds = all.filter((s: any) => ['lost', 'enrolled'].includes(milestoneFromLegacy(s))).map((s: any) => s._id);
-      query._lostStageIds = all.filter((s: any) => milestoneFromLegacy(s) === 'lost').map((s: any) => s._id);
-    }
-    await resolveAutoDateField(query, String(req.tenantId));
-    const teamIndex = (await withTeamOwners(query, String(req.tenantId))) || await teamManagerIndex(String(req.tenantId));
-    const filter = buildLeadFilter(query, req.tenantId!, scopeFilter);
+    const { page = '1', limit = '50', sort, dir } = req.query as Record<string, string>;
+    const { filter, teamIndex: picked } = await resolveLeadListFilter(req, req.query);
+    const teamIndex = picked || await teamManagerIndex(String(req.tenantId));
 
     const pageNum = Math.max(1, parseInt(page as string, 10) || 1);
     const limitNum = Math.min(500, Math.max(1, parseInt(limit as string, 10) || 50));
@@ -791,7 +804,7 @@ export const updateLead = async (req: AuthenticatedRequest, res: Response<ApiRes
         ...(source && { source }),
         ...(assignedTo !== undefined && { assignedTo: assignedTo || null }),
         // keep the assignment record in step, so a reassign is never undone by a stale 'assignment.assignedTo'
-        ...(assignedTo !== undefined && String(assignedTo || '') !== String(oldAssignedToId || '') && { 'assignment.assignedTo': assignedTo || null, 'assignment.assignedBy': req.user!.id, 'assignment.assignedAt': new Date() }),
+        ...(assignedTo !== undefined && String(assignedTo || '') !== String(oldAssignedToId || '') && { 'assignment.assignedTo': assignedTo || null, 'assignment.assignedBy': req.user!.id, 'assignment.assignedAt': new Date(), 'assignment.bulkRunId': null }),
         ...(nextFollowUp !== undefined && { nextFollowUp: nextFollowUp || null }),
         ...(notes !== undefined && { notes }),
         ...(interestConcerns !== undefined && { interestConcerns }),
@@ -2118,7 +2131,7 @@ export const bulkAssignLeads = async (req: AuthenticatedRequest, res: Response<A
       const from = l.assignedTo ? String(l.assignedTo) : null;
       if (String(from || '') === String(assignedTo || '')) continue;
       await Lead.updateOne({ _id: l._id, tenantId: req.tenantId }, {
-        $set: { assignedTo, 'assignment.assignedTo': assignedTo, 'assignment.assignedBy': req.user!.id, 'assignment.assignedAt': now },
+        $set: { assignedTo, 'assignment.assignedTo': assignedTo, 'assignment.assignedBy': req.user!.id, 'assignment.assignedAt': now, 'assignment.bulkRunId': null },
         $push: {
           activities: {
             type: 'assignment', createdBy: req.user!.id, createdAt: now,

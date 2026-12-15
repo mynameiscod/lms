@@ -139,7 +139,7 @@ async function setLeadCounsellor(tenantId: string, leadId: any, toUserId: string
   const who = toUserId ? fullName(await User.findById(toUserId).select('firstName lastName').lean()) || 'a team member' : null;
   await Lead.updateOne({ _id: leadId, tenantId: oid(tenantId) }, {
     $set: toUserId
-      ? { assignedTo: oid(toUserId), 'assignment.assignedTo': oid(toUserId), 'assignment.assignedAt': now }
+      ? { assignedTo: oid(toUserId), 'assignment.assignedTo': oid(toUserId), 'assignment.assignedAt': now, 'assignment.bulkRunId': null }
       : { assignedTo: null },
     $push: { activities: { type: 'assignment', description: toUserId ? `Counsellor set to ${who} from the WhatsApp inbox` : 'Counsellor removed from the WhatsApp inbox', createdBy: mongoose.isValidObjectId(actorId) ? oid(actorId) : undefined, createdAt: now } },
   });

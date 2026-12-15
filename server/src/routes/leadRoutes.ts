@@ -36,6 +36,7 @@ import {
   getStaleFollowupLeads,
 } from '../controllers/leadController';
 import { authMiddleware } from '../middleware/auth';
+import { getBulkReassignOptions, previewBulkReassign, runBulkReassign, listBulkReassignRuns, getBulkReassignRun, undoBulkReassign } from '../controllers/leadBulkReassignController';
 import { getLeadWebsiteVisits, deleteLeadWebsiteVisits, deleteWebsiteVisitorById } from '../controllers/websiteVisitsController';
 import { getLeadLive } from '../controllers/leadLiveController';
 import { tenantResolver } from '../middleware/tenantResolver';
@@ -103,6 +104,14 @@ router.get('/queue', authMiddleware, tenantResolver, roleGuard(['view_leads', 'm
 // Bulk actions (literal paths; POST so they never collide with /:leadId GETs)
 router.post('/bulk/stage', authMiddleware, tenantResolver, roleGuard(['manage_leads', 'assign_leads']), bulkChangeStage);
 router.post('/bulk/assign', authMiddleware, tenantResolver, roleGuard(['manage_leads', 'assign_leads']), bulkAssignLeads);
+// Bulk reassign: share leads between counsellors (round robin / fewest open), optional stage, undo.
+const canAssign = roleGuard(['manage_leads', 'assign_leads']);
+router.get('/bulk-reassign/options', authMiddleware, tenantResolver, canAssign, getBulkReassignOptions);
+router.post('/bulk-reassign/preview', authMiddleware, tenantResolver, canAssign, previewBulkReassign);
+router.post('/bulk-reassign', authMiddleware, tenantResolver, canAssign, runBulkReassign);
+router.get('/bulk-reassign/runs', authMiddleware, tenantResolver, canAssign, listBulkReassignRuns);
+router.get('/bulk-reassign/runs/:runId', authMiddleware, tenantResolver, canAssign, getBulkReassignRun);
+router.post('/bulk-reassign/runs/:runId/undo', authMiddleware, tenantResolver, canAssign, undoBulkReassign);
 
 // CRUD — granular permissions
 // Live Leads Dashboard: today, right now (own scope; admins see everyone).

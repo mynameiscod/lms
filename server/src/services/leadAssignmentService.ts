@@ -116,7 +116,9 @@ async function eligible(tenantId: string, config: ILeadAssignmentConfig, pool: s
   const capped = candidates.filter(id => (byId.get(id)?.maxPerDay ?? null) !== null);
   if (!capped.length) return candidates;
   const counts: { _id: any; n: number }[] = await Lead.aggregate([
-    { $match: { tenantId: oid(tenantId), 'assignment.assignedAt': { $gte: istDayStart() }, assignedTo: { $in: capped.map(oid) } } },
+    // Leads given out by a bulk reassignment are old leads moving owner, not today's new leads:
+    // they do not use up anyone's daily limit (owner decision 2026-12-15).
+    { $match: { tenantId: oid(tenantId), 'assignment.assignedAt': { $gte: istDayStart() }, 'assignment.bulkRunId': null, assignedTo: { $in: capped.map(oid) } } },
     { $group: { _id: '$assignedTo', n: { $sum: 1 } } },
   ]);
   const today = new Map(counts.map(c => [String(c._id), c.n]));
@@ -246,7 +248,7 @@ export async function assignLead(tenantId: string, leadId: string, opts: AssignO
     const res = await Lead.updateOne(
       { _id: leadId, tenantId, assignedTo: null, 'assignment.assignedTo': null },
       {
-        $set: { assignedTo: oid(chosen), 'assignment.assignedTo': oid(chosen), 'assignment.assignedAt': now, ...(guessedNow && leadGender ? { gender: leadGender, genderSource: 'guessed' } : {}) },
+        $set: { assignedTo: oid(chosen), 'assignment.assignedTo': oid(chosen), 'assignment.assignedAt': now, 'assignment.bulkRunId': null, ...(guessedNow && leadGender ? { gender: leadGender, genderSource: 'guessed' } : {}) },
         $push: { activities: { type: 'assignment', description: `Assigned automatically by ${how}${opts.afterCall ? ' after the AI call' : ''}`, createdBy: lead.createdBy, createdAt: now } },
       },
     );

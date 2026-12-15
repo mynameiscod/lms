@@ -1445,6 +1445,8 @@ export const quizApi = {
   getNonAttendees: async (quizId: string) => {
     return authenticatedFetch(`${API_BASE_URL}/quizzes/${quizId}/non-attendees`, { method: 'GET' });
   },
+  /** Quiz Reports → Done / Not done: who submitted (one try is enough) and who did not. */
+  getDoneReport: async (quizId: string) => authenticatedFetch(`${API_BASE_URL}/quizzes/${quizId}/done-report`, { method: 'GET' }),
 
   reassignNonAttendees: async (quizId: string, extendDays = 0) => {
     return authenticatedFetch(`${API_BASE_URL}/quizzes/${quizId}/reassign-non-attendees`, {

@@ -823,6 +823,40 @@ export const getNonAttendees = async (req: Request, res: Response) => {
   }
 };
 
+// GET /quizzes/:quizId/done-report — Quiz Reports → "Done / Not done": who submitted (one try is
+// enough; late after the batch's due date) and who did not, for copying into WhatsApp. Same
+// students as "Not attempted" above, minus demo accounts. Read only.
+export const getDoneReport = async (req: Request, res: Response) => {
+  try {
+    const { quizId } = req.params;
+    const tenantId = (req as any).tenantId;
+    if (!mongoose.isValidObjectId(quizId)) return res.status(404).json({ success: false, message: 'Quiz not found' });
+    const quiz: any = await Quiz.findOne({ _id: quizId, tenantId }).lean();
+    if (!quiz) return res.status(404).json({ success: false, message: 'Quiz not found' });
+    const audience = await quizAudience(quiz, tenantId);
+    const demo = new Set((await User.find({ _id: { $in: audience.map((s: any) => s._id) }, 'lmsDemo.at': { $exists: true } }).distinct('_id')).map(String));
+    const students = audience.filter((s: any) => !demo.has(String(s._id)));
+    const attempts: any[] = await QuizAttempt.find({ quizId: String(quiz._id), studentId: { $in: students.map((s: any) => String(s._id)) } })
+      .select('studentId status submittedAt').lean();
+    const states = new Map<string, any>();
+    for (const t of attempts) {
+      const sid = String(t.studentId);
+      const cur = states.get(sid) || { done: false, started: false, submittedAt: null };
+      if (['submitted', 'grading'].includes(t.status)) {
+        const at = t.submittedAt ? new Date(t.submittedAt) : null;
+        if (!cur.done || (at && (!cur.submittedAt || at < cur.submittedAt))) cur.submittedAt = at || cur.submittedAt;
+        cur.done = true;
+      } else if (t.status === 'in_progress') cur.started = true;
+      states.set(sid, cur);
+    }
+    const { buildDoneReport } = await import('../services/doneReportService');
+    const data = await buildDoneReport({ tenantId: String(tenantId), kind: 'quiz', item: { _id: quiz._id, title: quiz.title, dueDate: quiz.endDate }, students, states });
+    res.json({ success: true, data });
+  } catch (error: any) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
 // Reassign a quiz to only the non-attendees (flip to individual mode + send reminder).
 export const reassignNonAttendees = async (req: Request, res: Response) => {
   try {

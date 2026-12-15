@@ -80,6 +80,7 @@ router.post('/:quizId/clone', roleGuard(['create_quiz']), quizController.cloneQu
 
 // Non-attendees
 router.get('/:quizId/non-attendees', roleGuard(['edit_quiz', 'create_quiz']), quizController.getNonAttendees);
+router.get('/:quizId/done-report', roleGuard(['view_reports', 'edit_quiz', 'create_quiz']), quizController.getDoneReport);
 router.post('/:quizId/reassign-non-attendees', roleGuard(['edit_quiz', 'create_quiz']), quizController.reassignNonAttendees);
 
 // Archive / Unarchive

@@ -122,6 +122,12 @@
   border-bottom-color: #3b82f6;
 }
 
+/* Five tabs do not fit a phone: scroll them sideways instead of cutting the last ones off (2026-12-15). */
+@media (max-width: 768px) {
+  .reports-tabs { overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: thin; gap: 2px; }
+  .reports-tabs .tab { white-space: nowrap; flex-shrink: 0; padding: 10px 12px; }
+}
+
 /* Stats Grid */
 .stats-grid {
   display: grid;

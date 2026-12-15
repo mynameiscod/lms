@@ -56,6 +56,7 @@ router.post('/:id/clone', roleGuard(['manage_assignments']), assignmentControlle
 
 // Completion detail + remind pending students
 router.get('/:id/completion', roleGuard(['manage_assignments']), assignmentController.getAssignmentCompletionDetail);
+router.get('/:id/done-report', roleGuard(['manage_assignments']), assignmentController.getDoneReport);
 router.post('/:id/remind', roleGuard(['manage_assignments']), assignmentController.remindPending);
 
 // Submission management (for instructors)

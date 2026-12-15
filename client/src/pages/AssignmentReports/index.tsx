@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import { assignmentApi } from '../../api/assignmentApi';
 import CompletionTab from './CompletionTab';
+import DoneNotDoneTab from './DoneNotDoneTab';
 import './AssignmentReports.css';
 
 interface AssignmentStats {
@@ -52,7 +53,7 @@ const AssignmentReports: React.FC = () => {
   const { user } = useAuth();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<'overview' | 'assignments' | 'students' | 'completion'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'assignments' | 'students' | 'completion' | 'done'>('overview');
   
   const [overallStats, setOverallStats] = useState<OverallStats | null>(null);
   const [assignmentStats, setAssignmentStats] = useState<AssignmentStats[]>([]);
@@ -205,6 +206,12 @@ const AssignmentReports: React.FC = () => {
           onClick={() => setActiveTab('completion')}
         >
           ✅ Completion &amp; Batch
+        </button>
+        <button
+          className={`tab ${activeTab === 'done' ? 'active' : ''}`}
+          onClick={() => setActiveTab('done')}
+        >
+          📋 Done / Not done
         </button>
       </div>
 
@@ -431,6 +438,12 @@ const AssignmentReports: React.FC = () => {
       {activeTab === 'completion' && (
         <div className="completion-content">
           <CompletionTab typeFilter={typeFilter} />
+        </div>
+      )}
+
+      {activeTab === 'done' && (
+        <div className="completion-content">
+          <DoneNotDoneTab typeFilter={typeFilter} />
         </div>
       )}
     </div>

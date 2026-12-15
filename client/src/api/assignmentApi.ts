@@ -515,6 +515,8 @@ export const assignmentApi = {
     api.get(`/assignments/${id}/completion${batch ? `?batch=${batch}` : ''}`),
   remindPending: (id: string, body: { studentIds?: string[]; batch?: string }) =>
     api.post(`/assignments/${id}/remind`, body),
+  /** Done / Not done tab: who submitted (with late) and who did not, with batch names. */
+  getDoneReport: (id: string) => api.get(`/assignments/${id}/done-report`),
 };
 
 // Submission API  

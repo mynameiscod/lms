@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { communicationApi, CommJob } from '../../api/communicationApi';
+import { VIDEO, REC_BITRATE } from '../../utils/answerRecording';
 
 /**
  * One recorded answer, for the daily challenge and the coach alike.
@@ -184,7 +185,7 @@ const Recorder: React.FC<{
       setErr('This browser cannot record. Open the page in Chrome or Edge (on iPhone, Safari), over https.');
       return false;
     }
-    const ask = (id: string) => navigator.mediaDevices.getUserMedia({ video: true, audio: id ? { ...AUDIO, deviceId: { exact: id } } : AUDIO });
+    const ask = (id: string) => navigator.mediaDevices.getUserMedia({ video: VIDEO, audio: id ? { ...AUDIO, deviceId: { exact: id } } : AUDIO });
     try {
       let s: MediaStream;
       try { s = await ask(wantMic); }
@@ -231,7 +232,7 @@ const Recorder: React.FC<{
       clearInterval(countRef.current);
       const mime = pickMime();
       chunksRef.current = [];
-      const rec = new MediaRecorder(streamRef.current!, mime ? { mimeType: mime } : undefined);
+      const rec = new MediaRecorder(streamRef.current!, mime ? { mimeType: mime, ...REC_BITRATE } : REC_BITRATE);
       rec.ondataavailable = e => { if (e.data.size) chunksRef.current.push(e.data); };
       peakRef.current = 0;
       rec.onstop = () => {

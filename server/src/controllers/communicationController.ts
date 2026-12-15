@@ -15,7 +15,7 @@ import CommunicationStreak from '../models/CommunicationStreak';
 import User from '../models/User';
 import { allowedByRoleOrPermission } from '../middleware/roleGuard';
 import * as bunny from '../services/bunnyStorageService';
-import { transcribeFile } from '../services/speakingService';
+import { transcribeFile, isNoAudio, STT_BUSY_MESSAGE } from '../services/speakingService';
 import { evaluateIntroduction, computeSpeechMetrics, generateTemplate } from '../services/communicationEvalService';
 import { ensureSeedChallenges } from '../seed/communicationChallenges';
 import { permissionsOf } from '../middleware/roleGuard';
@@ -473,7 +473,11 @@ export async function processRecording(p: ProcessInput, deps: ProcessDeps = {}) 
   try {
     // 1) Transcribe
     let transcript = ''; let durationSec = 0;
-    try { const t = await transcribe(p.filePath, tenantId, 'communication_stt'); transcript = t.text; durationSec = t.durationSec; } catch { /* treated as silence below */ }
+    try { const t = await transcribe(p.filePath, tenantId, 'communication_stt'); transcript = t.text; durationSec = t.durationSec; } catch (e: any) {
+      // Only a recording with no sound track is the student's microphone. Anything else is the speech
+      // service, and calling it silence sent students hunting for a microphone fault they did not have.
+      if (!isNoAudio(e)) return fail(STT_BUSY_MESSAGE);
+    }
     // A muted or wrong microphone records silence, which the speech service turns into "you you you": nothing to score.
     if (transcript.trim().length < 10 || isNoSpeechTranscript(transcript, durationSec) || isSilentAudio(p.size, durationSec, 'video')) {
       return fail('We could not hear your voice in that recording, so it was not counted and your take was not used. Check that your microphone is not muted and the right one is selected, then record again.');

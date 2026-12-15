@@ -41,9 +41,6 @@ const ROUND_LABEL: Record<string, string> = {
 };
 const CATEGORIES = ['dsa', 'oops', 'dbms', 'os', 'networks', 'java', 'python', 'web', 'projects', 'behavioural', 'quantitative', 'other'];
 const OUTCOMES = ['offer', 'rejected', 'waiting', 'withdrew'];
-/** Whisper refuses files over 25 MB. */
-const WHISPER_MAX_BYTES = 24 * 1024 * 1024;
-
 const str = (v: any, max: number) => String(v ?? '').trim().slice(0, max);
 const oid = (v: string) => new mongoose.Types.ObjectId(v);
 const isId = (v: any) => mongoose.isValidObjectId(v);
@@ -198,7 +195,8 @@ export async function createDraft(tenantId: string, userId: string, body: any, f
     // video file is usually too big for speech-to-text.
     let transcript = '';
     let durationSec = 0;
-    const toTranscribe = files.audio || (files.recording && files.recording.size <= WHISPER_MAX_BYTES ? files.recording : undefined);
+    // transcribeFile sends only the voice, so a big video is fine as long as ffmpeg is on the server.
+    const toTranscribe = files.audio || files.recording;
     if (toTranscribe) {
       try { const t = await transcribeFile(toTranscribe.path, tenantId, 'interview_hub_stt'); transcript = t.text; durationSec = t.durationSec; } catch (e: any) {
         console.warn('[interview-hub] transcription failed:', e?.message);

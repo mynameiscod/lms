@@ -20,7 +20,7 @@ import ThinkingQuestion from '../models/ThinkingQuestion';
 import { memberQuestion, checkSteps } from '../services/thinkingDailyService';
 import { answerMatches, puzzleShare, ATTEMPTS_PUZZLE, explanationLongEnough, EXPLANATION_MIN_WORDS } from '../data/thinkingDailyPolicy';
 import * as game from '../services/gamificationService';
-import { transcribeFile } from '../services/speakingService';
+import { transcribeFile, isNoAudio, STT_BUSY_MESSAGE } from '../services/speakingService';
 import { isCareerPilotMember, careerPilotMemberFilter } from '../services/careerPilotPopulation';
 import { pickMemberProblem, positionInBank } from '../services/thinkingLabMemberDaily';
 import { awardLabDay, labStreakSettingsFor, labDayXp } from '../services/labRewardService';
@@ -761,7 +761,11 @@ export const voiceExplain = async (req: Request, res: Response) => {
     if (!file) return res.status(400).json({ message: 'No recording uploaded.' });
     const p: any = await contentOf(ch);
 
-    const { text, durationSec } = await transcribeFile(file.path, tId(req), 'thinking_lab_voice_stt');
+    let text = ''; let durationSec = 0;
+    try { ({ text, durationSec } = await transcribeFile(file.path, tId(req), 'thinking_lab_voice_stt')); } catch (e: any) {
+      if (isNoAudio(e)) return res.status(422).json({ message: "Couldn't hear a clear explanation — check your microphone and try recording again." });
+      return res.status(503).json({ message: STT_BUSY_MESSAGE });
+    }
     if (!text.trim()) return res.status(422).json({ message: "Couldn't hear a clear explanation — try recording again in a quieter spot." });
     { const { takeDemoAi } = await import('../services/lmsDemoService'); const use = await takeDemoAi(uId(req)); if (use.demo && !use.ok) return res.status(429).json({ code: 'DEMO_AI_LIMIT', message: `You have used today's ${use.limit} AI questions. More tomorrow.` }); }
     const evalRes = await lab.evaluateVoiceExplanation({ statement: p?.statement || '', transcript: text, durationSec, tenantId: tId(req) });

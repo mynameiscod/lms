@@ -7,7 +7,7 @@ import SpeakingSubmission from '../models/SpeakingSubmission';
 import User from '../models/User';
 import CurriculumEnrollment from '../models/CurriculumEnrollment';
 import * as bunny from '../services/bunnyStorageService';
-import { computeOccurrences, transcribeFile, evaluateSpeaking, promptForOccurrence, weekKey } from '../services/speakingService';
+import { computeOccurrences, transcribeFile, evaluateSpeaking, promptForOccurrence, weekKey, isNoAudio, STT_BUSY_MESSAGE } from '../services/speakingService';
 
 const tId = (req: Request) => (req as any).tenantId as string;
 const uId = (req: Request) => (req as any).user?.id as string;
@@ -217,7 +217,11 @@ export const submit = async (req: Request, res: Response) => {
 
     // 1) Transcribe from the temp file (before it's removed).
     let transcript = ''; let durationSec = 0;
-    try { const t = await transcribeFile(file.path, (req as any).tenantId, 'speaking_stt'); transcript = t.text; durationSec = t.durationSec; } catch (e: any) { /* eval will note low content */ }
+    try { const t = await transcribeFile(file.path, (req as any).tenantId, 'speaking_stt'); transcript = t.text; durationSec = t.durationSec; } catch (e: any) {
+      // Before, a failed transcription was scored as an empty answer and saved: a low mark for our own fault.
+      if (isNoAudio(e)) return res.status(422).json({ message: 'We could not hear any sound in that recording. Check that your microphone is on and allowed for this site, then record again.' });
+      return res.status(503).json({ message: STT_BUSY_MESSAGE });
+    }
 
     // 2) Upload the recording to Bunny.
     const key = `speaking/${tId(req)}/${uId(req)}/${Date.now()}-${crypto.randomBytes(4).toString('hex')}.webm`;

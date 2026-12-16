@@ -124,6 +124,20 @@
 .wr-settings p { margin: 0; font-size: .88rem; }
 .wr-settings-actions { display: flex; justify-content: flex-end; gap: 8px; }
 
+/* Add an entry by hand (Internship, Campus2Career, Academic Projects). */
+.wr-manual { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: #EEF2FF; color: #3730A3; font-size: .68rem; font-weight: 700; vertical-align: middle; white-space: nowrap; }
+.wr-add { display: flex; flex-direction: column; gap: 12px; }
+.wr-add p { margin: 0; font-size: .88rem; }
+.wr-add-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; }
+.wr-add label { display: flex; flex-direction: column; gap: 4px; font-size: .78rem; font-weight: 600; color: #475569; min-width: 0; }
+.wr-add label b { color: #DC2626; }
+.wr-add input, .wr-add select, .wr-add textarea { width: 100%; min-width: 0; padding: 8px 10px; border: 1px solid #CBD5E1; border-radius: 8px; font-size: .9rem; font-weight: 400; color: #0F172A; background: #fff; }
+.wr-add input:focus, .wr-add select:focus, .wr-add textarea:focus { outline: 2px solid #359AAD33; border-color: #359AAD; }
+.wr-add label.bad input, .wr-add label.bad select { border-color: #DC2626; }
+.wr-field-err { color: #B91C1C; font-weight: 500; font-size: .75rem; }
+.wr-dup { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+@media (max-width: 600px) { .wr-add-grid { grid-template-columns: 1fr; } }
+
 .wr-toast {
   position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); background: #0F172A; color: #fff; padding: 10px 16px;
   border-radius: 10px; font-size: .88rem; z-index: 1100; box-shadow: 0 6px 20px rgba(0,0,0,.2); max-width: calc(100% - 32px);

@@ -227,6 +227,14 @@ const LeadAlerts: React.FC = () => {
 
           <section className="lal-card">
             <div className="lal-row">
+              <h2>When a lead replies on WhatsApp</h2>
+              <Switch checked={draft.replies?.on !== false} onChange={(v) => set('replies', { on: v })} label="Tell the lead owner when a lead replies on WhatsApp" />
+            </div>
+            <p className="lal-muted">The lead's owner gets a bell and a popup with what the lead wrote and which of our messages they answered{draft.enabled && draft.channels.push ? ', plus a push notification' : ''}. It opens the lead. More messages within 10 minutes update the same alert; while the bot is chatting, only the first reply alerts. Never by email or WhatsApp.</p>
+          </section>
+
+          <section className="lal-card">
+            <div className="lal-row">
               <h2>Quiet hours</h2>
               <Switch checked={draft.quiet.on} onChange={(v) => set('quiet', { on: v })} label="Quiet hours" />
             </div>
@@ -253,7 +261,7 @@ const LeadAlerts: React.FC = () => {
   );
 };
 
-const pick = (s: Settings) => ({ enabled: s.enabled, channels: s.channels, whatsapp: { ...s.whatsapp, templateId: s.whatsapp.templateId ? String(s.whatsapp.templateId) : null }, escalation: s.escalation, quiet: s.quiet });
+const pick = (s: Settings) => ({ enabled: s.enabled, channels: s.channels, whatsapp: { ...s.whatsapp, templateId: s.whatsapp.templateId ? String(s.whatsapp.templateId) : null }, escalation: s.escalation, quiet: s.quiet, replies: { on: s.replies?.on !== false } });
 
 const ChannelRow: React.FC<{ icon: string; title: string; text: string; checked: boolean; onChange: (v: boolean) => void; free?: boolean; paid?: boolean; disabled?: boolean; note?: string }> = (p) => (
   <div className={`lal-channel${p.checked ? ' on' : ''}`}>

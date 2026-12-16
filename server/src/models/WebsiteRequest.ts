@@ -50,6 +50,9 @@ export interface IWebsiteRequest extends Document {
   domain?: string;        // Academic Projects ("message" holds the project idea)
   /** Same form, same fields within 10 minutes = one entry (a double press or a resend). */
   dedupeKey: string;
+  /** 'manual' = typed in by staff on the page (a walk-in or a phone call), not sent by the website. */
+  source?: 'website' | 'manual';
+  addedBy?: mongoose.Types.ObjectId | null;
   notes: { _id?: mongoose.Types.ObjectId; by?: mongoose.Types.ObjectId; byName: string; text: string; at: Date }[];
   history: { by?: mongoose.Types.ObjectId | null; byName: string; change: string; at: Date }[];
   alerts: { email: string; bell: string };
@@ -82,6 +85,8 @@ const WebsiteRequestSchema = new Schema<IWebsiteRequest>({
   degree: String,
   domain: String,
   dedupeKey: { type: String, required: true },
+  source: { type: String, default: 'website' },
+  addedBy: { type: Schema.Types.ObjectId, ref: 'User', default: null },
   notes: {
     type: [{ by: { type: Schema.Types.ObjectId, ref: 'User' }, byName: String, text: String, at: { type: Date, default: Date.now } }],
     default: [],

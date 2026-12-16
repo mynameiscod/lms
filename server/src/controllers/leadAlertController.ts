@@ -117,6 +117,7 @@ export const saveSettings = admin(async (req, res) => {
       reassignOn: !!es.reassignOn,
     },
     quiet: { on: !!q.on, start: HHMM.test(q.start) ? q.start : '21:00', end: HHMM.test(q.end) ? q.end : '08:00' },
+    replies: { on: b.replies && typeof b.replies === 'object' ? b.replies.on !== false : cur.replies?.on !== false },
     updatedBy: oid(req.user!.id),
   };
   if (next.escalation.remindOn && next.escalation.managerOn && next.escalation.managerAfterMin <= next.escalation.remindAfterMin) {
@@ -156,7 +157,7 @@ export const savePerson = admin(async (req, res) => {
 });
 
 const STAGE_LABEL: Record<string, string> = {
-  assigned: 'New lead', remind: 'Reminder', manager: 'Manager alert', summary: 'After quiet hours', test: 'Test', limit: 'Limit reached',
+  assigned: 'New lead', remind: 'Reminder', manager: 'Manager alert', summary: 'After quiet hours', test: 'Test', limit: 'Limit reached', reply: 'WhatsApp reply',
 };
 
 export const getLog = admin(async (req, res) => {

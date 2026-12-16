@@ -229,8 +229,10 @@ export async function deliver(a: Alert, s: any, now = new Date(), opts: { test?:
   await log(a, 'inapp', 'sent');
   const channels: Exclude<AlertChannel, 'inapp'>[] = [];
   if (s.channels?.push) channels.push('push');
-  if (s.channels?.email) channels.push('email');
-  if (whatsAppApplies(s, a.stage)) channels.push('whatsapp');
+  // A WhatsApp reply can be one of many messages: push only, never email or a paid WhatsApp.
+  const chatty = a.stage === 'reply';
+  if (s.channels?.email && !chatty) channels.push('email');
+  if (whatsAppApplies(s, a.stage) && !chatty) channels.push('whatsapp');
   for (const c of channels) {
     if (quiet) await log(a, c, 'held');
     else await sendOn(c, a, s, now);

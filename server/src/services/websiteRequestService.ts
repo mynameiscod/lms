@@ -28,7 +28,8 @@ import { EmailService } from './emailService';
 import { CODEBEGUN_LOGO_URL, appBase, escapeHtml } from './assessmentEmailTemplate';
 
 export class WebsiteRequestError extends Error {
-  constructor(message: string, public status = 400, public fields?: Record<string, string>) { super(message); }
+  /** existingId: a 409 for a mobile already on the tab names that entry, so the page can open it. */
+  constructor(message: string, public status = 400, public fields?: Record<string, string>, public existingId?: string) { super(message); }
 }
 
 export const KINDS: WebsiteRequestKind[] = WEBSITE_REQUEST_KINDS;
@@ -421,11 +422,11 @@ function filterOf(tenantId: string, kind: WebsiteRequestKind, f: ListFilters) {
   return q;
 }
 
-const LIST_FIELDS = 'kind status assignedTo email phone name role experience profileUrl company hrName positions address college course yearOfStudy mode degree domain createdAt';
+const LIST_FIELDS = 'source kind status assignedTo email phone name role experience profileUrl company hrName positions address college course yearOfStudy mode degree domain createdAt';
 
 function row(d: any, names: Map<string, string>) {
   return {
-    id: String(d._id), kind: d.kind, status: d.status, createdAt: d.createdAt,
+    id: String(d._id), kind: d.kind, status: d.status, createdAt: d.createdAt, manual: d.source === 'manual',
     assignedTo: d.assignedTo ? { _id: String(d.assignedTo), name: names.get(String(d.assignedTo)) || 'Former staff' } : null,
     email: d.email || '', phone: d.phone || '',
     ...(d.kind === 'join_team'
@@ -509,6 +510,68 @@ export async function update(tenantId: string, d: any, actor: Actor, b: any) {
     await outbound.bell(tenantId, [notify], `📌 ${actor.name} assigned you a website request`, `Take it forward: ${what}.`,
       `/website-requests?tab=${TAB_SLUG[kind]}&open=${d._id}`).catch((e: any) => console.error('[website-requests] assign bell failed', e?.message));
   }
+}
+
+/* ── Added by hand (2026-12-16) ─────────────────────────────────────────────────────────────── */
+
+/**
+ * Internship, Campus2Career and Academic Projects can be typed in by staff: a walk-in, a phone call,
+ * a college visit. Only the name and mobile are required (staff may not know the rest yet). The
+ * same mobile already on this tab is refused, naming the existing entry, unless "add anyway".
+ */
+export async function createManual(tenantId: string, kind: WebsiteRequestKind, actor: Actor, b: any): Promise<{ id: string }> {
+  if (!isEnquiry(kind)) throw new WebsiteRequestError('Entries can be added by hand on Internship, Campus2Career and Academic Projects only.');
+  const errors: Fields = {};
+  const name = required(b, 'name', 2, 100, errors, 'Full name');
+  const tel = mobile(b, errors);
+  const mailRaw = optional(b, 'email', 150, errors, 'Email');
+  if (!errors.email && mailRaw && !EMAIL_RE.test(mailRaw)) errors.email = 'Enter a valid email.';
+  const college = optional(b, 'college', 150, errors, 'College');
+  const course = kind === 'project' ? '' : optional(b, 'course', 100, errors, 'Course');
+  const yearOfStudy = kind === 'project' ? '' : optional(b, 'yearOfStudy', 40, errors, 'Year of study');
+  const modeRaw = kind === 'internship' ? optional(b, 'mode', 20, errors, 'Mode').toLowerCase() : '';
+  const mode = modeRaw === 'online' || modeRaw === 'offline' ? modeRaw : '';
+  if (!errors.mode && modeRaw && !mode) errors.mode = 'Choose online or offline.';
+  const degree = kind === 'project' ? optional(b, 'degree', 60, errors, 'Degree') : '';
+  const domain = kind === 'project' ? optional(b, 'domain', 80, errors, 'Domain') : '';
+  const message = kind === 'project' ? optional(b, 'message', 3000, errors, 'Project idea') : '';
+  const note = optional(b, 'note', 2000, errors, 'Note');
+  if (Object.keys(errors).length) throw new WebsiteRequestError('Please check the form.', 400, errors);
+
+  const ten = tel.replace(/\D/g, '').slice(-10);
+  if (!b?.force) {
+    const same: any = await WebsiteRequest.findOne({ tenantId, kind, phone: new RegExp(`${ten}$`) }).sort({ createdAt: -1 }).select('name createdAt').lean();
+    if (same) {
+      const day = new Date(same.createdAt).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric' });
+      throw new WebsiteRequestError(`This mobile is already on this tab: ${same.name || 'an entry'}, added ${day}.`, 409, undefined, String(same._id));
+    }
+  }
+  const doc = await WebsiteRequest.create({
+    tenantId, kind, status: 'new', source: 'manual', addedBy: new mongoose.Types.ObjectId(actor.id),
+    dedupeKey: `manual:${crypto.randomUUID()}`,
+    name, phone: tel, email: (mailRaw || '').toLowerCase(), college,
+    ...(kind === 'project' ? { degree, domain, message } : { course, yearOfStudy }), ...(kind === 'internship' ? { mode } : {}),
+    history: [{ by: actor.id, byName: actor.name, change: 'Added by hand (not from the website)', at: new Date() }],
+  });
+  const d: any = doc.toObject();
+  if (b?.status || b?.assignedTo) await update(tenantId, d, actor, { status: b.status || undefined, assignedTo: b.assignedTo || undefined });
+  if (note) await addNote(tenantId, d, actor, note);
+  return { id: String(doc._id) };
+}
+
+/** What earlier entries on this tab said, to pick from when typing one in. */
+export async function suggestions(tenantId: string, kind: WebsiteRequestKind) {
+  const t = new mongoose.Types.ObjectId(tenantId);
+  const top = async (field: string) => {
+    const r: any[] = await WebsiteRequest.aggregate([
+      { $match: { tenantId: t, kind, [field]: { $nin: [null, ''] } } },
+      { $group: { _id: `$${field}`, n: { $sum: 1 } } }, { $sort: { n: -1, _id: 1 } }, { $limit: 30 },
+    ]);
+    return r.map((x) => String(x._id));
+  };
+  return kind === 'project'
+    ? { degrees: await top('degree'), domains: await top('domain'), colleges: await top('college') }
+    : { courses: await top('course'), years: await top('yearOfStudy'), colleges: await top('college') };
 }
 
 export async function addNote(tenantId: string, d: any, actor: Actor, raw: unknown) {

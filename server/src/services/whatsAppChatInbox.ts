@@ -106,10 +106,17 @@ export async function chatStaff(tenantId: string): Promise<{ _id: string; name: 
  * Notify the owner of the conversation (the lead's counsellor when it is a lead), or — when nobody owns it — everyone who can chat.
  * A burst of messages from one person rings once per 10 minutes.
  */
-export async function notifyInbound(tenantId: string, phone: string, preview: string) {
+export async function notifyInbound(tenantId: string, phone: string, preview: string, info: { at?: Date; replyToWamid?: string } = {}) {
   const t: any = await WhatsAppThread.findOne({ tenantId: oid(tenantId), phone })
-    .select('assignedTo lastNotifiedAt contactName links').lean();
+    .select('assignedTo lastNotifiedAt contactName links leadReply').lean();
   if (!t) return;
+  // A lead's reply: their owner hears what they wrote and what it answered, and the bell opens the lead.
+  const recipientsOf = async () => {
+    const owner = (await effectiveOwner(tenantId, t)).id;
+    return owner ? [owner] : (await chatStaff(tenantId)).map((s) => s._id);
+  };
+  const { alertLeadReply } = await import('./leadReplyAlertService');
+  if (await alertLeadReply(tenantId, phone, t, { at: info.at, preview, replyToWamid: info.replyToWamid }, recipientsOf)) return;
   if (t.lastNotifiedAt && Date.now() - new Date(t.lastNotifiedAt).getTime() < NOTIFY_GAP_MS) return;
   const owner = (await effectiveOwner(tenantId, t)).id;
   const recipients = owner ? [owner] : (await chatStaff(tenantId)).map((s) => s._id);

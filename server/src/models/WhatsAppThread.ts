@@ -38,6 +38,8 @@ export interface IWhatsAppThread extends Document {
   linkedAt?: Date;
   /** Last time staff were notified about a reply here — keeps a burst of messages to one bell. */
   lastNotifiedAt?: Date;
+  /** The last "lead replied" bell (services/leadReplyAlertService.ts): later messages fold into it. */
+  leadReply?: { at: Date; count: number; leadId: mongoose.Types.ObjectId; userIds: mongoose.Types.ObjectId[] };
   /** Our last broadcast to them was not sales (hiring, wishes, update): replies stay with people until `until`. */
   replyContext?: { kind: string; templateName?: string; broadcastId?: mongoose.Types.ObjectId; until?: Date } | null;
   /** The person sent STOP: workflows never message them (START undoes it). */
@@ -88,6 +90,7 @@ const WhatsAppThreadSchema = new Schema<IWhatsAppThread>({
   },
   linkedAt: Date,
   lastNotifiedAt: Date,
+  leadReply: { at: Date, count: Number, leadId: Schema.Types.ObjectId, userIds: [Schema.Types.ObjectId] },
   automationOptOutAt: { type: Date, default: null },
   automation: {
     runId: { type: Schema.Types.ObjectId, default: null },

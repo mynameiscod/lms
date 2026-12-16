@@ -27,6 +27,8 @@ export interface WrMeta {
 }
 export interface WrRow {
   id: string; kind: WrKind; status: string; createdAt: string;
+  /** Typed in by staff on this page, not sent by the website. */
+  manual?: boolean;
   assignedTo: { _id: string; name: string } | null;
   email: string; phone: string;
   name?: string; role?: string; experience?: string; profileUrl?: string;
@@ -43,6 +45,17 @@ export interface WrFilters {
   q?: string; status?: string; role?: string; experience?: string; assignedTo?: string; from?: string; to?: string; page?: number;
 }
 
+/** An entry typed in by staff (Internship, Campus2Career, Academic Projects). */
+export interface WrNewEntry {
+  kind: WrKind; name: string; phone: string; email?: string; college?: string; course?: string; yearOfStudy?: string;
+  mode?: string; degree?: string; domain?: string; message?: string; status?: string; assignedTo?: string; note?: string; force?: boolean;
+}
+export interface WrSuggestions { courses?: string[]; years?: string[]; colleges?: string[]; degrees?: string[]; domains?: string[] }
+/** A refused add: the message, the wrong fields, and (same mobile already there) that entry's id. */
+export class WrAddError extends Error {
+  constructor(message: string, public fields: Record<string, string> = {}, public existingId?: string) { super(message); }
+}
+
 const clean = (f: WrFilters) => Object.fromEntries(Object.entries(f).filter(([, v]) => v !== undefined && v !== ''));
 
 export const websiteRequestApi = {
@@ -51,6 +64,11 @@ export const websiteRequestApi = {
   list: (kind: WrKind, f: WrFilters) => data<{ rows: WrRow[]; total: number; page: number; pageSize: number }>(api.get('/', { params: { kind, ...clean(f) } })),
   get: (id: string) => data<WrDetail>(api.get(`/${id}`)),
   update: (id: string, body: { status?: string; assignedTo?: string | null }) => data<WrDetail>(api.patch(`/${id}`, body)),
+  create: (body: WrNewEntry): Promise<WrDetail> => api.post('/', body).then(r => r.data.data).catch(e => {
+    const d = e?.response?.data || {};
+    throw new WrAddError(d.message || e.message, d.data?.fields || {}, d.existingId);
+  }),
+  suggestions: (kind: WrKind) => data<WrSuggestions>(api.get('/suggestions', { params: { kind } })),
   addNote: (id: string, text: string) => data<WrDetail>(api.post(`/${id}/notes`, { text })),
   saveSettings: (body: Partial<Record<WrSettingsKey, string[]>>) => data<WrMeta['settings']>(api.put('/settings', body)),
   /** The CSV as a file the browser saves (same filters as the list). */

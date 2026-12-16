@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom';
 import { useSearchParams } from 'react-router-dom';
 import { Modal } from '../../components/common';
-import { websiteRequestApi, WrDetail, WrFilters, WrKind, WrMeta, WrRow, WrSettingsKey } from '../../api/websiteRequestApi';
+import { websiteRequestApi, WrAddError, WrDetail, WrFilters, WrKind, WrMeta, WrNewEntry, WrRow, WrSettingsKey, WrSuggestions } from '../../api/websiteRequestApi';
 import './WebsiteRequests.css';
 
 /**
@@ -23,6 +23,9 @@ const TAB: Record<WrKind, { slug: string; label: string; icon: string; emails: W
 const KIND_ORDER = Object.keys(TAB) as WrKind[];
 const kindOfSlug = (s: string | null): WrKind | null => KIND_ORDER.find(k => TAB[k].slug === s) || null;
 const MODE: Record<string, string> = { online: 'Online', offline: 'Offline' };
+/** Tabs where staff can type an entry in (a walk-in or a phone call): the student enquiries. */
+const CAN_ADD: WrKind[] = ['internship', 'campus2career', 'project'];
+const ManualTag: React.FC<{ r: WrRow }> = ({ r }) => (r.manual ? <span className="wr-manual" title="Added by hand, not from the website">Manual</span> : null);
 /** The entry's name line and the one line under it, per form. */
 const titleOf = (r: WrRow) => (r.kind === 'hire' ? r.company : r.name) || '';
 const subOf = (r: WrRow) => {
@@ -73,6 +76,7 @@ const WebsiteRequests: React.FC = () => {
   const [error, setError] = useState('');
   const [people, setPeople] = useState<{ _id: string; name: string }[]>([]);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
   const [toast, setToast] = useState('');
   const openId = params.get('open');
 
@@ -128,6 +132,9 @@ const WebsiteRequests: React.FC = () => {
           <p>Forms filled on the website. They are kept apart from student leads.</p>
         </div>
         <div className="wr-head-actions">
+          {CAN_ADD.includes(kind) && (
+            <button type="button" className="wr-btn" onClick={() => setAddOpen(true)}><i className="fa-solid fa-plus" aria-hidden="true" /> Add {TAB[kind].label} entry</button>
+          )}
           <button type="button" className="wr-btn ghost" onClick={() => setSettingsOpen(true)}><i className="fa-solid fa-bell" aria-hidden="true" /> Alert emails</button>
           <button type="button" className="wr-btn" onClick={() => websiteRequestApi.downloadCsv(kind, filters).catch(e => flash(e.message))}><i className="fa-solid fa-download" aria-hidden="true" /> Download CSV</button>
         </div>
@@ -182,7 +189,7 @@ const WebsiteRequests: React.FC = () => {
       {!loading && !rows.length ? (
         <div className="wr-empty">
           <i className="fa-regular fa-folder-open" aria-hidden="true" />
-          <p>{anyFilter ? 'Nothing matches these filters.' : `No ${TAB[kind].label} forms yet. New ones from the website appear here.`}</p>
+          <p>{anyFilter ? 'Nothing matches these filters.' : `No ${TAB[kind].label} forms yet. New ones from the website appear here${CAN_ADD.includes(kind) ? ', or add one yourself' : ''}.`}</p>
         </div>
       ) : (
         <>
@@ -218,17 +225,17 @@ const WebsiteRequests: React.FC = () => {
                       </>
                     ) : kind === 'internship' ? (
                       <>
-                        <td className="strong">{r.name}</td><td className="nowrap">{r.phone}</td><td className="wr-ellipsis">{r.college}</td>
+                        <td className="strong">{r.name} <ManualTag r={r} /></td><td className="nowrap">{r.phone}</td><td className="wr-ellipsis">{r.college}</td>
                         <td>{r.course}</td><td className="nowrap">{r.yearOfStudy}</td><td className="nowrap">{MODE[r.mode || ''] || r.mode}</td>
                       </>
                     ) : kind === 'campus2career' ? (
                       <>
-                        <td className="strong">{r.name}</td><td className="nowrap">{r.phone}</td><td className="wr-ellipsis">{r.college}</td>
+                        <td className="strong">{r.name} <ManualTag r={r} /></td><td className="nowrap">{r.phone}</td><td className="wr-ellipsis">{r.college}</td>
                         <td>{r.course}</td><td className="nowrap">{r.yearOfStudy}</td>
                       </>
                     ) : (
                       <>
-                        <td className="strong">{r.name}</td><td className="nowrap">{r.phone}</td><td>{r.degree}</td>
+                        <td className="strong">{r.name} <ManualTag r={r} /></td><td className="nowrap">{r.phone}</td><td>{r.degree}</td>
                         <td>{r.domain}</td><td className={r.college ? 'wr-ellipsis' : 'wr-ellipsis muted'}>{r.college || '—'}</td>
                       </>
                     )}
@@ -245,7 +252,7 @@ const WebsiteRequests: React.FC = () => {
               <li key={r.id} className={r.status === 'new' ? 'is-new' : ''}>
                 <button type="button" className="wr-card-main" onClick={() => openRow(r.id)}>
                   <div className="wr-card-top">
-                    <strong>{titleOf(r)}</strong>
+                    <strong>{titleOf(r)} <ManualTag r={r} /></strong>
                     <StatusChip status={r.status} label={statusLabel(r.status)} />
                   </div>
                   <div className="wr-card-sub">
@@ -271,6 +278,12 @@ const WebsiteRequests: React.FC = () => {
       {openId && (
         <DetailDrawer id={openId} statuses={statuses} people={people} onClose={closeRow}
           onChanged={() => { load(); loadMeta(); }} flash={flash} />
+      )}
+
+      {addOpen && (
+        <AddEntry kind={kind} statuses={statuses} people={people} onClose={() => setAddOpen(false)}
+          onOpen={(id) => { setAddOpen(false); openRow(id); }}
+          onAdded={(d) => { setAddOpen(false); load(); loadMeta(); flash(`${d.name} added.`); openRow(d.id); }} />
       )}
 
       {settingsOpen && (
@@ -422,6 +435,103 @@ const DetailDrawer: React.FC<{
       </aside>
     </div>,
     document.body,
+  );
+};
+
+/* ── Add an entry by hand ──────────────────────────────────────────────────────────────────── */
+
+const YEARS = ['1st year', '2nd year', '3rd year', '4th year', 'Passed out'];
+
+const AddEntry: React.FC<{
+  kind: WrKind; statuses: { value: string; label: string }[]; people: { _id: string; name: string }[];
+  onClose: () => void; onAdded: (d: WrDetail) => void; onOpen: (id: string) => void;
+}> = ({ kind, statuses, people, onClose, onAdded, onOpen }) => {
+  const [f, setF] = useState<WrNewEntry>({ kind, name: '', phone: '', status: 'new' });
+  const [fields, setFields] = useState<Record<string, string>>({});
+  const [error, setError] = useState('');
+  const [existingId, setExistingId] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [sug, setSug] = useState<WrSuggestions>({});
+  useEffect(() => { websiteRequestApi.suggestions(kind).then(setSug).catch(() => setSug({})); }, [kind]);
+  const set = (k: keyof WrNewEntry, v: string) => { setF(x => ({ ...x, [k]: v })); setFields(x => ({ ...x, [k]: '' })); if (k === 'phone') setExistingId(''); };
+
+  const save = async (force = false) => {
+    setBusy(true); setError(''); setFields({});
+    try { onAdded(await websiteRequestApi.create({ ...f, force })); }
+    catch (e: any) {
+      if (e instanceof WrAddError) { setFields(e.fields); setExistingId(e.existingId || ''); }
+      setError(e.message);
+    } finally { setBusy(false); }
+  };
+
+  const input = (k: keyof WrNewEntry, label: string, opts: { required?: boolean; type?: string; list?: string[]; placeholder?: string; max?: number } = {}) => (
+    <label className={fields[k] ? 'bad' : ''}>
+      <span>{label}{opts.required && <b aria-hidden="true"> *</b>}</span>
+      <input type={opts.type || 'text'} value={String(f[k] || '')} onChange={e => set(k, e.target.value)} placeholder={opts.placeholder}
+        maxLength={opts.max || 150} list={opts.list?.length ? `wr-add-${k}` : undefined} required={opts.required} aria-invalid={!!fields[k]} />
+      {opts.list?.length ? <datalist id={`wr-add-${k}`}>{opts.list.map(o => <option key={o} value={o} />)}</datalist> : null}
+      {fields[k] && <small className="wr-field-err">{fields[k]}</small>}
+    </label>
+  );
+
+  return (
+    <Modal isOpen onClose={onClose} title={`Add ${TAB[kind].label} entry`} size="medium">
+      <form className="wr-add" onSubmit={e => { e.preventDefault(); save(false); }}>
+        <p className="muted">For a walk-in, a phone call or a college visit. Only the name and mobile are needed; add the rest when you know it.</p>
+        <div className="wr-add-grid">
+          {input('name', 'Full name', { required: true, max: 100 })}
+          {input('phone', 'Mobile', { required: true, type: 'tel', placeholder: '98765 43210', max: 20 })}
+          {input('email', 'Email', { type: 'email' })}
+          {input('college', 'College', { list: sug.colleges })}
+          {kind !== 'project' && input('course', 'Course', { list: sug.courses, max: 100 })}
+          {kind !== 'project' && input('yearOfStudy', 'Year of study', { list: Array.from(new Set([...YEARS, ...(sug.years || [])])), max: 40 })}
+          {kind === 'internship' && (
+            <label className={fields.mode ? 'bad' : ''}><span>Mode</span>
+              <select value={f.mode || ''} onChange={e => set('mode', e.target.value)}>
+                <option value="">Not known yet</option><option value="online">Online</option><option value="offline">Offline</option>
+              </select>
+              {fields.mode && <small className="wr-field-err">{fields.mode}</small>}
+            </label>
+          )}
+          {kind === 'project' && input('degree', 'Degree', { list: sug.degrees, placeholder: 'B.Tech', max: 60 })}
+          {kind === 'project' && input('domain', 'Domain', { list: sug.domains, placeholder: 'Machine Learning', max: 80 })}
+          <label><span>Status</span>
+            <select value={f.status || 'new'} onChange={e => set('status', e.target.value)}>
+              {statuses.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
+            </select>
+          </label>
+          <label><span>Assign to</span>
+            <select value={f.assignedTo || ''} onChange={e => set('assignedTo', e.target.value)}>
+              <option value="">Not assigned</option>
+              {people.map(p => <option key={p._id} value={p._id}>{p.name}</option>)}
+            </select>
+          </label>
+        </div>
+        {kind === 'project' && (
+          <label className="wr-add-wide"><span>Project idea</span>
+            <textarea rows={2} maxLength={3000} value={f.message || ''} onChange={e => set('message', e.target.value)} />
+          </label>
+        )}
+        <label className="wr-add-wide"><span>Note</span>
+          <textarea rows={2} maxLength={2000} value={f.note || ''} onChange={e => set('note', e.target.value)} placeholder="How they reached us, what they asked" />
+        </label>
+        {error && (
+          <div className="wr-error" role="alert">
+            {error}
+            {existingId && (
+              <span className="wr-dup">
+                <button type="button" className="wr-btn ghost" onClick={() => onOpen(existingId)}>Open that entry</button>
+                <button type="button" className="wr-btn ghost" onClick={() => save(true)} disabled={busy}>Add anyway</button>
+              </span>
+            )}
+          </div>
+        )}
+        <div className="wr-settings-actions">
+          <button type="button" className="wr-btn ghost" onClick={onClose}>Cancel</button>
+          <button type="submit" className="wr-btn" disabled={busy || !f.name.trim() || !f.phone.trim()}>{busy ? 'Adding…' : 'Add entry'}</button>
+        </div>
+      </form>
+    </Modal>
   );
 };
 

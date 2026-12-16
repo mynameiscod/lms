@@ -63,7 +63,9 @@ export const submitProjectEnquiry = publicSubmit('project', 'websiteProjectEnqui
 /* ── LMS page: /api/v1/website-requests ─────────────────────────────────────────────────────── */
 
 const fail = (res: Response, e: any) => {
-  if (e instanceof svc.WebsiteRequestError) return res.status(e.status).json({ success: false, message: e.message });
+  if (e instanceof svc.WebsiteRequestError) {
+    return res.status(e.status).json({ success: false, message: e.message, ...(e.fields ? { data: { fields: e.fields } } : {}), ...(e.existingId ? { existingId: e.existingId } : {}) });
+  }
   console.error('[website-requests]', e?.message);
   return res.status(500).json({ success: false, message: 'Something went wrong.' });
 };
@@ -134,6 +136,23 @@ export const patchRequest = async (req: AuthenticatedRequest, res: Response) => 
     const d = await loadAllowed(req);
     await svc.update(req.tenantId!, d, await actorOf(req), req.body || {});
     res.json({ success: true, message: 'Saved', data: await svc.detailView(await svc.detail(req.tenantId!, String(d._id))) });
+  } catch (e) { fail(res, e); }
+};
+
+/** POST /website-requests  { kind, name, phone, ... } — an Internship / Campus2Career / Project entry typed in by staff. */
+export const createRequest = async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const kind = await svc.assertKind(req.user! as any, req.body?.kind);
+    const r = await svc.createManual(req.tenantId!, kind, await actorOf(req), req.body || {});
+    res.status(201).json({ success: true, message: 'Added', data: await svc.detailView(await svc.detail(req.tenantId!, r.id)) });
+  } catch (e) { fail(res, e); }
+};
+
+/** GET /website-requests/suggestions?kind= — courses, years, colleges… already used on this tab. */
+export const getSuggestions = async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const kind = await svc.assertKind(req.user! as any, req.query.kind);
+    res.json({ success: true, data: await svc.suggestions(req.tenantId!, kind) });
   } catch (e) { fail(res, e); }
 };
 

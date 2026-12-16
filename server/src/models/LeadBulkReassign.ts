@@ -20,6 +20,9 @@ export interface IBulkReassignItem {
   toOwner: mongoose.Types.ObjectId;
   fromStageId: mongoose.Types.ObjectId | null;
   fromSubStageId: mongoose.Types.ObjectId | null;
+  /** The reason the lead had before, so Undo can put it back with its sub-stage. */
+  fromReasonId?: mongoose.Types.ObjectId | null;
+  fromReasonDetail?: string;
   /** 'moved' | 'pending_approval' | 'unchanged' | 'failed' | 'skipped' ('' when no stage was chosen). */
   stageResult: string;
   stageError?: string;
@@ -56,6 +59,8 @@ export interface ILeadBulkReassign extends Document {
   undoneAt?: Date;
   undoneBy?: mongoose.Types.ObjectId;
   undo?: { restored: number; leftAlone: number; stageFailed: number };
+  /** Why stage moves were refused, grouped: shown on the result screen. */
+  stageErrors?: { message: string; count: number }[];
   createdAt: Date;
   updatedAt: Date;
 }
@@ -66,6 +71,8 @@ const ItemSchema = new Schema<IBulkReassignItem>({
   toOwner: { type: Schema.Types.ObjectId, ref: 'User', required: true },
   fromStageId: { type: Schema.Types.ObjectId, default: null },
   fromSubStageId: { type: Schema.Types.ObjectId, default: null },
+  fromReasonId: { type: Schema.Types.ObjectId, default: null },
+  fromReasonDetail: { type: String },
   stageResult: { type: String, default: '' },
   stageError: { type: String },
   movedTaskIds: [{ type: Schema.Types.ObjectId }],
@@ -102,6 +109,7 @@ const LeadBulkReassignSchema = new Schema<ILeadBulkReassign>({
   undoneAt: { type: Date },
   undoneBy: { type: Schema.Types.ObjectId, ref: 'User' },
   undo: { restored: Number, leftAlone: Number, stageFailed: Number },
+  stageErrors: [{ _id: false, message: String, count: Number }],
 }, { timestamps: true });
 
 LeadBulkReassignSchema.index({ tenantId: 1, createdAt: -1 });

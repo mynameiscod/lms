@@ -11,7 +11,9 @@ import './BulkReassignDialog.css';
  */
 
 interface Counsellor { _id: string; name: string; roleName: string; openLeads: number; inRoundRobin: boolean; available: boolean }
-interface StageOpt { _id: string; name: string; isActive: boolean; milestone?: string; subStages: { _id: string; name: string; isActive: boolean }[] }
+interface ReasonOpt { _id: string; name: string; isActive: boolean; requiresDetail?: boolean }
+interface SubOpt { _id: string; name: string; isActive: boolean; requiresReason?: boolean; requiresNote?: boolean; reasons?: ReasonOpt[] }
+interface StageOpt { _id: string; name: string; isActive: boolean; milestone?: string; requiresReason?: boolean; requiresNote?: boolean; subStages: SubOpt[] }
 interface Preview {
   total: number; toReassign: number; pickedLabel: string; stageName: string | null; warnings: string[];
   perCounsellor: { userId: string; name: string; count: number; openBefore: number }[];
@@ -22,6 +24,7 @@ interface Run {
   pickedLabel: string; split: string; stageName?: string; createdByName: string; createdAt: string; canUndo: boolean; error?: string;
   perCounsellor: { userId: string; name: string; count: number }[]; skipped: { reason: string; count: number }[];
   stage: { moved: number; pendingApproval: number; unchanged: number; failed: number };
+  stageErrors?: { message: string; count: number }[];
   undo?: { restored: number; leftAlone: number; stageFailed: number };
 }
 
@@ -56,6 +59,9 @@ const BulkReassignDialog: React.FC<Props> = ({ open, onClose, selectedIds, filte
   const [gender, setGender] = useState(false);
   const [stageId, setStageId] = useState('');
   const [subStageId, setSubStageId] = useState('');
+  const [reasonId, setReasonId] = useState('');
+  const [reasonText, setReasonText] = useState('');
+  const [reasonDetail, setReasonDetail] = useState('');
   const [note, setNote] = useState('');
   const [find, setFind] = useState('');
 
@@ -71,7 +77,7 @@ const BulkReassignDialog: React.FC<Props> = ({ open, onClose, selectedIds, filte
 
   useEffect(() => {
     if (!open) { stopPoll(); return; }
-    setView('form'); setError(''); setPreview(null); setRun(null); setNote(''); setStageId(''); setSubStageId(''); setFind(''); setConfirmUndo('');
+    setView('form'); setError(''); setPreview(null); setRun(null); setNote(''); setStageId(''); setSubStageId(''); setReasonId(''); setReasonText(''); setReasonDetail(''); setFind(''); setConfirmUndo('');
     setWhich(selectedIds.length ? 'ticked' : 'filters');
     setLoading(true);
     Promise.all([leadApi.bulkReassignOptions(), leadPipelineApi.get()])
@@ -90,10 +96,25 @@ const BulkReassignDialog: React.FC<Props> = ({ open, onClose, selectedIds, filte
   }, [open]);
 
   // Any change means the preview no longer matches.
-  useEffect(() => { setPreview(null); }, [which, picked, split, gender, stageId, subStageId]);
+  useEffect(() => { setPreview(null); }, [which, picked, split, gender, stageId, subStageId, reasonId, reasonText, reasonDetail, note]);
 
   const stage = useMemo(() => stages.find(s => s._id === stageId) || null, [stages, stageId]);
   const subs = useMemo(() => (stage?.subStages || []).filter(s => s.isActive), [stage]);
+  const sub = useMemo(() => subs.find(s => s._id === subStageId) || null, [subs, subStageId]);
+  const reasons = useMemo(() => (sub?.reasons || []).filter(r => r.isActive), [sub]);
+  const reason = useMemo(() => reasons.find(r => r._id === reasonId) || null, [reasons, reasonId]);
+  // What the picked stage asks for: the same rules as moving one lead (the server checks them too).
+  const needReasonFromList = !!sub?.requiresReason && reasons.length > 0;
+  const stageNeedsReason = !!stage && (!!stage.requiresReason || stage.name === 'Not Interested');
+  const needTypedReason = (!!sub?.requiresReason && reasons.length === 0) || (stageNeedsReason && !reason && !needReasonFromList);
+  const needDetail = !!reason?.requiresDetail;
+  const needNote = !!(stage?.requiresNote || sub?.requiresNote);
+  const missing = !stageId ? ''
+    : needReasonFromList && !reason ? `Pick a reason for "${sub!.name}"`
+    : needTypedReason && !reasonText.trim() ? 'Type the reason for the stage change'
+    : needDetail && !reasonDetail.trim() ? `Add details for "${reason!.name}"`
+    : needNote && !note.trim() ? 'This stage needs a note'
+    : '';
   const shown = useMemo(() => {
     const q = find.trim().toLowerCase();
     return q ? counsellors.filter(c => `${c.name} ${c.roleName}`.toLowerCase().includes(q)) : counsellors;
@@ -103,6 +124,7 @@ const BulkReassignDialog: React.FC<Props> = ({ open, onClose, selectedIds, filte
     ...(which === 'ticked' ? { leadIds: selectedIds } : { filters: filterParams }),
     counsellorIds: counsellors.filter(c => picked.has(c._id)).map(c => c._id),
     split, genderPreference: gender, stageId: stageId || undefined, subStageId: (stageId && subStageId) || undefined, note: note.trim() || undefined,
+    ...(stageId ? { reasonId: reasonId || undefined, reasonText: (needTypedReason && reasonText.trim()) || undefined, reasonDetail: (needDetail && reasonDetail.trim()) || undefined } : {}),
   });
 
   const toggle = (id: string) => setPicked(s => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
@@ -155,7 +177,7 @@ const BulkReassignDialog: React.FC<Props> = ({ open, onClose, selectedIds, filte
 
   const leadsCount = which === 'ticked' ? selectedIds.length : matchingTotal;
   const tooMany = leadsCount > maxLeads;
-  const canPreview = !loading && picked.size > 0 && leadsCount > 0 && !tooMany;
+  const canPreview = !loading && picked.size > 0 && leadsCount > 0 && !tooMany && !missing;
 
   const undoButton = (r: Run) => r.canUndo && (
     confirmUndo === r._id
@@ -201,8 +223,11 @@ const BulkReassignDialog: React.FC<Props> = ({ open, onClose, selectedIds, filte
             <p className="bra-line">Stage <strong>{run.stageName}</strong>: {run.stage.moved} moved
               {!!run.stage.pendingApproval && `, ${run.stage.pendingApproval} waiting for approval`}
               {!!run.stage.unchanged && `, ${run.stage.unchanged} already there`}
-              {!!run.stage.failed && `, ${run.stage.failed} not moved (the stage rules did not allow it)`}</p>
+              {!!run.stage.failed && `, ${run.stage.failed} not moved`}</p>
           )}
+          {(run.stageErrors || []).map(e => (
+            <p key={e.message} className="bra-line bra-warn"><i className="bi bi-exclamation-circle" /> {plural(e.count, 'lead')} not moved: {e.message}</p>
+          ))}
           {run.skipped.length > 0 && <p className="bra-line bra-muted">Not reassigned: {run.skipped.map(s => `${s.reason} (${s.count})`).join(', ')}</p>}
           <div className="bra-actions">
             {undoButton(run)}
@@ -310,18 +335,32 @@ const BulkReassignDialog: React.FC<Props> = ({ open, onClose, selectedIds, filte
             <section>
               <h6>4. Change their stage <span className="bra-muted">(optional)</span></h6>
               <div className="bra-row">
-                <select className="form-select form-select-sm" value={stageId} onChange={e => { setStageId(e.target.value); setSubStageId(''); }} aria-label="Stage">
+                <select className="form-select form-select-sm" value={stageId} onChange={e => { setStageId(e.target.value); setSubStageId(''); setReasonId(''); }} aria-label="Stage">
                   <option value="">Keep their current stage</option>
                   {stages.map(s => <option key={s._id} value={s._id}>{s.name}</option>)}
                 </select>
                 {stageId && subs.length > 0 && (
-                  <select className="form-select form-select-sm" value={subStageId} onChange={e => setSubStageId(e.target.value)} aria-label="Sub-stage">
+                  <select className="form-select form-select-sm" value={subStageId} onChange={e => { setSubStageId(e.target.value); setReasonId(''); }} aria-label="Sub-stage">
                     <option value="">No sub-stage</option>
                     {subs.map(s => <option key={s._id} value={s._id}>{s.name}</option>)}
                   </select>
                 )}
+                {sub && reasons.length > 0 && (
+                  <select className="form-select form-select-sm" value={reasonId} onChange={e => setReasonId(e.target.value)} aria-label="Reason">
+                    <option value="">{needReasonFromList ? 'Pick a reason (required)' : 'No reason'}</option>
+                    {reasons.map(r => <option key={r._id} value={r._id}>{r.name}</option>)}
+                  </select>
+                )}
               </div>
-              <textarea className="form-control form-control-sm mt-2" rows={2} maxLength={1000} placeholder="Note on each lead (optional), for example: Old leads from Ravi, call again" value={note} onChange={e => setNote(e.target.value)} />
+              {needTypedReason && (
+                <input className="form-control form-control-sm mt-2" maxLength={500} value={reasonText} onChange={e => setReasonText(e.target.value)}
+                  placeholder="Reason (required), for example: Counsellor changed" aria-label="Reason" />
+              )}
+              {needDetail && (
+                <input className="form-control form-control-sm mt-2" maxLength={1000} value={reasonDetail} onChange={e => setReasonDetail(e.target.value)}
+                  placeholder={`Details for "${reason!.name}" (required)`} aria-label="Reason details" />
+              )}
+              <textarea className="form-control form-control-sm mt-2" rows={2} maxLength={1000} placeholder={`Note on each lead (${needNote ? 'required for this stage' : 'optional'}), for example: Old leads from Ravi, call again`} value={note} onChange={e => setNote(e.target.value)} />
             </section>
 
             {preview && (
@@ -344,6 +383,7 @@ const BulkReassignDialog: React.FC<Props> = ({ open, onClose, selectedIds, filte
               </section>
             )}
 
+            {missing && <p className="bra-line bra-warn" role="status"><i className="bi bi-exclamation-circle" /> {missing}</p>}
             <div className="bra-actions">
               <button className="btn btn-link btn-sm me-auto" onClick={openHistory}><i className="bi bi-clock-history" /> Recent reassignments</button>
               <button className="btn btn-outline-secondary btn-sm" onClick={onClose}>Cancel</button>

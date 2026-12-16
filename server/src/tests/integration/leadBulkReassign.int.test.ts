@@ -14,6 +14,8 @@ jest.mock('../../services/settingsService', () => ({
 import Lead from '../../models/Lead';
 import User from '../../models/User';
 import LeadStage from '../../models/LeadStage';
+import LeadSubStage from '../../models/LeadSubStage';
+import LeadReason from '../../models/LeadReason';
 import FollowUpReminder from '../../models/FollowUpReminder';
 import Notification from '../../models/Notification';
 import LeadBulkReassign from '../../models/LeadBulkReassign';
@@ -200,4 +202,41 @@ it('the new owner\'s first-call clock starts at the bulk reassignment; the old o
   const last = l.assignment.previousAssignees.at(-1);
   expect(String(last.userId)).toBe(A);
   expect(new Date(last.firstCallAt).getTime()).toBe(aCall.getTime());
+});
+
+it('a sub-stage that needs a reason: refused before anything changes without one, moved with one, undo puts the old reason back', async () => {
+  const reassigned: any = await LeadSubStage.create({ tenantId: T, stageId: NEW_STAGE, name: 'Re-Assigned', order: 0, requiresReason: true } as any);
+  const why: any = await LeadReason.create({ tenantId: T, stageId: NEW_STAGE, subStageId: reassigned._id, name: 'Counsellor changed', order: 0 } as any);
+  const noAns: any = await LeadSubStage.create({ tenantId: T, stageId: FOLLOW_STAGE, name: 'No answer', order: 0, requiresReason: true } as any);
+  const busy: any = await LeadReason.create({ tenantId: T, stageId: FOLLOW_STAGE, subStageId: noAns._id, name: 'Busy', order: 0 } as any);
+  const id = await lead(OLD, { subStageId: noAns._id, reasonId: busy._id });
+
+  // Bug 2026-12-16: the run reassigned 23 leads and then refused every stage move.
+  await expect(planReassign(input({ counsellorIds: [A], stageId: NEW_STAGE, subStageId: String(reassigned._id) }))).rejects.toThrow(/needs a reason/);
+  await expect(startReassign(input({ counsellorIds: [A], stageId: NEW_STAGE, subStageId: String(reassigned._id) }))).rejects.toThrow(/needs a reason/);
+  expect(String((await get(id)).assignedTo)).toBe(OLD);
+
+  const r: any = await run({ counsellorIds: [A], stageId: NEW_STAGE, subStageId: String(reassigned._id), reasonId: String(why._id) });
+  expect(r.stage).toMatchObject({ moved: 1, failed: 0 });
+  expect(r.stageName).toBe('New › Re-Assigned · Counsellor changed');
+  const moved = await get(id);
+  expect(String(moved.stageId)).toBe(NEW_STAGE);
+  expect(String(moved.reasonId)).toBe(String(why._id));
+
+  const { done } = await startUndo(TID, String(r._id), { id: OLD, role: 'TENANT_ADMIN', name: 'Admin' });
+  await done;
+  const back = await get(id);
+  expect(String(back.stageId)).toBe(FOLLOW_STAGE);
+  expect(String(back.subStageId)).toBe(String(noAns._id));
+  expect(String(back.reasonId)).toBe(String(busy._id));
+  expect((await getRun(TID, String(r._id)) as any).undo.stageFailed).toBe(0);
+});
+
+it('a sub-stage that needs a reason but has no list takes a typed one; a refused move is reported with its reason', async () => {
+  const sub: any = await LeadSubStage.create({ tenantId: T, stageId: NEW_STAGE, name: 'Re-Assigned', order: 0, requiresReason: true } as any);
+  await lead(OLD);
+  await expect(planReassign(input({ counsellorIds: [A], stageId: NEW_STAGE, subStageId: String(sub._id) }))).rejects.toThrow(/type one/);
+  const r: any = await run({ counsellorIds: [A], stageId: NEW_STAGE, subStageId: String(sub._id), reasonText: 'Old leads' });
+  expect(r.stage.moved).toBe(1);
+  expect(r.stageErrors).toEqual([]);
 });

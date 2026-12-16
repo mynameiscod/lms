@@ -57,6 +57,9 @@ async function inputFrom(req: AuthenticatedRequest): Promise<ReassignInput> {
     counsellorIds: Array.isArray(b.counsellorIds) ? b.counsellorIds.map(String) : [],
     split, genderPreference: b.genderPreference === true,
     stageId: b.stageId ? String(b.stageId) : null, subStageId: b.subStageId ? String(b.subStageId) : null,
+    reasonId: b.reasonId ? String(b.reasonId) : null,
+    reasonText: typeof b.reasonText === 'string' ? b.reasonText : null,
+    reasonDetail: typeof b.reasonDetail === 'string' ? b.reasonDetail : null,
     note: typeof b.note === 'string' ? b.note : null,
   };
 }

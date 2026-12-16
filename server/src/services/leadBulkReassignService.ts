@@ -19,6 +19,7 @@ import mongoose from 'mongoose';
 import Lead from '../models/Lead';
 import LeadStage from '../models/LeadStage';
 import LeadSubStage from '../models/LeadSubStage';
+import LeadReason from '../models/LeadReason';
 import User from '../models/User';
 import AuditLog from '../models/AuditLog';
 import FollowUpReminder from '../models/FollowUpReminder';
@@ -58,12 +59,17 @@ export interface ReassignInput {
   genderPreference: boolean;
   stageId?: string | null;
   subStageId?: string | null;
+  /** The sub-stage's reason (from its list) or a typed one, when the stage asks for it. */
+  reasonId?: string | null;
+  reasonText?: string | null;
+  reasonDetail?: string | null;
   note?: string | null;
 }
 
 interface PlannedLead {
   leadId: string; name: string; from: string | null; to: string; fromSince: Date | null;
   fromStageId: string | null; fromSubStageId: string | null;
+  fromReasonId: string | null; fromReasonDetail: string | null;
 }
 
 export interface ReassignPlan {
@@ -111,6 +117,38 @@ export async function reassignOptions(tenantId: string) {
   return { counsellors, defaultIds, genderPreference: cfg?.genderPreference === 'opposite', maxLeads: BULK_REASSIGN_MAX, undoDays: UNDO_DAYS };
 }
 
+const clip = (v: any, n = 1000) => (typeof v === 'string' ? v.trim().slice(0, n) : '');
+
+/**
+ * What the picked stage asks for (the same rules as moving one lead): a reason, its details, a note.
+ * Checked before anything changes, so a run never reassigns the leads and then refuses every
+ * stage move. (Bug 2026-12-16: "New Lead › Re-Assigned" needs a reason; the dialog had no box,
+ * so 23 leads changed owner and none moved.) Returns the stage label with the reason added.
+ */
+async function checkStageAsks(t: mongoose.Types.ObjectId, stage: any, input: ReassignInput, label: string): Promise<string> {
+  const sub: any = input.subStageId ? await LeadSubStage.findOne({ _id: input.subStageId, tenantId: t, stageId: stage._id }).lean() : null;
+  if (sub && sub.isActive === false) throw new BulkReassignError(400, `"${sub.name}" is switched off`);
+  let reason: any = null;
+  if (input.reasonId) {
+    if (!sub) throw new BulkReassignError(400, 'Pick a sub-stage before a reason');
+    reason = isOid(input.reasonId) ? await LeadReason.findOne({ _id: input.reasonId, tenantId: t, subStageId: sub._id }).lean() : null;
+    if (!reason || reason.isActive === false) throw new BulkReassignError(400, `That reason is not part of "${sub.name}"`);
+  }
+  const typed = clip(input.reasonText, 500);
+  if (sub?.requiresReason && !reason) {
+    const hasList = await LeadReason.exists({ tenantId: t, subStageId: sub._id, isActive: true });
+    if (hasList) throw new BulkReassignError(400, `"${sub.name}" needs a reason: pick one`);
+    if (!typed) throw new BulkReassignError(400, `"${sub.name}" needs a reason: type one`);
+  }
+  if ((stage.requiresReason || stage.name === 'Not Interested') && !reason && !typed) {
+    throw new BulkReassignError(400, `"${stage.name}" needs a reason`);
+  }
+  if (reason?.requiresDetail && !clip(input.reasonDetail)) throw new BulkReassignError(400, `"${reason.name}" needs details`);
+  if ((stage.requiresNote || sub?.requiresNote) && !clip(input.note)) throw new BulkReassignError(400, `"${sub?.requiresNote ? sub.name : stage.name}" needs a note`);
+  const why = reason?.name || typed;
+  return why ? `${label} · ${why}` : label;
+}
+
 /** Work out who gets which lead. Nothing is changed. */
 export async function planReassign(input: ReassignInput): Promise<ReassignPlan> {
   const { tenantId } = input;
@@ -134,10 +172,11 @@ export async function planReassign(input: ReassignInput): Promise<ReassignPlan> 
       if (!sub) throw new BulkReassignError(400, 'That sub-stage is not part of the stage picked');
       stageName = `${stage.name} › ${sub.name}`;
     }
+    stageName = await checkStageAsks(t, stage, input, stageName);
   }
 
   const leads: any[] = await Lead.find(input.leadFilter)
-    .select('name gender assignedTo stageId subStageId archivedAt aiFeedback.doNotContact assignment.assignedAt createdAt')
+    .select('name gender assignedTo stageId subStageId reasonId reasonDetail archivedAt aiFeedback.doNotContact assignment.assignedAt createdAt')
     .sort({ createdAt: 1, _id: 1 }).limit(BULK_REASSIGN_MAX + 1).lean();
   if (leads.length > BULK_REASSIGN_MAX) {
     throw new BulkReassignError(400, `More than ${BULK_REASSIGN_MAX} leads match. Narrow the filters (for example by counsellor or dates) and run it in parts`);
@@ -201,6 +240,7 @@ export async function planReassign(input: ReassignInput): Promise<ReassignPlan> 
     planned.push({
       leadId: String(l._id), name: String(l.name || ''), from, to, fromSince: l.assignment?.assignedAt || l.createdAt || null,
       fromStageId: l.stageId ? String(l.stageId) : null, fromSubStageId: l.subStageId ? String(l.subStageId) : null,
+      fromReasonId: l.reasonId ? String(l.reasonId) : null, fromReasonDetail: l.reasonDetail ? String(l.reasonDetail) : null,
     });
   }
 
@@ -256,6 +296,7 @@ async function executeRun(run: ILeadBulkReassign, plan: ReassignPlan, input: Rea
   let buffer: IBulkReassignItem[] = [];
   const counts = { reassigned: 0, moved: 0, pendingApproval: 0, unchanged: 0, failed: 0, ownerChanged: 0 };
   const received = new Map<string, { n: number; from: Set<string> }>();
+  const stageErrors = new Map<string, number>();
   const flush = async (processed: number) => {
     if (!buffer.length) return;
     await LeadBulkReassign.updateOne({ _id: runId }, {
@@ -275,6 +316,7 @@ async function executeRun(run: ILeadBulkReassign, plan: ReassignPlan, input: Rea
     const item: IBulkReassignItem = {
       leadId: oid(p.leadId), fromOwner: p.from ? oid(p.from) : null, toOwner: oid(p.to),
       fromStageId: p.fromStageId ? oid(p.fromStageId) : null, fromSubStageId: p.fromSubStageId ? oid(p.fromSubStageId) : null,
+      fromReasonId: p.fromReasonId ? oid(p.fromReasonId) : null, fromReasonDetail: p.fromReasonDetail || undefined,
       stageResult: '', movedTaskIds: [], contactTaskId: null, applied: false,
     };
     // The old owner keeps their own first call in the history (leadFirstCallService).
@@ -348,6 +390,7 @@ async function executeRun(run: ILeadBulkReassign, plan: ReassignPlan, input: Rea
       try {
         const sr = await changeStage({
           tenantId, leadId: p.leadId, stageId: input.stageId, subStageId: input.subStageId || null, note: note || null,
+          reasonId: input.reasonId || null, reasonText: input.reasonText || null, reasonDetail: input.reasonDetail || null,
           actor: { id: actor.id, role: actor.role }, source: 'bulk',
         });
         item.stageResult = sr.status;
@@ -357,6 +400,7 @@ async function executeRun(run: ILeadBulkReassign, plan: ReassignPlan, input: Rea
       } catch (e: any) {
         item.stageResult = 'failed';
         item.stageError = e instanceof LifecycleError ? e.message : 'Could not change the stage';
+        stageErrors.set(item.stageError, (stageErrors.get(item.stageError) || 0) + 1);
         counts.failed++;
       }
     }
@@ -371,6 +415,7 @@ async function executeRun(run: ILeadBulkReassign, plan: ReassignPlan, input: Rea
   await LeadBulkReassign.updateOne({ _id: runId }, {
     $set: {
       status: 'done', finishedAt: new Date(), processed, reassigned: counts.reassigned, skipped, perCounsellor,
+      stageErrors: [...stageErrors.entries()].map(([message, count]) => ({ message, count })),
       stage: { moved: counts.moved, pendingApproval: counts.pendingApproval, unchanged: counts.unchanged, failed: counts.failed },
     },
   });
@@ -465,6 +510,7 @@ async function executeUndo(run: ILeadBulkReassign, actor: Actor): Promise<void> 
       try {
         await changeStage({
           tenantId, leadId: String(item.leadId), stageId: String(item.fromStageId), subStageId: item.fromSubStageId ? String(item.fromSubStageId) : null,
+          reasonId: item.fromReasonId ? String(item.fromReasonId) : null, reasonDetail: item.fromReasonDetail || null,
           note: 'Stage put back: bulk reassignment undone', actor: { id: actor.id, role: actor.role }, source: 'bulk', overrideNoContact: true,
         });
       } catch { stats.stageFailed++; }

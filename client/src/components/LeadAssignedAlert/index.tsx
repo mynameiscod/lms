@@ -122,7 +122,7 @@ export default function LeadAssignedAlert() {
         <div className="laa" role="region" aria-label="New lead alerts">
           {alerts.map(a => (
             <div key={a.id} className={`laa-card${a.stage === 'manager' ? ' warn' : a.stage === 'remind' ? ' remind' : ''}`} role="alert">
-              <span className="laa-ic"><i className={`bi ${a.stage === 'manager' ? 'bi-exclamation-triangle-fill' : a.stage === 'remind' ? 'bi-alarm-fill' : 'bi-telephone-inbound-fill'}`} /></span>
+              <span className="laa-ic"><i className={`bi ${a.stage === 'manager' ? 'bi-exclamation-triangle-fill' : a.stage === 'remind' ? 'bi-alarm-fill' : a.stage === 'reply' ? 'bi-whatsapp' : 'bi-telephone-inbound-fill'}`} /></span>
               <div className="laa-body">
                 <b>{a.title}</b>
                 {a.body && <span>{a.body}</span>}

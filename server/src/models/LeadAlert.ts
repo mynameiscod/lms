@@ -16,7 +16,9 @@ export type AlertStage = 'assigned' | 'remind' | 'manager' | 'summary' | 'test' 
   // Tags on a lead (services/leadMentionService.ts).
   | 'mention' | 'mention_reply' | 'mention_done' | 'mention_remind' | 'mention_open'
   // A Lost lead enquired again (WhatsApp too), or any other lead did (no WhatsApp: services/leadReEnquiryService.ts).
-  | 'comeback' | 'reenquiry';
+  | 'comeback' | 'reenquiry'
+  // A lead replied on WhatsApp (services/leadReplyAlertService.ts): bell, popup and push only.
+  | 'reply';
 export type AlertStatus = 'sent' | 'failed' | 'held' | 'skipped' | 'released';
 
 export interface ILeadAlertSetting extends Document {
@@ -27,6 +29,8 @@ export interface ILeadAlertSetting extends Document {
   whatsapp: { templateId?: mongoose.Types.ObjectId | null; monthlyLimit: number; onEscalations: boolean; pricePerMessage: number };
   escalation: { remindOn: boolean; remindAfterMin: number; managerOn: boolean; managerAfterMin: number; reassignOn: boolean };
   quiet: { on: boolean; start: string; end: string };
+  /** Tell the lead's owner when the lead replies on WhatsApp. */
+  replies: { on: boolean };
   updatedBy?: mongoose.Types.ObjectId;
   updatedAt: Date;
 }
@@ -59,6 +63,7 @@ const LeadAlertSettingSchema = new Schema<ILeadAlertSetting>({
     start: { type: String, default: '21:00' },
     end: { type: String, default: '08:00' },
   },
+  replies: { on: { type: Boolean, default: true } },
   updatedBy: { type: Schema.Types.ObjectId, ref: 'User' },
 }, { timestamps: true });
 

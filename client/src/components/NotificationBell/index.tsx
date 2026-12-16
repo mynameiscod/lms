@@ -133,7 +133,7 @@ const NotificationBell: React.FC = () => {
                   <span className="nb-icon">{typeIcon(n.type)}</span>
                   <div className="flex-grow-1 overflow-hidden">
                     <div className="nb-title fw-medium small text-truncate">{n.title}</div>
-                    <div className="nb-body text-muted" style={{ fontSize: '0.78rem' }}>{n.body}</div>
+                    <div className="nb-body text-muted" style={{ fontSize: '0.78rem', whiteSpace: 'pre-line' }}>{n.body}</div>
                     <div className="nb-time text-muted" style={{ fontSize: '0.72rem' }}>
                       {new Date(n.createdAt).toLocaleString()}
                     </div>

@@ -366,11 +366,34 @@ export const studentProfileAPI = {
   },
 
   // Admin: Get student activity (attendance, quizzes, assignments, code snippets)
-  getStudentActivity: async (userId: string) => {
+  getStudentActivity: async (userId: string, from?: string, to?: string) => {
     const response = await axios.get(`${API_BASE_URL}/admin/${userId}/activity`, {
       headers: getAuthHeaders(),
+      params: from && to ? { from, to } : undefined,
     });
     return response.data;
+  },
+
+  // Admin: the student's full report for From–To (default: since joining). Same numbers as Weekly Reports.
+  getFullReport: async (userId: string, from?: string, to?: string) => {
+    const response = await axios.get(`${API_BASE_URL}/admin/${userId}/full-report`, {
+      headers: getAuthHeaders(),
+      params: from && to ? { from, to } : undefined,
+    });
+    return response.data?.data;
+  },
+
+  // Admin: download the full report as PDF or Excel.
+  downloadFullReport: async (userId: string, from: string, to: string, format: 'pdf' | 'xlsx') => {
+    const response = await axios.get(`${API_BASE_URL}/admin/${userId}/full-report`, {
+      headers: getAuthHeaders(), params: { from, to, format }, responseType: 'blob',
+    });
+    const name = /filename="([^"]+)"/.exec(String(response.headers['content-disposition'] || ''))?.[1] || `report.${format}`;
+    const url = URL.createObjectURL(response.data);
+    const a = document.createElement('a');
+    a.href = url; a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   },
 
   // Admin: Add a note about a student

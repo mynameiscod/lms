@@ -7,6 +7,8 @@ import Interview from '../models/Interview';
 import Exam from '../models/Exam';
 import Batch from '../models/Batch';
 import { resolveAssignedQuizzes, tallyStatuses } from './studentWorkService';
+import assignmentService from './assignmentService';
+import mongoose from 'mongoose';
 
 export interface StudentReportData {
   student: {
@@ -39,6 +41,7 @@ export interface StudentReportData {
     submitted: number;
     graded: number;
     pending: number;
+    missed?: number;
     late: number;
     averageScore: number;
     recentSubmissions: any[];
@@ -87,7 +90,7 @@ export class StudentReportService {
     const quizData = await this.getQuizData(studentId, tenantId, batchIdStr);
 
     // Get assignment data
-    const assignmentData = await this.getAssignmentData(studentId, tenantId);
+    const assignmentData = await this.getAssignmentData(studentId, tenantId, batchIdStr);
 
     // Get fee data
     const feeData = await this.getFeeData(studentId, tenantId);
@@ -168,8 +171,14 @@ export class StudentReportService {
       (at.obtainedMarks || 0) >= (a.quiz?.passingMarks || 0)).length;
     const failed = attemptedRows.length - passed;
 
-    const totalScore = attemptedRows.reduce((s, { at }) => s + (at.obtainedMarks || 0), 0);
-    const averageScore = attemptedRows.length > 0 ? Math.round(totalScore / attemptedRows.length) : 0;
+    // A percentage per quiz, then the mean — averaging raw marks and printing "%" (as before)
+    // made 7/50 look like 7%.
+    const pcts = attemptedRows.map(({ a, at }) => {
+      if (typeof at.percentage === 'number') return at.percentage;
+      const total = at.totalMarks || a.quiz?.totalMarks || 0;
+      return total ? ((at.obtainedMarks || 0) / total) * 100 : 0;
+    });
+    const averageScore = pcts.length > 0 ? Math.round(pcts.reduce((s, x) => s + x, 0) / pcts.length) : 0;
 
     return {
       total: tally.total,               // assigned
@@ -186,7 +195,31 @@ export class StudentReportService {
     };
   }
 
-  private async getAssignmentData(studentId: string, tenantId: string) {
+  /**
+   * Counted from what was GIVEN to the student (the same resolver as their own Assignments list
+   * and the profile's Assignments tab). Counting Submission rows instead left out everything they
+   * never opened — a student with 6 untouched assignments showed "0/0".
+   */
+  private async getAssignmentData(studentId: string, tenantId: string, batchId: string | null = null) {
+    if (mongoose.Types.ObjectId.isValid(tenantId) && mongoose.Types.ObjectId.isValid(studentId)) {
+      const given: any[] = await assignmentService.getStudentAssignments(
+        new mongoose.Types.ObjectId(tenantId), new mongoose.Types.ObjectId(studentId),
+        batchId && mongoose.Types.ObjectId.isValid(batchId) ? new mongoose.Types.ObjectId(batchId) : undefined,
+      );
+      const st = (a: any) => a.delivery?.status || 'not_started';
+      const done = given.filter((a) => ['submitted', 'graded', 'late'].includes(st(a)));
+      const pcts = done.map((a) => a.submission?.percentage).filter((x: any) => typeof x === 'number');
+      return {
+        total: given.length,
+        submitted: done.length,
+        graded: given.filter((a) => st(a) === 'graded').length,
+        pending: given.filter((a) => ['not_started', 'in_progress', 'overdue'].includes(st(a))).length,
+        missed: given.filter((a) => st(a) === 'missed').length,
+        late: given.filter((a) => st(a) === 'late').length,
+        averageScore: pcts.length ? Math.round(pcts.reduce((s: number, x: number) => s + x, 0) / pcts.length) : 0,
+        recentSubmissions: done.slice(0, 10).map((a) => ({ ...(a.submission || {}), assignment: { _id: a._id, title: a.title, totalPoints: a.totalPoints, dueDate: a.dueDate } })),
+      };
+    }
     const submissions = await Submission.find({ student: studentId, tenantId })
       .populate('assignment', 'title totalPoints passingPoints dueDate')
       .sort({ updatedAt: -1 });

@@ -539,6 +539,16 @@ export const getStudentActivity = async (req: AuthRequest, res: Response) => {
 
     const userObjId = new mongoose.Types.ObjectId(userId);
     const tenantStr = tenantId as string;
+
+    // Optional From–To (YYYY-MM-DD). With a range, attendance and both labs list EVERY record in
+    // it (the profile's full report); without one, the old "recent" view.
+    const isDay = (x: unknown) => typeof x === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x);
+    const rFrom = isDay(req.query.from) ? String(req.query.from) : '';
+    const rTo = isDay(req.query.to) ? String(req.query.to) : '';
+    const ranged = !!(rFrom && rTo && rFrom <= rTo);
+    const rangeStart = ranged ? new Date(`${rFrom}T00:00:00`) : null;
+    const rangeEnd = ranged ? new Date(`${rTo}T23:59:59.999`) : null;
+    const CAP = 500;
     const tenantObjId = mongoose.Types.ObjectId.isValid(tenantStr) ? new mongoose.Types.ObjectId(tenantStr) : null;
 
     // Who is this student — their batch drives what's ASSIGNED to them.
@@ -551,7 +561,10 @@ export const getStudentActivity = async (req: AuthRequest, res: Response) => {
     // knew about batch_wise/individual targeting, so anything delivered through an
     // AssessmentSchedule was invisible to staff while the student saw it every day.
     const [attendanceRecords, assignedQuizzes, assignedAssignments, assignedSnippets] = await Promise.all([
-      Attendance.find({ studentId: userObjId, ...(tenantObjId ? { tenantId: tenantObjId } : {}) }).sort({ date: -1 }).limit(60).lean(),
+      Attendance.find({
+        studentId: userObjId, ...(tenantObjId ? { tenantId: tenantObjId } : {}),
+        ...(ranged ? { date: { $gte: rangeStart, $lte: rangeEnd } } : {}),
+      }).sort({ date: -1 }).limit(ranged ? CAP : 60).lean(),
       resolveAssignedQuizzes(tenantStr, userId, batchStr || null),
       tenantObjId
         ? assignmentService.getStudentAssignments(tenantObjId, userObjId, batchId || undefined)
@@ -613,7 +626,9 @@ export const getStudentActivity = async (req: AuthRequest, res: Response) => {
      * and student looked at two different numbers for one student.
      */
     const since = new Date(Date.now() - 30 * 24 * 3600 * 1000);
-    const window30 = attendanceRecords.filter((a: any) => a.date && new Date(a.date) >= since);
+    const window30 = ranged
+      ? attendanceRecords
+      : attendanceRecords.filter((a: any) => a.date && new Date(a.date) >= since);
     const present = window30.filter((a: any) => a.status === 'present').length;
     const absent = window30.filter((a: any) => a.status === 'absent').length;
     const leave = window30.filter((a: any) => a.status === 'leave').length;
@@ -624,10 +639,12 @@ export const getStudentActivity = async (req: AuthRequest, res: Response) => {
     // ── Student labs — previously untrackable from the admin side at all ────────
     const [gameStats, challenges, thinkingProfile, commAttempts, commStreak] = await Promise.all([
       StudentGameStats.findOne({ tenantId: tenantStr, studentId: userObjId }).lean(),
-      DailyChallenge.find({ tenantId: tenantStr, studentId: userObjId }).sort({ date: -1 }).limit(30).lean(),
+      DailyChallenge.find({ tenantId: tenantStr, studentId: userObjId, ...(ranged ? { date: { $gte: rFrom, $lte: rTo } } : {}) })
+        .sort({ date: -1, seq: 1 }).limit(ranged ? CAP : 30).populate('problemId', 'title').lean(),
       ThinkingProfile.findOne({ tenantId: tenantStr, studentId: userObjId }).lean(),
       tenantObjId
-        ? CommunicationAttempt.find({ tenantId: tenantObjId, studentId: userObjId }).sort({ createdAt: -1 }).limit(30).lean()
+        ? CommunicationAttempt.find({ tenantId: tenantObjId, studentId: userObjId, ...(ranged ? { practiceDate: { $gte: rFrom, $lte: rTo } } : {}) })
+          .sort({ createdAt: -1 }).limit(ranged ? CAP : 30).lean()
         : Promise.resolve([] as any[]),
       tenantObjId
         ? CommunicationStreak.findOne({ tenantId: tenantObjId, studentId: userObjId }).lean()
@@ -635,7 +652,9 @@ export const getStudentActivity = async (req: AuthRequest, res: Response) => {
     ]);
 
     const gs: any = gameStats;
-    const solved = (challenges as any[]).filter(c => c.status === 'solved');
+    const solved = (challenges as any[]).filter(c => c.status === 'solved' || c.passed);
+    const clip = (t: unknown, n: number) => { const v = typeof t === 'string' ? t.trim() : ''; return v.length > n ? `${v.slice(0, n)}…` : v; };
+    const list = <T,>(xs: T[]) => (ranged ? xs : xs.slice(0, 15));
     const thinkingLab = {
       summary: {
         xp: gs?.xpTotal || 0,
@@ -651,42 +670,72 @@ export const getStudentActivity = async (req: AuthRequest, res: Response) => {
       traits: (thinkingProfile as any)?.traits || [],
       strengths: (thinkingProfile as any)?.strengths || [],
       weaknesses: (thinkingProfile as any)?.weaknesses || [],
-      recent: (challenges as any[]).slice(0, 15).map(c => ({
-        date: c.date, difficulty: c.difficulty, status: c.status,
-        score: c.evaluation?.overall ?? null, hintsUsed: c.hintsUsed ?? 0,
+      // The score lives on the challenge itself (evaluation.overall never existed — it always showed "—").
+      recent: list(challenges as any[]).map(c => ({
+        id: String(c._id), date: c.date, difficulty: c.difficulty, status: c.status,
+        done: !!(c.passed || c.status === 'solved' || c.status === 'submitted'),
+        passed: !!c.passed,
+        score: typeof c.score === 'number' ? c.score : null, hintsUsed: c.hintsUsed ?? 0,
+        title: (c.problemId as any)?.title || '',
+        timeSpentSec: c.timeSpentSec || 0,
+        approach: clip(c.approach, 1500),
+        code: clip(c.code, 4000), language: c.language || '',
+        logicVerdict: c.logicVerdict || '', logicFeedback: clip(c.logicFeedback, 500),
+        feedback: c.aiFeedback ? {
+          summary: clip(c.aiFeedback.summary || c.aiFeedback.overall || c.aiFeedback.feedback, 600),
+          strengths: (c.aiFeedback.strengths || []).slice(0, 4).map((x: any) => clip(String(x), 200)),
+          weaknesses: (c.aiFeedback.weaknesses || c.aiFeedback.improvements || []).slice(0, 4).map((x: any) => clip(String(x), 200)),
+        } : null,
       })),
     };
 
     const completedComm = (commAttempts as any[]).filter(a => a.status === 'completed');
-    const avg = (pick: (a: any) => number) => completedComm.length
-      ? Math.round(completedComm.reduce((s, a) => s + (pick(a) || 0), 0) / completedComm.length)
-      : 0;
+    // Scores live in evaluation.* (an instructor override wins for overall) — reading a.overallScore
+    // directly always gave 0.
+    const commOverall = (a: any) => (typeof a.overriddenScore === 'number' ? a.overriddenScore : a.evaluation?.overallScore);
+    const avg = (pick: (a: any) => number | undefined) => {
+      const xs = completedComm.map(pick).filter((x): x is number => typeof x === 'number');
+      return xs.length ? Math.round(xs.reduce((s, x) => s + x, 0) / xs.length) : 0;
+    };
     const communicationLab = {
       summary: {
         attempts: commAttempts.length,
         completed: completedComm.length,
-        averageOverall: avg(a => a.overallScore),
-        averageFluency: avg(a => a.fluencyScore),
-        averageConfidence: avg(a => a.confidenceScore),
-        averageGrammar: avg(a => a.grammarScore),
+        averageOverall: avg(commOverall),
+        averageFluency: avg(a => a.evaluation?.fluencyScore),
+        averageConfidence: avg(a => a.evaluation?.confidenceScore),
+        averageGrammar: avg(a => a.evaluation?.grammarScore),
         currentStreak: (commStreak as any)?.currentStreak || 0,
         longestStreak: (commStreak as any)?.longestStreak || 0,
         completedDays: (commStreak as any)?.totalCompletedDays || 0,
         missedDays: (commStreak as any)?.totalMissedDays || 0,
       },
-      recent: (commAttempts as any[]).slice(0, 15).map(a => ({
-        date: a.practiceDate || a.createdAt, status: a.status,
-        overall: a.overallScore ?? null, fluency: a.fluencyScore ?? null,
-        confidence: a.confidenceScore ?? null, grammar: a.grammarScore ?? null,
-      })),
+      recent: list(commAttempts as any[]).map(a => {
+        const ev = a.evaluation || {};
+        return {
+          id: String(a._id), date: a.practiceDate || a.createdAt, status: a.status,
+          title: a.challengeTitle || '', attemptNumber: a.attemptNumber || 1,
+          overall: commOverall(a) ?? null, aiOverall: ev.overallScore ?? null, overridden: typeof a.overriddenScore === 'number',
+          fluency: ev.fluencyScore ?? null, confidence: ev.confidenceScore ?? null,
+          grammar: ev.grammarScore ?? null, clarity: ev.clarityScore ?? null,
+          durationSec: a.recordingDuration || 0,
+          wordsPerMinute: ev.speakingSpeed?.wordsPerMinute ?? a.wordsPerMinute ?? null,
+          fillers: ev.fillerWords?.total ?? null,
+          transcript: clip(a.transcript, 3000),
+          strengths: (ev.strengths || []).slice(0, 4).map((x: any) => clip(String(x), 200)),
+          improve: (ev.areasToImprove || []).slice(0, 4).map((x: any) => clip(String(x), 200)),
+          focus: clip(ev.nextPracticeFocus, 300),
+          failureReason: a.status === 'failed' ? clip(a.failureReason, 200) : '',
+        };
+      }),
     };
 
     res.json({
       success: true,
       data: {
         attendance: {
-          summary: { present, absent, leave, late, totalDays, percentage: attendancePercentage },
-          recent: attendanceRecords.slice(0, 15),
+          summary: { present, absent, leave, late, totalDays, percentage: attendancePercentage, ranged },
+          recent: ranged ? attendanceRecords : attendanceRecords.slice(0, 15),
         },
         quizAttempts,
         assignmentSubmissions,

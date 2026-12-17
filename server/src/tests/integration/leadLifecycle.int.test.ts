@@ -235,3 +235,39 @@ describe('a sub-stage that requires a reason but has none listed', () => {
     expect(e.message).toBe('Pick a reason for "Not interested"');
   });
 });
+
+describe('moving to Lost ends the follow-ups (2026-12-17)', () => {
+  it('empties the next follow-up date and closes every open follow-up', async () => {
+    const lead = await newLead();
+    const when = future();
+    await move(lead, { stageId: String(contacting._id), subStageId: String(noAnswer._id), nextFollowUp: when });
+    // A hand-made follow-up next to it, as a counsellor would add.
+    await FollowUpReminder.create({ tenantId: T, leadId: lead._id, assignedTo: ADMIN.id, createdBy: ADMIN.id, type: 'call', title: 'Own call', scheduledAt: new Date(Date.now() + 3_600_000) } as any);
+    await move(lead, { stageId: String(lost._id), subStageId: String(notInterested._id), reasonId: String(feeHigh._id) });
+    const saved: any = await Lead.findById(lead._id).lean();
+    expect(saved.nextFollowUp ?? null).toBeNull();
+    expect(await FollowUpReminder.countDocuments({ leadId: lead._id, status: { $in: ['scheduled', 'pending', 'rescheduled'] } })).toBe(0);
+    const closed: any[] = await FollowUpReminder.find({ leadId: lead._id }).lean();
+    expect(closed.length).toBeGreaterThanOrEqual(2);
+    expect(closed.every((f) => f.status === 'cancelled')).toBe(true);
+  });
+
+  it('keeps a follow-up date typed with the move to Lost', async () => {
+    const lead = await newLead();
+    const when = future();
+    await move(lead, { stageId: String(lost._id), subStageId: String(notInterested._id), reasonId: String(feeHigh._id), nextFollowUp: when });
+    const saved: any = await Lead.findById(lead._id).lean();
+    expect(new Date(saved.nextFollowUp).toISOString()).toBe(when);
+    expect(await FollowUpReminder.countDocuments({ leadId: lead._id, status: 'scheduled' })).toBe(1);
+  });
+
+  it('leaves follow-ups alone on a move that is not Lost', async () => {
+    const lead = await newLead();
+    const when = future();
+    await move(lead, { stageId: String(contacting._id), subStageId: String(noAnswer._id), nextFollowUp: when });
+    await move(lead, { stageId: String(qualified._id), source: 'bulk' });
+    const saved: any = await Lead.findById(lead._id).lean();
+    expect(new Date(saved.nextFollowUp).toISOString()).toBe(when);
+    expect(await FollowUpReminder.countDocuments({ leadId: lead._id, status: 'scheduled' })).toBe(1);
+  });
+});

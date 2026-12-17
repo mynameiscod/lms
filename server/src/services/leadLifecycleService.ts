@@ -25,7 +25,7 @@ import LeadStage from '../models/LeadStage';
 import LeadSubStage from '../models/LeadSubStage';
 import LeadReason from '../models/LeadReason';
 import FollowUpReminder from '../models/FollowUpReminder';
-import { closeOpenFollowUps, REPLACED_NOTE } from './leadFollowUpService';
+import { closeOpenFollowUps, REPLACED_NOTE, LOST_NOTE } from './leadFollowUpService';
 import QualificationQuestionConfig from '../models/QualificationQuestionConfig';
 import { recordStageTransition } from '../controllers/leadStageHistoryController';
 import { pushLeadStageChange } from './googleSheetSyncService';
@@ -249,6 +249,10 @@ export async function changeStage(input: StageChangeInput): Promise<StageChangeR
   const stamped = milestoneStamps(lead.milestones?.toObject?.() || lead.milestones, milestone, now);
   for (const [path, at] of Object.entries(stamped)) lead.set(path, at);
   if (followUpAt) lead.nextFollowUp = followUpAt;
+  // A lost lead has no next call: its date goes, and its open follow-ups are closed below
+  // (bug 2026-12-17: a lead moved to Lost › "Tried multiple times" still showed "Follow-up overdue").
+  const closesFollowUps = milestone === 'lost' && !followUpAt;
+  if (closesFollowUps) lead.nextFollowUp = null;
   // Nurture keeps the owner and remembers when to bring the lead back.
   if (milestone === 'nurture') { if (followUpAt) lead.set('nurture.reactivateAt', followUpAt); }
   else if (lead.nurture?.reactivateAt) lead.set('nurture.reactivateAt', undefined);
@@ -274,6 +278,11 @@ export async function changeStage(input: StageChangeInput): Promise<StageChangeR
   await persistChanges(lead);
   // Meta CRM events for milestones reached for the first time (never blocks; off by default).
   enqueueMilestoneEvents(tenantId, lead, Object.keys(stamped), stage);
+
+  if (closesFollowUps) {
+    await closeOpenFollowUps(tid, lead._id, null, LOST_NOTE)
+      .catch(err => console.error('[lifecycle] closing follow-ups of a lost lead failed:', err?.message));
+  }
 
   if (followUpAt) {
     const owner = lead.assignedTo || actor.id;

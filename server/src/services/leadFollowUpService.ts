@@ -14,6 +14,7 @@ export const OPEN_FOLLOW_UP_STATUSES = ['scheduled', 'pending', 'rescheduled'];
 
 export const REPLACED_NOTE = 'Replaced by a newer follow-up';
 export const CLOSED_WITH_DONE_NOTE = 'Closed when the follow-up was marked done';
+export const LOST_NOTE = 'Closed: the lead was moved to Lost';
 
 const oid = (v: any) => (v instanceof mongoose.Types.ObjectId ? v : new mongoose.Types.ObjectId(String(v)));
 

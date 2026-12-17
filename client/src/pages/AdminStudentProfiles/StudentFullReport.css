@@ -1,0 +1,124 @@
+/* Student profile — full report pieces (date range, lab calendars, period lists). */
+
+.sfr-range {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px;
+  background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 10px 14px; margin: -8px 0 18px;
+}
+.sfr-range-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.sfr-chip {
+  border: 1px solid #d7deea; background: #fff; color: #334155; border-radius: 999px;
+  padding: 5px 12px; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap;
+}
+.sfr-chip:hover { border-color: #359AAD; color: #051D64; }
+.sfr-chip.on { background: #051D64; border-color: #051D64; color: #fff; }
+.sfr-range-dates { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.sfr-range-dates label { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: #64748b; font-weight: 600; }
+.sfr-range-dates input {
+  border: 1px solid #d7deea; border-radius: 8px; padding: 5px 8px; font-size: 13px; color: #0f172a; background: #fff;
+}
+.sfr-range-dates input:focus-visible, .sfr-chip:focus-visible { outline: 2px solid #359AAD; outline-offset: 2px; }
+.sfr-busy { font-size: 12.5px; color: #359AAD; font-weight: 600; }
+
+.sfr-loading { padding: 30px; text-align: center; color: #64748b; }
+.sfr-panel { display: flex; flex-direction: column; gap: 14px; }
+.sfr-muted { font-size: 12.5px; color: #64748b; }
+.sfr-bad { color: #b91c1c; font-size: 13px; }
+
+.sfr-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; }
+.sfr-stat {
+  background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 12px 14px;
+  display: flex; flex-direction: column; gap: 2px; min-width: 0;
+}
+.sfr-stat b { font-size: 22px; font-weight: 800; color: #0f172a; line-height: 1.15; }
+.sfr-stat span { font-size: 12px; color: #64748b; font-weight: 600; }
+.sfr-stat.good b { color: #047857; } .sfr-stat.bad b { color: #b91c1c; } .sfr-stat.warn b { color: #b86b00; }
+
+.sfr-notes { margin: 0; padding: 10px 14px; list-style: none; background: #f8fafc; border: 1px solid #eef1f6; border-radius: 10px; font-size: 13.5px; color: #334155; display: flex; flex-direction: column; gap: 4px; }
+
+/* calendar */
+.sfr-cal { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.sfr-cal-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: #475569; }
+.sfr-cal-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.sfr-cal-legend i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+.sfr-cal-months { display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: 16px; max-height: 560px; overflow: auto; }
+.sfr-cal-title { font-weight: 700; color: #051D64; font-size: 13.5px; margin-bottom: 6px; }
+.sfr-cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
+.sfr-cal-wd { font-size: 10.5px; color: #94a3b8; text-align: center; font-weight: 700; }
+.sfr-cal-blank { aspect-ratio: 1; }
+.sfr-cal-day {
+  aspect-ratio: 1; border: 1px solid transparent; border-radius: 6px; padding: 0; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; font-family: inherit; min-width: 0;
+}
+.sfr-cal-day .n { font-size: 12px; font-weight: 700; line-height: 1.1; }
+.sfr-cal-day .s { font-size: 9.5px; font-weight: 700; opacity: .85; line-height: 1; }
+.sfr-cal-day.done, .sfr-cal-legend i.done { background: #d1fae5; color: #065f46; }
+.sfr-cal-day.missed, .sfr-cal-legend i.missed { background: #fee2e2; color: #991b1b; }
+.sfr-cal-day.extra, .sfr-cal-legend i.extra { background: #dbeef2; color: #1d6b79; }
+.sfr-cal-day.none, .sfr-cal-legend i.none { background: #f1f5f9; color: #94a3b8; }
+.sfr-cal-day:hover { border-color: #359AAD; }
+.sfr-cal-day.sel { border-color: #051D64; box-shadow: 0 0 0 2px #051D64 inset; }
+.sfr-cal-day:focus-visible { outline: 2px solid #359AAD; outline-offset: 1px; }
+
+/* lists */
+.sfr-list-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.sfr-list-head h4 { margin: 0; font-size: 15px; color: #0f172a; }
+.sfr-list-head small { background: #eef2f7; color: #475569; border-radius: 999px; padding: 1px 8px; font-size: 12px; margin-left: 6px; }
+.sfr-link { background: none; border: none; color: #1d6b79; font-weight: 700; cursor: pointer; font-size: 13px; padding: 2px 4px; }
+.sfr-items { display: flex; flex-direction: column; gap: 6px; }
+.sfr-item { background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; overflow: hidden; }
+.sfr-item.open { border-color: #b9dbe2; }
+.sfr-item-row {
+  width: 100%; display: grid; grid-template-columns: 110px minmax(0, 1fr) auto 44px 18px; align-items: center; gap: 10px;
+  background: none; border: none; padding: 10px 12px; cursor: pointer; text-align: left; font-family: inherit; color: #0f172a;
+}
+.sfr-item-row:hover { background: #f8fafc; }
+.sfr-item-row:focus-visible { outline: 2px solid #359AAD; outline-offset: -2px; }
+.sfr-item-date { font-size: 12.5px; color: #64748b; white-space: nowrap; }
+.sfr-item-title { font-weight: 600; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sfr-item-title em { font-style: normal; font-weight: 600; font-size: 11.5px; color: #64748b; background: #f1f5f9; border-radius: 6px; padding: 1px 6px; margin-left: 8px; }
+.sfr-item-score { font-weight: 800; text-align: right; font-size: 14px; }
+.sfr-chev { color: #94a3b8; font-size: 12px; }
+.sfr-item-body { padding: 4px 14px 14px; border-top: 1px solid #eef1f6; font-size: 13.5px; color: #334155; }
+.sfr-item-body h5 { margin: 12px 0 4px; font-size: 12.5px; color: #051D64; text-transform: uppercase; letter-spacing: .03em; }
+.sfr-item-body p { margin: 0; line-height: 1.5; }
+.sfr-pre { white-space: pre-wrap; word-break: break-word; }
+.sfr-code { background: #0f172a; color: #e2e8f0; border-radius: 8px; padding: 10px 12px; font-size: 12.5px; overflow: auto; max-height: 320px; margin: 0; }
+.sfr-kv { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 10px; font-size: 12.5px; color: #64748b; }
+.sfr-kv b { color: #0f172a; }
+.sfr-bul { margin: 0; padding-left: 18px; }
+.sfr-bul.good li::marker { color: #047857; } .sfr-bul.bad li::marker { color: #b91c1c; }
+
+.sfr-badge { font-size: 11.5px; font-weight: 700; border-radius: 999px; padding: 2px 9px; white-space: nowrap; }
+.sfr-badge.good { background: #d1fae5; color: #065f46; }
+.sfr-badge.ok { background: #dbeef2; color: #1d6b79; }
+.sfr-badge.bad { background: #fee2e2; color: #991b1b; }
+.sfr-badge.muted { background: #f1f5f9; color: #475569; }
+
+.sfr-skills { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px 18px; }
+.sfr-skill { display: grid; grid-template-columns: 86px 1fr 30px; align-items: center; gap: 8px; font-size: 13px; color: #334155; }
+.sfr-skill b { text-align: right; }
+.sfr-bar { height: 8px; background: #eef2f7; border-radius: 4px; overflow: hidden; }
+.sfr-bar i { display: block; height: 100%; border-radius: 4px; }
+
+.sfr-life { font-size: 12.5px; color: #64748b; border-top: 1px dashed #e2e8f0; padding-top: 10px; }
+.sfr-life b { color: #334155; }
+.sfr-table .nowrap { white-space: nowrap; }
+
+.sfr-all-toggle { align-self: flex-start; }
+.sfr-sec-title { margin: 6px 0 0; font-size: 15px; color: #0f172a; }
+
+@media (max-width: 600px) {
+  .sfr-range { padding: 10px; }
+  .sfr-range-dates { width: 100%; }
+  .sfr-range-dates label { flex: 1 1 140px; }
+  .sfr-range-dates input { flex: 1; min-width: 0; }
+  .sfr-item-row { grid-template-columns: minmax(0, 1fr) auto 36px 14px; row-gap: 2px; }
+  .sfr-item-date { grid-column: 1 / -1; }
+  .sfr-stat b { font-size: 19px; }
+}
+
+/* The shared report inside the profile: same table widths as on Weekly Reports (a site-wide
+   table min-width otherwise pushed the status/score columns off a phone screen). */
+.sfr-report table.cr-table { min-width: 0; }
+.sfr-report .cr-scroll table.cr-weeks { min-width: 640px; }
+.sfr-report .cr-scroll table.cr-drives { min-width: 600px; }

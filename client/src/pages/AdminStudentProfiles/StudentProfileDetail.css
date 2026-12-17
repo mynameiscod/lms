@@ -141,7 +141,7 @@
 
 /* ===== Overview dashboard ===== */
 .spd-ov { display: flex; flex-direction: column; gap: 18px; }
-.spd-ov-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+.spd-ov-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
 @media (max-width: 1000px) { .spd-ov-stats { grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 560px) { .spd-ov-stats { grid-template-columns: 1fr; } }
 .spd-ovc { background: #fff; border: 1px solid #e5e7eb; border-radius: 14px; padding: 18px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
@@ -263,3 +263,14 @@
   border-radius: 8px; font-size: 12.5px; font-weight: 600; cursor: pointer; }
 .spd-btn-danger { background: #fff; color: #b91c1c; border: 1px solid #fecaca; padding: 7px 13px;
   border-radius: 8px; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+
+/* Full report (2026-12-17): lab cards, period line, dimming while a new range loads */
+.spd-ovc-ic.teal { background: #dbeef2; } .spd-ovc-ic.amber { background: #fef3c7; }
+.spd-ovc-fill.teal { background: #359AAD; } .spd-ovc-fill.amber { background: #f59e0b; }
+.spd-ovc-link { text-align: left; }
+.spd-ov-period { font-size: 13px; color: #64748b; margin: -4px 0 4px; }
+.spd-ov-period b { color: #0f172a; }
+.spd-full-err { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; border-radius: 10px; padding: 10px 14px; margin: -8px 0 16px; font-size: 13.5px; }
+.spd-dim { opacity: .55; transition: opacity .15s; pointer-events: none; }
+.spd-tabs { overflow-x: auto; scrollbar-width: thin; }
+.spd-tab { white-space: nowrap; flex-shrink: 0; }

@@ -16,14 +16,19 @@ import StudentPlacementHistory from '../PlacementDesk/StudentPlacementHistory';
 import './StudentProfileDetail.css';
 import '../StudentReports/StudentReports.css';
 import { resumeViewerLink } from '../../utils/resumeLink';
+import PeriodReportView from '../WeeklyReports/PeriodReportView';
+import { RangeBar, Range, ThinkingPanel, CommunicationPanel, WorkPeriod, AttendancePeriod } from './StudentFullReportParts';
 
-type DetailTab = 'overview' | 'profile' | 'attendance' | 'quizzes' | 'assignments' | 'snippets'
+type DetailTab = 'overview' | 'report' | 'profile' | 'attendance' | 'quizzes' | 'assignments' | 'snippets'
   | 'thinking' | 'communication' | 'interviews' | 'fees' | 'exams' | 'placement';
 
 const ACTIVITY_TABS: DetailTab[] = ['attendance', 'quizzes', 'assignments', 'snippets', 'thinking', 'communication'];
 const REPORT_TABS: DetailTab[] = ['overview', 'interviews', 'fees'];
+/** Tabs that follow the profile's From–To dates. */
+const RANGE_TABS: DetailTab[] = ['overview', 'report', 'attendance', 'quizzes', 'assignments', 'thinking', 'communication'];
 const TAB_LABELS: Record<DetailTab, string> = {
   overview: 'Overview',
+  report: 'Full Report',
   profile: 'Profile',
   attendance: 'Attendance',
   quizzes: 'Quizzes',
@@ -132,6 +137,17 @@ const StudentProfileDetail: React.FC = () => {
   const [aiInterviews, setAiInterviews] = useState<any[] | null>(null);
   const [mockData, setMockData] = useState<{ interviews: any[]; feedback: any[] } | null>(null);
   const [sendingReminder, setSendingReminder] = useState(false);
+  // The profile's date range (default: since joining) and the full report for it.
+  const [range, setRange] = useState<Range | null>(null);
+  const [defaultFrom, setDefaultFrom] = useState('');
+  const [full, setFull] = useState<any>(null);
+  const [fullKey, setFullKey] = useState('');
+  const [loadingFull, setLoadingFull] = useState(false);
+  const [fullErr, setFullErr] = useState('');
+  const [activityKey, setActivityKey] = useState('');
+  const [downloading, setDownloading] = useState<'' | 'pdf' | 'xlsx'>('');
+  const [showAllQuizzes, setShowAllQuizzes] = useState(false);
+  const [showAllAssignments, setShowAllAssignments] = useState(false);
   const [reminderMsg, setReminderMsg] = useState('');
 
   const handleSendReminder = async () => {
@@ -173,14 +189,56 @@ const StudentProfileDetail: React.FC = () => {
   };
 
   useEffect(() => {
-    if (!userId || !ACTIVITY_TABS.includes(activeTab)) return;
-    if (activity) return; // already loaded
+    if (!userId) return;
+    let live = true;
+    setLoadingFull(true); setFullErr('');
+    studentProfileAPI.getFullReport(userId)
+      .then((d: any) => {
+        if (!live || !d) return;
+        setFull(d);
+        setRange({ from: d.range.from, to: d.range.to });
+        setDefaultFrom(d.range.defaultFrom);
+        setFullKey(`${d.range.from}|${d.range.to}`);
+      })
+      .catch((e: any) => { if (live) setFullErr(e?.response?.data?.message || 'Could not build the report'); })
+      .finally(() => { if (live) setLoadingFull(false); });
+    return () => { live = false; };
+  }, [userId]);
+
+  useEffect(() => {
+    if (!userId || !range) return;
+    const key = `${range.from}|${range.to}`;
+    if (key === fullKey) return;
+    let live = true;
+    setLoadingFull(true); setFullErr('');
+    studentProfileAPI.getFullReport(userId, range.from, range.to)
+      .then((d: any) => { if (live && d) { setFull(d); setFullKey(key); } })
+      .catch((e: any) => { if (live) setFullErr(e?.response?.data?.message || 'Could not build the report'); })
+      .finally(() => { if (live) setLoadingFull(false); });
+    return () => { live = false; };
+  }, [userId, range, fullKey]);
+
+  // Every attempt / class in the range, for the tabs' lists.
+  useEffect(() => {
+    if (!userId || !range || !ACTIVITY_TABS.includes(activeTab)) return;
+    const key = `${range.from}|${range.to}`;
+    if (key === activityKey) return;
+    let live = true;
     setLoadingActivity(true);
-    studentProfileAPI.getStudentActivity(userId)
-      .then((res: any) => setActivity(res.data || res))
-      .catch(() => setActivity(null))
-      .finally(() => setLoadingActivity(false));
-  }, [userId, activeTab, activity]);
+    studentProfileAPI.getStudentActivity(userId, range.from, range.to)
+      .then((res: any) => { if (live) { setActivity(res.data || res); setActivityKey(key); } })
+      .catch(() => { if (live) setActivity(null); })
+      .finally(() => { if (live) setLoadingActivity(false); });
+    return () => { live = false; };
+  }, [userId, activeTab, range, activityKey]);
+
+  const downloadFull = async (format: 'pdf' | 'xlsx') => {
+    if (!userId || !range) return;
+    setDownloading(format);
+    try { await studentProfileAPI.downloadFullReport(userId, range.from, range.to, format); }
+    catch { alert('Download failed. Please try again.'); }
+    finally { setDownloading(''); }
+  };
 
   useEffect(() => {
     if (!userId || !REPORT_TABS.includes(activeTab)) return;
@@ -244,7 +302,6 @@ const StudentProfileDetail: React.FC = () => {
   // Overview-derived values
   const asg = report?.assignments;
   const submittedCount = asg ? ((asg.graded ?? 0) + (asg.pending ?? 0)) || (asg.submitted ?? 0) : 0;
-  const assignmentRate = asg?.total ? Math.round((submittedCount / asg.total) * 100) : 0;
   const recentActivity: { title: string; time: string; badge?: string }[] = [];
   if (report?.quizzes?.completed) recentActivity.push({ title: `${report.quizzes.completed} quizzes completed`, time: `Average ${report.quizzes.averageScore ?? 0}%`, badge: `${report.quizzes.averageScore ?? 0}%` });
   if (report?.assignments?.graded) recentActivity.push({ title: `${report.assignments.graded} assignments graded`, time: `Submitted ${submittedCount}/${report.assignments.total ?? 0}`, badge: 'Submitted' });
@@ -350,7 +407,7 @@ const StudentProfileDetail: React.FC = () => {
 
       {/* Tabs */}
       <div className="spd-tabs">
-        {(['overview', 'attendance', 'quizzes', 'assignments', 'snippets', 'thinking', 'communication', 'interviews', 'exams', 'fees', ...(canSeePlacement ? ['placement'] : [])] as DetailTab[]).map(t => (
+        {(['overview', 'report', 'attendance', 'quizzes', 'assignments', 'snippets', 'thinking', 'communication', 'interviews', 'exams', 'fees', ...(canSeePlacement ? ['placement'] : [])] as DetailTab[]).map(t => (
           <button
             key={t}
             className={`spd-tab ${activeTab === t ? 'active' : ''}`}
@@ -361,40 +418,64 @@ const StudentProfileDetail: React.FC = () => {
         ))}
       </div>
 
+      {RANGE_TABS.includes(activeTab) && range && (
+        <RangeBar range={range} defaultFrom={defaultFrom || range.from} onChange={setRange} busy={loadingFull || loadingActivity} />
+      )}
+      {RANGE_TABS.includes(activeTab) && fullErr && <div className="spd-full-err" role="alert">{fullErr}</div>}
+
       <div className="spd-tab-content">
         {/* ── Overview Tab (dashboard) ── */}
         {activeTab === 'overview' && (
           <div className="spd-ov">
-            {/* Stat cards */}
+            {/* Stat cards — same calculation as the Full Report / Weekly Reports, for the dates above */}
             <div className="spd-ov-stats">
-              <div className="spd-ovc">
-                <div className="spd-ovc-head"><span className="spd-ovc-ic blue">📅</span><span className="spd-ovc-label">Attendance</span></div>
-                <div className="spd-ovc-val">{report?.attendance?.percentage ?? 0}%</div>
-                <div className="spd-ovc-sub">Overall Attendance</div>
-                <div className="spd-ovc-bar"><div className="spd-ovc-fill blue" style={{ width: `${report?.attendance?.percentage ?? 0}%` }} /></div>
-                <div className="spd-ovc-foot">Last 30 days</div>
-              </div>
-              <div className="spd-ovc">
-                <div className="spd-ovc-head"><span className="spd-ovc-ic purple">📝</span><span className="spd-ovc-label">Quizzes</span></div>
-                <div className="spd-ovc-val">{report?.quizzes?.averageScore ?? 0}%</div>
-                <div className="spd-ovc-sub">Average Score</div>
-                <div className="spd-ovc-bar"><div className="spd-ovc-fill purple" style={{ width: `${report?.quizzes?.averageScore ?? 0}%` }} /></div>
-                <div className="spd-ovc-foot">Total Quizzes: {report?.quizzes?.total ?? 0}</div>
-              </div>
-              <div className="spd-ovc">
-                <div className="spd-ovc-head"><span className="spd-ovc-ic indigo">📋</span><span className="spd-ovc-label">Assignments</span></div>
-                <div className="spd-ovc-val">{assignmentRate}%</div>
-                <div className="spd-ovc-sub">Submission Rate</div>
-                <div className="spd-ovc-bar"><div className="spd-ovc-fill indigo" style={{ width: `${assignmentRate}%` }} /></div>
-                <div className="spd-ovc-foot">Submitted: {submittedCount}/{report?.assignments?.total ?? 0}</div>
-              </div>
-              <div className="spd-ovc">
-                <div className="spd-ovc-head"><span className="spd-ovc-ic orange">💰</span><span className="spd-ovc-label">Fees Status</span></div>
-                <div className="spd-ovc-val">₹{report?.fees?.dueAmount ?? 0}</div>
-                <div className="spd-ovc-sub">Total Due</div>
-                <button className="spd-ovc-link" onClick={() => setActiveTab('fees')}>View Details →</button>
-              </div>
+              {(() => {
+                const at = full?.attendance, qz = full?.quizzes, as = full?.assignments, cm = full?.communication, th = full?.thinking;
+                const pc = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
+                const dash = loadingFull && !full ? '…' : '–';
+                const labCard = (key: string, icon: string, tone: string, label: string, w: any) => (
+                  <div className="spd-ovc" key={key}>
+                    <div className="spd-ovc-head"><span className={`spd-ovc-ic ${tone}`}>{icon}</span><span className="spd-ovc-label">{label}</span></div>
+                    <div className="spd-ovc-val">{w?.expectedDays ? `${pc(w.doneDays, w.expectedDays)}%` : w?.activeDays ? `${w.activeDays}d` : dash}</div>
+                    <div className="spd-ovc-sub">{w?.expectedDays ? `${w.doneDays}/${w.expectedDays} days done · ${w.missedDays} missed` : w?.activeDays ? 'Days practised (none set)' : 'Nothing set'}</div>
+                    <div className="spd-ovc-bar"><div className={`spd-ovc-fill ${tone}`} style={{ width: `${w?.expectedDays ? pc(w.doneDays, w.expectedDays) : 0}%` }} /></div>
+                    <button className="spd-ovc-link" onClick={() => setActiveTab(key as DetailTab)}>{w?.avgScore != null ? `Avg score ${w.avgScore} · ` : ''}Day by day →</button>
+                  </div>
+                );
+                return (<>
+                  <div className="spd-ovc">
+                    <div className="spd-ovc-head"><span className="spd-ovc-ic blue">📅</span><span className="spd-ovc-label">Attendance</span></div>
+                    <div className="spd-ovc-val">{at?.totalClasses ? `${at.percentage}%` : dash}</div>
+                    <div className="spd-ovc-sub">{at?.totalClasses ? `${at.present}/${at.totalClasses} classes present · ${at.absent} absent` : 'No classes marked'}</div>
+                    <div className="spd-ovc-bar"><div className="spd-ovc-fill blue" style={{ width: `${at?.percentage ?? 0}%` }} /></div>
+                    <button className="spd-ovc-link" onClick={() => setActiveTab('attendance')}>Calendar →</button>
+                  </div>
+                  <div className="spd-ovc">
+                    <div className="spd-ovc-head"><span className="spd-ovc-ic purple">📝</span><span className="spd-ovc-label">Quizzes</span></div>
+                    <div className="spd-ovc-val">{qz?.attempted ? `${qz.avgScore}%` : dash}</div>
+                    <div className="spd-ovc-sub">{qz?.assigned ? `Average score · ${qz.attempted}/${qz.assigned} done · ${qz.missed} missed` : 'No quizzes given'}</div>
+                    <div className="spd-ovc-bar"><div className="spd-ovc-fill purple" style={{ width: `${qz?.assigned ? pc(qz.attempted, qz.assigned) : 0}%` }} /></div>
+                    <button className="spd-ovc-link" onClick={() => setActiveTab('quizzes')}>Every quiz →</button>
+                  </div>
+                  <div className="spd-ovc">
+                    <div className="spd-ovc-head"><span className="spd-ovc-ic indigo">📋</span><span className="spd-ovc-label">Assignments</span></div>
+                    <div className="spd-ovc-val">{as?.assigned ? `${pc(as.submitted, as.assigned)}%` : dash}</div>
+                    <div className="spd-ovc-sub">{as?.assigned ? `Submitted ${as.submitted}/${as.assigned} · ${as.missed} missed` : 'No assignments given'}</div>
+                    <div className="spd-ovc-bar"><div className="spd-ovc-fill indigo" style={{ width: `${as?.assigned ? pc(as.submitted, as.assigned) : 0}%` }} /></div>
+                    <button className="spd-ovc-link" onClick={() => setActiveTab('assignments')}>{as?.scoredCount ? `Avg score ${as.avgScore}% · ` : ''}Every assignment →</button>
+                  </div>
+                  {labCard('communication', '🎙️', 'teal', 'Communication Lab', cm)}
+                  {labCard('thinking', '🧠', 'amber', 'Thinking Lab', th)}
+                  <div className="spd-ovc">
+                    <div className="spd-ovc-head"><span className="spd-ovc-ic orange">💰</span><span className="spd-ovc-label">Fees Status</span></div>
+                    <div className="spd-ovc-val">₹{report?.fees?.dueAmount ?? 0}</div>
+                    <div className="spd-ovc-sub">Total Due</div>
+                    <button className="spd-ovc-link" onClick={() => setActiveTab('fees')}>View Details →</button>
+                  </div>
+                </>);
+              })()}
             </div>
+            {full && <div className="spd-ov-period">Numbers for <b>{full.period?.label}</b>{full.overall?.hasData ? <> · overall score <b>{full.overall.score}/100</b> (grade {full.overall.grade})</> : null} · <button className="sfr-link" onClick={() => setActiveTab('report')}>Open the full report →</button></div>}
 
             {/* Personal Information + Education */}
             <div className="spd-ov-2col">
@@ -515,6 +596,15 @@ const StudentProfileDetail: React.FC = () => {
           </div>
         )}
 
+        {/* ── Full Report Tab ── */}
+        {activeTab === 'report' && (
+          loadingFull && !full ? <div className="spd-tab-loading"><Spinner /></div> :
+          !full ? <p className="spd-empty">{fullErr || 'No report for these dates.'}</p> :
+          <div className={`sfr-report ${loadingFull ? 'spd-dim' : ''}`}>
+            <PeriodReportView r={full} compactHead downloading={downloading} onDownload={downloadFull} />
+          </div>
+        )}
+
         {/* ── Profile Tab ── */}
         {activeTab === 'profile' && (
           !hasProfile ? <p className="spd-empty">This student hasn't created a profile yet.</p> :
@@ -579,15 +669,8 @@ const StudentProfileDetail: React.FC = () => {
         {activeTab === 'attendance' && (
           loadingActivity ? <div className="spd-tab-loading"><Spinner /></div> :
           !att ? <p className="spd-empty">No attendance data found.</p> :
-          <div>
-            <div className="spd-att-summary">
-              <div className="spd-att-card green"><span className="spd-att-num">{att.summary.present}</span><span>Present</span></div>
-              <div className="spd-att-card red"><span className="spd-att-num">{att.summary.absent}</span><span>Absent</span></div>
-              <div className="spd-att-card orange"><span className="spd-att-num">{att.summary.leave ?? 0}</span><span>Leave</span></div>
-              <div className="spd-att-card blue">
-                <span className="spd-att-num">{att.summary.percentage}%</span><span>Last 30 days</span>
-              </div>
-            </div>
+          <div className="sfr-panel">
+            {range && <AttendancePeriod a={full?.attendance || null} from={range.from} to={range.to} loading={loadingFull} />}
             {att.recent.length > 0 && (
               <div className="spd-table-wrap">
                 <table className="spd-table">
@@ -612,7 +695,14 @@ const StudentProfileDetail: React.FC = () => {
         {/* ── Quizzes Tab ── */}
         {activeTab === 'quizzes' && (
           loadingActivity ? <div className="spd-tab-loading"><Spinner /></div> :
-          quizAttempts.length === 0 ? <p className="spd-empty">No quizzes assigned.</p> :
+          <div className="sfr-panel">
+            <WorkPeriod kind="quizzes" w={full?.quizzes || null} loading={loadingFull} />
+            {quizAttempts.length > 0 && (
+              <button type="button" className="spd-link-btn sfr-all-toggle" aria-expanded={showAllQuizzes} onClick={() => setShowAllQuizzes((v) => !v)}>
+                {showAllQuizzes ? 'Hide' : 'Show'} every quiz ever given ({quizAttempts.length})
+              </button>
+            )}
+          {showAllQuizzes && quizAttempts.length > 0 && (
           <div className="spd-table-wrap">
             {totals?.quizzes && <WorkTally t={totals.quizzes} noun="quizzes" />}
             <table className="spd-table">
@@ -637,12 +727,21 @@ const StudentProfileDetail: React.FC = () => {
               </tbody>
             </table>
           </div>
+          )}
+          </div>
         )}
 
         {/* ── Assignments Tab ── */}
         {activeTab === 'assignments' && (
           loadingActivity ? <div className="spd-tab-loading"><Spinner /></div> :
-          assignments.length === 0 ? <p className="spd-empty">No assignments assigned.</p> :
+          <div className="sfr-panel">
+            <WorkPeriod kind="assignments" w={full?.assignments || null} loading={loadingFull} />
+            {assignments.length > 0 && (
+              <button type="button" className="spd-link-btn sfr-all-toggle" aria-expanded={showAllAssignments} onClick={() => setShowAllAssignments((v) => !v)}>
+                {showAllAssignments ? 'Hide' : 'Show'} every assignment ever given ({assignments.length})
+              </button>
+            )}
+          {showAllAssignments && assignments.length > 0 && (
           <div className="spd-table-wrap">
             {totals?.assignments && <WorkTally t={totals.assignments} noun="assignments" />}
             <table className="spd-table">
@@ -663,6 +762,8 @@ const StudentProfileDetail: React.FC = () => {
                 ))}
               </tbody>
             </table>
+          </div>
+          )}
           </div>
         )}
 
@@ -690,93 +791,12 @@ const StudentProfileDetail: React.FC = () => {
 
         {/* ── Thinking Lab Tab ── */}
         {activeTab === 'thinking' && (
-          loadingActivity ? <div className="spd-tab-loading"><Spinner /></div> :
-          !thinking ? <p className="spd-empty">No Thinking Lab activity yet.</p> :
-          <div>
-            <div className="report-stats-grid">
-              <div className="stat-box"><span className="stat-label">XP</span><span className="stat-value">{thinking.summary.xp}</span></div>
-              <div className="stat-box"><span className="stat-label">Level</span><span className="stat-value">{thinking.summary.level}</span></div>
-              <div className="stat-box present"><span className="stat-label">Solved</span><span className="stat-value">{thinking.summary.solvedTotal}</span></div>
-              <div className="stat-box percentage"><span className="stat-label">Streak</span><span className="stat-value">{thinking.summary.currentStreak}</span></div>
-              <div className="stat-box"><span className="stat-label">Best Streak</span><span className="stat-value">{thinking.summary.longestStreak}</span></div>
-              <div className="stat-box"><span className="stat-label">Badges</span><span className="stat-value">{thinking.summary.badges}</span></div>
-            </div>
-
-            {(thinking.strengths?.length > 0 || thinking.weaknesses?.length > 0 || thinking.traits?.length > 0) && (
-              <div className="spd-lab-insight">
-                {thinking.strengths?.length > 0 && (
-                  <div><h5>Strengths</h5><ul>{thinking.strengths.map((s: string, i: number) => <li key={i}>{s}</li>)}</ul></div>
-                )}
-                {thinking.weaknesses?.length > 0 && (
-                  <div><h5>Needs work</h5><ul>{thinking.weaknesses.map((s: string, i: number) => <li key={i}>{s}</li>)}</ul></div>
-                )}
-                {thinking.traits?.length > 0 && (
-                  <div><h5>Traits</h5><ul>{thinking.traits.map((t: any, i: number) => <li key={i}>{t.label}{t.note ? ` — ${t.note}` : ''}</li>)}</ul></div>
-                )}
-              </div>
-            )}
-
-            <h4>Recent Challenges</h4>
-            {thinking.recent.length === 0 ? <p className="spd-empty">No challenges attempted yet.</p> : (
-              <div className="spd-table-wrap">
-                <table className="spd-table">
-                  <thead><tr><th>Date</th><th>Difficulty</th><th>Status</th><th>Score</th><th>Hints Used</th></tr></thead>
-                  <tbody>
-                    {thinking.recent.map((c: any, i: number) => (
-                      <tr key={i}>
-                        <td>{c.date || '—'}</td>
-                        <td>{c.difficulty || '—'}</td>
-                        <td><span className={`spd-status-badge ${c.status}`}>{c.status}</span></td>
-                        <td>{c.score != null ? `${c.score}/10` : '—'}</td>
-                        <td>{c.hintsUsed ?? 0}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
+          <ThinkingPanel w={full?.thinking || null} activity={thinking || null} loading={loadingFull || loadingActivity} />
         )}
 
         {/* ── Communication Lab Tab ── */}
         {activeTab === 'communication' && (
-          loadingActivity ? <div className="spd-tab-loading"><Spinner /></div> :
-          !communication ? <p className="spd-empty">No Communication Lab activity yet.</p> :
-          <div>
-            <div className="report-stats-grid">
-              <div className="stat-box"><span className="stat-label">Attempts</span><span className="stat-value">{communication.summary.attempts}</span></div>
-              <div className="stat-box present"><span className="stat-label">Completed</span><span className="stat-value">{communication.summary.completed}</span></div>
-              <div className="stat-box percentage"><span className="stat-label">Avg Overall</span><span className="stat-value">{communication.summary.averageOverall}</span></div>
-              <div className="stat-box"><span className="stat-label">Avg Fluency</span><span className="stat-value">{communication.summary.averageFluency}</span></div>
-              <div className="stat-box"><span className="stat-label">Avg Confidence</span><span className="stat-value">{communication.summary.averageConfidence}</span></div>
-              <div className="stat-box"><span className="stat-label">Streak</span><span className="stat-value">{communication.summary.currentStreak}</span></div>
-            </div>
-
-            <div className="spd-lab-sub">
-              Completed days: <b>{communication.summary.completedDays}</b> · Missed days: <b>{communication.summary.missedDays}</b> · Best streak: <b>{communication.summary.longestStreak}</b>
-            </div>
-
-            <h4>Recent Practice</h4>
-            {communication.recent.length === 0 ? <p className="spd-empty">No practice sessions yet.</p> : (
-              <div className="spd-table-wrap">
-                <table className="spd-table">
-                  <thead><tr><th>Date</th><th>Status</th><th>Overall</th><th>Fluency</th><th>Confidence</th><th>Grammar</th></tr></thead>
-                  <tbody>
-                    {communication.recent.map((a: any, i: number) => (
-                      <tr key={i}>
-                        <td>{fmt(a.date)}</td>
-                        <td><span className={`spd-status-badge ${a.status}`}>{a.status}</span></td>
-                        <td>{a.overall ?? '—'}</td>
-                        <td>{a.fluency ?? '—'}</td>
-                        <td>{a.confidence ?? '—'}</td>
-                        <td>{a.grammar ?? '—'}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
+          <CommunicationPanel w={full?.communication || null} activity={communication || null} loading={loadingFull || loadingActivity} />
         )}
 
         {/* ── Interviews Tab ── */}

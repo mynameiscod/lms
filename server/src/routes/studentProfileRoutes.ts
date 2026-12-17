@@ -15,6 +15,7 @@ import {
   sendProfileReminderEmail,
   sendBulkProfileReminders,
 } from '../controllers/studentProfileController';
+import { getStudentFullReport } from '../controllers/studentFullReportController';
 import { authMiddleware } from '../middleware/auth';
 import { roleGuard } from '../middleware/roleGuard';
 import { tenantResolver } from '../middleware/tenantResolver';
@@ -125,6 +126,15 @@ router.get(
   tenantResolver,
   roleGuard(['view_reports', 'view_enrolled_students', 'manage_tenant']),
   getStudentActivity
+);
+
+// A student's full report for any dates (default: since joining), with PDF/Excel (admin)
+router.get(
+  '/admin/:userId/full-report',
+  authMiddleware,
+  tenantResolver,
+  roleGuard(['view_reports', 'view_enrolled_students', 'manage_tenant']),
+  getStudentFullReport as any
 );
 
 // Get profile by user ID (admin)

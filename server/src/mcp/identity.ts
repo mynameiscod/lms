@@ -10,7 +10,7 @@ import { tokenDigest } from './oauthSecurity';
 
 export async function identityFor(userId: any, tenantId: any, session?: ClientSession) {
   const user = await User.findOne({ _id: userId, tenantId, isActive: true })
-    .select('email firstName lastName role tenantId batchId customRoleId leadDataScope password').session(session || null).lean();
+    .select('email firstName lastName role tenantId batchId customRoleId leadDataScope leadCampaigns password').session(session || null).lean();
   const tenant = user && await Tenant.findOne({ _id: tenantId, isActive: true })
     .select('name modules studentFeatures').session(session || null).lean();
   if (!user || !tenant) throw new McpError('invalid_token', 401);

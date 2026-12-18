@@ -1,4 +1,5 @@
 import mongoose, { Schema, Document } from 'mongoose';
+import { leadScopePlugin } from '../services/leadAccess';
 
 /**
  * Outbox of CRM lead-stage events for Meta's Conversions API (Conversion Leads).
@@ -60,4 +61,6 @@ MetaCrmEventSchema.index({ status: 1, nextAttemptAt: 1 });
 MetaCrmEventSchema.index({ tenantId: 1, leadId: 1 });
 MetaCrmEventSchema.index({ tenantId: 1, status: 1, createdAt: -1 });
 
+// Campaign-limited people see only their leads' rows (services/leadAccess.ts).
+MetaCrmEventSchema.plugin(leadScopePlugin, { path: 'leadId' });
 export default mongoose.model<IMetaCrmEvent>('MetaCrmEvent', MetaCrmEventSchema);

@@ -13,6 +13,25 @@ import { storePdf, WaFileError, WA_FILE_MAX_BYTES } from '../services/whatsAppFi
 const router = express.Router();
 router.use(authMiddleware, tenantMiddleware, roleGuard(['manage_whatsapp_templates', 'manage_tenant_settings', 'manage_tenant']));
 
+/**
+ * Lead access "Only these campaigns" (an outside agency, services/leadAccess.ts): they may write
+ * templates and broadcast to THEIR leads, but not change the institute's WhatsApp connection or which
+ * template the system uses, nor send to students, batches, event lists or pasted numbers.
+ * Everyone else is unaffected.
+ */
+router.use((req: any, res, next) => {
+  if (!req.leadCampaignLimited) return next();
+  const path = String(req.path || '');
+  const blocked = path.startsWith('/connection') || (/^\/usage\/[^/]+$/.test(path) && req.method !== 'GET') || path === '/batches'
+    || (path.startsWith('/audiences') && path !== '/audiences')
+    || /\/audience-preview$/.test(path)
+    || (/\/broadcast$/.test(path) && req.method === 'POST' && !req.body?.leads);
+  if (blocked) return res.status(403).json({ success: false, code: 'LEAD_ACCESS', message: 'Your access covers your own leads only.' });
+  if (path === '/audiences' && req.method === 'GET') return res.json({ success: true, data: [] });
+  if (/\/broadcast$/.test(path) && req.method === 'POST') req.body = { ...req.body, phones: undefined, batchId: undefined, audience: undefined };
+  next();
+});
+
 router.get('/connection', ctrl.getConnection);
 router.put('/connection', ctrl.saveConnection);
 router.post('/connection/test', ctrl.testConnection);

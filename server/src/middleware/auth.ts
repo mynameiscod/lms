@@ -5,6 +5,7 @@ import User from '../models/User';
 import { jwtSecret } from '../config/secrets';
 import { PARTNER_ROLE, partnerMayReach } from './placementPartnerScope';
 import { lmsDemoMayReach } from './lmsDemoScope';
+import { accessOfUser, runWithLeadScope } from '../services/leadAccess';
 
 export const authMiddleware = async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
   try {
@@ -25,7 +26,7 @@ export const authMiddleware = async (req: AuthenticatedRequest, res: Response, n
     console.log(`[AUTH] Token valid for user: ${decoded.id}`);
     
     // Check if user still exists and is active
-    const user = await User.findById(decoded.id).select('isActive customRoleId role lmsDemo batchId tenantId studentStatus lmsJoinedAt batchJoinedDate createdAt accessUntil');
+    const user = await User.findById(decoded.id).select('isActive customRoleId role lmsDemo batchId tenantId studentStatus lmsJoinedAt batchJoinedDate createdAt accessUntil leadDataScope leadCampaigns');
     if (!user) {
       console.log('[AUTH] User not found in database');
       return res.status(401).json({ 
@@ -86,6 +87,16 @@ export const authMiddleware = async (req: AuthenticatedRequest, res: Response, n
       } catch { blocked = false; } // a rules lookup failing must never log the student out (the catch below answers 401)
       if (blocked) {
         return res.status(403).json({ success: false, code: 'PROFILE_INCOMPLETE', message: 'Complete your profile to use the LMS.' });
+      }
+    }
+    // Lead access "Only these campaigns" (an outside agency): everything this request reads about leads —
+    // lists, reports, exports, WhatsApp chats, follow-ups, calls — is limited to those leads, whatever
+    // the screen. Everyone else is untouched (services/leadAccess.ts).
+    if (req.user!.role !== 'STUDENT' && (user as any).tenantId) {
+      const access = await accessOfUser(user as any);
+      if (access.mode === 'campaigns') {
+        (req as any).leadCampaignLimited = true;
+        return runWithLeadScope({ tenantId: String((user as any).tenantId), userId: String(user._id), pick: access }, () => next());
       }
     }
     next();

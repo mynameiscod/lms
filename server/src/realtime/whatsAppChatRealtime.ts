@@ -3,6 +3,7 @@ import type { Server as SocketIOServer, Socket } from 'socket.io';
 import User from '../models/User';
 import { jwtSecret } from '../config/secrets';
 import { permissionsOf } from '../middleware/roleGuard';
+import { accessOfUser } from '../services/leadAccess';
 
 /**
  * Live updates for WhatsApp conversations.
@@ -23,14 +24,16 @@ async function join(socket: Socket, requestedTenant?: string) {
     const token = (socket.handshake.auth as any)?.token;
     if (!token) return socket.emit('wa:joined', { ok: false });
     const decoded = jwt.verify(token, jwtSecret()) as any;
-    const user: any = await User.findById(decoded.id).select('role tenantId isActive customRoleId').lean();
+    const user: any = await User.findById(decoded.id).select('role tenantId isActive customRoleId leadDataScope leadCampaigns').lean();
     if (!user?.isActive) return socket.emit('wa:joined', { ok: false });
     const perms = await permissionsOf({ role: user.role, customRoleId: user.customRoleId });
     if (user.role !== 'SUPER_ADMIN' && !perms.includes('chat_whatsapp')) return socket.emit('wa:joined', { ok: false });
     // A super admin works inside whichever institute they have selected; everyone else only their own.
     const tenantId = user.role === 'SUPER_ADMIN' && requestedTenant ? String(requestedTenant) : String(user.tenantId);
     for (const r of socket.rooms) if (r.startsWith('wa_') && r !== socket.id) socket.leave(r);
-    socket.join(room(tenantId));
+    // Campaign-limited (services/leadAccess.ts): the institute room names every chat's number, so only
+    // their own room; their inbox refreshes through the API, which shows only their leads' chats.
+    if ((await accessOfUser(user)).mode !== 'campaigns') socket.join(room(tenantId));
     socket.join(userRoom(String(user._id)));
     socket.emit('wa:joined', { ok: true });
   } catch {

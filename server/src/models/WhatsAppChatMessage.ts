@@ -1,4 +1,5 @@
 import mongoose, { Schema, Document } from 'mongoose';
+import { leadScopePlugin } from '../services/leadAccess';
 
 /**
  * One WhatsApp message in a conversation, in either direction — what staff see in the Chat tab.
@@ -59,4 +60,6 @@ WhatsAppChatMessageSchema.index({ tenantId: 1, phone: 1, createdAt: -1 });
 WhatsAppChatMessageSchema.index({ 'bot.status': 1, createdAt: 1 }, { partialFilterExpression: { 'bot.status': { $in: ['pending', 'processing'] } } });
 WhatsAppChatMessageSchema.index({ createdAt: 1 }, { expireAfterSeconds: CHAT_RETENTION_SECONDS });
 
+// Campaign-limited people see only their leads' rows (services/leadAccess.ts).
+WhatsAppChatMessageSchema.plugin(leadScopePlugin, { phonePath: 'phone' });
 export default mongoose.model<IWhatsAppChatMessage>('WhatsAppChatMessage', WhatsAppChatMessageSchema, 'whatsappmessages');

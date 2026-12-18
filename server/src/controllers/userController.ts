@@ -492,6 +492,10 @@ export const updateUserRole = async (req: AuthenticatedRequest, res: Response) =
     if (!(await targetInOwnTenant(req, userId))) {
       return res.status(404).json({ success: false, message: 'User not found' });
     }
+    // A campaign-limited person (services/leadAccess.ts) cannot change their own role: that would lift the limit.
+    if ((req as any).leadCampaignLimited && String(userId) === String(req.user!.id)) {
+      return res.status(403).json({ success: false, message: 'You cannot change your own role.' });
+    }
 
     const updateData: any = { role };
     // Allow setting or clearing customRoleId

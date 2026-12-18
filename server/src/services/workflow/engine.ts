@@ -18,6 +18,7 @@ import { normalizeTo } from '../assessmentOtpService';
 import { passoutYearOf } from '../whatsAppTemplateService';
 import { createNotifications } from '../../notifications/notificationService';
 import { gate, afterSend, releaseChat, resetForTest, chatClosed, controlFor, GateInput, GateResult } from './control';
+import { runUnscoped, campaignScopeFilter } from '../leadAccess';
 
 /**
  * The workflow engine.
@@ -967,7 +968,11 @@ function describeTrigger(ev: TriggerEvent, extra: Record<string, any>): string {
  * A trigger happened: start (and run) every matching active workflow. Returns how many started.
  * Never throws — a broken workflow must not break saving a lead or receiving a message.
  */
-export async function fire(ev: TriggerEvent): Promise<number> {
+/** Runs for the whole institute even when an agency's (campaign-limited) request set it off — services/leadAccess.ts. */
+export function fire(ev: TriggerEvent): Promise<number> {
+  return runUnscoped(() => fireUnscoped(ev));
+}
+async function fireUnscoped(ev: TriggerEvent): Promise<number> {
   try {
     if (!ev.tenantId || !mongoose.isValidObjectId(ev.tenantId)) return 0;
     const q: any = ev.workflowId ? { _id: ev.workflowId, tenantId: oid(ev.tenantId) } : { tenantId: oid(ev.tenantId), status: 'active', 'trigger.type': ev.type };
@@ -975,6 +980,13 @@ export async function fire(ev: TriggerEvent): Promise<number> {
     if (!wfs.length) return 0;
     const oh = await officeHoursFor(ev.tenantId);
     let candidates = wfs.map((wf) => ({ wf, m: ev.test || ev.again ? { ok: true } : triggerMatches(wf, ev, oh) })).filter((x) => x.m.ok);
+    // An agency's workflow (campaignLimit) runs only for its own leads — before anything is ranked, so it
+    // can never take another lead's reply slot.
+    if (candidates.some((x) => x.wf.campaignLimit?.by)) {
+      const keep: typeof candidates = [];
+      for (const x of candidates) if (await withinCampaignLimit(x.wf, ev)) keep.push(x);
+      candidates = keep;
+    }
     // Keyword replies win over catch-all replies (an out-of-office reply still goes out).
     if (ev.type === 'message_received' && candidates.some((x) => x.wf.trigger?.config?.match === 'keywords')) {
       candidates = candidates.filter((x) => x.wf.trigger?.config?.match === 'keywords' || x.wf.trigger?.config?.officeHours === 'outside');
@@ -1005,6 +1017,20 @@ export async function fire(ev: TriggerEvent): Promise<number> {
     console.error('[workflow] fire failed', ev.type, e?.message);
     return 0;
   }
+}
+
+/** Whether this event's lead is one an agency's workflow may act on (always true for other workflows). */
+async function withinCampaignLimit(wf: any, ev: TriggerEvent): Promise<boolean> {
+  const lim = wf.campaignLimit;
+  if (!lim?.by) return true;
+  const base: any = { tenantId: oid(ev.tenantId) };
+  if (ev.leadId && mongoose.isValidObjectId(String(ev.leadId))) base._id = oid(String(ev.leadId));
+  else {
+    const ten = String(ev.phone || '').replace(/\D/g, '').slice(-10);
+    if (ten.length < 10) return false;
+    base.phone = { $regex: `${ten}$` };
+  }
+  return !!(await Lead.exists({ $and: [base, campaignScopeFilter(String(lim.by), lim)] }));
 }
 
 /** Stop live runs (e.g. a demo was cancelled). */

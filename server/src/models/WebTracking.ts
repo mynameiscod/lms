@@ -1,4 +1,5 @@
 import mongoose, { Schema, Document } from 'mongoose';
+import { leadScopePlugin } from '../services/leadAccess';
 
 /**
  * Website visitor tracking (spec "Website Visitor Tracking — LMS Spec", 5 Dec 2026).
@@ -44,6 +45,8 @@ WebVisitorSchema.index({ tenantId: 1, visitorId: 1 }, { unique: true });
 WebVisitorSchema.index({ tenantId: 1, leadId: 1 }, { partialFilterExpression: { leadId: { $type: 'objectId' } } });
 WebVisitorSchema.index({ tenantId: 1, lastSeenAt: -1 });
 WebVisitorSchema.index({ expireAt: 1 }, { expireAfterSeconds: 0 });
+// Campaign-limited people see only their leads' rows (services/leadAccess.ts).
+WebVisitorSchema.plugin(leadScopePlugin, { path: 'leadId' });
 export const WebVisitor = mongoose.model<IWebVisitor>('WebVisitor', WebVisitorSchema);
 
 export interface IWebSession extends Document {
@@ -79,6 +82,8 @@ WebSessionSchema.index({ tenantId: 1, sessionId: 1 }, { unique: true });
 WebSessionSchema.index({ tenantId: 1, visitorId: 1, startedAt: -1 });
 WebSessionSchema.index({ tenantId: 1, startedAt: -1 });
 WebSessionSchema.index({ expireAt: 1 }, { expireAfterSeconds: 0 });
+// Campaign-limited people see only their leads' rows (services/leadAccess.ts).
+WebSessionSchema.plugin(leadScopePlugin, { path: 'leadId' });
 export const WebSession = mongoose.model<IWebSession>('WebSession', WebSessionSchema);
 
 export const WEB_EVENT_TYPES = [

@@ -91,11 +91,16 @@ export interface ApiResponse<T> {
   error?: string;
 }
 
+/** Which leads people with a role see (server services/leadAccess.ts). */
+export type LeadAccessMode = 'default' | 'all' | 'team' | 'own' | 'campaigns';
+export interface LeadAccessSetting { mode: LeadAccessMode; campaigns?: { key: string; name: string }[]; prefixes?: string[] }
+
 export interface Role {
   _id: string;
   name: string;
   description?: string;
   permissions: string[];
+  leadAccess?: LeadAccessSetting;
   tenantId: string;
   createdAt: string;
   updatedAt: string;

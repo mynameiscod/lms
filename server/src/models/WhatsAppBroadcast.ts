@@ -1,4 +1,5 @@
 import mongoose, { Schema, Document } from 'mongoose';
+import { leadScopePlugin } from '../services/leadAccess';
 
 /** One admin-initiated send of a template to many recipients, processed in the background. */
 export interface IWhatsAppBroadcast extends Document {
@@ -33,4 +34,6 @@ const WhatsAppBroadcastSchema = new Schema<IWhatsAppBroadcast>({
   finishedAt: Date,
 }, { timestamps: true });
 
+// Campaign-limited people see only their own broadcasts (services/leadAccess.ts).
+WhatsAppBroadcastSchema.plugin(leadScopePlugin, { mine: 'createdBy' });
 export default mongoose.model<IWhatsAppBroadcast>('WhatsAppBroadcast', WhatsAppBroadcastSchema);

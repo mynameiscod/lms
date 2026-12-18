@@ -2,6 +2,7 @@ import { coursesFromCustomFields } from '../utils/leadCourse';
 import { normalizeLeadPhone } from '../utils/leadPhone';
 import { guessGender } from '../services/nameGender';
 import mongoose, { Schema, Document } from 'mongoose';
+import { leadScopePlugin, runUnscoped } from '../services/leadAccess';
 
 /** Every call outcome the server accepts. The lead page, follow-up calendar and API all use this one list. */
 export const CALL_OUTCOMES = ['not_answered', 'not_connected', 'busy', 'rejected', 'connected', 'wrong_number', 'switched_off', 'callback_requested'] as const;
@@ -944,9 +945,9 @@ LeadSchema.pre('save', function (next) {
   next();
 });
 // Live Dashboard: every change tells the institute's staff room (services/leadLiveBus).
-const pulse = (tenantId: any, kind: 'created' | 'changed', leadId?: any) => {
+const pulse = (tenantId: any, kind: 'created' | 'changed', leadId?: any) => runUnscoped(() => {
   import('../services/leadLiveBus').then((m) => m.leadPulse(tenantId, kind, leadId)).catch(() => undefined);
-};
+});
 LeadSchema.post(['findOneAndUpdate'] as any, function (this: any, doc: any) {
   pulse(doc?.tenantId || this.getFilter?.()?.tenantId, 'changed');
 });
@@ -958,7 +959,9 @@ LeadSchema.post('insertMany', function (docs: any) {
   const list = Array.isArray(docs) ? docs : [docs];
   for (const t of new Set(list.map((d: any) => String(d?.tenantId || '')).filter(Boolean))) pulse(t, 'changed');
 });
-LeadSchema.post('save', function (doc: any) {
+// Work done for the whole institute, never limited to what an agency's request may see (services/leadAccess.ts).
+LeadSchema.post('save', function (doc: any) { runUnscoped(() => afterLeadSaved(doc)); });
+function afterLeadSaved(doc: any) {
   pulse(doc?.tenantId, doc?.$locals?.wasNew ? 'created' : 'changed', doc?._id);
   if (!doc?.$locals?.wasNew) return;
   import('../services/outperoForwardService')
@@ -979,6 +982,8 @@ LeadSchema.post('save', function (doc: any) {
         .catch((e) => console.error('[workflow] lead_created failed', e?.message));
     }, 3000).unref?.();
   }
-});
+}
 
+// Campaign-limited people see only their leads' rows (services/leadAccess.ts).
+LeadSchema.plugin(leadScopePlugin, { lead: true });
 export default mongoose.model<ILead>('Lead', LeadSchema);

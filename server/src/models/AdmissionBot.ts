@@ -1,4 +1,5 @@
 import mongoose, { Schema, Document } from 'mongoose';
+import { leadScopePlugin } from '../services/leadAccess';
 
 /**
  * The rule-based admission bot (services/workflow/admissionBot*.ts, 2026-12-05).
@@ -70,6 +71,8 @@ const BotConversationSchema = new Schema<IBotConversation>({
   lastMessageAt: { type: Date, default: Date.now },
 }, { timestamps: true, minimize: false });
 BotConversationSchema.index({ tenantId: 1, phone: 1 }, { unique: true });
+// Campaign-limited people see only their leads' rows (services/leadAccess.ts).
+BotConversationSchema.plugin(leadScopePlugin, { path: 'leadId' });
 export const BotConversation = mongoose.model<IBotConversation>('BotConversation', BotConversationSchema);
 
 export interface IHrEnquiry extends Document {

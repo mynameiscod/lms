@@ -1,4 +1,5 @@
 import mongoose, { Schema, Document } from 'mongoose';
+import { leadScopePlugin } from '../services/leadAccess';
 
 /**
  * A TAG on a lead (2026-12-03): "@Kavitha please follow up" written in a note or a stage move.
@@ -72,4 +73,6 @@ LeadMentionSchema.index({ tenantId: 1, fromUser: 1, status: 1, createdAt: -1 });
 LeadMentionSchema.index({ tenantId: 1, leadId: 1, createdAt: -1 });
 LeadMentionSchema.index({ status: 1, createdAt: 1 });
 
+// Campaign-limited people see only their leads' rows (services/leadAccess.ts).
+LeadMentionSchema.plugin(leadScopePlugin, { path: 'leadId' });
 export default mongoose.model<ILeadMention>('LeadMention', LeadMentionSchema);

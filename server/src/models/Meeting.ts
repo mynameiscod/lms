@@ -1,4 +1,5 @@
 import mongoose, { Document, Schema } from 'mongoose';
+import { leadScopePlugin } from '../services/leadAccess';
 
 export type MeetingType = 'online_demo' | 'trainer_call' | 'campus_visit' | 'payment_discussion';
 export type MeetingStatus = 'scheduled' | 'completed' | 'cancelled' | 'no_show' | 'rescheduled' | 'declined';
@@ -64,4 +65,6 @@ const MeetingSchema = new Schema<IMeeting>(
   { timestamps: true }
 );
 
+// Campaign-limited people see only their leads' rows (services/leadAccess.ts).
+MeetingSchema.plugin(leadScopePlugin, { path: 'leadId' });
 export default mongoose.model<IMeeting>('Meeting', MeetingSchema);

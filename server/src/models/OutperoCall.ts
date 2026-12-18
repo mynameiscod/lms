@@ -1,4 +1,5 @@
 import mongoose, { Schema, Document } from 'mongoose';
+import { leadScopePlugin } from '../services/leadAccess';
 
 /**
  * One phone call made by Outpero's AI employee (Jyothi), as reported by its post-call webhook.
@@ -81,4 +82,6 @@ OutperoCallSchema.index({ tenantId: 1, callId: 1 }, { unique: true });
 OutperoCallSchema.index({ tenantId: 1, createdAt: -1 });
 OutperoCallSchema.index({ tenantId: 1, leadId: 1 });
 
+// Campaign-limited people see only their leads' rows (services/leadAccess.ts).
+OutperoCallSchema.plugin(leadScopePlugin, { path: 'leadId' });
 export default mongoose.model<IOutperoCall>('OutperoCall', OutperoCallSchema);

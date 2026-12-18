@@ -11,6 +11,7 @@ import { McpIdentity } from './identity';
 import { McpError } from './oauthPolicy';
 import { readRecordingAudio, recordingStorageConfigured } from './recordings';
 import { LMS_USERS_FILTER } from '../services/learnerAudience';
+import { accessOfUser, campaignScopeFilter, runWithLeadScope } from '../services/leadAccess';
 
 const oid = (value: string) => new mongoose.Types.ObjectId(value);
 const idSchema = { type: 'string', pattern: '^[a-fA-F0-9]{24}$' };
@@ -131,7 +132,10 @@ async function academicScope(identity: McpIdentity, domain: Domain) {
 /** Same precedence as LMS leadScope, using the already tenant-validated current identity. */
 async function leadScope(identity: McpIdentity) {
   const user = identity.user;
-  const scope = user.leadDataScope || (identity.permissions.includes('manage_leads') ? 'ALL' : identity.permissions.includes('assign_leads') ? 'TEAM' : 'OWN');
+  const access = await accessOfUser(user as any);
+  if (access.mode === 'campaigns') return campaignScopeFilter(String(user._id), access);
+  const explicit = ({ all: 'ALL', team: 'TEAM', own: 'OWN' } as Record<string, string>)[access.mode];
+  const scope = explicit || (identity.permissions.includes('manage_leads') ? 'ALL' : identity.permissions.includes('assign_leads') ? 'TEAM' : 'OWN');
   if (scope === 'ALL') return {};
   if (scope === 'TEAM') {
     const members = await User.find({ tenantId: user.tenantId, managerId: user._id, isActive: true }).distinct('_id').maxTimeMS(5000);
@@ -152,7 +156,13 @@ const aggregate = (model: any, match: any, group: any) => model.aggregate([
   { $match: match }, { $group: group }, { $sort: { count: -1, _id: 1 } }, { $limit: 100 },
 ]).option({ maxTimeMS: 5000 });
 
+/** A campaign-limited person (services/leadAccess.ts) gets the same database filter here as in the app. */
 export async function executeTool(candidate: Tool, identity: McpIdentity, scopes: string[], input: unknown, auditContext: { clientId?: string; requestId?: string } = {}) {
+  const access = await accessOfUser(identity.user as any);
+  if (access.mode !== 'campaigns') return executeToolNow(candidate, identity, scopes, input, auditContext);
+  return runWithLeadScope({ tenantId: String(identity.user.tenantId), userId: String(identity.user._id), pick: access }, () => executeToolNow(candidate, identity, scopes, input, auditContext));
+}
+async function executeToolNow(candidate: Tool, identity: McpIdentity, scopes: string[], input: unknown, auditContext: { clientId?: string; requestId?: string } = {}) {
   if (!canUseTool(identity, scopes, candidate)) throw new McpError('permission_denied', 403);
   const args = validateArguments(candidate, input);
   if (candidate.name === 'codebegun_validate_attendance' || candidate.scope === 'mcp_attendance_write') return executeAttendance(candidate.name, identity, args, auditContext);

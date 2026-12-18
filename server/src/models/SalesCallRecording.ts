@@ -1,4 +1,5 @@
 import mongoose, { Schema, Document } from 'mongoose';
+import { leadScopePlugin } from '../services/leadAccess';
 
 export type SalesCallStatus = 'uploaded' | 'processing' | 'processed' | 'failed';
 
@@ -103,4 +104,6 @@ SalesCallRecordingSchema.index({ tenantId: 1, leadId: 1 });
 SalesCallRecordingSchema.index({ tenantId: 1, recordedBy: 1 });
 SalesCallRecordingSchema.index({ tenantId: 1, status: 1 });
 
+// Campaign-limited people see only their leads' rows (services/leadAccess.ts).
+SalesCallRecordingSchema.plugin(leadScopePlugin, { path: 'leadId' });
 export default mongoose.model<ISalesCallRecording>('SalesCallRecording', SalesCallRecordingSchema);

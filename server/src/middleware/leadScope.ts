@@ -4,12 +4,15 @@ import { AuthenticatedRequest } from '../types';
 import User from '../models/User';
 import Role from '../models/Role';
 import { ROLE_PERMISSIONS } from './roleGuard';
+import { accessOfUser, campaignScopeFilter } from '../services/leadAccess';
 
-export type DataScope = 'ALL' | 'TEAM' | 'OWN';
+/** CAMPAIGNS = only leads of chosen campaigns (an outside agency) — services/leadAccess.ts. */
+export type DataScope = 'ALL' | 'TEAM' | 'OWN' | 'CAMPAIGNS';
 
 /**
  * Resolve the user's effective lead data scope.
- * Priority: user.leadDataScope (explicit) > custom role inference > base role inference
+ * Priority: user.leadDataScope (explicit) > the custom role's "Lead access" setting > inference from
+ * the role's permissions (unchanged: roles without a Lead access setting behave exactly as before).
  *
  * ALL  — sees every lead in the tenant (Admin)
  * TEAM — sees leads assigned to self + users who report to them (Manager)
@@ -20,10 +23,12 @@ export async function resolveLeadScope(req: AuthenticatedRequest): Promise<DataS
 
   // 1. Explicit scope override on user document
   // Fetch fresh user to get leadDataScope
-  const fullUser = await User.findById(user.id).select('leadDataScope role customRoleId').lean();
-  if (fullUser?.leadDataScope) {
-    return fullUser.leadDataScope as DataScope;
-  }
+  const fullUser = await User.findById(user.id).select('leadDataScope leadCampaigns role customRoleId').lean();
+  const access = await accessOfUser(fullUser as any);
+  if (access.mode === 'all') return 'ALL';
+  if (access.mode === 'team') return 'TEAM';
+  if (access.mode === 'own') return 'OWN';
+  if (access.mode === 'campaigns') return 'CAMPAIGNS';
 
   // 2. Check effective permissions to infer scope
   let permissions: string[];
@@ -63,6 +68,14 @@ export async function buildLeadScopeFilter(req: AuthenticatedRequest): Promise<R
   if (scope === 'ALL') {
     // Admin: see everything in tenant
     return {};
+  }
+
+  // Campaign-limited (an outside agency): their campaigns' leads plus leads they created or were given.
+  // Never widened by an @tag — the database filter (leadScopePlugin) would refuse it anyway.
+  if (scope === 'CAMPAIGNS') {
+    const u: any = await User.findById(req.user!.id).select('leadDataScope leadCampaigns customRoleId').lean();
+    const access = await accessOfUser(u);
+    return campaignScopeFilter(String(req.user!.id), access);
   }
 
   // A teammate tagged this person on this one lead ("@Kavitha please follow up"): they may open and

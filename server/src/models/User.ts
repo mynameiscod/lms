@@ -17,7 +17,9 @@ export interface IUser extends Document {
   lmsLastActiveAt?: Date;
   customRoleId?: mongoose.Types.ObjectId;
   managerId?: mongoose.Types.ObjectId;
-  leadDataScope?: 'ALL' | 'TEAM' | 'OWN';
+  leadDataScope?: 'ALL' | 'TEAM' | 'OWN' | 'CAMPAIGNS';
+  /** With leadDataScope CAMPAIGNS: this person's own campaigns, overriding their role's (services/leadAccess.ts). */
+  leadCampaigns?: { campaigns?: { key: string; name: string }[]; prefixes?: string[] };
   dashboardWidgets?: string[];
   isActive: boolean;
   profileComplete: boolean;
@@ -253,8 +255,15 @@ const UserSchema: Schema = new Schema(
     },
     leadDataScope: {
       type: String,
-      enum: ['ALL', 'TEAM', 'OWN'],
+      enum: ['ALL', 'TEAM', 'OWN', 'CAMPAIGNS'],
       default: undefined
+    },
+    leadCampaigns: {
+      type: new Schema({
+        campaigns: { type: [new Schema({ key: { type: String, trim: true, maxlength: 300 }, name: { type: String, trim: true, maxlength: 300 } }, { _id: false })], default: [] },
+        prefixes: { type: [{ type: String, trim: true, maxlength: 120 }], default: [] },
+      }, { _id: false }),
+      default: undefined,
     },
     dashboardWidgets: {
       type: [String],

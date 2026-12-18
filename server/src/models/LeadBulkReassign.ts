@@ -1,4 +1,5 @@
 import mongoose, { Schema, Document } from 'mongoose';
+import { leadScopePlugin } from '../services/leadAccess';
 
 /**
  * One "Bulk reassign" run on the Lead Dashboard: many leads shared out between counsellors
@@ -114,4 +115,6 @@ const LeadBulkReassignSchema = new Schema<ILeadBulkReassign>({
 
 LeadBulkReassignSchema.index({ tenantId: 1, createdAt: -1 });
 
+// Campaign-limited people see only their leads' rows (services/leadAccess.ts).
+LeadBulkReassignSchema.plugin(leadScopePlugin, { none: true });
 export default mongoose.model<ILeadBulkReassign>('LeadBulkReassign', LeadBulkReassignSchema);

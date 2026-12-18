@@ -1,4 +1,5 @@
 import mongoose, { Schema, Document } from 'mongoose';
+import { leadScopePlugin } from '../services/leadAccess';
 
 // ===================== SEAT RESERVATION MODEL =====================
 // Tracks seat reservations, payments, and conversion to student
@@ -344,4 +345,6 @@ SeatReservationSchema.index({ tenantId: 1, courseId: 1 });
 SeatReservationSchema.index({ tenantId: 1, batchId: 1 });
 SeatReservationSchema.index({ tenantId: 1, reservedAt: -1 });
 
+// Campaign-limited people see only their leads' rows (services/leadAccess.ts).
+SeatReservationSchema.plugin(leadScopePlugin, { path: 'leadId' });
 export default mongoose.model<ISeatReservation>('SeatReservation', SeatReservationSchema);

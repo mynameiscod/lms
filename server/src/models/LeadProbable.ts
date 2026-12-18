@@ -1,4 +1,5 @@
 import mongoose, { Schema, Document } from 'mongoose';
+import { leadScopePlugin } from '../services/leadAccess';
 
 /*
  * PROBABLES — a sales member's call that a lead is likely to join a particular batch.
@@ -41,4 +42,6 @@ const LeadProbableSchema = new Schema<ILeadProbable>({
 LeadProbableSchema.index({ tenantId: 1, leadId: 1 }, { unique: true });
 LeadProbableSchema.index({ tenantId: 1, batchId: 1 });
 
+// Campaign-limited people see only their leads' rows (services/leadAccess.ts).
+LeadProbableSchema.plugin(leadScopePlugin, { path: 'leadId' });
 export default mongoose.model<ILeadProbable>('LeadProbable', LeadProbableSchema);

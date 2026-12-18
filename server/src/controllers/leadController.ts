@@ -13,6 +13,7 @@ import { deleteLeadVisitorData, moveVisitorsToLead } from '../services/websiteTr
 import bcryptjs from 'bcryptjs';
 import XLSX from 'xlsx';
 import { buildLeadScopeFilter, resolveLeadScope } from '../middleware/leadScope';
+import { runUnscoped } from '../services/leadAccess';
 import { initializeLeadStageHistory, recordStageTransition } from './leadStageHistoryController';
 import { linkLeadToCampaign } from './adCampaignController';
 import { scoreAndAssignLead } from '../services/leadScoringService';
@@ -604,10 +605,15 @@ export const createLead = async (req: AuthenticatedRequest, res: Response<ApiRes
     // Duplicate phone check — last 10 digits match
     const lastTen = phone.replace(/\D/g, '').slice(-10);
     if (lastTen) {
-      const dup = await Lead.findOne({
+      // Checked against every lead, even for a campaign-limited person (who must not add a second copy of
+      // a lead they cannot see) — they are told it exists, nothing more.
+      const dup = await runUnscoped(() => Lead.findOne({
         tenantId: req.tenantId,
         phone: { $regex: lastTen + '$' }
-      }).lean();
+      }).lean());
+      if (dup && (req as any).leadCampaignLimited) {
+        return res.status(409).json({ success: false, message: 'A lead with this phone number already exists' });
+      }
       if (dup) {
         // An archived lead with this number comes back rather than being duplicated.
         const restored = (dup as any).archivedAt ? await reviveIfArchived((dup as any)._id, 'added again by hand') : false;
@@ -1389,7 +1395,7 @@ export const getManagerBoard = async (req: AuthenticatedRequest, res: Response<A
         ]
       };
       delete staffFilter.$or;
-    } else if (scope === 'OWN') {
+    } else if (scope === 'OWN' || scope === 'CAMPAIGNS') {
       staffFilter._id = req.user!.id;
     }
 

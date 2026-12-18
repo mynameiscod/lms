@@ -1,4 +1,5 @@
 import mongoose, { Schema, Document } from 'mongoose';
+import { leadScopePlugin } from '../services/leadAccess';
 
 /*
  * LMS REFER & EARN (course referrals). Separate from CareerPilot's referral, which pays in coins
@@ -160,6 +161,8 @@ ReferralSchema.index({ tenantId: 1, status: 1, createdAt: -1 });
 ReferralSchema.index({ studentId: 1 }, { sparse: true });
 ReferralSchema.index({ leadId: 1 }, { sparse: true });
 
+// Campaign-limited people see only their leads' rows (services/leadAccess.ts).
+ReferralSchema.plugin(leadScopePlugin, { path: 'leadId' });
 export const Referral = mongoose.model<IReferral>('Referral', ReferralSchema);
 
 /* ───────────────────────── A withdrawal ───────────────────────── */

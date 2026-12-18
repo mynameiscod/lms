@@ -28,6 +28,7 @@ import LeadScoringConfig from '../models/LeadScoringConfig';
 import { listCounsellors } from './leadCounsellorService';
 import { waitsForOutpero } from './outperoPolicyService';
 import { createFirstContactTask } from './leadFirstContactService';
+import { runUnscoped } from './leadAccess';
 
 const oid = (v: any) => new mongoose.Types.ObjectId(String(v));
 export const NEGATIVE_AI_OUTCOMES = ['not_interested', 'wrong_number', 'opt_out'];
@@ -195,7 +196,11 @@ export interface AssignOptions {
  * Give an unassigned lead a counsellor using the institute's setting.
  * Returns the owner's id (the existing one if the lead already had an owner), or null.
  */
-export async function assignLead(tenantId: string, leadId: string, opts: AssignOptions = {}): Promise<string | null> {
+/** Runs for the whole institute even when an agency's (campaign-limited) request set it off — services/leadAccess.ts. */
+export function assignLead(tenantId: string, leadId: string, opts: AssignOptions = {}): Promise<string | null> {
+  return runUnscoped(() => assignLeadUnscoped(tenantId, leadId, opts));
+}
+async function assignLeadUnscoped(tenantId: string, leadId: string, opts: AssignOptions = {}): Promise<string | null> {
   try {
     const lead: any = await Lead.findOne({ _id: leadId, tenantId }).select('name gender genderSource assignedTo assignment source courseInterest outpero aiFeedback archivedAt createdBy').lean();
     if (!lead || lead.archivedAt) return null;

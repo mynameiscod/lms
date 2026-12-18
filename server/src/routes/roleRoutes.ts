@@ -7,7 +7,9 @@ import {
   deleteRole,
   addPermissions,
   removePermissions,
-  getAvailablePermissions
+  getAvailablePermissions,
+  getLeadAccessCampaigns,
+  previewLeadAccess
 } from '../controllers/roleController';
 import { authMiddleware } from '../middleware/auth';
 import { tenantResolver } from '../middleware/tenantResolver';
@@ -17,6 +19,10 @@ const router = express.Router();
 
 // Get available permissions list (must be before /:roleId)
 router.get('/permissions/available', authMiddleware, tenantResolver, getAvailablePermissions);
+
+// Lead access ("Only these campaigns"): the campaign picker and a lead count before saving
+router.get('/lead-access/campaigns', authMiddleware, tenantResolver, roleGuard(['manage_roles']), getLeadAccessCampaigns);
+router.post('/lead-access/preview', authMiddleware, tenantResolver, roleGuard(['manage_roles']), previewLeadAccess);
 
 // Create a new role (requires manage_roles permission)
 router.post('/', authMiddleware, tenantResolver, roleGuard(['manage_roles']), createRole);

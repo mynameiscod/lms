@@ -1,4 +1,5 @@
 import mongoose, { Document, Schema } from 'mongoose';
+import { leadScopePlugin } from '../services/leadAccess';
 
 /**
  * One person's seat in one demo slot (CRM: Book a demo).
@@ -62,4 +63,6 @@ DemoBookingSchema.index({ tenantId: 1, slotId: 1, status: 1 });
 // One active booking per phone per course. Booking again moves this one instead.
 DemoBookingSchema.index({ tenantId: 1, phone: 1, courseKey: 1 }, { unique: true, partialFilterExpression: { status: 'booked' } });
 
+// Campaign-limited people see only their leads' rows (services/leadAccess.ts).
+DemoBookingSchema.plugin(leadScopePlugin, { path: 'leadId' });
 export default mongoose.model<IDemoBooking>('DemoBooking', DemoBookingSchema);

@@ -1,6 +1,9 @@
 import { pushClientError } from '../utils/errorStore';
 import { markPendingCall } from '../utils/pendingCall';
 import { loginRedirectFor } from '../utils/loginPath';
+import type { LeadAccessSetting } from '../types';
+
+export interface LeadCampaignOption { key: string; name: string; platform: string; leads: number; lastAt?: string }
 
 // Use relative URL (no hardcoded domain) - works with any deployment
 const API_BASE_URL = process.env.REACT_APP_API_URL || '/api/v1';
@@ -866,23 +869,37 @@ export const roleApi = {
     return response.json();
   },
 
-  createRole: async (name: string, permissions: string[], description?: string) => {
+  createRole: async (name: string, permissions: string[], description?: string, leadAccess?: LeadAccessSetting) => {
     const response = await fetch(`${API_BASE_URL}/roles`, {
       method: 'POST',
       headers: getAuthHeaders(),
-      body: JSON.stringify({ name, permissions, description })
+      body: JSON.stringify({ name, permissions, description, ...(leadAccess ? { leadAccess } : {}) })
     });
-    if (!response.ok) throw new Error('Failed to create role');
+    if (!response.ok) throw new Error((await response.json().catch(() => null))?.message || 'Failed to create role');
     return response.json();
   },
 
-  updateRole: async (roleId: string, data: { name?: string; description?: string; permissions?: string[] }) => {
+  updateRole: async (roleId: string, data: { name?: string; description?: string; permissions?: string[]; leadAccess?: LeadAccessSetting }) => {
     const response = await fetch(`${API_BASE_URL}/roles/${roleId}`, {
       method: 'PUT',
       headers: getAuthHeaders(),
       body: JSON.stringify(data)
     });
-    if (!response.ok) throw new Error('Failed to update role');
+    if (!response.ok) throw new Error((await response.json().catch(() => null))?.message || 'Failed to update role');
+    return response.json();
+  },
+
+  /** Lead access picker: every campaign leads came from, newest first, with lead counts. */
+  getLeadAccessCampaigns: async (q = ''): Promise<{ data: LeadCampaignOption[] }> => {
+    const response = await fetch(`${API_BASE_URL}/roles/lead-access/campaigns?q=${encodeURIComponent(q)}`, { headers: getAuthHeaders() });
+    if (!response.ok) throw new Error((await response.json().catch(() => null))?.message || 'Could not load campaigns');
+    return response.json();
+  },
+
+  /** How many leads a campaign choice shows, before saving. */
+  previewLeadAccess: async (body: { campaigns: { key: string; name: string }[]; prefixes: string[] }): Promise<{ data: { leads: number } }> => {
+    const response = await fetch(`${API_BASE_URL}/roles/lead-access/preview`, { method: 'POST', headers: getAuthHeaders(), body: JSON.stringify(body) });
+    if (!response.ok) throw new Error((await response.json().catch(() => null))?.message || 'Could not count leads');
     return response.json();
   },
 

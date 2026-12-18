@@ -1,4 +1,5 @@
 import mongoose, { Schema, Document } from 'mongoose';
+import { leadScopePlugin } from '../services/leadAccess';
 
 /**
  * Workflow Builder — admin-built automations for leads and WhatsApp.
@@ -63,6 +64,11 @@ export interface IWorkflow extends Document {
   stats: { started: number; completed: number; stopped: number; failed: number; lastRunAt?: Date };
   createdBy?: mongoose.Types.ObjectId;
   updatedBy?: mongoose.Types.ObjectId;
+  /**
+   * Made by a campaign-limited person (an outside agency, services/leadAccess.ts): runs only for
+   * their leads — these campaigns, or leads `by` created or was given. Only `by` may change it.
+   */
+  campaignLimit?: { by: mongoose.Types.ObjectId; campaigns: { key: string; name: string }[]; prefixes: string[] } | null;
   activatedAt?: Date;
   createdAt: Date;
   updatedAt: Date;
@@ -100,6 +106,14 @@ const WorkflowSchema = new Schema<IWorkflow>({
   },
   createdBy: { type: Schema.Types.ObjectId, ref: 'User' },
   updatedBy: { type: Schema.Types.ObjectId, ref: 'User' },
+  campaignLimit: {
+    type: new Schema({
+      by: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+      campaigns: { type: [{ key: String, name: String, _id: false }], default: [] },
+      prefixes: { type: [String], default: [] },
+    }, { _id: false }),
+    default: null,
+  },
   activatedAt: Date,
 }, { timestamps: true, minimize: false });
 WorkflowSchema.index({ tenantId: 1, status: 1, 'trigger.type': 1 });
@@ -158,6 +172,8 @@ const RunSchema = new Schema<IWorkflowRun>({
 RunSchema.index({ workflowId: 1, dedupeKey: 1 }, { unique: true });
 RunSchema.index({ status: 1, resumeAt: 1 });
 RunSchema.index({ tenantId: 1, phone: 1, status: 1 });
+// Campaign-limited people see only their leads' rows (services/leadAccess.ts).
+RunSchema.plugin(leadScopePlugin, { path: 'leadId' });
 export const WorkflowRun = mongoose.model<IWorkflowRun>('WorkflowRun', RunSchema);
 
 /* ── Office hours ────────────────────────────────────────────────────────── */

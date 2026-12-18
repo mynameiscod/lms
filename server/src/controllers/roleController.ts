@@ -4,10 +4,21 @@ import { RoleService } from '../services/roleService';
 import { PERMISSION_GROUPS, SUPER_ADMIN_GRANTED, PLATFORM_ONLY } from '../middleware/roleGuard';
 import { modulesForTenant } from '../middleware/moduleGate';
 import { moduleOfPermission, groupOfPermission } from '../config/permissionModules';
+import { normalizeLeadAccess, campaignOptions, previewCount, forgetRoleAccess, LeadAccessError } from '../services/leadAccess';
 
 const roleService = new RoleService();
 
 const isSuper = (req: AuthenticatedRequest) => req.user?.role === 'SUPER_ADMIN';
+
+/**
+ * "Lead access" from the Roles screen (services/leadAccess.ts). A person who is campaign-limited
+ * themselves can never change it — not even with Manage Roles — so they cannot widen their own view.
+ */
+const leadAccessFrom = (req: AuthenticatedRequest, body: any) => {
+  if (body?.leadAccess === undefined) return undefined;
+  if ((req as any).leadCampaignLimited) throw new LeadAccessError('Your own lead access is limited, so you cannot change lead access.', 403);
+  return normalizeLeadAccess(body.leadAccess);
+};
 
 /**
  * The permissions a role ends up with when someone other than a super admin saves it: everything
@@ -71,11 +82,13 @@ export const createRole = async (
       });
     }
 
+    const leadAccess = leadAccessFrom(req, req.body);
     const roleData = {
       name,
       description,
       permissions: await guardGrants(req, permissions || []),
-      tenantId: req.tenantId!
+      tenantId: req.tenantId!,
+      ...(leadAccess ? { leadAccess } : {}),
     };
 
     const role = await roleService.createRole(roleData);
@@ -86,7 +99,7 @@ export const createRole = async (
       data: role
     });
   } catch (error: any) {
-    res.status(400).json({
+    res.status(error instanceof LeadAccessError ? error.status : 400).json({
       success: false,
       message: error.message,
       error: error.message
@@ -107,7 +120,7 @@ export const getRolesByTenant = async (
       data: roles
     });
   } catch (error: any) {
-    res.status(400).json({
+    res.status(error instanceof LeadAccessError ? error.status : 400).json({
       success: false,
       message: error.message,
       error: error.message
@@ -138,7 +151,7 @@ export const getRoleById = async (
       data: role
     });
   } catch (error: any) {
-    res.status(400).json({
+    res.status(error instanceof LeadAccessError ? error.status : 400).json({
       success: false,
       message: error.message,
       error: error.message
@@ -157,12 +170,15 @@ export const updateRole = async (
     const updateData: any = {};
     if (name !== undefined) updateData.name = name;
     if (description !== undefined) updateData.description = description;
+    const leadAccess = leadAccessFrom(req, req.body);
+    if (leadAccess) updateData.leadAccess = leadAccess;
     if (permissions !== undefined) {
       const current: any = isSuper(req) ? null : await roleService.getRoleById(roleId, req.tenantId!);
       updateData.permissions = await guardGrants(req, permissions, current?.permissions || []);
     }
 
     const role = await roleService.updateRole(roleId, req.tenantId!, updateData);
+    forgetRoleAccess(roleId);
 
     if (!role) {
       return res.status(404).json({
@@ -178,7 +194,7 @@ export const updateRole = async (
       data: role
     });
   } catch (error: any) {
-    res.status(400).json({
+    res.status(error instanceof LeadAccessError ? error.status : 400).json({
       success: false,
       message: error.message,
       error: error.message
@@ -209,7 +225,7 @@ export const deleteRole = async (
       data: role
     });
   } catch (error: any) {
-    res.status(400).json({
+    res.status(error instanceof LeadAccessError ? error.status : 400).json({
       success: false,
       message: error.message,
       error: error.message
@@ -249,7 +265,7 @@ export const addPermissions = async (
       data: role
     });
   } catch (error: any) {
-    res.status(400).json({
+    res.status(error instanceof LeadAccessError ? error.status : 400).json({
       success: false,
       message: error.message,
       error: error.message
@@ -289,10 +305,30 @@ export const removePermissions = async (
       data: role
     });
   } catch (error: any) {
-    res.status(400).json({
+    res.status(error instanceof LeadAccessError ? error.status : 400).json({
       success: false,
       message: error.message,
       error: error.message
     });
+  }
+};
+
+/** Lead access picker: every campaign the institute's leads came from, newest first, with lead counts. */
+export const getLeadAccessCampaigns = async (req: AuthenticatedRequest, res: Response<ApiResponse<any>>) => {
+  try {
+    if ((req as any).leadCampaignLimited) return res.status(403).json({ success: false, message: 'Not available to you.' });
+    res.json({ success: true, message: 'Campaigns', data: await campaignOptions(String(req.tenantId), String(req.query.q || '')) });
+  } catch (error: any) {
+    res.status(500).json({ success: false, message: error.message, error: error.message });
+  }
+};
+
+/** How many leads a campaign choice shows, before saving. */
+export const previewLeadAccess = async (req: AuthenticatedRequest, res: Response<ApiResponse<any>>) => {
+  try {
+    if ((req as any).leadCampaignLimited) return res.status(403).json({ success: false, message: 'Not available to you.' });
+    res.json({ success: true, message: 'Preview', data: { leads: await previewCount(String(req.tenantId), req.body) } });
+  } catch (error: any) {
+    res.status(error instanceof LeadAccessError ? error.status : 500).json({ success: false, message: error.message, error: error.message });
   }
 };

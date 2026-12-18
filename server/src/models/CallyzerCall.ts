@@ -1,4 +1,5 @@
 import mongoose, { Schema, Document } from 'mongoose';
+import { leadScopePlugin } from '../services/leadAccess';
 
 /**
  * One phone call made or received on a counsellor's own SIM, as reported by Callyzer (the call
@@ -73,4 +74,6 @@ CallyzerCallSchema.index({ tenantId: 1, callyzerId: 1 }, { unique: true });
 CallyzerCallSchema.index({ tenantId: 1, callAt: -1 });
 CallyzerCallSchema.index({ tenantId: 1, leadId: 1 });
 
+// Campaign-limited people see only their leads' rows (services/leadAccess.ts).
+CallyzerCallSchema.plugin(leadScopePlugin, { path: 'leadId' });
 export default mongoose.model<ICallyzerCall>('CallyzerCall', CallyzerCallSchema);

@@ -1,4 +1,5 @@
 import mongoose, { Schema, Document } from 'mongoose';
+import { leadScopePlugin } from '../services/leadAccess';
 
 export interface ILeadStageHistory extends Document {
   leadId: mongoose.Types.ObjectId;
@@ -101,4 +102,6 @@ LeadStageHistorySchema.virtual('currentDurationMinutes').get(function() {
 LeadStageHistorySchema.set('toJSON', { virtuals: true });
 LeadStageHistorySchema.set('toObject', { virtuals: true });
 
+// Campaign-limited people see only their leads' rows (services/leadAccess.ts).
+LeadStageHistorySchema.plugin(leadScopePlugin, { path: 'leadId' });
 export default mongoose.model<ILeadStageHistory>('LeadStageHistory', LeadStageHistorySchema);

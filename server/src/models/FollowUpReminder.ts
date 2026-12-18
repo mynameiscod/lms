@@ -1,4 +1,5 @@
 import mongoose, { Schema, Document } from 'mongoose';
+import { leadScopePlugin } from '../services/leadAccess';
 
 // ===================== FOLLOW-UP REMINDER MODEL =====================
 // Tracks scheduled follow-ups, reminders, and 1-on-1 meetings
@@ -179,4 +180,6 @@ FollowUpReminderSchema.index({ tenantId: 1, type: 1 });
 
 FollowUpReminderSchema.index({ tenantId: 1, automationKey: 1 }, { unique: true, partialFilterExpression: { automationKey: { $type: 'string' } } });
 
+// Campaign-limited people see only their leads' rows (services/leadAccess.ts).
+FollowUpReminderSchema.plugin(leadScopePlugin, { path: 'leadId' });
 export default mongoose.model<IFollowUpReminder>('FollowUpReminder', FollowUpReminderSchema);

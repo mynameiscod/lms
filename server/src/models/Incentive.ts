@@ -1,4 +1,5 @@
 import mongoose, { Schema, Document } from 'mongoose';
+import { leadScopePlugin } from '../services/leadAccess';
 
 /**
  * Sales incentive programs ("Sales Champions"). Design: docs/design/sales-incentives.md.
@@ -175,6 +176,8 @@ export const IncentiveProgram = mongoose.model<IAny>('IncentiveProgram', Program
 export const IncentivePlan = mongoose.model<IAny>('IncentivePlan', PlanSchema);
 export const IncentiveTeam = mongoose.model<IAny>('IncentiveTeam', TeamSchema);
 export const IncentiveParticipant = mongoose.model<IAny>('IncentiveParticipant', ParticipantSchema);
+// Campaign-limited people see only their leads' rows (services/leadAccess.ts).
+CreditSchema.plugin(leadScopePlugin, { path: 'leadId' });
 export const IncentiveCredit = mongoose.model<IAny>('IncentiveCredit', CreditSchema);
 export const IncentiveMonthClose = mongoose.model<IAny>('IncentiveMonthClose', MonthCloseSchema);
 export const IncentiveStatement = mongoose.model<IAny>('IncentiveStatement', StatementSchema);

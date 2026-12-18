@@ -3,6 +3,7 @@ import type { Server as SocketIOServer, Socket } from 'socket.io';
 import User from '../models/User';
 import { jwtSecret } from '../config/secrets';
 import { allowedByRoleOrPermission } from '../middleware/roleGuard';
+import { accessOfUser } from '../services/leadAccess';
 
 /**
  * Who is on the other end of a socket.
@@ -20,6 +21,8 @@ export interface SocketUser {
   tenantId: string;
   customRoleId?: string | null;
   name: string;
+  /** Lead access "Only these campaigns": joins no institute-wide room (they carry every lead). */
+  leadLimited?: boolean;
 }
 
 export const socketUser = (socket: Socket): SocketUser | null => (socket.data as any)?.user || null;
@@ -30,12 +33,13 @@ export function registerSocketAuth(io: SocketIOServer) {
       const token = (socket.handshake.auth as any)?.token;
       if (token) {
         const decoded = jwt.verify(token, jwtSecret()) as any;
-        const u: any = await User.findById(decoded.id).select('role tenantId isActive customRoleId firstName lastName email').lean();
+        const u: any = await User.findById(decoded.id).select('role tenantId isActive customRoleId firstName lastName email leadDataScope leadCampaigns').lean();
         // A placement office login joins no room at all (lead alerts, follow-ups, live classes ...).
         if (u && u.isActive !== false && u.role !== 'PLACEMENT_PARTNER') {
           (socket.data as any).user = {
             id: String(u._id), role: u.role, tenantId: String(u.tenantId || ''), customRoleId: u.customRoleId ? String(u.customRoleId) : null,
             name: [u.firstName, u.lastName].filter(Boolean).join(' ').trim() || u.email || 'User',
+            leadLimited: u.role !== 'STUDENT' && (await accessOfUser(u)).mode === 'campaigns',
           } as SocketUser;
         }
       }
@@ -46,7 +50,7 @@ export function registerSocketAuth(io: SocketIOServer) {
 
 /** Own institute only; a super admin may watch whichever institute they have open. */
 export const mayJoinTenant = (u: SocketUser | null, tenantId: string) =>
-  !!u && !!tenantId && (u.role === 'SUPER_ADMIN' || u.tenantId === String(tenantId));
+  !!u && !!tenantId && !u.leadLimited && (u.role === 'SUPER_ADMIN' || u.tenantId === String(tenantId));
 
 /** The staff room carries lead and follow-up alerts — never students or guests. */
 export const mayJoinStaff = (u: SocketUser | null, tenantId: string) =>

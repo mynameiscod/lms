@@ -1,4 +1,5 @@
 import mongoose, { Schema, Document } from 'mongoose';
+import { leadScopePlugin } from '../services/leadAccess';
 
 /**
  * One per (tenant, phone): the facts a list or the reply box needs without scanning messages —
@@ -111,4 +112,6 @@ WhatsAppThreadSchema.index({ tenantId: 1, phone: 1 }, { unique: true });
 WhatsAppThreadSchema.index({ tenantId: 1, lastMessageAt: -1 });
 WhatsAppThreadSchema.index({ tenantId: 1, assignedTo: 1, lastMessageAt: -1 });
 
+// Campaign-limited people see only their leads' rows (services/leadAccess.ts).
+WhatsAppThreadSchema.plugin(leadScopePlugin, { phonePath: 'phone' });
 export default mongoose.model<IWhatsAppThread>('WhatsAppThread', WhatsAppThreadSchema);

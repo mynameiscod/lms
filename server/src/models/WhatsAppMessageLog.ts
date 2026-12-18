@@ -1,4 +1,5 @@
 import mongoose, { Schema, Document } from 'mongoose';
+import { leadScopePlugin } from '../services/leadAccess';
 
 /**
  * One WhatsApp template message we asked Meta to send, and what became of it.
@@ -54,4 +55,6 @@ WhatsAppMessageLogSchema.index({ tenantId: 1, createdAt: -1 });
 // Six months is plenty to answer "did they get it?"; older rows are dropped automatically.
 WhatsAppMessageLogSchema.index({ createdAt: 1 }, { expireAfterSeconds: 180 * 24 * 3600 });
 
+// Campaign-limited people see only their leads' rows (services/leadAccess.ts).
+WhatsAppMessageLogSchema.plugin(leadScopePlugin, { phonePath: 'to' });
 export default mongoose.model<IWhatsAppMessageLog>('WhatsAppMessageLog', WhatsAppMessageLogSchema);

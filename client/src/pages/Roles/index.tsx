@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { roleApi } from '../../api';
 import { Spinner, Alert } from '../../components/common';
-import { Role } from '../../types';
+import { Role, LeadAccessSetting } from '../../types';
+import LeadAccessCard, { leadAccessSummary } from './LeadAccessCard';
 import './RolesPage.css';
 
 interface PermissionItem { key: string; label: string; }
@@ -45,6 +46,7 @@ const RolesPage: React.FC = () => {
   const [roleName, setRoleName] = useState('');
   const [roleDesc, setRoleDesc] = useState('');
   const [selectedPermissions, setSelectedPermissions] = useState<string[]>([]);
+  const [leadAccess, setLeadAccess] = useState<LeadAccessSetting>({ mode: 'default' });
   const [submitting, setSubmitting] = useState(false);
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
 
@@ -70,11 +72,12 @@ const RolesPage: React.FC = () => {
   const allPermKeys = useMemo(() => Object.values(permissionGroups).flatMap(g => g.permissions.map(p => p.key)), [permissionGroups]);
 
   const openCreateForm = () => {
-    setEditingRole(null); setRoleName(''); setRoleDesc(''); setSelectedPermissions([]);
+    setEditingRole(null); setRoleName(''); setRoleDesc(''); setSelectedPermissions([]); setLeadAccess({ mode: 'default' });
     setExpandedGroups(new Set(Object.keys(permissionGroups))); setPermSearch(''); setError(''); setViewMode('form');
   };
   const openEditForm = (role: Role) => {
     setEditingRole(role); setRoleName(role.name); setRoleDesc(role.description || ''); setSelectedPermissions([...role.permissions]);
+    setLeadAccess(role.leadAccess?.mode ? { mode: role.leadAccess.mode, campaigns: role.leadAccess.campaigns || [], prefixes: role.leadAccess.prefixes || [] } : { mode: 'default' });
     setExpandedGroups(new Set(Object.keys(permissionGroups))); setPermSearch(''); setError(''); setViewMode('form');
   };
   const goBack = () => { setViewMode('list'); setEditingRole(null); setRoleName(''); setRoleDesc(''); setSelectedPermissions([]); setExpandedGroups(new Set()); };
@@ -96,10 +99,10 @@ const RolesPage: React.FC = () => {
     try {
       setSubmitting(true); setError('');
       if (editingRole) {
-        await roleApi.updateRole(editingRole._id, { name: roleName, description: roleDesc, permissions: selectedPermissions });
+        await roleApi.updateRole(editingRole._id, { name: roleName, description: roleDesc, permissions: selectedPermissions, leadAccess });
         setSuccess('Role updated successfully');
       } else {
-        await roleApi.createRole(roleName, selectedPermissions, roleDesc);
+        await roleApi.createRole(roleName, selectedPermissions, roleDesc, leadAccess);
         setSuccess('Role created successfully');
       }
       goBack(); fetchRoles();
@@ -155,6 +158,7 @@ const RolesPage: React.FC = () => {
               <span className="rl-label">Role Description</span>
               <textarea className="rl-textarea" rows={5} placeholder="Enter role description…" value={roleDesc} onChange={e => setRoleDesc(e.target.value)} />
             </label>
+            <LeadAccessCard value={leadAccess} onChange={setLeadAccess} />
             <div className="rl-summary">
               <span className="rl-summary-ic">🧾</span>
               <div>
@@ -262,6 +266,7 @@ const RolesPage: React.FC = () => {
           <div className="rl-grid">
             {pageRoles.map((role, i) => {
               const tint = CARD_TINTS[(((cur - 1) * PAGE_SIZE) + i) % CARD_TINTS.length];
+              const access = leadAccessSummary(role.leadAccess);
               return (
                 <div key={role._id} className="rl-card">
                   <div className="rl-card-top">
@@ -275,6 +280,7 @@ const RolesPage: React.FC = () => {
                     </div>
                   </div>
                   <p className="rl-card-desc">{role.description || 'No description provided.'}</p>
+                  {access && <div className={`rl-card-access ${role.leadAccess?.mode === 'campaigns' ? 'limited' : ''}`}>🎯 Leads: {access}</div>}
                   <div className="rl-chips">
                     {role.permissions.slice(0, 4).map(p => <span key={p} className="rl-chip">{permLabel(p)}</span>)}
                     {role.permissions.length > 4 && <span className="rl-chip more">+{role.permissions.length - 4} more</span>}

@@ -6,6 +6,7 @@ export class RoleService {
     description?: string;
     permissions: string[];
     tenantId: string;
+    leadAccess?: IRole['leadAccess'];
   }): Promise<IRole> {
     // Check if role with same name exists for this tenant
     const existingRole = await Role.findOne({
@@ -33,7 +34,7 @@ export class RoleService {
   async updateRole(
     roleId: string,
     tenantId: string,
-    updateData: Partial<Pick<IRole, 'name' | 'description' | 'permissions'>>
+    updateData: Partial<Pick<IRole, 'name' | 'description' | 'permissions' | 'leadAccess'>>
   ): Promise<IRole | null> {
     // If updating name, check for duplicates
     if (updateData.name) {

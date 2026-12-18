@@ -1,4 +1,5 @@
 import mongoose, { Schema, Document } from 'mongoose';
+import { leadScopePlugin } from '../services/leadAccess';
 
 export type ContentCategory = 'curriculum' | 'fee' | 'placement' | 'campus' | 
                               'testimonial' | 'brochure' | 'video' | 'demo' | 
@@ -217,4 +218,6 @@ export const CONTENT_CATEGORIES = [
   { key: 'other', label: 'Other', icon: '📎', description: 'Other resources' }
 ];
 
+// Campaign-limited people see only their leads' rows (services/leadAccess.ts).
+SalesContentSchema.plugin(leadScopePlugin, { path: 'leadId' });
 export default mongoose.model<ISalesContent>('SalesContent', SalesContentSchema);

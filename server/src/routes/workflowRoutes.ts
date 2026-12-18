@@ -26,10 +26,38 @@ import { costReport, ratesFor } from '../services/workflow/costReport';
 import { botSettingsView, saveBotSettings, botConfigFor, resetBotConversation } from '../services/workflow/admissionBot';
 import { planTurn, freshMemory, detect } from '../services/workflow/admissionBotRules';
 import { normalizeTo } from '../services/assessmentOtpService';
+import { accessOfUser } from '../services/leadAccess';
 
 /** Workflow Builder — mounted at /workflows. Admin only (manage_leads). */
 const router = express.Router();
-const guard = [authMiddleware, tenantResolver, roleGuard(['manage_leads'])];
+/**
+ * Lead access "Only these campaigns" (an outside agency, services/leadAccess.ts): they see every
+ * workflow, but create and change only their own, which run only for their leads (campaignLimit).
+ * The institute-wide switches (bot, control, settings, costs, HR enquiries) are not theirs to touch.
+ */
+const isLimited = (req: AuthenticatedRequest) => !!(req as any).leadCampaignLimited;
+const agencyGate = (req: AuthenticatedRequest, res: Response, next: () => void) => {
+  if (!isLimited(req)) return next();
+  const p = String(req.path || '');
+  const instituteWide = /^\/(old-bots|settings|control|admission-bot)(\/|$)/.test(p) && req.method !== 'GET';
+  if (instituteWide || p.startsWith('/hr-enquiries') || p.startsWith('/costs')) {
+    return res.status(403).json({ success: false, code: 'LEAD_ACCESS', message: 'Your access covers your own leads and workflows only.' });
+  }
+  next();
+};
+const guard = [authMiddleware, tenantResolver, roleGuard(['manage_leads']), agencyGate];
+
+async function limitOf(req: AuthenticatedRequest) {
+  const u: any = await User.findById(req.user!.id).select('leadDataScope leadCampaigns customRoleId').lean();
+  const a = await accessOfUser(u);
+  return { by: new mongoose.Types.ObjectId(String(req.user!.id)), campaigns: a.campaigns || [], prefixes: a.prefixes || [] };
+}
+/** A campaign-limited person changes only the workflows they made. */
+function mustOwn(req: AuthenticatedRequest, w: any) {
+  if (isLimited(req) && String(w?.campaignLimit?.by || '') !== String(req.user!.id)) {
+    throw bad('This workflow belongs to the institute — you can change only workflows you made.', 403);
+  }
+}
 const tid = (req: AuthenticatedRequest) => new mongoose.Types.ObjectId(String(req.tenantId));
 const fail = (res: Response, e: any, status = 500) => res.status(e?.status || status).json({ success: false, message: e?.message || 'Something went wrong' });
 const bad = (message: string, status = 400) => Object.assign(new Error(message), { status });
@@ -52,6 +80,7 @@ const summary = (w: any, live: Record<string, number>) => ({
   _id: String(w._id), name: w.name, description: w.description, status: w.status, trigger: w.trigger,
   stepCount: flowOf(w).index.size, stats: w.stats, liveRuns: live[String(w._id)] || 0,
   updatedAt: w.updatedAt, activatedAt: w.activatedAt,
+  limited: !!w.campaignLimit?.by,
 });
 
 /* ── Lists for the builder's dropdowns ─────────────────────────────────── */
@@ -373,12 +402,14 @@ async function save(req: AuthenticatedRequest, id: string | null) {
     steps: cleanSteps(b.steps), graph: null,
     updatedBy: req.user!.id,
   };
+  if (isLimited(req)) doc.campaignLimit = await limitOf(req);
   if (!id) {
     const w = await Workflow.create({ ...doc, tenantId: tid(req), status: 'draft', createdBy: req.user!.id });
     return w.toObject();
   }
   const existing: any = await Workflow.findOne({ _id: id, tenantId: tid(req) }).lean();
   if (!existing) throw bad('Workflow not found', 404);
+  mustOwn(req, existing);
   if (existing.graph?.nodes?.length) doc.graphBackup = { ...existing.graph, convertedAt: new Date() };
   // A live workflow must stay valid: an edit that breaks it is refused, not half-applied.
   if (existing.status === 'active') {
@@ -411,6 +442,7 @@ router.post('/:id/status', ...guard, async (req: AuthenticatedRequest, res: Resp
     if (!['active', 'paused', 'draft'].includes(status)) throw bad('Unknown status');
     const w: any = await Workflow.findOne({ _id: req.params.id, tenantId: tid(req) }).lean();
     if (!w) throw bad('Workflow not found', 404);
+    mustOwn(req, w);
     if (status === 'active') {
       const problems = workflowProblems(w);
       if (problems.length) return res.status(400).json({ success: false, message: `Fix ${problems.length === 1 ? 'this' : `these ${problems.length} things`} first: ${problems.map((p) => p.message).join(' · ')}`, problems });
@@ -434,6 +466,8 @@ router.post('/:id/duplicate', ...guard, async (req: AuthenticatedRequest, res: R
     const copy = await Workflow.create({
       tenantId: w.tenantId, name: `${w.name} (copy)`.slice(0, 120), description: w.description, status: 'draft',
       trigger: w.trigger, steps: treeOf(w).steps, graph: null, settings: w.settings, createdBy: req.user!.id, updatedBy: req.user!.id,
+      // A copy made by an agency is theirs (their leads only); an agency workflow copied by anyone stays limited.
+      campaignLimit: isLimited(req) ? await limitOf(req) : (w.campaignLimit || null),
     });
     res.status(201).json({ success: true, data: { _id: String(copy._id) } });
   } catch (e) { fail(res, e); }
@@ -442,6 +476,9 @@ router.post('/:id/duplicate', ...guard, async (req: AuthenticatedRequest, res: R
 router.delete('/:id', ...guard, async (req: AuthenticatedRequest, res: Response) => {
   try {
     if (!mongoose.isValidObjectId(req.params.id)) throw bad('Workflow not found', 404);
+    const found: any = await Workflow.findOne({ _id: req.params.id, tenantId: tid(req) }).select('campaignLimit').lean();
+    if (!found) throw bad('Workflow not found', 404);
+    mustOwn(req, found);
     const w: any = await Workflow.findOneAndDelete({ _id: req.params.id, tenantId: tid(req) });
     if (!w) throw bad('Workflow not found', 404);
     await stopRuns({ workflowId: w._id }, 'The workflow was deleted');
@@ -462,6 +499,7 @@ router.post('/:id/run-again', ...guard, async (req: AuthenticatedRequest, res: R
     if (!mongoose.isValidObjectId(req.params.id) || !mongoose.isValidObjectId(req.body?.leadId)) throw bad('Workflow or lead not found', 404);
     const w: any = await Workflow.findOne({ _id: req.params.id, tenantId: tid(req) }).lean();
     if (!w) throw bad('Workflow not found', 404);
+    mustOwn(req, w);
     if (w.status !== 'active') throw bad('Switch the workflow on first (or use Test run)');
     const lead: any = await Lead.findOne({ _id: req.body.leadId, tenantId: tid(req) }).select('_id phone welcome').lean();
     if (!lead) throw bad('Lead not found', 404);
@@ -480,6 +518,7 @@ router.post('/:id/test', ...guard, async (req: AuthenticatedRequest, res: Respon
     if (!mongoose.isValidObjectId(req.params.id)) throw bad('Workflow not found', 404);
     const w: any = await Workflow.findOne({ _id: req.params.id, tenantId: tid(req) }).lean();
     if (!w) throw bad('Workflow not found', 404);
+    mustOwn(req, w);
     if (!flowOf(w).start) throw bad('Add a step first');
     const leadId = String(req.body?.leadId || '');
     if (!mongoose.isValidObjectId(leadId)) throw bad('Choose a lead to test with');

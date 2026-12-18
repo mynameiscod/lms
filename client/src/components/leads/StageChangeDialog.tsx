@@ -12,7 +12,7 @@ import './StageChangeDialog.css';
  */
 
 interface Reason { _id: string; name: string; isActive: boolean; requiresDetail: boolean }
-interface SubStage { _id: string; name: string; color?: string; isActive: boolean; requiresReason: boolean; requiresNote: boolean; requiresFollowUp: boolean; reasons: Reason[] }
+interface SubStage { _id: string; name: string; color?: string; isActive: boolean; requiresReason: boolean; requiresNote: boolean; requiresFollowUp: boolean; assignToSystem?: boolean; reasons: Reason[] }
 interface Stage { _id: string; name: string; color: string; isActive: boolean; requiresReason?: boolean; requiresNote?: boolean; isLostStage?: boolean; milestone?: string; subStages: SubStage[] }
 /** "No Lost without a contact attempt" (server: leadComebackService.lostCheckForLead). */
 interface LostCheck { enforced: boolean; contacted: boolean; exemptStageIds: string[]; exemptSubStageIds: string[] }
@@ -35,12 +35,6 @@ const toLocalInput = (d: Date) => {
   const p = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
 };
-const QUICK_FOLLOW_UPS: { label: string; at: () => Date }[] = [
-  { label: 'In 2 hours', at: () => new Date(Date.now() + 2 * 3600_000) },
-  { label: 'Tomorrow 10 AM', at: () => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(10, 0, 0, 0); return d; } },
-  { label: 'In 3 days', at: () => { const d = new Date(); d.setDate(d.getDate() + 3); d.setHours(10, 0, 0, 0); return d; } },
-  { label: 'Next week', at: () => { const d = new Date(); d.setDate(d.getDate() + 7); d.setHours(10, 0, 0, 0); return d; } },
-];
 
 const StageChangeDialog: React.FC<Props> = ({ open, onClose, leadIds, initialStageId, currentStageId, currentSubStageId, onDone }) => {
   const bulk = leadIds.length > 1;
@@ -93,7 +87,9 @@ const StageChangeDialog: React.FC<Props> = ({ open, onClose, leadIds, initialSta
   const needNote = !!(stage?.requiresNote || sub?.requiresNote);
   const ladderOn = !!ladder && ladder.kind !== 'none';
   // The ladder sets the follow-up for "no answer" / "call back", so the date is not required there.
-  const needFollowUp = !bulk && !!sub?.requiresFollowUp && !ladderOn;
+  // A sub-stage that hands the lead to the System counsellor never asks for a follow-up.
+  const toSystem = !!sub?.assignToSystem;
+  const needFollowUp = !bulk && !!sub?.requiresFollowUp && !ladderOn && !toSystem;
 
   const subId = sub?._id || '';
   const firstLeadId = leadIds[0] || '';
@@ -132,7 +128,7 @@ const StageChangeDialog: React.FC<Props> = ({ open, onClose, leadIds, initialSta
     if (needTypedReason && !reasonText.trim()) return 'Type a reason';
     if (needNote && !note.trim()) return 'A note is required here';
     if (needFollowUp && !followUp) return 'Set the next follow-up';
-    if (followUp && new Date(followUp).getTime() < Date.now() - 60_000) return 'The follow-up is in the past';
+    if (followUp && !toSystem && new Date(followUp).getTime() < Date.now() - 60_000) return 'The follow-up is in the past';
     if (noContact && !(isAdmin && override)) return isAdmin ? 'Tick “Mark Lost anyway” to close it without a call' : 'Call or message this lead before marking it Lost';
     return null;
   };
@@ -149,7 +145,7 @@ const StageChangeDialog: React.FC<Props> = ({ open, onClose, leadIds, initialSta
       ...(reasonText.trim() ? { reason: reasonText.trim() } : {}),
       ...(note.trim() ? { note: note.trim() } : {}),
       ...(!bulk && note.trim() && mentions.length ? { mentions } : {}),
-      ...(followUp ? { nextFollowUp: new Date(followUp).toISOString() } : {}),
+      ...(followUp && !toSystem ? { nextFollowUp: new Date(followUp).toISOString() } : {}),
       ...(isAdmin && override && toLost ? { overrideNoContact: true } : {}),
     };
     try {
@@ -277,15 +273,17 @@ const StageChangeDialog: React.FC<Props> = ({ open, onClose, leadIds, initialSta
             </div>
           )}
 
-          {!bulk && ladder?.kind !== 'lost' && (
+          {toSystem && (
+            <div className="scd-ladder" role="status">
+              <i className="bi bi-cpu" aria-hidden="true" />
+              <span><b>{bulk ? 'These leads go' : 'This lead goes'} to the System counsellor.</b> {bulk ? 'They leave' : 'It leaves'} the counsellors’ lists and open follow-ups are closed. If {bulk ? 'one enquires' : 'it enquires'} again, a counsellor gets it as a fresh lead.</span>
+            </div>
+          )}
+
+          {!bulk && ladder?.kind !== 'lost' && !toSystem && (
             <div className="mb-3">
-              <label className="form-label">Next follow-up {needFollowUp ? req : <span className="text-muted fw-normal">{ladder?.kind === 'no_answer' ? '(automatic — change only if needed)' : '(optional)'}</span>}</label>
-              <div className="scd-chips mb-2">
-                {QUICK_FOLLOW_UPS.map(q => (
-                  <button type="button" key={q.label} className="scd-chip scd-chip-plain" onClick={() => setFollowUp(toLocalInput(q.at()))}>{q.label}</button>
-                ))}
-              </div>
-              <input type="datetime-local" className="form-control" value={followUp} onChange={e => setFollowUp(e.target.value)} />
+              <label className="form-label" htmlFor="scd-follow-up">Next follow-up date and time {needFollowUp ? req : <span className="text-muted fw-normal">{ladder?.kind === 'no_answer' ? '(automatic — change only if needed)' : '(optional)'}</span>}</label>
+              <input id="scd-follow-up" type="datetime-local" className="form-control" value={followUp} min={toLocalInput(new Date())} onChange={e => setFollowUp(e.target.value)} />
             </div>
           )}
 

@@ -74,6 +74,14 @@ export const comebackTell = {
 /** What the alert says, given what happened to the lead. */
 export function comebackAlert(name: string, leadId: string, how: string, out: ComebackOutcome, description: string): Omit<Alert, 'tenantId' | 'userId'> {
   const lost = out.wasLost;
+  if (out.fromSystem) {
+    return {
+      stage: 'comeback', leadIds: [leadId], link: `/leads/${leadId}`,
+      title: `🔁 ${name} enquired again: new lead for you`,
+      body: `Was parked with the System counsellor. Enquired again via ${how}${out.toStageName ? `, now in ${out.toStageName}` : ''}. Read the old notes, then call them.`.slice(0, 300),
+      waLine: `${name}, who was parked with the System counsellor, enquired again via ${how}`.slice(0, 300),
+    };
+  }
   const ago = lost?.days !== undefined ? daysAgoText(lost.days) : '';
   if (lost && out.reopened) {
     return {

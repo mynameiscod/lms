@@ -95,6 +95,7 @@
   font-weight: 600;
 }
 .pl-tag-off { background: #fee2e2; color: #991b1b; }
+.pl-tag-system { background: #051d64; color: #fff; }
 
 .pl-ms { font-weight: 600; color: var(--pl-accent); }
 .pl-ms-lost { color: #b91c1c; }

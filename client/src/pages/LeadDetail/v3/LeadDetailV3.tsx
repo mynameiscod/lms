@@ -85,12 +85,6 @@ const when = (iso?: string) => {
   return `${d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: d.getFullYear() === now.getFullYear() ? undefined : 'numeric' })}, ${time}`;
 };
 const toLocalInput = (d: Date) => { const p = (n: number) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; };
-const QUICK = [
-  { label: 'In 2 hours', at: () => new Date(Date.now() + 2 * 3600_000) },
-  { label: 'Tomorrow 10 AM', at: () => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(10, 0, 0, 0); return d; } },
-  { label: 'In 3 days', at: () => { const d = new Date(); d.setDate(d.getDate() + 3); d.setHours(10, 0, 0, 0); return d; } },
-  { label: 'Next week', at: () => { const d = new Date(); d.setDate(d.getDate() + 7); d.setHours(10, 0, 0, 0); return d; } },
-];
 const prettyKey = (k: string) => k.replace(/_/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, c => c.toUpperCase());
 const milestoneOf = (s: any): string => s?.milestone || (s?.isLostStage ? 'lost' : s?.category === 'converted' ? 'enrolled' : s?.category === 'new' ? 'new' : 'none');
 
@@ -221,7 +215,8 @@ const LeadDetailV3: React.FC = () => {
     run(() => leadApi.addActivity(lead._id, { type: act.type, description: text, ...(act.type === 'call' && act.outcome ? { callOutcome: act.outcome } : {}), ...(tags.length ? { mentions: tags } : {}) }, act.file || undefined), tags.length ? 'Activity logged · teammate told' : 'Activity logged');
   };
   const saveFollowUp = () => {
-    if (!fu.at) { notify('danger', 'Pick when to follow up'); return; }
+    if (!fu.at) { notify('danger', 'Pick the follow-up date and time'); return; }
+    if (new Date(fu.at).getTime() < Date.now() - 60_000) { notify('danger', 'The follow-up time is in the past'); return; }
     const reason = fuReasons.find(r => r.code === fu.reason);
     run(() => followUpApi.create({ leadId: lead._id, type: 'call', title: reason ? reason.label : `Follow up with ${lead.name}`, description: fu.note || undefined, scheduledAt: new Date(fu.at).toISOString(), priority: 'medium' } as any), 'Follow-up scheduled');
   };
@@ -656,8 +651,9 @@ const LeadDetailV3: React.FC = () => {
 
       <Modal isOpen={modal === 'followup'} onClose={() => setModal(null)} title="Schedule follow-up" size="small">
         <div className="d-flex flex-column gap-2">
-          <div className="d-flex flex-wrap gap-1">{QUICK.map(q => <button key={q.label} type="button" className="btn btn-outline-secondary btn-sm" onClick={() => setFu(f => ({ ...f, at: toLocalInput(q.at()) }))}>{q.label}</button>)}</div>
-          <input type="datetime-local" className="form-control" value={fu.at} onChange={e => setFu(f => ({ ...f, at: e.target.value }))} aria-label="Follow-up time" />
+          <label className="small fw-semibold">Date and time
+            <input type="datetime-local" className="form-control" value={fu.at} min={toLocalInput(new Date())} onChange={e => setFu(f => ({ ...f, at: e.target.value }))} />
+          </label>
           <label className="small fw-semibold">Reason
             <select className="form-select" value={fu.reason} onChange={e => setFu(f => ({ ...f, reason: e.target.value }))}>
               <option value="">General follow-up</option>

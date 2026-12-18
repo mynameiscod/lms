@@ -102,10 +102,12 @@ it('workload: what is still pending now (to call, follow-ups today, overdue), ig
   expect(load.get(b)).toEqual({ toCall: 1, dueToday: 0, overdue: 0, pending: 1, newToday: 0 });
 
   // Least busy first; someone switched off on Lead Assignment goes last.
-  let list = await listCounsellorsWithLoad(String(T));
+  // The System counsellor is always listed last (leads nobody should work); people come first.
+  const people = async () => { const all: any[] = await listCounsellorsWithLoad(String(T)); expect(all[all.length - 1].isSystem).toBe(true); return all.filter(u => !u.isSystem); };
+  let list = await people();
   expect(list.map(u => u._id)).toEqual([b, a]);
   await LeadAssignmentConfig.create({ tenantId: T, mode: 'manual', members: [{ userId: new mongoose.Types.ObjectId(b), available: false }] });
-  list = await listCounsellorsWithLoad(String(T));
+  list = await people();
   expect(list.map(u => u._id)).toEqual([a, b]);
   expect(list[1].available).toBe(false);
 });

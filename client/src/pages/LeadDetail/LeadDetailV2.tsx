@@ -1171,30 +1171,8 @@ const LeadDetailV2: React.FC = () => {
               </button>
             </div>
             <div className="ld2-modal-body">
-              <div className="ld2-quick-dates">
-                {[
-                  { label: 'Today', days: 0 },
-                  { label: 'Tomorrow', days: 1 },
-                  { label: 'In 3 days', days: 3 },
-                  { label: 'Next week', days: 7 }
-                ].map(opt => {
-                  const date = new Date();
-                  date.setDate(date.getDate() + opt.days);
-                  date.setHours(10, 0, 0, 0);
-                  const dateStr = date.toISOString().slice(0, 16);
-                  return (
-                    <button
-                      key={opt.label}
-                      className={followUpDate === dateStr ? 'active' : ''}
-                      onClick={() => setFollowUpDate(dateStr)}
-                    >
-                      {opt.label}
-                    </button>
-                  );
-                })}
-              </div>
               <div className="ld2-form-group">
-                <label>Or pick a date & time</label>
+                <label>Date and time</label>
                 <input
                   type="datetime-local"
                   value={followUpDate}

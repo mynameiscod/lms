@@ -20,6 +20,8 @@ export interface IUser extends Document {
   leadDataScope?: 'ALL' | 'TEAM' | 'OWN';
   dashboardWidgets?: string[];
   isActive: boolean;
+  /** The institute's "System" counsellor: parks leads nobody should work. Cannot log in (isActive false). */
+  isSystemUser?: boolean;
   profileComplete: boolean;
   // CareerPilot membership (separate product; drives the /passport experience).
   // Absent/inactive = a normal LMS student, unaffected.
@@ -264,6 +266,7 @@ const UserSchema: Schema = new Schema(
       type: Boolean, 
       default: true 
     },
+    isSystemUser: { type: Boolean, default: undefined },
     profileComplete: {
       type: Boolean,
       default: false

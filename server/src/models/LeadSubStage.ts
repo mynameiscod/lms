@@ -17,6 +17,8 @@ export interface ILeadSubStage extends Document {
   requiresNote: boolean;
   /** Counsellor must set the next follow-up date. */
   requiresFollowUp: boolean;
+  /** Moving a lead here hands it to the System counsellor (no follow-ups, off every counsellor's list). */
+  assignToSystem?: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -32,6 +34,7 @@ const LeadSubStageSchema = new Schema<ILeadSubStage>(
     requiresReason: { type: Boolean, default: false },
     requiresNote: { type: Boolean, default: false },
     requiresFollowUp: { type: Boolean, default: false },
+    assignToSystem: { type: Boolean, default: false },
   },
   { timestamps: true }
 );

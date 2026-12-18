@@ -25,6 +25,7 @@ import { isMilestone, milestoneFromLegacy } from '../config/leadMilestones';
 import { LEAD_DATE_FIELDS, LEAD_REACHED_FIELDS, dateFieldForMilestone, ENQUIRED_DATE_FIELD } from '../config/leadDateBasis';
 import { onCallLogged } from '../services/leadAutomationService';
 import { listCounsellors, listCounsellorsWithLoad, isCounsellor, COUNSELLOR_RULE_TEXT } from '../services/leadCounsellorService';
+import { isSystemCounsellor, afterHandedToSystem, systemCounsellorId, SYSTEM_FIRST_NAME, SYSTEM_LAST_NAME } from '../services/systemCounsellorService';
 import { teamManagerIndex } from '../services/salesTeamService';
 import { createMentions, parseMentionIds } from '../services/leadMentionService';
 import { markOwnerCall, firstCallInfo, ownerPeriods } from '../services/leadFirstCallService';
@@ -45,7 +46,13 @@ export const getLeadCounsellors = async (req: AuthenticatedRequest, res: Respons
   try {
     // ?load=1 adds today's workload (new today, follow-ups due today, overdue) for the assign pickers.
     const withLoad = ['1', 'true'].includes(String((req.query as any)?.load || ''));
-    res.json({ success: true, message: 'ok', data: withLoad ? await listCounsellorsWithLoad(String(req.tenantId)) : await listCounsellors(String(req.tenantId)) });
+    // ?system=1 (lead list owner filter) adds the System counsellor last, to find the leads parked there.
+    const withSystem = ['1', 'true'].includes(String((req.query as any)?.system || ''));
+    let data: any[] = withLoad ? await listCounsellorsWithLoad(String(req.tenantId)) : await listCounsellors(String(req.tenantId));
+    if (withSystem && !withLoad) {
+      data = [...data, { _id: await systemCounsellorId(String(req.tenantId)), firstName: SYSTEM_FIRST_NAME, lastName: SYSTEM_LAST_NAME, email: '', role: 'STAFF', roleName: 'No follow-ups', isSystem: true }];
+    }
+    res.json({ success: true, message: 'ok', data });
   } catch (error: any) {
     res.status(500).json({ success: false, message: 'Failed to load counsellors', error: error.message });
   }
@@ -881,6 +888,11 @@ export const updateLead = async (req: AuthenticatedRequest, res: Response<ApiRes
           }
         }
       });
+      // Given to the System counsellor: nobody calls it, so its follow-ups end here.
+      if (newAssignedToId && await isSystemCounsellor(String(req.tenantId), newAssignedToId)) {
+        await afterHandedToSystem(String(req.tenantId), [leadId]);
+        (lead as any).nextFollowUp = null;
+      }
     }
 
     await auditLog(req, 'UPDATE', `Lead updated: ${lead.name}`, lead._id);
@@ -2134,7 +2146,7 @@ export const bulkAssignLeads = async (req: AuthenticatedRequest, res: Response<A
     let assigneeName = 'Unassigned';
     if (assignedTo) {
       if (!mongoose.Types.ObjectId.isValid(String(assignedTo))) return res.status(400).json({ success: false, message: 'Invalid counsellor' });
-      const u: any = await User.findOne({ _id: assignedTo, tenantId: req.tenantId, isActive: { $ne: false } }).select('firstName lastName role');
+      const u: any = await User.findOne({ _id: assignedTo, tenantId: req.tenantId, $or: [{ isActive: { $ne: false } }, { isSystemUser: true }] }).select('firstName lastName role');
       if (!u || u.role === 'STUDENT') return res.status(400).json({ success: false, message: 'Pick an active staff member of this institute' });
       if (!(await isCounsellor(String(req.tenantId), String(assignedTo)))) return res.status(400).json({ success: false, message: COUNSELLOR_RULE_TEXT });
       assigneeName = `${u.firstName || ''} ${u.lastName || ''}`.trim();
@@ -2160,6 +2172,9 @@ export const bulkAssignLeads = async (req: AuthenticatedRequest, res: Response<A
         },
       });
       changed++;
+    }
+    if (assignedTo && changed && await isSystemCounsellor(String(req.tenantId), assignedTo)) {
+      await afterHandedToSystem(String(req.tenantId), leads.map(l => l._id));
     }
     await auditLog(req, 'UPDATE', `Bulk assign: ${changed} lead(s) to ${assigneeName}`, undefined, { assignedTo, count: changed });
     emitLeadEvent(req, 'leads_bulk_updated', { count: changed });

@@ -25,6 +25,7 @@ import { isMilestone, milestoneFromLegacy } from '../config/leadMilestones';
 import { LEAD_DATE_FIELDS, LEAD_REACHED_FIELDS, dateFieldForMilestone, ENQUIRED_DATE_FIELD } from '../config/leadDateBasis';
 import { onCallLogged } from '../services/leadAutomationService';
 import { listCounsellors, listCounsellorsWithLoad, isCounsellor, COUNSELLOR_RULE_TEXT } from '../services/leadCounsellorService';
+import { cleanSeatDetails, sendSeatConfirmation } from '../services/seatConfirmationService';
 import { isSystemCounsellor, afterHandedToSystem, systemCounsellorId, SYSTEM_FIRST_NAME, SYSTEM_LAST_NAME } from '../services/systemCounsellorService';
 import { teamManagerIndex } from '../services/salesTeamService';
 import { createMentions, parseMentionIds } from '../services/leadMentionService';
@@ -934,8 +935,32 @@ async function respondStageChange(req: AuthenticatedRequest, res: Response, resu
     await auditLog(req, 'STAGE_CHANGE', `Lead "${lead.name}" moved from "${result.fromStageName}" to "${result.toStageName}"${approvedByManager ? ' (manager approved)' : ''}`, lead._id, { from: result.fromStageName, to: result.toStageName });
     emitLeadEvent(req, 'lead_stage_changed', populated);
   }
-  return res.json({ success: true, message: result.status === 'unchanged' ? 'Nothing changed' : 'Lead stage updated', data: populated });
+  const seat = result.seatEmail;
+  const message = result.status === 'unchanged' ? 'Nothing changed'
+    : seat ? (seat.sent ? `Lead stage updated. Seat confirmation emailed to ${seat.to}.` : `Lead stage updated, but the seat confirmation email failed (${seat.error}). Use Resend on the lead page.`)
+    : 'Lead stage updated';
+  return res.json({ success: true, message, data: populated, ...(seat ? { seatEmail: seat } : {}) } as any);
 }
+
+/** POST /leads/:leadId/seat-confirmation/resend  { email? } — send the seat confirmation again. */
+export const resendSeatConfirmation = async (req: AuthenticatedRequest, res: Response<ApiResponse<any>>) => {
+  try {
+    const lead: any = await Lead.findOne({ _id: req.params.leadId, tenantId: req.tenantId, ...(await buildLeadScopeFilter(req)) }).select('seatConfirmation').lean();
+    if (!lead) return res.status(404).json({ success: false, message: 'Lead not found' });
+    if (!lead.seatConfirmation?.amountPaid) return res.status(400).json({ success: false, message: 'This lead has no seat reservation details yet: move it to Seat Reserved › Reservation paid first' });
+    let email: string | undefined;
+    if (req.body?.email) {
+      try { email = cleanSeatDetails({ email: req.body.email, amountPaid: 1, course: 'x' }).email; }
+      catch (e: any) { return res.status(400).json({ success: false, message: e.message }); }
+    }
+    const out = await sendSeatConfirmation(String(req.tenantId), lead._id, String(req.user!.id), email);
+    if (!out.sent) return res.status(502).json({ success: false, message: `The email could not be sent: ${out.error}` });
+    const fresh: any = await Lead.findById(lead._id).select('seatConfirmation email').lean();
+    return res.json({ success: true, message: `Seat confirmation sent to ${out.to}`, data: fresh });
+  } catch (error: any) {
+    return res.status(500).json({ success: false, message: 'Failed to resend', error: error.message });
+  }
+};
 
 const stageError = (res: Response, error: any, fallback: string) =>
   error instanceof LifecycleError
@@ -952,6 +977,7 @@ export const changeLeadStage = async (req: AuthenticatedRequest, res: Response<A
       reasonText: notInterestedReason || reason, reasonDetail, note, nextFollowUp,
       actor: { id: String(req.user!.id), role: req.user!.role }, source: 'manual',
       scope: await buildLeadScopeFilter(req), overrideNoContact: req.body.overrideNoContact === true,
+      seatDetails: req.body.seatDetails || null,
     });
     // "@Kavitha please follow up" in the note: tell the people tagged.
     if (note && req.body.mentions) {

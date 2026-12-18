@@ -9,6 +9,7 @@ import {
   createLead,
   updateLead,
   changeLeadStage,
+  resendSeatConfirmation,
   bulkChangeStage,
   bulkAssignLeads,
   getMilestoneSummary,
@@ -135,6 +136,7 @@ router.patch('/:leadId/quick-update', authMiddleware, tenantResolver, roleGuard(
 
 // Stage change (need edit permission or create_leads for telecallers)
 router.patch('/:leadId/stage', authMiddleware, tenantResolver, roleGuard(['edit_leads', 'manage_leads', 'create_leads']), changeLeadStage);
+router.post('/:leadId/seat-confirmation/resend', authMiddleware, tenantResolver, roleGuard(['edit_leads', 'manage_leads', 'create_leads']), resendSeatConfirmation);
 
 // Approve pending stage change (admins/managers only)
 router.post('/:leadId/approve-stage', authMiddleware, tenantResolver, roleGuard(['manage_leads']), approveStageChange);

@@ -2180,9 +2180,12 @@ export const leadApi = {
     });
   },
   /** Full stage change: stage → sub-stage → reason (+ details, note, next follow-up). 202 = waiting for approval. */
-  changeStageFull: async (leadId: string, payload: { stageId: string; subStageId?: string; reasonId?: string; reasonDetail?: string; reason?: string; note?: string; nextFollowUp?: string; mentions?: string[]; overrideNoContact?: boolean }) => {
+  changeStageFull: async (leadId: string, payload: { stageId: string; subStageId?: string; reasonId?: string; reasonDetail?: string; reason?: string; note?: string; nextFollowUp?: string; mentions?: string[]; overrideNoContact?: boolean; seatDetails?: { email: string; amountPaid: number; course: string } }) => {
     return authenticatedFetch(`${API_BASE_URL}/leads/${leadId}/stage`, { method: 'PATCH', body: JSON.stringify(payload) });
   },
+  /** Send the seat reservation confirmation again (optionally to a corrected address). */
+  resendSeatConfirmation: async (leadId: string, email?: string) =>
+    authenticatedFetch(`${API_BASE_URL}/leads/${leadId}/seat-confirmation/resend`, { method: 'POST', body: JSON.stringify(email ? { email } : {}) }),
   bulkChangeStage: async (payload: { leadIds: string[]; stageId: string; subStageId?: string; reasonId?: string; reasonDetail?: string; reason?: string; note?: string; overrideNoContact?: boolean }) => {
     return authenticatedFetch(`${API_BASE_URL}/leads/bulk/stage`, { method: 'POST', body: JSON.stringify(payload) });
   },

@@ -248,6 +248,14 @@
 .ldx-profile { display: grid; grid-template-columns: minmax(200px, 1.1fr) minmax(220px, 1.2fr) minmax(240px, 1.3fr); gap: 0; padding: 18px 0; }
 .ldx-profile > * { padding: 0 20px; min-width: 0; }
 .ldx-profile > * + * { border-left: 1px solid var(--ldv-line); }
+/* Seat confirmation email status: its own full-width row at the bottom of the profile card. */
+.ldx-profile > .ldx-seat { order: 9; grid-column: 1 / -1; border-left: 0; margin: 14px 20px 0; padding: 10px 12px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 10px; color: #065f46; font-size: 0.88rem; }
+.ldx-profile > .ldx-seat.failed { background: #fff7ed; border-color: #fed7aa; color: #9a3412; }
+.ldx-seat > i { font-size: 1.1rem; }
+.ldx-seat-text { flex: 1 1 240px; min-width: 0; overflow-wrap: anywhere; }
+.ldx-seat .ldx-muted { color: inherit; opacity: .8; }
+@media (max-width: 600px) { .ldx-profile > .ldx-seat { margin: 12px 14px 0; } }
 .ldx-who { display: flex; gap: 14px; align-items: center; }
 .ldx-who-text { display: flex; flex-direction: column; gap: 6px; min-width: 0; align-items: flex-start; }
 .ldx-who-text h2 { font-size: 1.3rem; font-weight: 800; margin: 0; overflow-wrap: anywhere; }

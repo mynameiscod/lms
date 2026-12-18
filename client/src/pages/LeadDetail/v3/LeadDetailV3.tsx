@@ -116,7 +116,8 @@ const LeadDetailV3: React.FC = () => {
   const [stageDialog, setStageDialog] = useState<{ open: boolean; stageId: string | null }>({ open: false, stageId: null });
   const [meetingsVersion, setMeetingsVersion] = useState(0);
   const [showChat, setShowChat] = useState(false);
-  const [modal, setModal] = useState<null | 'activity' | 'followup' | 'demo' | 'edit' | 'assign' | 'convert' | 'lmsdemo' | 'archive'>(null);
+  const [modal, setModal] = useState<null | 'activity' | 'followup' | 'demo' | 'edit' | 'assign' | 'convert' | 'lmsdemo' | 'archive' | 'seatresend'>(null);
+  const [seatTo, setSeatTo] = useState('');
   const [archiveReason, setArchiveReason] = useState('');
   const [archiveBusy, setArchiveBusy] = useState(false);
   const [archiveErr, setArchiveErr] = useState('');
@@ -444,6 +445,18 @@ const LeadDetailV3: React.FC = () => {
               {location && <li><i className="bi bi-geo-alt" aria-hidden="true" /><span>{location}</span></li>}
               {education && <li><i className="bi bi-mortarboard" aria-hidden="true" /><span>{education}</span></li>}
             </ul>
+            {lead.seatConfirmation?.amountPaid ? (
+              <div className={`ldx-seat${lead.seatConfirmation.sentAt ? '' : ' failed'}`} role="status">
+                <i className={`bi ${lead.seatConfirmation.sentAt ? 'bi-envelope-check' : 'bi-envelope-exclamation'}`} aria-hidden="true" />
+                <span className="ldx-seat-text">
+                  {lead.seatConfirmation.sentAt
+                    ? <>Seat confirmation sent to <b>{lead.seatConfirmation.email}</b> on {new Date(lead.seatConfirmation.sentAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</>
+                    : <>Seat confirmation to <b>{lead.seatConfirmation.email}</b> was not sent{lead.seatConfirmation.error ? `: ${lead.seatConfirmation.error}` : ''}</>}
+                  <span className="ldx-muted"> · ₹{Number(lead.seatConfirmation.amountPaid).toLocaleString('en-IN')} paid · {lead.seatConfirmation.course}</span>
+                </span>
+                <button type="button" className="ldx-btn-soft" onClick={() => { setSeatTo(lead.seatConfirmation.email || lead.email || ''); setModal('seatresend'); }}>Resend</button>
+              </div>
+            ) : null}
             <dl className="ldx-keys">
               <div><dt>Course interested</dt><dd>{(lead.courseInterest || []).length ? lead.courseInterest.map((c: string) => <span key={c} className="ldx-pill blue">{c}</span>) : <span className="ldx-muted">Not set</span>}</dd></div>
               <div><dt>Source</dt><dd><span className="ldx-pill slate"><i className={`bi ${SOURCE_ICON[source] || 'bi-dot'}`} aria-hidden="true" /> {SOURCE_LABEL[source] || source.replace(/_/g, ' ')}</span>{sd.campaignName && <span className="ldx-muted ldx-campaign">{sd.campaignName}</span>}</dd></div>
@@ -624,7 +637,18 @@ const LeadDetailV3: React.FC = () => {
       {/* ── dialogs ── */}
       <StageChangeDialog open={stageDialog.open} onClose={() => setStageDialog({ open: false, stageId: null })} leadIds={[lead._id]}
         initialStageId={stageDialog.stageId} currentStageId={stage?._id} currentSubStageId={lead.subStageId?._id || null}
+        seatDefaults={{ email: lead.seatConfirmation?.email || lead.email || '', course: lead.seatConfirmation?.course || (lead.courseInterest || [])[0] || '', sent: !!lead.seatConfirmation?.sentAt }}
         onDone={(_o, m) => { notify('success', m); load(); setTagsVersion(v => v + 1); }} />
+
+      <Modal isOpen={modal === 'seatresend'} onClose={() => setModal(null)} title="Resend seat confirmation" size="small">
+        <div className="d-flex flex-column gap-2">
+          <label className="small fw-semibold">Send to
+            <input type="email" className="form-control" value={seatTo} maxLength={200} onChange={e => setSeatTo(e.target.value)} />
+          </label>
+          <p className="small text-muted mb-0">The same email goes again: ₹{Number(lead.seatConfirmation?.amountPaid || 0).toLocaleString('en-IN')} paid for {lead.seatConfirmation?.course}. Fix the address here if it was wrong.</p>
+          <div className="d-flex justify-content-end gap-2"><button className="btn btn-outline-secondary btn-sm" onClick={() => setModal(null)}>Cancel</button><button className="btn btn-primary btn-sm" disabled={busy || !seatTo.trim()} onClick={() => run(() => leadApi.resendSeatConfirmation(lead._id, seatTo.trim()), `Seat confirmation sent to ${seatTo.trim()}`)}>{busy ? 'Sending…' : 'Send'}</button></div>
+        </div>
+      </Modal>
 
       <Modal isOpen={modal === 'activity'} onClose={() => setModal(null)} title="Log activity" size="small">
         <div className="d-flex flex-column gap-2">

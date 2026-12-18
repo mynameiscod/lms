@@ -13,7 +13,7 @@ import './StageChangeDialog.css';
 
 interface Reason { _id: string; name: string; isActive: boolean; requiresDetail: boolean }
 interface SubStage { _id: string; name: string; color?: string; isActive: boolean; requiresReason: boolean; requiresNote: boolean; requiresFollowUp: boolean; assignToSystem?: boolean; reasons: Reason[] }
-interface Stage { _id: string; name: string; color: string; isActive: boolean; requiresReason?: boolean; requiresNote?: boolean; isLostStage?: boolean; milestone?: string; subStages: SubStage[] }
+interface Stage { _id: string; name: string; color: string; isActive: boolean; requiresReason?: boolean; requiresNote?: boolean; isLostStage?: boolean; milestone?: string; milestoneEffective?: string; subStages: SubStage[] }
 /** "No Lost without a contact attempt" (server: leadComebackService.lostCheckForLead). */
 interface LostCheck { enforced: boolean; contacted: boolean; exemptStageIds: string[]; exemptSubStageIds: string[] }
 
@@ -28,15 +28,25 @@ interface Props {
   initialStageId?: string | null;
   currentStageId?: string | null;
   currentSubStageId?: string | null;
+  /** For the seat reservation confirmation: the lead's email and course, and whether it already went. */
+  seatDefaults?: { email?: string; course?: string; sent?: boolean };
   onDone: (outcome: StageDialogOutcome, message: string) => void;
 }
+
+/** Mirrors the server (seatConfirmationService.sendsSeatEmail): Seat Reserved › "… paid", not "Balance pending". */
+const sendsSeatEmail = (stage: Stage | null, sub: SubStage | null, hasSubs: boolean) => {
+  if (!stage || (stage.milestoneEffective || stage.milestone) !== 'seat_reserved') return false;
+  if (!sub) return !hasSubs;
+  return /paid/i.test(sub.name) && !/balance|pending/i.test(sub.name);
+};
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 const toLocalInput = (d: Date) => {
   const p = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
 };
 
-const StageChangeDialog: React.FC<Props> = ({ open, onClose, leadIds, initialStageId, currentStageId, currentSubStageId, onDone }) => {
+const StageChangeDialog: React.FC<Props> = ({ open, onClose, leadIds, initialStageId, currentStageId, currentSubStageId, seatDefaults, onDone }) => {
   const bulk = leadIds.length > 1;
   const [stages, setStages] = useState<Stage[]>([]);
   const [loading, setLoading] = useState(false);
@@ -48,6 +58,9 @@ const StageChangeDialog: React.FC<Props> = ({ open, onClose, leadIds, initialSta
   const [reasonText, setReasonText] = useState('');
   const [reasonDetail, setReasonDetail] = useState('');
   const [note, setNote] = useState('');
+  const [seatEmail, setSeatEmail] = useState('');
+  const [seatAmount, setSeatAmount] = useState('');
+  const [seatCourse, setSeatCourse] = useState('');
   const [mentions, setMentions] = useState<string[]>([]);
   const [followUp, setFollowUp] = useState('');
   /** Follow-up ladder: what picking this sub-stage does for this lead (server decides; shown here). */
@@ -60,6 +73,7 @@ const StageChangeDialog: React.FC<Props> = ({ open, onClose, leadIds, initialSta
   useEffect(() => {
     if (!open) return;
     setError(''); setReasonId(''); setReasonText(''); setReasonDetail(''); setNote(''); setFollowUp(''); setOverride(false); setLostCheck(null);
+    setSeatEmail(seatDefaults?.email || ''); setSeatAmount(''); setSeatCourse(seatDefaults?.course || '');
     setStageId(initialStageId || currentStageId || '');
     setSubStageId(initialStageId && initialStageId !== currentStageId ? '' : currentSubStageId || '');
     setLoading(true);
@@ -67,6 +81,7 @@ const StageChangeDialog: React.FC<Props> = ({ open, onClose, leadIds, initialSta
       .then((res: any) => setStages((res.data?.stages || []).filter((s: Stage) => s.isActive)))
       .catch((e: any) => setError(e.message || 'Could not load stages'))
       .finally(() => setLoading(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- defaults are read when the window opens
   }, [open, initialStageId, currentStageId, currentSubStageId]);
 
   const stage = useMemo(() => stages.find(s => s._id === stageId) || null, [stages, stageId]);
@@ -85,6 +100,9 @@ const StageChangeDialog: React.FC<Props> = ({ open, onClose, leadIds, initialSta
   const needTypedReason = (stageNeedsReason && !reason && !needReasonFromList) || subNeedsTypedReason;
   const needDetail = !!reason?.requiresDetail;
   const needNote = !!(stage?.requiresNote || sub?.requiresNote);
+  // Seat Reserved › Reservation paid: the confirmation email goes out once, so ask for its details.
+  const seatTarget = sendsSeatEmail(stage, sub, subs.length > 0);
+  const askSeat = seatTarget && !bulk && !seatDefaults?.sent;
   const ladderOn = !!ladder && ladder.kind !== 'none';
   // The ladder sets the follow-up for "no answer" / "call back", so the date is not required there.
   // A sub-stage that hands the lead to the System counsellor never asks for a follow-up.
@@ -127,6 +145,14 @@ const StageChangeDialog: React.FC<Props> = ({ open, onClose, leadIds, initialSta
     if (needDetail && !reasonDetail.trim()) return `Add details for “${reason!.name}”`;
     if (needTypedReason && !reasonText.trim()) return 'Type a reason';
     if (needNote && !note.trim()) return 'A note is required here';
+    if (seatTarget && bulk) return `Move leads to “${sub?.name || stage.name}” one at a time: the confirmation email needs each student’s email and the amount paid`;
+    if (askSeat) {
+      if (!seatEmail.trim()) return 'Enter the student’s email for the seat confirmation';
+      if (!EMAIL_RE.test(seatEmail.trim())) return 'That email address does not look right';
+      const amt = Number(seatAmount.replace(/[,₹\s]/g, ''));
+      if (!seatAmount.trim() || !Number.isFinite(amt) || amt <= 0) return 'Enter how much the student paid';
+      if (!seatCourse.trim()) return 'Enter the course the seat is reserved for';
+    }
     if (needFollowUp && !followUp) return 'Set the next follow-up';
     if (followUp && !toSystem && new Date(followUp).getTime() < Date.now() - 60_000) return 'The follow-up is in the past';
     if (noContact && !(isAdmin && override)) return isAdmin ? 'Tick “Mark Lost anyway” to close it without a call' : 'Call or message this lead before marking it Lost';
@@ -147,6 +173,7 @@ const StageChangeDialog: React.FC<Props> = ({ open, onClose, leadIds, initialSta
       ...(!bulk && note.trim() && mentions.length ? { mentions } : {}),
       ...(followUp && !toSystem ? { nextFollowUp: new Date(followUp).toISOString() } : {}),
       ...(isAdmin && override && toLost ? { overrideNoContact: true } : {}),
+      ...(askSeat ? { seatDetails: { email: seatEmail.trim(), amountPaid: Number(seatAmount.replace(/[,₹\s]/g, '')), course: seatCourse.trim() } } : {}),
     };
     try {
       if (bulk) {
@@ -165,6 +192,7 @@ const StageChangeDialog: React.FC<Props> = ({ open, onClose, leadIds, initialSta
       } else {
         const res: any = await leadApi.changeStageFull(leadIds[0], payload);
         if (res?.data?.pendingApproval) onDone('pending_approval', `Sent to a manager for approval: ${stage!.name}`);
+        else if (res?.seatEmail) onDone('moved', res.message || `Moved to ${stage!.name}`);
         else onDone('moved', `Moved to ${stage!.name}${sub ? ` › ${sub.name}` : ''}${mentions.length && note.trim() ? ` · ${mentions.length === 1 ? 'teammate' : `${mentions.length} teammates`} told` : ''}`);
       }
       onClose();
@@ -245,6 +273,36 @@ const StageChangeDialog: React.FC<Props> = ({ open, onClose, leadIds, initialSta
               <label className="form-label">Reason {req}</label>
               <input className="form-control" value={reasonText} maxLength={500} onChange={e => setReasonText(e.target.value)} placeholder="Why is the lead moving here?" />
             </div>
+          )}
+
+          {seatTarget && bulk && (
+            <div className="scd-ladder scd-warn" role="status">
+              <i className="bi bi-envelope-exclamation" aria-hidden="true" />
+              <span><b>Move these leads one at a time.</b> “{sub?.name || stage?.name}” sends each student a seat confirmation email, which needs their email and the amount paid.</span>
+            </div>
+          )}
+          {seatTarget && !bulk && seatDefaults?.sent && (
+            <div className="scd-ladder" role="status">
+              <i className="bi bi-envelope-check" aria-hidden="true" />
+              <span>The seat confirmation email was already sent to this student. Use <b>Resend</b> on the lead page if needed.</span>
+            </div>
+          )}
+          {askSeat && (
+            <fieldset className="scd-seat mb-3">
+              <legend><i className="bi bi-envelope-paper" aria-hidden="true" /> Seat confirmation email</legend>
+              <p className="scd-seat-hint">Sent to the student as soon as you move the lead.</p>
+              <div className="scd-seat-grid">
+                <label className="scd-seat-wide"><span>Student email {req}</span>
+                  <input type="email" className="form-control" value={seatEmail} maxLength={200} autoComplete="off" onChange={e => setSeatEmail(e.target.value)} placeholder="student@gmail.com" />
+                </label>
+                <label><span>Amount paid (₹) {req}</span>
+                  <input type="text" inputMode="decimal" className="form-control" value={seatAmount} maxLength={10} onChange={e => setSeatAmount(e.target.value.replace(/[^\d.,]/g, ''))} placeholder="e.g. 5000" />
+                </label>
+                <label><span>Course {req}</span>
+                  <input type="text" className="form-control" value={seatCourse} maxLength={120} onChange={e => setSeatCourse(e.target.value)} placeholder="e.g. Java Full Stack with AI" />
+                </label>
+              </div>
+            </fieldset>
           )}
 
           <div className="mb-3">

@@ -262,6 +262,12 @@ export interface ILead extends Document {
   demoNotes?: string;
   
   // NEW: Manager approval for stage change
+  /** Seat Reserved › "Reservation paid": what the counsellor entered and when the confirmation email went. */
+  seatConfirmation?: {
+    email?: string; amountPaid?: number; course?: string; ref?: string;
+    enteredBy?: mongoose.Types.ObjectId; enteredAt?: Date;
+    sentAt?: Date; sentBy?: mongoose.Types.ObjectId; failedAt?: Date; error?: string | null; attempts?: number;
+  };
   pendingApproval?: {
     stageId: mongoose.Types.ObjectId;
     stageName: string;
@@ -715,6 +721,22 @@ const LeadSchema: Schema = new Schema(
     demoNotes: { type: String, trim: true },
     
     // NEW: Manager approval pending
+    seatConfirmation: {
+      type: new mongoose.Schema({
+        email: { type: String, trim: true, lowercase: true },
+        amountPaid: { type: Number, min: 0 },
+        course: { type: String, trim: true },
+        ref: { type: String },
+        enteredBy: { type: mongoose.Types.ObjectId, ref: 'User' },
+        enteredAt: { type: Date },
+        sentAt: { type: Date },
+        sentBy: { type: mongoose.Types.ObjectId, ref: 'User' },
+        failedAt: { type: Date },
+        error: { type: String, default: null },
+        attempts: { type: Number, default: 0 },
+      }, { _id: false }),
+      default: undefined,
+    },
     pendingApproval: {
       stageId: { type: mongoose.Types.ObjectId, ref: 'LeadStage' },
       stageName: { type: String },

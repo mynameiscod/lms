@@ -68,8 +68,11 @@ export async function listCounsellors(tenantId: string) {
 /** Can this user be assigned leads? */
 export async function isCounsellor(tenantId: string, userId: string): Promise<boolean> {
   if (!mongoose.Types.ObjectId.isValid(userId)) return false;
-  const u: any = await User.findOne({ _id: userId, tenantId: oid(tenantId), isActive: { $ne: false } }).select('role customRoleId').lean();
+  const u: any = await User.findOne({ _id: userId, tenantId: oid(tenantId) }).select('role customRoleId isActive isSystemUser').lean();
   if (!u) return false;
+  // The System counsellor cannot log in but can always be given leads.
+  if (u.isSystemUser) return true;
+  if (u.isActive === false) return false;
   if (ADMIN_ROLES.includes(u.role)) return true;
   if (!u.customRoleId) return false;
   const { ids } = await receiverRoleIds(tenantId);
@@ -171,7 +174,7 @@ export async function listCounsellorsWithLoad(tenantId: string) {
     LeadAssignmentConfig.findOne({ tenantId: oid(tenantId) }).select('members').lean() as Promise<any>,
   ]);
   const member = new Map<string, any>(((cfg?.members || []) as any[]).map((m) => [String(m.userId), m]));
-  return people
+  const ranked = people
     .map((p) => {
       const l = load.get(p._id)!;
       const m = member.get(p._id);
@@ -186,4 +189,11 @@ export async function listCounsellorsWithLoad(tenantId: string) {
     })
     .sort((a, b) => Number(!a.available || a.atCap) - Number(!b.available || b.atCap) || a.load.pending - b.load.pending || a.load.toCall - b.load.toCall
       || `${a.firstName} ${a.lastName}`.localeCompare(`${b.firstName} ${b.lastName}`));
+  // Always last: the System counsellor, for leads nobody should work (no workload of its own).
+  const { systemCounsellorId, SYSTEM_FIRST_NAME, SYSTEM_LAST_NAME } = await import('./systemCounsellorService');
+  const systemId = await systemCounsellorId(tenantId);
+  return [...ranked, {
+    _id: systemId, firstName: SYSTEM_FIRST_NAME, lastName: SYSTEM_LAST_NAME, email: '', role: 'STAFF', roleName: 'No follow-ups',
+    load: { ...NO_LOAD }, available: true, maxPerDay: null, atCap: false, isSystem: true,
+  }];
 }

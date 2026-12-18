@@ -134,7 +134,9 @@ export async function liveSnapshot(tenantId: any, scope: Record<string, any>, vi
       { assignedTo: { $ne: null }, 'assignment.firstCallAt': null, 'assignment.assignedAt': lookback },
     ],
   }).select('name phone priority courseInterest source sourceDetails.campaignName utmParams.campaign assignedTo createdAt assignment.assignedAt assignment.firstCallAt telecallerMetrics.firstCallAt')
-    .populate('assignedTo', 'firstName lastName email').limit(500).lean())
+    .populate('assignedTo', 'firstName lastName email isSystemUser').limit(500).lean())
+    // Leads parked with the System counsellor are nobody's call.
+    .filter((l: any) => !l.assignedTo?.isSystemUser)
     .filter((l: any) => (l.assignedTo ? !ownerFirstCallAt(l) : !l.telecallerMetrics?.firstCallAt));
   const waiting = waitingRows.map((l) => {
     const since = new Date((l.assignedTo && l.assignment?.assignedAt) || l.createdAt);

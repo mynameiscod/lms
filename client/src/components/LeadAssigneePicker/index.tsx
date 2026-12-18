@@ -23,6 +23,8 @@ export interface AssigneeOption {
   available?: boolean;
   atCap?: boolean;
   maxPerDay?: number | null;
+  /** The System counsellor: parks leads nobody should work (no calls, follow-ups closed). */
+  isSystem?: boolean;
 }
 
 interface Props {
@@ -54,7 +56,7 @@ const LeadAssigneePicker: React.FC<Props> = ({ value, onChange, allowUnassign = 
     return () => { alive = false; };
   }, []);
 
-  const leastBusyId = useMemo(() => people.find((p) => p.available !== false && !p.atCap)?._id, [people]);
+  const leastBusyId = useMemo(() => people.find((p) => !p.isSystem && p.available !== false && !p.atCap)?._id, [people]);
   const shown = useMemo(() => {
     const s = q.trim().toLowerCase();
     if (!s) return people;
@@ -86,6 +88,28 @@ const LeadAssigneePicker: React.FC<Props> = ({ value, onChange, allowUnassign = 
         {!loading && error && <div className="lap-empty lap-error">{error}</div>}
         {!loading && !error && shown.length === 0 && <div className="lap-empty">Nobody matches “{q}”.</div>}
         {shown.map((p) => {
+          if (p.isSystem) {
+            return (
+              <button
+                key={p._id}
+                type="button"
+                role="radio"
+                aria-checked={value === p._id}
+                className={`lap-row lap-system${value === p._id ? ' on' : ''}`}
+                onClick={() => onChange(p._id)}
+              >
+                <span className="lap-avatar lap-avatar-system"><i className="bi bi-cpu" /></span>
+                <span className="lap-main">
+                  <span className="lap-top">
+                    <span className="lap-name">System</span>
+                    {currentOwnerId && p._id === String(currentOwnerId) && <span className="lap-tag">Current owner</span>}
+                  </span>
+                  <span className="lap-counts"><span>For leads nobody should call. Their follow-ups are closed.</span></span>
+                </span>
+                <span className="lap-check" aria-hidden="true">{value === p._id && <i className="bi bi-check-circle-fill" />}</span>
+              </button>
+            );
+          }
           const off = p.available === false;
           const l = p.load || { toCall: 0, dueToday: 0, overdue: 0, pending: 0 };
           return (

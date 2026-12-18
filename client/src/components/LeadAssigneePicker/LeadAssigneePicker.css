@@ -20,6 +20,8 @@
   background: #e8edf8; color: var(--cb-admin-navy, #051d64); font-weight: 700; font-size: 14px;
 }
 .lap-avatar-none { background: #f1f5f9; color: #64748b; }
+.lap-system { border-style: dashed; }
+.lap-avatar-system { background: #051d64; color: #fff; }
 .lap-main { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
 .lap-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .lap-name { font-weight: 600; color: #0f172a; font-size: 14px; }

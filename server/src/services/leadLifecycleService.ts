@@ -34,6 +34,7 @@ import { milestoneFromLegacy, LeadMilestone } from '../config/leadMilestones';
 import { enqueueMilestoneEvents } from './metaCrmEventService';
 import { planFor as ladderPlanFor, afterStageChange as ladderAfterStageChange } from './leadFollowUpLadderService';
 import { lostContactCheck } from './leadComebackService';
+import { sendsSeatEmail, cleanSeatDetails, sendSeatConfirmation, seatRef, SeatDetails, SeatSendOutcome } from './seatConfirmationService';
 
 export type StageChangeSource = 'manual' | 'bulk' | 'approval' | 'outpero' | 'automation' | 'convert' | 'reopen' | 'edit';
 
@@ -54,6 +55,8 @@ export interface StageChangeInput {
   scope?: Record<string, any>;
   /** An admin closes a lead as Lost though no call or message is logged on it (written on the lead). */
   overrideNoContact?: boolean;
+  /** Seat Reserved › "Reservation paid": student's email, amount paid and course, for the confirmation email. */
+  seatDetails?: { email?: string; amountPaid?: number | string; course?: string } | null;
 }
 
 export interface StageChangeResult {
@@ -61,6 +64,8 @@ export interface StageChangeResult {
   lead: any;
   fromStageName: string;
   toStageName: string;
+  /** The seat reservation confirmation email, when this move sent one. */
+  seatEmail?: SeatSendOutcome;
 }
 
 export class LifecycleError extends Error {
@@ -177,7 +182,11 @@ export async function changeStage(input: StageChangeInput): Promise<StageChangeR
   // Follow-up ladder (2026-12-09): a "no answer" / "call back" sub-stage gets its follow-up set
   // automatically, so the date is not required there; a date the counsellor typed still wins.
   const ladderPlan = source === 'automation' ? { kind: 'none' as const } : await ladderPlanFor(tenantId, lead, sub?._id ? String(sub._id) : null);
-  if (strict && sub?.requiresFollowUp && !followUpAt && ladderPlan.kind === 'none') throw new LifecycleError(400, `Set the next follow-up for "${sub.name}"`, 'FOLLOW_UP_REQUIRED');
+  // A sub-stage that hands the lead to the System counsellor (e.g. "Looking for placements"):
+  // nobody calls it again, so no follow-up is asked for and any date given is dropped.
+  const toSystem = !!sub?.assignToSystem;
+  if (toSystem) followUpAt = null;
+  if (strict && !toSystem && sub?.requiresFollowUp && !followUpAt && ladderPlan.kind === 'none') throw new LifecycleError(400, `Set the next follow-up for "${sub.name}"`, 'FOLLOW_UP_REQUIRED');
 
   if (!skipsRules && !sameStage) {
     const allowedNext: string[] = (fromStage?.allowedNextStages || []).map(String);
@@ -207,9 +216,21 @@ export async function changeStage(input: StageChangeInput): Promise<StageChangeR
     }
   }
 
+  // Seat Reserved › "Reservation paid" sends the confirmation email once; the counsellor gives the
+  // student's email, the amount paid and the course (owner decision 2026-12-18). A bulk move or the
+  // edit form cannot give them per lead, so those must move such leads one at a time.
+  let seat: SeatDetails | null = null;
+  if (sendsSeatEmail(stage, sub, subStages.length > 0) && !lead.seatConfirmation?.sentAt && ['manual', 'bulk', 'edit'].includes(source)) {
+    if (source !== 'manual') {
+      throw new LifecycleError(400, `Move leads to "${sub?.name || stage.name}" one at a time from the lead page: the confirmation email needs each student's email and the amount paid.`, 'SEAT_DETAILS_REQUIRED');
+    }
+    try { seat = cleanSeatDetails(input.seatDetails); }
+    catch (e: any) { throw new LifecycleError(400, e.message, 'SEAT_DETAILS_REQUIRED'); }
+  }
+
   // Picking "Call not answered" again is another unanswered call, not "no change".
   const ladderAttempt = ladderPlan.kind === 'no_answer' || ladderPlan.kind === 'lost';
-  if (!ladderAttempt && sameStage && String(lead.subStageId || '') === String(sub?._id || '') && String(lead.reasonId || '') === String(reason?._id || '') && !note && !followUpAt) {
+  if (!ladderAttempt && !seat && sameStage && String(lead.subStageId || '') === String(sub?._id || '') && String(lead.reasonId || '') === String(reason?._id || '') && !note && !followUpAt) {
     return { status: 'unchanged', lead, fromStageName: stage.name, toStageName: stage.name };
   }
 
@@ -251,7 +272,7 @@ export async function changeStage(input: StageChangeInput): Promise<StageChangeR
   if (followUpAt) lead.nextFollowUp = followUpAt;
   // A lost lead has no next call: its date goes, and its open follow-ups are closed below
   // (bug 2026-12-17: a lead moved to Lost › "Tried multiple times" still showed "Follow-up overdue").
-  const closesFollowUps = milestone === 'lost' && !followUpAt;
+  const closesFollowUps = (milestone === 'lost' || toSystem) && !followUpAt;
   if (closesFollowUps) lead.nextFollowUp = null;
   // Nurture keeps the owner and remembers when to bring the lead back.
   if (milestone === 'nurture') { if (followUpAt) lead.set('nurture.reactivateAt', followUpAt); }
@@ -275,12 +296,47 @@ export async function changeStage(input: StageChangeInput): Promise<StageChangeR
   });
   if (note) lead.activities.push({ type: 'note', description: note, createdBy: actor.id, createdAt: now });
 
+  if (seat) {
+    lead.set('seatConfirmation', {
+      email: seat.email, amountPaid: seat.amountPaid, course: seat.course, ref: seatRef(lead._id),
+      enteredBy: actor.id, enteredAt: now, attempts: 0, error: null,
+    });
+    // The address the counsellor confirmed becomes the lead's email.
+    if (String(lead.email || '').toLowerCase() !== seat.email) lead.email = seat.email;
+  }
+
+  if (toSystem) {
+    const { systemCounsellorId } = await import('./systemCounsellorService');
+    const systemId = await systemCounsellorId(tenantId);
+    const prev = lead.assignedTo ? String(lead.assignedTo) : null;
+    if (prev !== systemId) {
+      if (prev) {
+        lead.assignment = lead.assignment || {};
+        lead.assignment.previousAssignees = lead.assignment.previousAssignees || [];
+        lead.assignment.previousAssignees.push({
+          userId: prev, from: lead.assignment.assignedAt || lead.createdAt, to: now,
+          reason: `handed to System (${sub.name})`, firstCallAt: lead.assignment.firstCallAt || null,
+        });
+      }
+      lead.assignedTo = new mongoose.Types.ObjectId(systemId);
+      lead.set('assignment.assignedTo', lead.assignedTo);
+      lead.set('assignment.assignedBy', actor.id);
+      lead.set('assignment.assignedAt', now);
+      lead.set('assignment.firstCallAt', null);
+      lead.activities.push({
+        type: 'assignment', createdBy: actor.id, createdAt: now,
+        description: `Lead handed to the System counsellor ("${noQuotes(sub.name)}"). Open follow-ups closed.`,
+        metadata: { from: prev, to: systemId, system: true },
+      });
+    }
+  }
+
   await persistChanges(lead);
   // Meta CRM events for milestones reached for the first time (never blocks; off by default).
   enqueueMilestoneEvents(tenantId, lead, Object.keys(stamped), stage);
 
   if (closesFollowUps) {
-    await closeOpenFollowUps(tid, lead._id, null, LOST_NOTE)
+    await closeOpenFollowUps(tid, lead._id, null, toSystem ? 'Closed: the lead was handed to the System counsellor' : LOST_NOTE)
       .catch(err => console.error('[lifecycle] closing follow-ups of a lost lead failed:', err?.message));
   }
 
@@ -295,7 +351,7 @@ export async function changeStage(input: StageChangeInput): Promise<StageChangeR
       .catch(err => console.error('[lifecycle] follow-up create failed:', err?.message));
   }
 
-  if (source !== 'automation') {
+  if (source !== 'automation' && !toSystem) {
     await ladderAfterStageChange({ tenantId, leadId: lead._id, subStageId: sub?._id ? String(sub._id) : null, actorId: String(actor.id), counsellorPickedAt: followUpAt })
       .catch(err => console.error('[lifecycle] follow-up ladder failed:', err?.message));
   }
@@ -336,7 +392,8 @@ export async function changeStage(input: StageChangeInput): Promise<StageChangeR
       .catch(err => console.error('[lifecycle] workflow trigger failed:', err?.message));
   }
 
-  return { status: 'moved', lead, fromStageName: fromName, toStageName: stage.name };
+  const seatEmail = seat ? await sendSeatConfirmation(tenantId, lead._id, String(actor.id)) : undefined;
+  return { status: 'moved', lead, fromStageName: fromName, toStageName: stage.name, ...(seatEmail ? { seatEmail } : {}) };
 }
 
 /** The stage a converted lead moves to: first active "enrolled" stage, else the legacy "Converted". */

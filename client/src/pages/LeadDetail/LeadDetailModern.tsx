@@ -707,12 +707,6 @@ const FollowUpModal: React.FC<{
     }
   };
 
-  const setQuickDate = (days: number) => {
-    const d = new Date();
-    d.setDate(d.getDate() + days);
-    setDate(d.toISOString().split('T')[0]);
-  };
-
   if (!show) return null;
 
   return (
@@ -723,12 +717,6 @@ const FollowUpModal: React.FC<{
           <button type="button" className="btn-close" onClick={onClose}></button>
         </div>
         <div className="modal-body">
-          <div className="quick-dates mb-3">
-            <button className="btn btn-outline-secondary btn-sm" onClick={() => setQuickDate(0)}>Today</button>
-            <button className="btn btn-outline-secondary btn-sm" onClick={() => setQuickDate(1)}>Tomorrow</button>
-            <button className="btn btn-outline-secondary btn-sm" onClick={() => setQuickDate(3)}>In 3 days</button>
-            <button className="btn btn-outline-secondary btn-sm" onClick={() => setQuickDate(7)}>In a week</button>
-          </div>
           <div className="row g-3">
             <div className="col-7">
               <label className="form-label">Date</label>

@@ -278,7 +278,10 @@ export const sendReceiptEmail = async (req: AuthenticatedRequest, res: Response)
             <th style="padding:8px;text-align:left;">Date</th>
             <th style="padding:8px;text-align:left;">Amount</th>
             <th style="padding:8px;text-align:left;">Method</th>
+            <th style="padding:8px;text-align:left;">Transaction ID</th>
+            <th style="padding:8px;text-align:left;">Instalment</th>
             <th style="padding:8px;text-align:left;">Receipt #</th>
+            <th style="padding:8px;text-align:left;">Proof</th>
           </tr></thead>
           <tbody>${paymentsHtml}</tbody>
         </table>

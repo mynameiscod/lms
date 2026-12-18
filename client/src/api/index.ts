@@ -2118,7 +2118,7 @@ export const leadPipelineApi = {
 // Lead API
 export const leadApi = {
   /** People who can be assigned leads: Super Admin, System Admin and staff with a BDM role. */
-  getCounsellors: async () => authenticatedFetch(`${API_BASE_URL}/leads/counsellors`),
+  getCounsellors: async (opts: { withSystem?: boolean } = {}) => authenticatedFetch(`${API_BASE_URL}/leads/counsellors${opts.withSystem ? '?system=1' : ''}`),
   /** Counsellors with the calls still waiting for them (new to call, follow-ups today, overdue), fewest first. */
   getCounsellorsWithLoad: async () => authenticatedFetch(`${API_BASE_URL}/leads/counsellors?load=1`),
   /** Sales Team managers (the Lead Dashboard's "Team manager" filter). */
@@ -2197,9 +2197,12 @@ export const leadApi = {
     });
   },
   /** Full stage change: stage → sub-stage → reason (+ details, note, next follow-up). 202 = waiting for approval. */
-  changeStageFull: async (leadId: string, payload: { stageId: string; subStageId?: string; reasonId?: string; reasonDetail?: string; reason?: string; note?: string; nextFollowUp?: string; mentions?: string[]; overrideNoContact?: boolean }) => {
+  changeStageFull: async (leadId: string, payload: { stageId: string; subStageId?: string; reasonId?: string; reasonDetail?: string; reason?: string; note?: string; nextFollowUp?: string; mentions?: string[]; overrideNoContact?: boolean; seatDetails?: { email: string; amountPaid: number; course: string } }) => {
     return authenticatedFetch(`${API_BASE_URL}/leads/${leadId}/stage`, { method: 'PATCH', body: JSON.stringify(payload) });
   },
+  /** Send the seat reservation confirmation again (optionally to a corrected address). */
+  resendSeatConfirmation: async (leadId: string, email?: string) =>
+    authenticatedFetch(`${API_BASE_URL}/leads/${leadId}/seat-confirmation/resend`, { method: 'POST', body: JSON.stringify(email ? { email } : {}) }),
   bulkChangeStage: async (payload: { leadIds: string[]; stageId: string; subStageId?: string; reasonId?: string; reasonDetail?: string; reason?: string; note?: string; overrideNoContact?: boolean }) => {
     return authenticatedFetch(`${API_BASE_URL}/leads/bulk/stage`, { method: 'POST', body: JSON.stringify(payload) });
   },

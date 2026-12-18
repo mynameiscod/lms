@@ -85,12 +85,6 @@ const when = (iso?: string) => {
   return `${d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: d.getFullYear() === now.getFullYear() ? undefined : 'numeric' })}, ${time}`;
 };
 const toLocalInput = (d: Date) => { const p = (n: number) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; };
-const QUICK = [
-  { label: 'In 2 hours', at: () => new Date(Date.now() + 2 * 3600_000) },
-  { label: 'Tomorrow 10 AM', at: () => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(10, 0, 0, 0); return d; } },
-  { label: 'In 3 days', at: () => { const d = new Date(); d.setDate(d.getDate() + 3); d.setHours(10, 0, 0, 0); return d; } },
-  { label: 'Next week', at: () => { const d = new Date(); d.setDate(d.getDate() + 7); d.setHours(10, 0, 0, 0); return d; } },
-];
 const prettyKey = (k: string) => k.replace(/_/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, c => c.toUpperCase());
 const milestoneOf = (s: any): string => s?.milestone || (s?.isLostStage ? 'lost' : s?.category === 'converted' ? 'enrolled' : s?.category === 'new' ? 'new' : 'none');
 
@@ -122,7 +116,8 @@ const LeadDetailV3: React.FC = () => {
   const [stageDialog, setStageDialog] = useState<{ open: boolean; stageId: string | null }>({ open: false, stageId: null });
   const [meetingsVersion, setMeetingsVersion] = useState(0);
   const [showChat, setShowChat] = useState(false);
-  const [modal, setModal] = useState<null | 'activity' | 'followup' | 'demo' | 'edit' | 'assign' | 'convert' | 'lmsdemo' | 'archive'>(null);
+  const [modal, setModal] = useState<null | 'activity' | 'followup' | 'demo' | 'edit' | 'assign' | 'convert' | 'lmsdemo' | 'archive' | 'seatresend'>(null);
+  const [seatTo, setSeatTo] = useState('');
   const [archiveReason, setArchiveReason] = useState('');
   const [archiveBusy, setArchiveBusy] = useState(false);
   const [archiveErr, setArchiveErr] = useState('');
@@ -221,7 +216,8 @@ const LeadDetailV3: React.FC = () => {
     run(() => leadApi.addActivity(lead._id, { type: act.type, description: text, ...(act.type === 'call' && act.outcome ? { callOutcome: act.outcome } : {}), ...(tags.length ? { mentions: tags } : {}) }, act.file || undefined), tags.length ? 'Activity logged · teammate told' : 'Activity logged');
   };
   const saveFollowUp = () => {
-    if (!fu.at) { notify('danger', 'Pick when to follow up'); return; }
+    if (!fu.at) { notify('danger', 'Pick the follow-up date and time'); return; }
+    if (new Date(fu.at).getTime() < Date.now() - 60_000) { notify('danger', 'The follow-up time is in the past'); return; }
     const reason = fuReasons.find(r => r.code === fu.reason);
     run(() => followUpApi.create({ leadId: lead._id, type: 'call', title: reason ? reason.label : `Follow up with ${lead.name}`, description: fu.note || undefined, scheduledAt: new Date(fu.at).toISOString(), priority: 'medium' } as any), 'Follow-up scheduled');
   };
@@ -449,6 +445,18 @@ const LeadDetailV3: React.FC = () => {
               {location && <li><i className="bi bi-geo-alt" aria-hidden="true" /><span>{location}</span></li>}
               {education && <li><i className="bi bi-mortarboard" aria-hidden="true" /><span>{education}</span></li>}
             </ul>
+            {lead.seatConfirmation?.amountPaid ? (
+              <div className={`ldx-seat${lead.seatConfirmation.sentAt ? '' : ' failed'}`} role="status">
+                <i className={`bi ${lead.seatConfirmation.sentAt ? 'bi-envelope-check' : 'bi-envelope-exclamation'}`} aria-hidden="true" />
+                <span className="ldx-seat-text">
+                  {lead.seatConfirmation.sentAt
+                    ? <>Seat confirmation sent to <b>{lead.seatConfirmation.email}</b> on {new Date(lead.seatConfirmation.sentAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</>
+                    : <>Seat confirmation to <b>{lead.seatConfirmation.email}</b> was not sent{lead.seatConfirmation.error ? `: ${lead.seatConfirmation.error}` : ''}</>}
+                  <span className="ldx-muted"> · ₹{Number(lead.seatConfirmation.amountPaid).toLocaleString('en-IN')} paid · {lead.seatConfirmation.course}</span>
+                </span>
+                <button type="button" className="ldx-btn-soft" onClick={() => { setSeatTo(lead.seatConfirmation.email || lead.email || ''); setModal('seatresend'); }}>Resend</button>
+              </div>
+            ) : null}
             <dl className="ldx-keys">
               <div><dt>Course interested</dt><dd>{(lead.courseInterest || []).length ? lead.courseInterest.map((c: string) => <span key={c} className="ldx-pill blue">{c}</span>) : <span className="ldx-muted">Not set</span>}</dd></div>
               <div><dt>Source</dt><dd><span className="ldx-pill slate"><i className={`bi ${SOURCE_ICON[source] || 'bi-dot'}`} aria-hidden="true" /> {SOURCE_LABEL[source] || source.replace(/_/g, ' ')}</span>{sd.campaignName && <span className="ldx-muted ldx-campaign">{sd.campaignName}</span>}</dd></div>
@@ -629,7 +637,18 @@ const LeadDetailV3: React.FC = () => {
       {/* ── dialogs ── */}
       <StageChangeDialog open={stageDialog.open} onClose={() => setStageDialog({ open: false, stageId: null })} leadIds={[lead._id]}
         initialStageId={stageDialog.stageId} currentStageId={stage?._id} currentSubStageId={lead.subStageId?._id || null}
+        seatDefaults={{ email: lead.seatConfirmation?.email || lead.email || '', course: lead.seatConfirmation?.course || (lead.courseInterest || [])[0] || '', sent: !!lead.seatConfirmation?.sentAt }}
         onDone={(_o, m) => { notify('success', m); load(); setTagsVersion(v => v + 1); }} />
+
+      <Modal isOpen={modal === 'seatresend'} onClose={() => setModal(null)} title="Resend seat confirmation" size="small">
+        <div className="d-flex flex-column gap-2">
+          <label className="small fw-semibold">Send to
+            <input type="email" className="form-control" value={seatTo} maxLength={200} onChange={e => setSeatTo(e.target.value)} />
+          </label>
+          <p className="small text-muted mb-0">The same email goes again: ₹{Number(lead.seatConfirmation?.amountPaid || 0).toLocaleString('en-IN')} paid for {lead.seatConfirmation?.course}. Fix the address here if it was wrong.</p>
+          <div className="d-flex justify-content-end gap-2"><button className="btn btn-outline-secondary btn-sm" onClick={() => setModal(null)}>Cancel</button><button className="btn btn-primary btn-sm" disabled={busy || !seatTo.trim()} onClick={() => run(() => leadApi.resendSeatConfirmation(lead._id, seatTo.trim()), `Seat confirmation sent to ${seatTo.trim()}`)}>{busy ? 'Sending…' : 'Send'}</button></div>
+        </div>
+      </Modal>
 
       <Modal isOpen={modal === 'activity'} onClose={() => setModal(null)} title="Log activity" size="small">
         <div className="d-flex flex-column gap-2">
@@ -656,8 +675,9 @@ const LeadDetailV3: React.FC = () => {
 
       <Modal isOpen={modal === 'followup'} onClose={() => setModal(null)} title="Schedule follow-up" size="small">
         <div className="d-flex flex-column gap-2">
-          <div className="d-flex flex-wrap gap-1">{QUICK.map(q => <button key={q.label} type="button" className="btn btn-outline-secondary btn-sm" onClick={() => setFu(f => ({ ...f, at: toLocalInput(q.at()) }))}>{q.label}</button>)}</div>
-          <input type="datetime-local" className="form-control" value={fu.at} onChange={e => setFu(f => ({ ...f, at: e.target.value }))} aria-label="Follow-up time" />
+          <label className="small fw-semibold">Date and time
+            <input type="datetime-local" className="form-control" value={fu.at} min={toLocalInput(new Date())} onChange={e => setFu(f => ({ ...f, at: e.target.value }))} />
+          </label>
           <label className="small fw-semibold">Reason
             <select className="form-select" value={fu.reason} onChange={e => setFu(f => ({ ...f, reason: e.target.value }))}>
               <option value="">General follow-up</option>

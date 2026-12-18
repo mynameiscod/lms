@@ -14,7 +14,7 @@ import './LeadStages.css';
 interface Reason { _id: string; name: string; order: number; isActive: boolean; requiresDetail: boolean }
 interface SubStage {
   _id: string; name: string; color?: string; order: number; isActive: boolean;
-  requiresReason: boolean; requiresNote: boolean; requiresFollowUp: boolean;
+  requiresReason: boolean; requiresNote: boolean; requiresFollowUp: boolean; assignToSystem?: boolean;
   leadCount: number; reasons: Reason[];
 }
 interface Stage {
@@ -123,8 +123,8 @@ const LeadStages: React.FC = () => {
   const openSub = (item?: SubStage) => {
     setEditing({ kind: 'sub', item });
     setForm(item
-      ? { name: item.name, color: item.color || '', requiresReason: item.requiresReason, requiresNote: item.requiresNote, requiresFollowUp: item.requiresFollowUp, isActive: item.isActive }
-      : { name: '', color: '', requiresReason: false, requiresNote: false, requiresFollowUp: false, isActive: true });
+      ? { name: item.name, color: item.color || '', requiresReason: item.requiresReason, requiresNote: item.requiresNote, requiresFollowUp: item.requiresFollowUp, assignToSystem: !!item.assignToSystem, isActive: item.isActive }
+      : { name: '', color: '', requiresReason: false, requiresNote: false, requiresFollowUp: false, assignToSystem: false, isActive: true });
   };
   const openReason = (item?: Reason) => {
     setEditing({ kind: 'reason', item });
@@ -268,7 +268,8 @@ const LeadStages: React.FC = () => {
                       <div className="pl-row-meta">
                         {ss.requiresReason && <span className="pl-tag">Reason required</span>}
                         {ss.requiresNote && <span className="pl-tag">Note required</span>}
-                        {ss.requiresFollowUp && <span className="pl-tag">Follow-up required</span>}
+                        {ss.requiresFollowUp && !ss.assignToSystem && <span className="pl-tag">Follow-up required</span>}
+                        {ss.assignToSystem && <span className="pl-tag pl-tag-system">Goes to System</span>}
                         <span>{ss.reasons.length} reason{ss.reasons.length === 1 ? '' : 's'}</span>
                         {!ss.isActive && <span className="pl-tag pl-tag-off">Off</span>}
                       </div>
@@ -373,6 +374,7 @@ const LeadStages: React.FC = () => {
                 <Toggle label="Reason required" hint="Counsellor must pick one of this sub-stage’s reasons." checked={!!form.requiresReason} onChange={v => setForm(f => ({ ...f, requiresReason: v }))} />
                 <Toggle label="Note required" hint="Counsellor must type a note." checked={!!form.requiresNote} onChange={v => setForm(f => ({ ...f, requiresNote: v }))} />
                 <Toggle label="Next follow-up required" hint="Counsellor must set when to follow up." checked={!!form.requiresFollowUp} onChange={v => setForm(f => ({ ...f, requiresFollowUp: v }))} />
+                <Toggle label="Hand to System counsellor" hint="Leads moved here go to “System”: off every counsellor’s list, follow-ups closed. If they enquire again they go to a counsellor as a fresh lead." checked={!!form.assignToSystem} onChange={v => setForm(f => ({ ...f, assignToSystem: v }))} />
                 <Toggle label="On" checked={!!form.isActive} onChange={v => setForm(f => ({ ...f, isActive: v }))} />
               </>
             )}

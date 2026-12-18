@@ -206,7 +206,7 @@ function subStageFields(body: any) {
   const out: Record<string, any> = {};
   const name = str(body.name, 80); if (name !== undefined) out.name = name;
   if (typeof body.color === 'string' && (HEX.test(body.color) || body.color === '')) out.color = body.color || undefined;
-  for (const k of ['requiresReason', 'requiresNote', 'requiresFollowUp', 'isActive'] as const) {
+  for (const k of ['requiresReason', 'requiresNote', 'requiresFollowUp', 'assignToSystem', 'isActive'] as const) {
     const b = bool(body[k]); if (b !== undefined) out[k] = b;
   }
   return out;

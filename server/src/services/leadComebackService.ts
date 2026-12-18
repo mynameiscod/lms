@@ -213,6 +213,8 @@ export interface ComebackOutcome {
   ownerId?: string | null;
   /** Enrolled leads are never reopened. */
   enrolled?: boolean;
+  /** It was parked with the System counsellor and is now a fresh lead for a real one. */
+  fromSystem?: boolean;
 }
 
 const fmtDay = (d: Date) => new Date(d).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric' });
@@ -233,10 +235,12 @@ async function ownerStillWorks(tenantId: string, userId: any): Promise<boolean> 
 export async function handleComeback(tenantId: string, leadId: any, how: string, now = new Date()): Promise<ComebackOutcome> {
   try {
     const lead: any = await Lead.findOne({ _id: leadId, tenantId: oid(tenantId) })
-      .select('name stageId assignedTo assignment lostAt lostReason lostReasonDetail stageEnteredAt createdBy updatedAt archivedAt').lean();
+      .select('name stageId subStageId assignedTo assignment lostAt lostReason lostReasonDetail stageEnteredAt createdBy updatedAt archivedAt').lean();
     if (!lead || !lead.stageId) return {};
     const stage: any = await LeadStage.findOne({ _id: lead.stageId, tenantId: oid(tenantId) }).lean();
     if (!stage) return {};
+    const { isSystemCounsellor } = await import('./systemCounsellorService');
+    if (lead.assignedTo && await isSystemCounsellor(tenantId, lead.assignedTo)) return await comebackFromSystem(tenantId, lead, stage, how, now);
     const m = milestoneFromLegacy(stage);
     if (m === 'enrolled') return { enrolled: true, ownerId: lead.assignedTo ? String(lead.assignedTo) : null };
     if (m !== 'lost') return { ownerId: lead.assignedTo ? String(lead.assignedTo) : null };
@@ -292,6 +296,42 @@ export async function handleComeback(tenantId: string, leadId: any, how: string,
     console.warn('[lead-comeback] could not reopen the lead:', e?.message);
     return {};
   }
+}
+
+/**
+ * A lead parked with the System counsellor enquired again (owner decision 2026-12-18): it goes to a
+ * real counsellor as a fresh lead. Its notes and history stay; Lead Assignment picks the owner
+ * (nobody, in manual mode, so it shows as unassigned) and it starts again in the reopen stage.
+ */
+async function comebackFromSystem(tenantId: string, lead: any, stage: any, how: string, now: Date): Promise<ComebackOutcome> {
+  const systemId = String(lead.assignedTo);
+  const out: ComebackOutcome = { reopened: false, ownerId: null, fromSystem: true };
+  const before: any = await Lead.findById(lead._id).select('assignment createdAt').lean();
+  await Lead.updateOne({ _id: lead._id }, {
+    $set: { assignedTo: null, 'assignment.assignedTo': null, 'assignment.firstCallAt': null },
+    $push: { 'assignment.previousAssignees': { userId: oid(systemId), from: before?.assignment?.assignedAt || before?.createdAt || now, to: now, reason: 'came back from System', firstCallAt: null } },
+  });
+  const { assignLead } = await import('./leadAssignmentService');
+  const picked = await assignLead(tenantId, String(lead._id)).catch(() => null);
+  out.reassignedTo = picked || null;
+  out.ownerId = picked || null;
+
+  const target = await reopenStage(tenantId, await getComebackSettings(tenantId));
+  const sub: any = lead.subStageId ? await LeadSubStage.findById(lead.subStageId).select('name').lean() : null;
+  const was = `${stage.name}${sub?.name ? ` › ${sub.name}` : ''}`.replace(/"/g, "'");
+  const note = `🔁 Came back via ${how}. Was parked with the System counsellor (${was}). Given to a counsellor as a fresh lead.`;
+  if (target) {
+    const { changeStage } = await import('./leadLifecycleService');
+    await changeStage({
+      tenantId, leadId: String(lead._id), stageId: String(target._id), note, nextFollowUp: now,
+      actor: { id: picked || (lead.createdBy ? String(lead.createdBy) : String(tenantId)), role: 'SYSTEM' }, source: 'reopen',
+    });
+    out.reopened = true;
+    out.toStageName = target.name;
+  } else {
+    await Lead.updateOne({ _id: lead._id }, { $push: { activities: { type: 'note', description: note, createdAt: now } } });
+  }
+  return out;
 }
 
 // ── report ──────────────────────────────────────────────────────────────────

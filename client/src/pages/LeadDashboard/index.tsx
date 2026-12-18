@@ -217,7 +217,7 @@ const LeadDashboard: React.FC = () => {
       (r?.data?.stages || []).forEach((s: any) => { map[String(s._id)] = (s.subStages || []).filter((x: any) => x.isActive !== false); });
       setSubStagesByStage(map);
     }).catch(() => {});
-    leadApi.getCounsellors().then((r: any) => setStaff(r.data || [])).catch(() => {});
+    leadApi.getCounsellors({ withSystem: true }).then((r: any) => setStaff(r.data || [])).catch(() => {});
     leadApi.getTeamManagers().then((r: any) => setManagers(r.data || [])).catch(() => {});
     leadApi.getSources().then((r: any) => setSources((r.data || []).map((s: any) => (typeof s === 'string' ? s : s._id || s.source)).filter(Boolean))).catch(() => {});
     leadApi.getAds().then((r: any) => setAds(r?.data || [])).catch(() => {});

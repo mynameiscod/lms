@@ -25,6 +25,8 @@ export const leadAccessSummary = (a?: LeadAccessSetting | null): string | null =
   return n ? `Only ${n} campaign${n === 1 ? '' : 's'}` : 'Only campaigns (none chosen)';
 };
 
+/** Meta's campaign states in plain words. */
+const statusLabel = (s: string) => ({ ACTIVE: 'Active', PAUSED: 'Paused', CAMPAIGN_PAUSED: 'Paused', ARCHIVED: 'Archived', DELETED: 'Deleted', IN_PROCESS: 'Starting', WITH_ISSUES: 'Has issues' } as Record<string, string>)[s] || s.charAt(0) + s.slice(1).toLowerCase().replace(/_/g, ' ');
 const fmtDate = (d?: string) => (d ? new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '');
 
 interface Props { value: LeadAccessSetting; onChange: (v: LeadAccessSetting) => void }
@@ -89,6 +91,8 @@ interface Pick { campaigns: { key: string; name: string }[]; prefixes: string[] 
 const CampaignPicker: React.FC<{ initial: Pick; onClose: () => void; onDone: (p: Pick) => void }> = ({ initial, onClose, onDone }) => {
   const [all, setAll] = useState<LeadCampaignOption[] | null>(null);
   const [loadError, setLoadError] = useState('');
+  const [meta, setMeta] = useState<{ ok: boolean; message?: string } | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
   const [q, setQ] = useState('');
   const [chosen, setChosen] = useState<Map<string, string>>(() => new Map(initial.campaigns.map((c) => [c.key, c.name])));
   const [prefixes, setPrefixes] = useState<string[]>(initial.prefixes);
@@ -98,9 +102,14 @@ const CampaignPicker: React.FC<{ initial: Pick; onClose: () => void; onDone: (p:
   const [counting, setCounting] = useState(false);
   const seq = useRef(0);
 
-  useEffect(() => {
-    roleApi.getLeadAccessCampaigns().then((r) => setAll(r.data || [])).catch((e) => { setLoadError(e.message); setAll([]); });
-  }, []);
+  const load = (fresh = false) => {
+    if (fresh) setRefreshing(true);
+    return roleApi.getLeadAccessCampaigns('', fresh)
+      .then((r) => { setAll(r.data || []); setMeta(r.meta || null); setLoadError(''); })
+      .catch((e) => { setLoadError(e.message); setAll((prev) => prev || []); })
+      .finally(() => setRefreshing(false));
+  };
+  useEffect(() => { load(); }, []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', onKey);
@@ -153,10 +162,21 @@ const CampaignPicker: React.FC<{ initial: Pick; onClose: () => void; onDone: (p:
         </div>
 
         <div className="la-body">
-          <div className="la-search">
-            <span aria-hidden>🔍</span>
-            <input placeholder="Search campaigns…" value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
+          <div className="la-toolbar">
+            <div className="la-search">
+              <span aria-hidden>🔍</span>
+              <input placeholder="Search campaigns…" value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
+            </div>
+            <button type="button" className="rl-btn ghost la-refresh" onClick={() => load(true)} disabled={refreshing} title="Load the latest campaigns from your Meta ad account">
+              {refreshing ? 'Refreshing…' : '↻ Refresh from Meta'}
+            </button>
           </div>
+          {meta && !meta.ok && (
+            <div className="la-note">
+              Showing only campaigns that already have leads. New Meta campaigns appear here once the Meta ad account is connected
+              {meta.message ? ` (${meta.message.replace(/[.\s]+$/, '')})` : ''}.
+            </div>
+          )}
 
           <div className="la-list" role="list">
             {all === null && <div className="la-empty">Loading campaigns…</div>}
@@ -176,7 +196,11 @@ const CampaignPicker: React.FC<{ initial: Pick; onClose: () => void; onDone: (p:
                 <input type="checkbox" checked={chosen.has(c.key)} onChange={() => toggle(c)} />
                 <span className="la-name">
                   {c.name}
-                  <small>{[c.platform ? c.platform.charAt(0).toUpperCase() + c.platform.slice(1) : '', c.lastAt ? `last lead ${fmtDate(c.lastAt)}` : ''].filter(Boolean).join(' · ')}</small>
+                  <small>
+                    {c.status && <span className={`la-status ${c.status === 'ACTIVE' ? 'on' : ''}`}>{statusLabel(c.status)}</span>}
+                    {[c.platform ? c.platform.charAt(0).toUpperCase() + c.platform.slice(1) : '',
+                      c.lastAt ? `last lead ${fmtDate(c.lastAt)}` : c.createdAt ? `created ${fmtDate(c.createdAt)} · no leads yet` : ''].filter(Boolean).join(' · ')}
+                  </small>
                 </span>
                 <span className="la-count" title="Leads">{c.leads.toLocaleString('en-IN')}</span>
               </label>

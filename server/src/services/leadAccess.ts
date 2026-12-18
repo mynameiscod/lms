@@ -97,13 +97,17 @@ export function campaignScopeFilter(userId: string, pick: CampaignPick | null | 
   return { $or: [campaignFilter(pick), { createdBy: me }, { assignedTo: me }] };
 }
 
+export interface CampaignOption { key: string; name: string; platform: string; leads: number; lastAt?: Date | string; status?: string; createdAt?: string }
+
 /**
- * Every campaign the institute's leads came from, newest first, with lead counts — the picker.
- * Meta campaigns group by id (one row even after a rename: the latest name is shown).
+ * The picker: every campaign — those leads came from (with lead counts) AND every campaign in the
+ * institute's Meta ad account, also new ones without leads yet, so access can be given the day a
+ * campaign starts. Meta campaigns group by id (one row even after a rename: the latest name).
+ * Newest first. `meta` says whether the ad account list could be read (the rest works without it).
  */
-export async function campaignOptions(tenantId: string, q?: string) {
+export async function campaignOptions(tenantId: string, q?: string, fresh = false): Promise<{ rows: CampaignOption[]; meta: { ok: boolean; message?: string; campaigns?: number } }> {
   const Lead = mongoose.model('Lead');
-  const rows: any[] = await runUnscoped(() => Lead.aggregate([
+  const fromLeads: any[] = await runUnscoped(() => Lead.aggregate([
     { $match: { tenantId: oid(tenantId), $or: [{ 'sourceDetails.metaCampaignId': { $nin: [null, ''] } }, { 'sourceDetails.campaignName': { $nin: [null, ''] } }, { 'utmParams.campaign': { $nin: [null, ''] } }] } },
     { $project: {
       createdAt: 1,
@@ -117,10 +121,32 @@ export async function campaignOptions(tenantId: string, q?: string) {
     { $sort: { lastAt: -1 } },
     { $limit: 2000 },
   ]).allowDiskUse(true));
+  const byKey = new Map<string, CampaignOption>();
+  for (const r of fromLeads) {
+    byKey.set(String(r._id), { key: String(r._id), name: r.name || String(r._id).replace(NAME_KEY, ''), platform: r.platform || '', leads: r.leads, lastAt: r.lastAt });
+  }
+
+  let meta: { ok: boolean; message?: string; campaigns?: number } = { ok: false };
+  try {
+    const { listAdAccountCampaigns } = await import('./metaAdSpendService');
+    const list = await listAdAccountCampaigns(tenantId, fresh);
+    for (const c of list) {
+      const have = byKey.get(c.id);
+      // Meta's own name is the current one (a renamed campaign shows its new name).
+      if (have) Object.assign(have, { name: c.name, status: c.status, createdAt: c.createdAt, platform: have.platform || 'meta' });
+      else byKey.set(c.id, { key: c.id, name: c.name, platform: 'meta', leads: 0, status: c.status, createdAt: c.createdAt });
+    }
+    meta = { ok: true, campaigns: list.length };
+  } catch (e: any) {
+    meta = { ok: false, message: String(e?.message || 'Could not read the Meta ad account') };
+  }
+
+  const when = (c: CampaignOption) => Math.max(c.lastAt ? new Date(c.lastAt).getTime() : 0, c.createdAt ? new Date(c.createdAt).getTime() : 0);
   const needle = String(q || '').trim().toLowerCase();
-  return rows
-    .map((r) => ({ key: String(r._id), name: r.name || String(r._id).replace(NAME_KEY, ''), platform: r.platform || '', leads: r.leads, lastAt: r.lastAt }))
-    .filter((r) => !needle || r.name.toLowerCase().includes(needle) || r.key.toLowerCase().includes(needle));
+  const rows = Array.from(byKey.values())
+    .filter((r) => !needle || r.name.toLowerCase().includes(needle) || r.key.toLowerCase().includes(needle))
+    .sort((a, b) => when(b) - when(a));
+  return { rows, meta };
 }
 
 /** How many leads a campaign setting shows, before saving. */

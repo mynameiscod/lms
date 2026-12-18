@@ -140,3 +140,35 @@ export async function getSpendSummary(tenantId: string, from: Date, to: Date) {
     lastSyncedAt: (last as any)?.updatedAt || null,
   };
 }
+
+// ─────────────────────────── campaign list (Roles → Lead access picker) ───────────────────────────
+
+export interface AdAccountCampaign { id: string; name: string; status: string; createdAt?: string }
+const campaignCache = new Map<string, { at: number; rows: AdAccountCampaign[] }>();
+const CAMPAIGN_TTL = 5 * 60_000;
+
+/**
+ * Every campaign in the institute's Meta ad account — also new ones that have no leads yet — so a
+ * campaign can be given to an agency the day it is made. Cached 5 minutes; `fresh` skips the cache.
+ * Throws when the ad account or token is not set, or Meta refuses.
+ */
+export async function listAdAccountCampaigns(tenantId: string, fresh = false): Promise<AdAccountCampaign[]> {
+  const hit = campaignCache.get(tenantId);
+  if (!fresh && hit && Date.now() - hit.at < CAMPAIGN_TTL) return hit.rows;
+  const { account, token } = creds(tenantId);
+  if (!account || !token) throw new Error('Meta ad account not connected (Settings → Meta ad account ID and ads token).');
+  const base = `https://graph.facebook.com/${META_GRAPH_VERSION}/${account}/campaigns`;
+  const rows: AdAccountCampaign[] = [];
+  let after = '';
+  for (let page = 0; page < 20; page++) {
+    const params = new URLSearchParams({ fields: 'id,name,status,effective_status,created_time', limit: '500', ...(after ? { after } : {}) });
+    const body = await getJson(`${base}?${params.toString()}`, token);
+    for (const c of Array.isArray(body?.data) ? body.data : []) {
+      if (c?.id) rows.push({ id: String(c.id), name: String(c.name || c.id), status: String(c.effective_status || c.status || ''), createdAt: c.created_time });
+    }
+    after = body?.paging?.cursors?.after && body?.paging?.next ? String(body.paging.cursors.after) : '';
+    if (!after) break;
+  }
+  campaignCache.set(tenantId, { at: Date.now(), rows });
+  return rows;
+}

@@ -14,6 +14,13 @@ import { startMongo, stopMongo, clearCollections } from './mongoHarness';
 jest.setTimeout(240_000);
 process.env.JWT_SECRET = process.env.JWT_SECRET || 'role-lead-access-integration-test-secret-0123456789ab';
 
+// The Meta ad account's campaign list (no network in tests).
+let metaCampaigns: any[] | Error = [];
+jest.mock('../../services/metaAdSpendService', () => ({
+  ...jest.requireActual('../../services/metaAdSpendService'),
+  listAdAccountCampaigns: async () => { if (metaCampaigns instanceof Error) throw metaCampaigns; return metaCampaigns; },
+}));
+
 import User from '../../models/User';
 import Tenant from '../../models/Tenant';
 import Role from '../../models/Role';
@@ -121,8 +128,32 @@ describe('lead access setting on a role', () => {
     expect(byKey['111'].leads).toBe(2);
     expect(byKey['111'].name).toBe('Agency Java Dec v2'); // the latest name of a renamed campaign
     expect(byKey[`${NAME_KEY}agency-web`].leads).toBe(1);
+    expect(r.body.meta.ok).toBe(true);
     const p = await as('admin').post('/api/v1/roles/lead-access/preview', { campaigns: [{ key: '111', name: 'Agency Java Dec' }], prefixes: ['CB-Agency-'] });
     expect(p.body.data.leads).toBe(3);
+  });
+  it('a new Meta campaign with no leads yet is listed, so it can be given straight away', async () => {
+    metaCampaigns = [
+      { id: '555', name: 'Brand New Jan Campaign', status: 'ACTIVE', createdAt: new Date(Date.now() + 60_000).toISOString() },
+      { id: '111', name: 'Agency Java Dec v3', status: 'PAUSED' },
+    ];
+    const r = await as('admin').get('/api/v1/roles/lead-access/campaigns');
+    const byKey = Object.fromEntries(r.body.data.map((c: any) => [c.key, c]));
+    expect(byKey['555']).toMatchObject({ name: 'Brand New Jan Campaign', leads: 0, status: 'ACTIVE', platform: 'meta' });
+    expect(byKey['111']).toMatchObject({ name: 'Agency Java Dec v3', leads: 2, status: 'PAUSED' }); // Meta's current name
+    expect(r.body.data[0].key).toBe('555'); // newest first
+    // Picking it before any lead arrives: the first lead from it is then theirs.
+    const p = await as('admin').post('/api/v1/roles/lead-access/preview', { campaigns: [{ key: '555', name: 'Brand New Jan Campaign' }] });
+    expect(p.body.data.leads).toBe(0);
+    metaCampaigns = [];
+  });
+  it('without a connected Meta ad account the picker still lists campaigns from leads, and says why', async () => {
+    metaCampaigns = new Error('Meta ad account not connected');
+    const r = await as('admin').get('/api/v1/roles/lead-access/campaigns');
+    expect(r.status).toBe(200);
+    expect(r.body.meta).toMatchObject({ ok: false, message: 'Meta ad account not connected' });
+    expect(r.body.data.some((c: any) => c.key === '111')).toBe(true);
+    metaCampaigns = [];
   });
   it('the admin saves "Only these campaigns" on the agency role', async () => {
     const r = await as('admin').put(`/api/v1/roles/${agencyRole._id}`, {

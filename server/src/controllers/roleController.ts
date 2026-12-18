@@ -317,7 +317,8 @@ export const removePermissions = async (
 export const getLeadAccessCampaigns = async (req: AuthenticatedRequest, res: Response<ApiResponse<any>>) => {
   try {
     if ((req as any).leadCampaignLimited) return res.status(403).json({ success: false, message: 'Not available to you.' });
-    res.json({ success: true, message: 'Campaigns', data: await campaignOptions(String(req.tenantId), String(req.query.q || '')) });
+    const { rows, meta } = await campaignOptions(String(req.tenantId), String(req.query.q || ''), req.query.fresh === '1');
+    res.json({ success: true, message: 'Campaigns', data: rows, meta } as any);
   } catch (error: any) {
     res.status(500).json({ success: false, message: error.message, error: error.message });
   }

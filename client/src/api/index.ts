@@ -3,7 +3,7 @@ import { markPendingCall } from '../utils/pendingCall';
 import { loginRedirectFor } from '../utils/loginPath';
 import type { LeadAccessSetting } from '../types';
 
-export interface LeadCampaignOption { key: string; name: string; platform: string; leads: number; lastAt?: string }
+export interface LeadCampaignOption { key: string; name: string; platform: string; leads: number; lastAt?: string; status?: string; createdAt?: string }
 
 // Use relative URL (no hardcoded domain) - works with any deployment
 const API_BASE_URL = process.env.REACT_APP_API_URL || '/api/v1';
@@ -890,8 +890,8 @@ export const roleApi = {
   },
 
   /** Lead access picker: every campaign leads came from, newest first, with lead counts. */
-  getLeadAccessCampaigns: async (q = ''): Promise<{ data: LeadCampaignOption[] }> => {
-    const response = await fetch(`${API_BASE_URL}/roles/lead-access/campaigns?q=${encodeURIComponent(q)}`, { headers: getAuthHeaders() });
+  getLeadAccessCampaigns: async (q = '', fresh = false): Promise<{ data: LeadCampaignOption[]; meta?: { ok: boolean; message?: string; campaigns?: number } }> => {
+    const response = await fetch(`${API_BASE_URL}/roles/lead-access/campaigns?q=${encodeURIComponent(q)}${fresh ? '&fresh=1' : ''}`, { headers: getAuthHeaders() });
     if (!response.ok) throw new Error((await response.json().catch(() => null))?.message || 'Could not load campaigns');
     return response.json();
   },

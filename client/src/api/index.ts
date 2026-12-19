@@ -1125,6 +1125,30 @@ export const weeklyReportApi = {
     if (!r.ok) throw new Error(data.message || 'Failed to send');
     return data;
   },
+  /** The ticked batches, for a week ({ weekStart }) or custom dates ({ from, to }). 2026-12-19 */
+  sendToBatches: async (batchIds: string[], period: { weekStart?: string; from?: string; to?: string }, channels: ('email' | 'whatsapp')[] = ['email']) => {
+    const r = await fetch(`${API_BASE_URL}/weekly-reports/send-batches`, {
+      method: 'POST', headers: getAuthHeaders(), body: JSON.stringify({ batchIds, ...period, channels }),
+    });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.message || 'Failed to send');
+    return data;
+  },
+  /** One student's report for custom dates. */
+  sendPeriodToStudent: async (studentId: string, from: string, to: string, channels: ('email' | 'whatsapp')[] = ['email']) => {
+    const r = await fetch(`${API_BASE_URL}/weekly-reports/send`, {
+      method: 'POST', headers: getAuthHeaders(), body: JSON.stringify({ studentId, from, to, channels }),
+    });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.message || 'Failed to send');
+    return data;
+  },
+  estimateBatches: async (batchIds: string[]) => {
+    const r = await fetch(`${API_BASE_URL}/weekly-reports/estimate?batchIds=${batchIds.map(encodeURIComponent).join(',')}`, { headers: getAuthHeaders() });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.message || 'Failed to estimate');
+    return data.data as { students: number; withEmail: number; withPhone: number; whatsappTemplateReady: boolean; costPerMessageInr: number; whatsappCostInr: number };
+  },
   sendToAll: async (weekStart: string, channels: ('email' | 'whatsapp')[] = ['email']) => {
     const r = await fetch(`${API_BASE_URL}/weekly-reports/send-all`, {
       method: 'POST', headers: getAuthHeaders(), body: JSON.stringify({ weekStart, channels }),
@@ -1140,12 +1164,13 @@ export const weeklyReportApi = {
     return data.data as {
       autoSend: boolean; channels: ('email' | 'whatsapp')[]; lastAutoWeek: string | null; lastAutoAt: string | null;
       lastAutoResult: { sent: number; failed: number; skippedEmpty: number; skippedAlreadySent: number } | null;
-      whatsappTemplateReady: boolean;
+      whatsappTemplateReady: boolean; autoBatchIds: string[];
     };
   },
-  updateSettings: async (autoSend: boolean, channels: ('email' | 'whatsapp')[]) => {
+  /** autoBatchIds: only these batches get the Monday report; [] = every active batch. Left out = unchanged. */
+  updateSettings: async (autoSend: boolean, channels: ('email' | 'whatsapp')[], autoBatchIds?: string[]) => {
     const r = await fetch(`${API_BASE_URL}/weekly-reports/settings`, {
-      method: 'PUT', headers: getAuthHeaders(), body: JSON.stringify({ autoSend, channels }),
+      method: 'PUT', headers: getAuthHeaders(), body: JSON.stringify({ autoSend, channels, autoBatchIds }),
     });
     const data = await r.json();
     if (!r.ok) throw new Error(data.message || 'Failed to save');

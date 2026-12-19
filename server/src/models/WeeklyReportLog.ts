@@ -5,7 +5,9 @@ export interface IWeeklyReportLog extends Document {
   tenantId: mongoose.Types.ObjectId;
   studentId: mongoose.Types.ObjectId;
   batchId?: mongoose.Types.ObjectId;
-  weekStart: Date;        // Monday 00:00 of the reported week (canonical key)
+  weekStart: Date;        // Monday 00:00 of the reported week (canonical key); first day of a custom range
+  /** Custom-dates send (2026-12-19): the range's last day (00:00). Unset for a weekly report. */
+  periodEnd?: Date;
   email: string;
   score: number;
   status: 'sent' | 'failed';
@@ -22,6 +24,7 @@ const WeeklyReportLogSchema: Schema = new Schema(
     studentId: { type: mongoose.Types.ObjectId, ref: 'User', required: true },
     batchId: { type: mongoose.Types.ObjectId, ref: 'Batch' },
     weekStart: { type: Date, required: true },
+    periodEnd: { type: Date },
     email: { type: String },
     score: { type: Number, default: 0 },
     status: { type: String, enum: ['sent', 'failed'], default: 'sent' },

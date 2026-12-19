@@ -8,6 +8,7 @@ import {
   getBatches,
   estimateBatch,
   sendToAll,
+  sendToBatches,
   getSettings,
   updateSettings,
   searchStudentsForReport,
@@ -35,6 +36,7 @@ router.get('/student/:studentId', canReport, getStudentReport);
 router.get('/student/:studentId/preview', canReport, getStudentReportHtml);
 router.post('/send', canReport, sendToStudent);
 router.post('/send-batch', canReport, sendToBatch);
+router.post('/send-batches', canReport, sendToBatches);
 router.post('/send-all', canReport, sendToAll);
 router.get('/estimate', canReport, estimateBatch);
 router.get('/settings', canReport, getSettings);

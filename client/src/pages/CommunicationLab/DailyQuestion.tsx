@@ -240,7 +240,9 @@ const DailyQuestion: React.FC<{
     <div className="clh-question">
       <span className="clh-bubble"><i className="bi bi-chat-dots-fill" /></span>
       <span className="clh-qlabel">{qLabel}</span>
+      {today?.personalTask && <span className="cld-given"><i className="bi bi-person-check-fill" /> Given to you by {today.personalTask.givenBy}</span>}
       <h3>{ch.title}</h3>
+      {today?.personalTask?.note && <p className="cld-given-note"><b>Note:</b> {today.personalTask.note}</p>}
       {day && day.done > 0 && <p className="cld-progress"><i className="bi bi-check2-circle" /> {day.done} of {day.total} done today. Answer this one to keep going.</p>}
       {ch.description && <p className="clh-hint">{ch.description}</p>}
       {failure && <div className="cld-fail" role="alert"><i className="bi bi-exclamation-triangle-fill" /><span>{failure}</span></div>}
@@ -279,7 +281,7 @@ const DailyQuestion: React.FC<{
             {day.questions.map((q, i) => (
               <li key={q._id} className={q.status} aria-current={q.status === 'current' ? 'step' : undefined}>
                 <span className="n">{q.status === 'done' ? <i className="bi bi-check-lg" /> : i + 1}</span>
-                <span className="t">{q.title}</span>
+                <span className="t">{q.title}{q.givenBy && <em className="cld-step-given" title={`Given to you by ${q.givenBy}`}>For you</em>}</span>
               </li>
             ))}
           </ol>

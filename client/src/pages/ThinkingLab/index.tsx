@@ -69,6 +69,8 @@ const ThinkingLab: React.FC<{ variant?: Variant }> = ({ variant = 'lms' }) => {
   const [memberPos, setMemberPos] = useState<{ position: number; total: number } | null>(null);
   /** A lab-track day with several questions: "Question 2 of 3 today". */
   const [dayPos, setDayPos] = useState<{ position: number; total: number; done: number } | null>(null);
+  // A question staff gave this student, on top of the batch's (2026-12-19).
+  const [given, setGiven] = useState<{ givenBy: string; note: string } | null>(null);
   const [stats, setStats] = useState<TLStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [empty, setEmpty] = useState<string>('');
@@ -146,6 +148,7 @@ const ThinkingLab: React.FC<{ variant?: Variant }> = ({ variant = 'lms' }) => {
       if (s) setStats(s);
       setMemberPos(r.member || null);
       setDayPos(r.day || null);
+      setGiven(r.personalTask || null);
       if (r.empty || !r.challenge) { setEmpty(r.message || 'No challenge available yet.'); setChallenge(null); }
       else hydrate(r.challenge);
     } catch (e: any) { setErr(e?.response?.data?.message || 'Failed to load your challenge.'); }
@@ -285,7 +288,7 @@ const ThinkingLab: React.FC<{ variant?: Variant }> = ({ variant = 'lms' }) => {
           if (r.dayComplete) setDayPos(d => (d ? { ...d, done: d.total } : d));
         }
         else setEmpty('No more challenges right now — come back tomorrow!');
-      } else { hydrate(r.challenge); setDayPos(r.day || null); setSubmitResult(null); setOpen(false); }
+      } else { hydrate(r.challenge); setDayPos(r.day || null); setGiven(r.personalTask || null); setSubmitResult(null); setOpen(false); }
     }
     catch (e: any) { setErr(e?.response?.data?.message || 'Failed.'); }
     finally { setLoading(false); }
@@ -505,7 +508,7 @@ const ThinkingLab: React.FC<{ variant?: Variant }> = ({ variant = 'lms' }) => {
           problem={shown} puzzle={!!q}
           xp={xpOf(shown.xp || 0)}
           challenge={challenge} position={memberPos} seconds={seconds} done={done} minWords={minWords}
-          onOpen={() => setOpen(true)} day={dayPos} onNext={nextChallenge}
+          onOpen={() => setOpen(true)} day={dayPos} onNext={nextChallenge} given={given}
         />
       )}
 
@@ -889,12 +892,14 @@ const ChallengeOverview: React.FC<{
   challenge: TLChallenge; position: { position: number; total: number } | null; seconds: number; done: boolean; minWords: number; onOpen: () => void;
   /** A several-question day, and the way to the next question. */
   day?: { position: number; total: number; done: number } | null; onNext?: () => void;
+  /** Given to this student by staff, on top of the batch's question. */
+  given?: { givenBy: string; note: string } | null;
   /** What solving it pays this viewer (0 = not shown). */
   xp: number;
   /** The coding problem, or a puzzle in the same shape. */
   problem: any;
   puzzle?: boolean;
-}> = ({ challenge, position, seconds, done, minWords, onOpen, xp, problem, puzzle, day, onNext }) => {
+}> = ({ challenge, position, seconds, done, minWords, onOpen, xp, problem, puzzle, day, onNext, given }) => {
   const t = useT();
   const p = problem;
   const started = !done && (seconds > 0 || challenge.attempts > 0 || !!challenge.approach?.trim());
@@ -924,7 +929,9 @@ const ChallengeOverview: React.FC<{
             <span className="tl-ov-chip diff" style={{ background: t.diff[p.difficulty] || t.primary }}>{p.difficulty}</span>
             {p.category && <span className="tl-ov-chip soft">{p.category}</span>}
           </div>
+          {given && <span className="tl-ov-given"><i className="bi bi-person-check-fill" aria-hidden /> Given to you by {given.givenBy}</span>}
           <h2>{p.title}</h2>
+          {given?.note && <p className="tl-ov-given-note"><b>Note:</b> {given.note}</p>}
           {preview && <p className="tl-ov-preview">{preview}</p>}
           <div className="tl-ov-meta">
             {xp > 0 && <span><i className="bi bi-lightning-charge-fill" aria-hidden /> {xp} XP</span>}

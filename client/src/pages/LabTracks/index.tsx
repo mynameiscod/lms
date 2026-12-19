@@ -4,6 +4,7 @@ import { Track, TrackItem, Lab } from '../../api/labTrackApi';
 import { Spinner } from '../../components/common';
 import AssignPanel from './AssignPanel';
 import ProgressPanel from './ProgressPanel';
+import StudentTasksPanel from './StudentTasksPanel';
 import './LabTracks.css';
 
 /**
@@ -27,7 +28,7 @@ const LabTracks: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState('');
   const [openId, setOpenId] = useState<string | null>(null);
-  const [view, setView] = useState<'tracks' | 'assign' | 'progress'>('tracks');
+  const [view, setView] = useState<'tracks' | 'assign' | 'progress' | 'tasks'>('tracks');
 
   const load = () => {
     setLoading(true);
@@ -57,9 +58,11 @@ const LabTracks: React.FC = () => {
           className={`lt-tab ${view === 'assign' ? 'on' : ''}`} onClick={() => setView('assign')}>Batch Assignments</button>
         <button role="tab" aria-selected={view === 'progress'}
           className={`lt-tab ${view === 'progress' ? 'on' : ''}`} onClick={() => setView('progress')}>Progress</button>
+        <button role="tab" aria-selected={view === 'tasks'}
+          className={`lt-tab ${view === 'tasks' ? 'on' : ''}`} onClick={() => setView('tasks')}>Student tasks</button>
       </div>
 
-      {view === 'progress' ? <ProgressPanel /> : view === 'assign' ? <AssignPanel /> : (
+      {view === 'tasks' ? <StudentTasksPanel /> : view === 'progress' ? <ProgressPanel /> : view === 'assign' ? <AssignPanel /> : (
       <>
       <div className="lt-tabs" role="tablist">
         {LABS.map(l => (

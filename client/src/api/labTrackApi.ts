@@ -97,3 +97,31 @@ export const previewDraft = (d: { trackId: string; startDate: string; workingDay
     trackId: d.trackId, startDate: d.startDate, workingDays: d.workingDays.join(','), cadence: d.cadence,
     cadenceDays: d.cadenceDays.join(','), startTime: d.startTime, endTime: d.endTime,
   }).toString()}`);
+
+// ── Student tasks (2026-12-19): a lab question for one or more chosen students, on top of the batch's day ──
+export type TaskState = 'done' | 'pending' | 'missed' | 'cancelled';
+export interface StudentTask {
+  _id: string; lab: Lab; contentId: string; title: string; date: string;
+  startTime: string | null; endTime: string | null; note: string; status: 'active' | 'cancelled';
+  emailed: boolean; createdByName: string; createdAt: string;
+  students: number; done: number; pending: number; missed: number;
+  window: 'upcoming' | 'open' | 'closed' | null;
+}
+export interface TaskStudent { _id: string; name: string; email: string; batchName: string; state: TaskState }
+export interface PickStudent { _id: string; name: string; email: string; batchId: string; batchName: string }
+export const listStudentTasks = (lab: Lab, when: 'upcoming' | 'past'): Promise<StudentTask[]> =>
+  call(`/student-tasks?lab=${lab}&when=${when}`);
+export const getStudentTask = (id: string): Promise<StudentTask & { studentsList: TaskStudent[] }> =>
+  call(`/student-tasks/${id}`);
+/** Returns the server's sentence ("Given to 3 students · 3 emailed."). */
+export async function giveStudentTask(b: { lab: Lab; contentId: string; date: string; startTime?: string; endTime?: string; studentIds: string[]; note?: string; email?: boolean }): Promise<string> {
+  const res = await fetch(`${API}/student-tasks`, { method: 'POST', headers: headers(), body: JSON.stringify(b) });
+  const body = await res.json().catch(() => null);
+  if (!res.ok || body?.success === false) throw new Error(body?.message || `Request failed (${res.status})`);
+  return body?.message || 'Task given.';
+}
+export const cancelStudentTask = (id: string) => call(`/student-tasks/${id}`, { method: 'DELETE' });
+export const removeTaskStudent = (id: string, studentId: string) => call(`/student-tasks/${id}/students/${studentId}`, { method: 'DELETE' });
+export const pickStudents = (p: { q?: string; batchId?: string }): Promise<PickStudent[]> =>
+  call(`/student-picker?${new URLSearchParams(Object.entries(p).filter(([, v]) => v) as [string, string][]).toString()}`);
+export const pickerBatches = (): Promise<{ _id: string; name: string }[]> => call('/student-picker/batches');

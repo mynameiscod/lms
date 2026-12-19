@@ -50,6 +50,8 @@ const CustomReport: React.FC<{ batches: BatchOpt[]; defaultBatchId: string }> = 
   const [report, setReport] = useState<any | null>(null);
   const [batchRows, setBatchRows] = useState<{ label: string; students: any[] } | null>(null);
   const [downloading, setDownloading] = useState<'' | 'pdf' | 'xlsx'>('');
+  const [mailing, setMailing] = useState(false);
+  const [mailMsg, setMailMsg] = useState('');
   // Excel for everyone: built in the background, polled, then downloaded.
   const [exp, setExp] = useState<{ id: string; status: 'running' | 'done' | 'failed'; done: number; total: number; label: string; fileName?: string; error?: string } | null>(null);
   const pollRef = useRef<any>(null);
@@ -70,6 +72,17 @@ const CustomReport: React.FC<{ batches: BatchOpt[]; defaultBatchId: string }> = 
     const p = PRESETS.find((x) => x.key === k);
     setPreset(k);
     if (p) { setFrom(p.from()); setTo(iso(new Date())); }
+  };
+  /** Email the shown student their report for the shown dates (2026-12-19). */
+  const mailStudent = async () => {
+    if (!report) return;
+    const sFrom = report.period.startISO ? iso(new Date(report.period.startISO)) : from;
+    const sTo = report.period.endISO ? iso(new Date(report.period.endISO)) : to;
+    if (!window.confirm(`Email ${report.student.name} their report for ${report.period.label}?`)) return;
+    setMailing(true); setMailMsg('');
+    try { const res = await weeklyReportApi.sendPeriodToStudent(report.student.id, sFrom, sTo, ['email']); setMailMsg(res.message || 'Sent.'); }
+    catch (e: any) { setMailMsg(e.message || 'Could not send.'); }
+    finally { setMailing(false); }
   };
   const minFrom = useMemo(() => { const d = new Date(`${to}T00:00:00`); d.setDate(d.getDate() - 365); return iso(d); }, [to]);
 
@@ -224,6 +237,13 @@ const CustomReport: React.FC<{ batches: BatchOpt[]; defaultBatchId: string }> = 
 
       {err && <div className="wr-alert err"><span>{err}</span><button onClick={() => setErr('')} aria-label="Close">✕</button></div>}
 
+      {mode === 'student' && r && !loading && (
+        <div className="cr-mail">
+          <span>Send {r.student.firstName || r.student.name} their copy of this report (no drive results):</span>
+          <button className="wr-btn outline sm" disabled={mailing || !r.student.email} onClick={mailStudent}>{mailing ? 'Sending…' : '✉️ Email this report'}</button>
+          {mailMsg && <span className="cr-muted" role="status">{mailMsg}</span>}
+        </div>
+      )}
       {mode === 'student' && r && !loading && (
         <PeriodReportView r={r} downloading={downloading} onDownload={download} />
       )}

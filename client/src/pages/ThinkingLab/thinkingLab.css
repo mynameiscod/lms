@@ -114,3 +114,7 @@
 .tl-root .tl-flat .plh-next .tl3-xp { font-style: normal; }
 /* The puzzle card lines up with the tabs bar above it (the borrowed .pl wrapper adds side padding). */
 .tl-root .tl-puzzle.pl { padding-left: 0; padding-right: 0; }
+
+/* A question staff gave this student, on top of the batch's (2026-12-19). */
+.tl-ov-given { display: inline-flex; align-items: center; gap: 6px; margin: 10px 0 0; padding: 4px 10px; border-radius: 999px; background: #EEF8FA; border: 1px solid #CBE8EE; color: #0B4F5C; font-size: 12.5px; font-weight: 700; }
+.tl-ov-given-note { margin: 6px 0 0; padding: 8px 12px; border-radius: 10px; background: #FFF7E8; border: 1px solid #FDE7B8; color: #6B4A00; font-size: 13.5px; line-height: 1.5; }

@@ -24,7 +24,9 @@ export interface CommToday {
   /** Why the last send today did not count, when it failed. */
   lastFailure?: string | null;
   /** A day of the lab track with several questions: which one is up, and where each stands. */
-  day?: { position: number; total: number; done: number; questions: { _id: string; title: string; status: 'done' | 'current' | 'next' }[] };
+  day?: { position: number; total: number; done: number; questions: { _id: string; title: string; status: 'done' | 'current' | 'next'; givenBy?: string }[] };
+  /** A question staff gave this student (on top of the batch's), when it is the one up. */
+  personalTask?: { _id: string; givenBy: string; note: string } | null;
 }
 export interface CommJob {
   _id: string; stage: 'transcribing' | 'analysing' | 'saving'; status: 'running' | 'done' | 'failed';

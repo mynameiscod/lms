@@ -16,7 +16,8 @@ import { communicationWeek, thinkingWeek, labScore, rangeDates, CommunicationWee
 // ── Types ────────────────────────────────────────────────────────────────
 export interface WeeklyReportData {
   student: { id: string; name: string; firstName: string; email: string; batchId: string; batchName: string };
-  period: { startISO: string; endISO: string; label: string; generatedAtISO: string };
+  /** range: a custom-dates report rather than a Mon–Sun week (wording and day strips differ). */
+  period: { startISO: string; endISO: string; label: string; generatedAtISO: string; range?: boolean };
   overall: { score: number; grade: string; label: string; message: string; hasData: boolean };
   quizzes: { assigned: number; attempted: number; missed: number; pending: number; missedTitles: string[]; avgScore: number; topScore: number; timeLabel: string; items: WorkItem[] };
   assignments: { assigned: number; submitted: number; missed: number; missedTitles: string[]; avgScore: number; scoredCount: number; awaitingGrading: number; pending: number; timeLabel: string; items: WorkItem[] };
@@ -463,7 +464,7 @@ export class WeeklyReportService {
         batchId,
         batchName: (student.batchId as any)?.name || '',
       },
-      period: { startISO: start.toISOString(), endISO: end.toISOString(), label, generatedAtISO: new Date().toISOString() },
+      period: { startISO: start.toISOString(), endISO: end.toISOString(), label, generatedAtISO: new Date().toISOString(), range: range || undefined },
       overall: { score, grade: gradeFor(score), label: perfLabel, message: range ? message.replace(/next week/g, 'from here').replace(/this week/g, 'from now on').replace(/week/g, 'period') : message, hasData },
       quizzes,
       assignments,

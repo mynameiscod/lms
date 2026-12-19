@@ -22,6 +22,7 @@ import { permissionsOf } from '../middleware/roleGuard';
 import { findCommDuplicates, removeCommDuplicates } from '../services/labDuplicates';
 import { isNoSpeechTranscript, isSilentAudio } from '../services/communicationCoachService';
 import { createNotifications } from '../notifications/notificationService';
+import { personalItemsFor, PersonalItem } from '../services/labStudentTaskService';
 import { evaluateAchievements, getAchievementsForStudent, computeLeaderboard } from '../services/communicationGamificationService';
 import CommunicationInstructorFeedback from '../models/CommunicationInstructorFeedback';
 import CommunicationAuditLog from '../models/CommunicationAuditLog';
@@ -213,6 +214,40 @@ export const getToday = async (req: Request, res: Response) => {
       }
     }
 
+    /*
+     * Tasks given to this student (2026-12-19) come on top of the batch's question(s): the day becomes
+     * several questions, batch first. The one up is the first not answered whose window is open now
+     * (so a closed batch window does not hide an open task), else the first not answered.
+     */
+    let personalUp: PersonalItem | null = null;
+    {
+      const personal = await personalItemsFor(String(tenantId), uId(req), 'communication', now.date);
+      if (personal.length) {
+        const baseWin = { date: now.date, startTime: sc?.startTime, endTime: sc?.endTime };
+        const base: any[] = (multiDay ? multiDay.items : sc ? [{ contentId: sc.challengeId }] : []).map((i: any) => ({ ...i, ...baseWin }));
+        const have = new Set(base.map((i) => String(i.contentId)));
+        const items: any[] = [...base, ...personal.filter((p) => !have.has(String(p.contentId)))];
+        const ids = items.map((i) => i.contentId);
+        const [answered, running] = await Promise.all([
+          CommunicationAttempt.distinct('challengeId', { tenantId, studentId: uId(req), practiceDate: today, status: 'completed', kind: { $ne: 'coach' }, challengeId: { $in: ids } }),
+          CommunicationJob.findOne({ tenantId, studentId: uId(req), practiceDate: today, status: 'running', challengeId: { $in: ids.map(String) } }).select('challengeId').lean(),
+        ]);
+        const done = new Set(answered.map(String));
+        const open = (i: any) => { const w = windowStatus(i, now.date, now.hm); return w !== 'upcoming' && w !== 'closed'; };
+        const up = items.find((i) => String(i.contentId) === String((running as any)?.challengeId || ''))
+          || items.find((i) => !done.has(String(i.contentId)) && open(i))
+          || items.find((i) => !done.has(String(i.contentId)))
+          || items[items.length - 1];
+        multiDay = { items, answered: done };
+        personalUp = up.personalTaskId ? up : null;
+        sc = {
+          tenantId, batchId: me.batchId, date: now.date, challengeId: up.contentId,
+          startTime: up.startTime, endTime: up.endTime, fromTrack: sc?.fromTrack,
+          dayNumber: personalUp ? undefined : sc?.dayNumber,
+        };
+      }
+    }
+
     const batchTagged = await CommunicationChallenge.find({ tenantId, challengeType: 'self_introduction', active: true, batchIds: me.batchId })
       .sort({ sequenceNumber: 1 }).lean();
     // A batch narrows by class; this narrows within it. A batch holding second and final
@@ -295,6 +330,9 @@ export const getToday = async (req: Request, res: Response) => {
       dayNumber: sc?.dayNumber || undefined,
       // "Question 2 of 3 today", and where each of today's questions stands.
       ...(multiDay ? { day: await commDayView(multiDay, String(challenge._id), String(tenantId)) } : {}),
+      // A question given to this student by staff (not the batch's): who gave it and their note.
+      personalTask: personalUp && String(personalUp.contentId) === String(challenge._id)
+        ? { _id: personalUp.personalTaskId, givenBy: personalUp.givenBy, note: personalUp.note } : null,
       pendingJob: job && job.status === 'running' ? jobView(job) : null,
       // A failed send shows its reason once, so the student knows the take was not used.
       lastFailure: job && job.status === 'failed' && !todaysAttempt && Date.now() - new Date(job.updatedAt).getTime() < 30 * 60 * 1000 ? job.message : null,
@@ -348,6 +386,7 @@ async function commDayView(d: { items: any[]; answered: Set<string> }, currentId
     questions: d.items.map((i: any) => ({
       _id: String(i.contentId), title: titles.get(String(i.contentId)) || 'Question',
       status: d.answered.has(String(i.contentId)) ? 'done' : String(i.contentId) === currentId ? 'current' : 'next',
+      ...(i.personalTaskId ? { givenBy: i.givenBy } : {}),
     })),
   };
 }
@@ -402,8 +441,15 @@ export const submit = async (req: Request, res: Response) => {
     // Enforce the scheduled availability window (opt-in: only if a window is set for this batch+date).
     const me: any = await User.findById(studentId).select('batchId').lean();
     const labBatchId = me?.batchId ? await labBatchFor(String(tenantId), studentId, me.batchId, 'communication') : null;
-    if (labBatchId) {
-      const now = istParts();
+    const nowIst = istParts();
+    const mineToday = me?.batchId ? (await personalItemsFor(String(tenantId), studentId, 'communication', nowIst.date)).find((i) => String(i.contentId) === String(challengeId)) : null;
+    if (mineToday) {
+      // A question given to this student keeps its own window, whatever the batch's says.
+      const w = windowStatus(mineToday, nowIst.date, nowIst.hm);
+      if (w === 'upcoming') { cleanup(file.path); return res.status(403).json({ message: `This task opens at ${mineToday.startTime} (IST).` }); }
+      if (w === 'closed') { cleanup(file.path); return res.status(403).json({ message: `This task's window closed at ${mineToday.endTime} (IST). Submissions are no longer accepted.` }); }
+    } else if (labBatchId) {
+      const now = nowIst;
       const sc: any = await CommunicationSchedule.findOne({ tenantId, batchId: labBatchId, date: now.date }).lean();
       const w = windowStatus(sc, now.date, now.hm);
       if (w === 'upcoming') { cleanup(file.path); return res.status(403).json({ message: `This challenge opens at ${sc.startTime} (IST).` }); }

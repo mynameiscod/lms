@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import FollowUpReminder from '../models/FollowUpReminder';
+import FollowUpReminder, { OPEN_FOLLOW_UP_STATUSES } from '../models/FollowUpReminder';
 
 /**
  * ONE OPEN FOLLOW-UP PER LEAD.
@@ -10,7 +10,7 @@ import FollowUpReminder from '../models/FollowUpReminder';
  * marking it done closes them all. The closed ones are kept as `cancelled` with a reason, not deleted,
  * so the history still shows them and they never count as done work.
  */
-export const OPEN_FOLLOW_UP_STATUSES = ['scheduled', 'pending', 'rescheduled'];
+export { OPEN_FOLLOW_UP_STATUSES };
 
 export const REPLACED_NOTE = 'Replaced by a newer follow-up';
 export const CLOSED_WITH_DONE_NOTE = 'Closed when the follow-up was marked done';

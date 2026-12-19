@@ -31,6 +31,8 @@ export interface IWhatsAppTemplate extends Document {
   status: WaTemplateStatus;
   metaId?: string;
   rejectedReason?: string;
+  /** A DRAFT that could not go to Meta: why (our checks or Meta's answer). */
+  draftError?: string;
   qualityScore?: string;
   /** imageUrl / documentUrl: the default picture or PDF sent with every message (also Meta's review sample). */
   header: { format: WaHeaderFormat; text?: string; imageUrl?: string; documentUrl?: string; fileName?: string };
@@ -63,6 +65,7 @@ const WhatsAppTemplateSchema = new Schema<IWhatsAppTemplate>({
   status: { type: String, default: 'PENDING' },
   metaId: { type: String, index: true },
   rejectedReason: String,
+  draftError: String,
   qualityScore: String,
   header: {
     format: { type: String, enum: ['NONE', 'TEXT', 'IMAGE', 'VIDEO', 'DOCUMENT'], default: 'NONE' },

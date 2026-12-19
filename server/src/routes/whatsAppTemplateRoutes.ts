@@ -22,7 +22,9 @@ router.use(authMiddleware, tenantMiddleware, roleGuard(['manage_whatsapp_templat
 router.use((req: any, res, next) => {
   if (!req.leadCampaignLimited) return next();
   const path = String(req.path || '');
-  const blocked = path.startsWith('/connection') || (/^\/usage\/[^/]+$/.test(path) && req.method !== 'GET') || path === '/batches'
+  // Reading which WhatsApp account is connected (its id only, never the token) is allowed: the page
+  // needs it to open at all. Changing or testing the connection stays blocked.
+  const blocked = (path.startsWith('/connection') && !(path === '/connection' && req.method === 'GET')) || (/^\/usage\/[^/]+$/.test(path) && req.method !== 'GET') || path === '/batches'
     || (path.startsWith('/audiences') && path !== '/audiences')
     || /\/audience-preview$/.test(path)
     || (/\/broadcast$/.test(path) && req.method === 'POST' && !req.body?.leads);
@@ -69,6 +71,7 @@ router.post('/', ctrl.create);
 router.post('/sync', ctrl.sync);
 router.post('/validate', ctrl.validate);
 router.put('/:id', ctrl.update);
+router.post('/:id/submit', ctrl.submitDraft);
 router.delete('/:id', ctrl.remove);
 router.post('/:id/test', ctrl.sendTest);
 router.post('/:id/broadcast', ctrl.broadcast);

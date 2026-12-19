@@ -28,6 +28,7 @@ import MentionText from '../../../components/leads/MentionText';
 import LeadTagsCard from '../../../components/leads/LeadTagsCard';
 import CopyPhone from '../../../components/leads/CopyPhone';
 import SendResourcesDialog from '../../../components/leads/SendResourcesDialog';
+import { useRefreshOnReturn } from '../../../hooks/useRefreshOnReturn';
 import './LeadDetailV3.css';
 
 /** "2026 · B.Tech / B.E · Data Analytics": what the priority rules read (server services/leadPriority). */
@@ -157,6 +158,9 @@ const LeadDetailV3: React.FC = () => {
   }, [leadId]);
 
   useEffect(() => { load(); }, [load]);
+  // Back on this tab after 30 s or more: reload the lead quietly. Not while a dialog, the chat or a
+  // menu is open, something is saving, or a note is half-written (nothing typed is ever lost).
+  useRefreshOnReturn(load, { paused: !!modal || stageDialog.open || sendOpen || showChat || !!menu || busy || !!noteDraft.trim() });
   // The "How did the call go?" prompt saved an outcome for this lead: show it.
   useEffect(() => {
     const onAct = (e: Event) => { if ((e as CustomEvent).detail?.leadId === leadId) load(); };

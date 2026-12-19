@@ -35,6 +35,7 @@ const Chip: React.FC<{ on: boolean; onClick: () => void; children: React.ReactNo
 );
 
 const STATUS: Record<string, { bg: string; c: string; label: string }> = {
+  DRAFT: { bg: '#e0e7ff', c: '#3730a3', label: 'Draft' },
   APPROVED: { bg: C.greenBg, c: C.green, label: 'Approved' },
   PENDING: { bg: C.amberBg, c: C.amber, label: 'In review' },
   IN_APPEAL: { bg: C.amberBg, c: C.amber, label: 'In appeal' },
@@ -276,8 +277,11 @@ const Modal: React.FC<{ title: string; onClose: () => void; wide?: boolean; chil
   </div>
 );
 
-const Editor: React.FC<{ initial?: WaTemplate | null; draft?: WaTemplateInput | null; onClose: () => void; onSaved: (msg: string) => void }> = ({ initial, draft, onClose, onSaved }) => {
-  const editing = !!initial;
+const Editor: React.FC<{ initial?: WaTemplate | null; draft?: WaTemplateInput | null; onClose: () => void; onSaved: (msg: string) => void; onChanged?: () => void }> = ({ initial, draft, onClose, onSaved, onChanged }) => {
+  // `editing` = a template already on Meta (name, language locked). A saved draft is still fully editable.
+  const editing = !!initial && initial.status !== 'DRAFT';
+  // The draft this form saves to: the one opened, or the one made by "Save as draft" / a refused submit.
+  const [draftId, setDraftId] = useState<string | null>(initial?.status === 'DRAFT' ? initial._id : null);
   const [t, setT] = useState<WaTemplateInput>(() => initial ? {
     name: initial.name, language: initial.language, category: initial.category,
     header: { format: (['NONE', 'TEXT', 'IMAGE', 'DOCUMENT'].includes(initial.header?.format) ? initial.header.format : 'NONE') as any, text: initial.header?.text, imageUrl: initial.header?.imageUrl, documentUrl: initial.header?.documentUrl, fileName: initial.header?.fileName },
@@ -286,7 +290,7 @@ const Editor: React.FC<{ initial?: WaTemplate | null; draft?: WaTemplateInput | 
     auth: initial.auth || { securityRecommendation: true, codeExpiryMinutes: 10 },
   } : (draft || { name: '', language: 'en', category: 'UTILITY', header: { format: 'NONE' }, body: '', bodyExamples: [], footer: '', buttons: [] }));
   const [saving, setSaving] = useState(false);
-  const [err, setErr] = useState('');
+  const [err, setErr] = useState(initial?.status === 'DRAFT' && initial.draftError ? `Last time this could not go to Meta: ${initial.draftError}` : '');
   const bodyRef = useRef<HTMLTextAreaElement>(null);
   const set = (patch: Partial<WaTemplateInput>) => setT((x) => ({ ...x, ...patch }));
   const isAuth = t.category === 'AUTHENTICATION';
@@ -302,20 +306,38 @@ const Editor: React.FC<{ initial?: WaTemplate | null; draft?: WaTemplateInput | 
   };
   const setButton = (i: number, patch: Partial<WaButton>) => set({ buttons: (t.buttons || []).map((b, k) => k === i ? { ...b, ...patch } : b) });
 
+  const [savingDraft, setSavingDraft] = useState(false);
   const save = async () => {
     setSaving(true); setErr('');
     try {
       const payload = { ...t, bodyExamples: (t.bodyExamples || []).slice(0, n) };
       if (editing) await waTemplateApi.update(initial!._id, payload);
+      else if (draftId) await waTemplateApi.update(draftId, payload);
       else await waTemplateApi.create(payload);
       onSaved(editing ? 'Changes submitted — Meta will review them again.' : `"${t.name}" submitted to Meta for review. Approval usually takes a few minutes.`);
-    } catch (e) { setErr(errMsg(e, 'Could not submit the template')); }
+    } catch (e: any) {
+      // Refused (our checks or Meta): the server kept it as a draft. Stay open so it can be fixed.
+      const kept = e?.response?.data?.draft;
+      if (kept?._id) { setDraftId(kept._id); onChanged?.(); }
+      setErr(errMsg(e, 'Could not submit the template'));
+    }
     setSaving(false);
+  };
+  /** Save here only: nothing goes to Meta. Only the name is needed. */
+  const saveDraft = async () => {
+    setSavingDraft(true); setErr('');
+    try {
+      const payload = { ...t, bodyExamples: (t.bodyExamples || []).slice(0, n) };
+      if (draftId) await waTemplateApi.update(draftId, payload, true);
+      else await waTemplateApi.create(payload, true);
+      onSaved(`"${t.name}" saved as a draft. Nothing was sent to Meta: submit it for approval when it is ready.`);
+    } catch (e) { setErr(errMsg(e, 'Could not save the draft')); }
+    setSavingDraft(false);
   };
 
   return (
-    <Modal title={editing ? `Edit ${initial!.name}` : 'New WhatsApp template'} onClose={onClose} wide>
-      {!editing && !draft && (
+    <Modal title={editing ? `Edit ${initial!.name}` : draftId ? `Draft: ${t.name || initial?.name || 'template'}` : 'New WhatsApp template'} onClose={onClose} wide>
+      {!editing && !draft && !draftId && (
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', margin: '8px 0 4px' }}>
           <span style={{ fontSize: 12, color: C.muted, alignSelf: 'center' }}>Start from:</span>
           {STARTERS.map((s) => <button key={s.title} style={{ ...btn(), padding: '4px 10px', fontSize: 12 }} onClick={() => setT(JSON.parse(JSON.stringify(s.input)))}>{s.title}</button>)}
@@ -437,7 +459,8 @@ const Editor: React.FC<{ initial?: WaTemplate | null; draft?: WaTemplateInput | 
       {err && <div style={{ background: C.redBg, color: C.red, borderRadius: 8, padding: '8px 12px', fontSize: 13, marginTop: 14 }}>{err}</div>}
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>
         <button style={btn()} onClick={onClose}>Cancel</button>
-        <button style={btn('primary')} disabled={saving} onClick={save}>{saving ? 'Submitting to Meta…' : editing ? 'Save & resubmit' : 'Submit for approval'}</button>
+        {!editing && <button style={btn()} disabled={saving || savingDraft || !t.name} onClick={saveDraft} title={t.name ? 'Keep it here without sending it to Meta' : 'Give it a name first'}>{savingDraft ? 'Saving…' : 'Save as draft'}</button>}
+        <button style={btn('primary')} disabled={saving || savingDraft} onClick={save}>{saving ? 'Submitting to Meta…' : editing ? 'Save & resubmit' : 'Submit for approval'}</button>
       </div>
       <style>{`@media (max-width: 760px) { .wa-editor-grid { grid-template-columns: 1fr !important; } }`}</style>
     </Modal>
@@ -893,7 +916,7 @@ const SOURCE: Record<string, { label: string; cls: string; icon: string }> = {
   system: { label: 'Automatic', cls: 'teal', icon: 'bi-lightning-charge-fill' },
 };
 const STATUS_GROUPS: Record<string, string[]> = {
-  approved: ['APPROVED'], review: ['PENDING', 'IN_APPEAL'], rejected: ['REJECTED', 'PAUSED', 'DISABLED'], deleted: ['DELETED'],
+  draft: ['DRAFT'], approved: ['APPROVED'], review: ['PENDING', 'IN_APPEAL'], rejected: ['REJECTED', 'PAUSED', 'DISABLED'], deleted: ['DELETED'],
 };
 const PAGE = 10;
 const when = (iso?: string) => (iso ? new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true }) : '—');
@@ -972,7 +995,8 @@ const HeroArt: React.FC<{ tab: Tab }> = ({ tab }) => (
 const TemplatesTab: React.FC<{
   templates: WaTemplate[]; busy: string;
   onNew: () => void; onEdit: (t: WaTemplate) => void; onSend: (t: WaTemplate) => void; onDelete: (t: WaTemplate) => void; onRefresh: () => void;
-}> = ({ templates, busy, onNew, onEdit, onSend, onDelete, onRefresh }) => {
+  onSubmitDraft: (t: WaTemplate) => void;
+}> = ({ templates, busy, onNew, onEdit, onSend, onDelete, onRefresh, onSubmitDraft }) => {
   const [q, setQ] = useState('');
   const [status, setStatus] = useState('');
   const [category, setCategory] = useState('');
@@ -997,7 +1021,7 @@ const TemplatesTab: React.FC<{
     .filter((t) => !source || t.source === source)
     .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
   const slice = rows.slice((page - 1) * PAGE, page * PAGE);
-  const editable = (t: WaTemplate) => !!t.metaId && t.status !== 'DELETED' && ['REJECTED', 'APPROVED', 'PAUSED'].includes(t.status);
+  const editable = (t: WaTemplate) => t.status === 'DRAFT' || (!!t.metaId && t.status !== 'DELETED' && ['REJECTED', 'APPROVED', 'PAUSED'].includes(t.status));
   const exportCsv = () => downloadCsv('whatsapp-templates.csv', [
     ['Name', 'Category', 'Language', 'Status', 'Variables', 'Source', 'Used in', 'Last updated', 'Message'],
     ...rows.map((t) => [t.name, t.category, t.language, t.status, t.shape.bodyVarCount, t.source === 'meta' ? 'Meta' : 'Created here', t.usedBy.join('; '), when(t.updatedAt), t.body]),
@@ -1016,7 +1040,7 @@ const TemplatesTab: React.FC<{
         <label className="wat-search"><i className="bi bi-search" /><input placeholder="Search by template name or message…" value={q} onChange={(e) => setQ(e.target.value)} /></label>
         <label className="wat-select"><span>Status:</span>
           <select value={status} onChange={(e) => setStatus(e.target.value)}>
-            <option value="">All Statuses</option><option value="approved">Approved</option><option value="review">In review</option><option value="rejected">Rejected / paused</option><option value="deleted">Deleted on Meta</option>
+            <option value="">All Statuses</option><option value="draft">Drafts (not sent to Meta)</option><option value="approved">Approved</option><option value="review">In review</option><option value="rejected">Rejected / paused</option><option value="deleted">Deleted on Meta</option>
           </select>
         </label>
         <label className="wat-select"><span>Category:</span>
@@ -1051,7 +1075,7 @@ const TemplatesTab: React.FC<{
                         <small>{t.language}{t.usedBy.length ? ` · used in ${t.usedBy.length} place${t.usedBy.length === 1 ? '' : 's'}` : ' · not used yet'}{t.shape.urlButtonIndex >= 0 ? ' · personal link' : ''}</small></div></div>
                     </td>
                     <td><Pill cls={cat.cls} icon={cat.icon}>{cat.label}</Pill></td>
-                    <td className="wat-preview-cell"><span>{firstLine(t.body)}</span>{t.rejectedReason && <small className="bad">Meta: {t.rejectedReason.replace(/_/g, ' ').toLowerCase()}</small>}</td>
+                    <td className="wat-preview-cell"><span>{firstLine(t.body)}</span>{t.rejectedReason && <small className="bad">Meta: {t.rejectedReason.replace(/_/g, ' ').toLowerCase()}</small>}{t.status === 'DRAFT' && t.draftError && <small className="bad">Not sent: {t.draftError}</small>}</td>
                     <td className="c"><span className="wat-count">{t.shape.bodyVarCount}</span></td>
                     <td>{t.source === 'meta' ? <Pill cls="meta" icon="fa-brands fa-meta">Meta</Pill> : <Pill cls="muted" icon="bi-pencil-square">Created here</Pill>}</td>
                     <td><Badge status={t.status} /></td>
@@ -1059,12 +1083,14 @@ const TemplatesTab: React.FC<{
                     <td className="c">
                       <div className="wat-actions">
                         <button type="button" title="Preview" aria-label={`Preview ${t.name}`} onClick={() => setViewing(t)}><i className="bi bi-eye" /></button>
-                        <button type="button" title={editable(t) ? 'Edit' : 'Only approved, rejected or paused templates can be edited'} aria-label={`Edit ${t.name}`} disabled={!editable(t)} onClick={() => onEdit(t)}><i className="bi bi-pencil" /></button>
+                        <button type="button" title={editable(t) ? 'Edit' : 'In review on Meta: wait for approval or rejection, then edit'} aria-label={`Edit ${t.name}`} disabled={!editable(t)} onClick={() => onEdit(t)}><i className="bi bi-pencil" /></button>
                         <span className="wat-menu-wrap">
                           <button type="button" aria-label={`More for ${t.name}`} onClick={(e) => { e.stopPropagation(); setMenu(menu === t._id ? '' : t._id); }}><i className="bi bi-three-dots-vertical" /></button>
                           {menu === t._id && (
                             <span className="wat-menu" role="menu">
-                              <button type="button" role="menuitem" disabled={t.status !== 'APPROVED'} onClick={() => onSend(t)}><i className="bi bi-send" /> Send</button>
+                              {t.status === 'DRAFT'
+                                ? <button type="button" role="menuitem" disabled={busy === `submit:${t._id}`} onClick={() => { setMenu(''); onSubmitDraft(t); }}><i className="bi bi-cloud-upload" /> Submit for approval</button>
+                                : <button type="button" role="menuitem" disabled={t.status !== 'APPROVED'} onClick={() => onSend(t)}><i className="bi bi-send" /> Send</button>}
                               <button type="button" role="menuitem" onClick={() => navigator.clipboard?.writeText(t.name)}><i className="bi bi-clipboard" /> Copy name</button>
                               <button type="button" role="menuitem" className="danger" onClick={() => onDelete(t)}><i className="bi bi-trash" /> Delete</button>
                             </span>
@@ -1523,9 +1549,20 @@ const WhatsAppTemplates: React.FC = () => {
   };
 
   const remove = async (t: WaTemplate) => {
-    if (!window.confirm(`Delete "${t.name}" (${t.language}) from Meta and the LMS? Meta does not let you reuse this name for 30 days.`)) return;
+    const ask = t.status === 'DRAFT'
+      ? `Delete the draft "${t.name}"? It was never sent to Meta, so nothing changes there.`
+      : `Delete "${t.name}" (${t.language}) from Meta and the LMS? Meta does not let you reuse this name for 30 days.`;
+    if (!window.confirm(ask)) return;
     try { await waTemplateApi.remove(t._id); say('ok', `Deleted ${t.name}.`); await loadAll(); }
     catch (e) { say('err', errMsg(e, 'Delete failed')); }
+  };
+
+  const submitDraft = async (t: WaTemplate) => {
+    setBusy(`submit:${t._id}`);
+    try { await waTemplateApi.submitDraft(t._id); say('ok', `"${t.name}" submitted to Meta for review. Approval usually takes a few minutes.`); }
+    catch (e) { say('err', errMsg(e, 'Could not submit the draft')); }
+    setBusy('');
+    await loadAll();
   };
 
   const assign = async (p: WaPurpose, templateId: string) => {
@@ -1583,14 +1620,14 @@ const WhatsAppTemplates: React.FC = () => {
 
       {loading ? <div className="wat-card wat-empty">Loading…</div> : conn?.wabaId ? (
         <>
-          {tab === 'templates' && <TemplatesTab templates={templates} busy={busy} onNew={() => setEditor({})} onEdit={(t) => setEditor({ initial: t })} onSend={setSending} onDelete={remove} onRefresh={loadAll} />}
+          {tab === 'templates' && <TemplatesTab templates={templates} busy={busy} onNew={() => setEditor({})} onEdit={(t) => setEditor({ initial: t })} onSend={setSending} onDelete={remove} onRefresh={loadAll} onSubmitDraft={submitDraft} />}
           {tab === 'usage' && <UsageTab templates={templates} usage={usage} compat={compat} busy={busy} onAssign={assign} onCreateFor={(p) => setEditor({ draft: draftForPurpose(p) })} />}
           {tab === 'delivery' && <DeliveryLog templates={templates} />}
           {tab === 'history' && <HistoryTab history={history} onChanged={loadHistory} />}
         </>
       ) : null}
 
-      {editor && <Editor initial={editor.initial} draft={editor.draft} onClose={() => setEditor(null)} onSaved={(m) => { setEditor(null); say('ok', m); loadAll(); }} />}
+      {editor && <Editor initial={editor.initial} draft={editor.draft} onClose={() => setEditor(null)} onSaved={(m) => { setEditor(null); say('ok', m); loadAll(); }} onChanged={loadAll} />}
       {sending && <SendModal t={sending} templates={templates} onClose={() => setSending(null)} onDone={(m) => { setSending(null); say('ok', m); if (m.startsWith('Broadcast')) setTab('history'); else if (m.startsWith('Accepted')) setTab('delivery'); }} />}
     </div>
   );

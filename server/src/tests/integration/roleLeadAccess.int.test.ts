@@ -229,8 +229,14 @@ describe('a campaign-limited person (with Full Lead Management) sees only their 
   it('they cannot change lead access, nor touch the WhatsApp connection', async () => {
     const r = await as('agency').put(`/api/v1/roles/${agencyRole._id}`, { leadAccess: { mode: 'all' } });
     expect(r.status).toBe(403); // no manage_roles, and limited anyway
+    // They may read WHICH account is connected (the templates page needs it to open; no token
+    // comes back), but not change or test it. Bug 2026-12-19: reading was blocked too, so the
+    // page never showed "New Template" and they could not submit one.
     const conn = await as('agency').get('/api/v1/whatsapp-templates/connection');
-    expect(conn.status).toBe(403);
+    expect(conn.status).toBe(200);
+    expect(Object.keys(conn.body.data).sort()).toEqual(['source', 'wabaId']);
+    expect((await as('agency').put('/api/v1/whatsapp-templates/connection', { wabaId: '123' })).status).toBe(403);
+    expect((await as('agency').post('/api/v1/whatsapp-templates/connection/test', {})).status).toBe(403);
     expect((await as('agency').get('/api/v1/whatsapp-templates/batches')).status).toBe(403);
     expect((await as('admin').get('/api/v1/whatsapp-templates/batches')).status).not.toBe(403);
   });

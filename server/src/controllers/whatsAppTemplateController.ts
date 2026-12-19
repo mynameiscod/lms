@@ -19,7 +19,8 @@ const wrap = (fn: (req: Request, res: Response) => Promise<any>) => async (req: 
   } catch (e: any) {
     const status = e instanceof svc.WaTemplateError ? e.status : 500;
     if (status === 500) console.error('[wa-templates]', e);
-    res.status(status).json({ success: false, message: e?.message || 'Something went wrong', ...(e?.code && e instanceof svc.WaTemplateError ? { code: e.code } : {}) });
+    res.status(status).json({ success: false, message: e?.message || 'Something went wrong', ...(e?.code && e instanceof svc.WaTemplateError ? { code: e.code } : {}),
+      ...(e instanceof svc.WaTemplateError && e.draft ? { draft: e.draft } : {}) });
   }
 };
 
@@ -47,13 +48,23 @@ export const sync = wrap(async (req, res) => {
   res.json({ success: true, data: await svc.syncTemplates(tId(req)) });
 });
 
+/** POST / — submit to Meta; with `asDraft: true`, only save it here as a draft. */
 export const create = wrap(async (req, res) => {
-  const doc = await svc.createTemplate(tId(req), uId(req), req.body || {});
+  const { asDraft, ...input } = req.body || {};
+  const doc = asDraft ? await svc.saveDraft(tId(req), uId(req), input) : await svc.createTemplate(tId(req), uId(req), input);
   res.status(201).json({ success: true, data: doc });
 });
 
+/** PUT /:id — a draft is saved again (`asDraft`) or submitted; a template on Meta is edited (Meta reviews it again). */
 export const update = wrap(async (req, res) => {
-  res.json({ success: true, data: await svc.updateTemplate(tId(req), req.params.id, req.body || {}) });
+  const { asDraft, ...input } = req.body || {};
+  res.json({ success: true, data: asDraft ? await svc.saveDraft(tId(req), uId(req), input, req.params.id) : await svc.updateTemplate(tId(req), req.params.id, input, uId(req)) });
+});
+
+/** POST /:id/submit — send a saved draft to Meta as it is. */
+export const submitDraft = wrap(async (req, res) => {
+  const d: any = await svc.getDraft(tId(req), req.params.id);
+  res.json({ success: true, data: await svc.createTemplate(tId(req), uId(req), d, req.params.id) });
 });
 
 export const remove = wrap(async (req, res) => {

@@ -21,6 +21,8 @@ export interface WaTemplate {
   status: string;
   metaId?: string;
   rejectedReason?: string;
+  /** A DRAFT that could not go to Meta: why. */
+  draftError?: string;
   qualityScore?: string;
   header: { format: 'NONE' | 'TEXT' | 'IMAGE' | 'VIDEO' | 'DOCUMENT'; text?: string; imageUrl?: string; documentUrl?: string; fileName?: string };
   body: string;
@@ -95,8 +97,11 @@ export const waTemplateApi = {
   testConnection: () => axios.post(`${BASE}/connection/test`, {}, h()).then(d) as Promise<{ ok: boolean; wabaId: string; name: string }>,
   list: () => axios.get(`${BASE}`, h()).then(d) as Promise<WaTemplate[]>,
   sync: () => axios.post(`${BASE}/sync`, {}, h()).then(d) as Promise<{ total: number; created: number; updated: number; markedDeleted: number }>,
-  create: (input: WaTemplateInput) => axios.post(`${BASE}`, input, h()).then(d) as Promise<WaTemplate>,
-  update: (id: string, input: WaTemplateInput) => axios.put(`${BASE}/${id}`, input, h()).then(d) as Promise<WaTemplate>,
+  /** asDraft: save here only (nothing goes to Meta). Otherwise submit; if that fails it is kept as a draft (error code SAVED_AS_DRAFT, `draft` in the response). */
+  create: (input: WaTemplateInput, asDraft = false) => axios.post(`${BASE}`, { ...input, asDraft }, h()).then(d) as Promise<WaTemplate>,
+  update: (id: string, input: WaTemplateInput, asDraft = false) => axios.put(`${BASE}/${id}`, { ...input, asDraft }, h()).then(d) as Promise<WaTemplate>,
+  /** Send a saved draft to Meta for approval as it is. */
+  submitDraft: (id: string) => axios.post(`${BASE}/${id}/submit`, {}, h()).then(d) as Promise<WaTemplate>,
   remove: (id: string) => axios.delete(`${BASE}/${id}`, h()),
   usage: () => axios.get(`${BASE}/usage`, h()).then(d) as Promise<WaPurpose[]>,
   compatibility: () => axios.get(`${BASE}/usage/compatibility`, h()).then(d) as Promise<Record<string, Record<string, WaCompat>>>,

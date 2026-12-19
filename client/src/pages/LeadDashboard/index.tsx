@@ -13,6 +13,8 @@ import TrendChart, { SERIES } from './TrendChart';
 import LeadKanbanPage from '../LeadKanban';
 import ActionMenu from '../../components/common/ActionMenu';
 import SendResourcesDialog from '../../components/leads/SendResourcesDialog';
+import UpdatedAgo from '../../components/leads/UpdatedAgo';
+import { useRefreshOnReturn } from '../../hooks/useRefreshOnReturn';
 import './LeadDashboard.css';
 
 /**
@@ -154,6 +156,7 @@ const LeadDashboard: React.FC = () => {
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
   const [loadingLeads, setLoadingLeads] = useState(true);
+  const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
   const [stages, setStages] = useState<any[]>([]);
   // Sub-stages per stage id, for the second-level filter (shown once a stage is picked).
   const [subStagesByStage, setSubStagesByStage] = useState<Record<string, { _id: string; name: string }[]>>({});
@@ -260,6 +263,7 @@ const LeadDashboard: React.FC = () => {
     try {
       const r: any = await leadApi.getLeads(listParams);
       setLeads(r.data?.leads || []); setTotal(r.data?.total || 0); setTotalPages(r.data?.totalPages || 1);
+      setUpdatedAt(new Date());
     } catch (e: any) { notify('danger', e.message || 'Could not load leads'); }
     finally { setLoadingLeads(false); }
   }, [listParams]);
@@ -267,6 +271,10 @@ const LeadDashboard: React.FC = () => {
   useEffect(() => { setSelected(new Set()); }, [listParams]);
 
   const refreshAll = () => { loadDash(); loadLeads(); };
+  // Back on this tab after 30 s or more: reload the counts and the list quietly (same page,
+  // filters and scroll). Not while a dialog or menu is open or rows are ticked.
+  const busyWithSomething = addOpen || assignOpen || importOpen || waOpen || reassignOpen || rangeOpen || !!stageDialog || !!sendFor || !!menuFor || selected.size > 0;
+  useRefreshOnReturn(refreshAll, { paused: busyWithSomething });
   const goTab = (t: Tab) => { setTab(t); setPage(1); tableRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
   const clearFilters = () => {
     setFilters({ stageId: '', subStageId: '', course: '', source: '', campaign: '', assignedTo: '', teamManager: '', gender: '', reached: '', dateField: '' });
@@ -687,6 +695,7 @@ const LeadDashboard: React.FC = () => {
           <button type="button" className="ldb-link" onClick={clearFilters} title="Reset every filter and the search"><i className="bi bi-x-circle" /> Clear filters</button>
         )}
         <div className="ldb-filters-right">
+          <UpdatedAgo at={updatedAt} onRefresh={refreshAll} busy={loadingLeads} />
           {canBulk && <button className="ldb-reassign-btn" onClick={() => setReassignOpen(true)} title="Share leads between counsellors (round robin), optionally changing their stage"><i className="bi bi-people" /> Bulk reassign</button>}
           <button className="ldb-icon-btn" onClick={exportExcel} title="Export to Excel" aria-label="Export to Excel"><i className="bi bi-download" /></button>
         </div>

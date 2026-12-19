@@ -116,7 +116,7 @@
 .ldb-filters { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
 .ldb-filters select { border: 1px solid var(--ldb-line); background: var(--ldb-surface); border-radius: 8px; padding: 8px 30px 8px 12px; font-size: 0.86rem; font-weight: 600; color: var(--ldb-ink-2); min-width: 150px; max-width: 220px; }
 .ldb-filters select:disabled { opacity: 0.5; }
-.ldb-filters-right { margin-left: auto; display: flex; gap: 8px; }
+.ldb-filters-right { margin-left: auto; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
 .ldb-icon-btn { border: 1px solid var(--ldb-line); background: var(--ldb-surface); border-radius: 8px; width: 34px; height: 34px; display: inline-grid; place-items: center; color: var(--ldb-ink-2); }
 .ldb-icon-btn:hover { color: var(--ldb-accent); border-color: #c7cbff; }
 .ldb-reassign-btn { border: 1px solid var(--ldb-line); background: var(--ldb-surface); border-radius: 8px; height: 34px; padding: 0 12px; display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 0.84rem; color: var(--ldb-ink-2); white-space: nowrap; }

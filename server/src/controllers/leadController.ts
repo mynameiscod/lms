@@ -7,6 +7,7 @@ import { validCallOutcomeCodes } from '../services/leadPicklistService';
 import LeadStage from '../models/LeadStage';
 import User from '../models/User';
 import FollowUpReminder from '../models/FollowUpReminder';
+import { closeOpenFollowUps, REPLACED_NOTE } from '../services/leadFollowUpService';
 import Role from '../models/Role';
 import AuditLog from '../models/AuditLog';
 import { deleteLeadVisitorData, moveVisitorsToLead } from '../services/websiteTracking/link';
@@ -798,6 +799,12 @@ export const updateLead = async (req: AuthenticatedRequest, res: Response<ApiRes
 
     const oldAssignedToId = currentLead.assignedTo ? String((currentLead.assignedTo as any)._id) : null;
     const newAssignedToId = assignedTo !== undefined ? (assignedTo || null) : oldAssignedToId;
+    // Edit lead sends the follow-up date on every save. Only a CHANGED date counts (bug 2026-12-19: an
+    // untouched form wrote an old date back over the follow-up set with Change, so the list said overdue).
+    const fuNew = nextFollowUp ? new Date(nextFollowUp) : null;
+    if (fuNew && Number.isNaN(fuNew.getTime())) return res.status(400).json({ success: false, message: 'Invalid follow-up date' });
+    const fuOld = currentLead.nextFollowUp ? new Date(currentLead.nextFollowUp).getTime() : null;
+    const fuChanged = nextFollowUp !== undefined && (fuNew ? fuOld === null || Math.abs(fuNew.getTime() - fuOld) >= 60_000 : fuOld !== null);
     // A NEW owner must be a counsellor (admins or a BDM role). Keeping the current owner is always fine.
     if (newAssignedToId && String(newAssignedToId) !== String(oldAssignedToId || '') && !(await isCounsellor(String(req.tenantId), String(newAssignedToId)))) {
       return res.status(400).json({ success: false, message: COUNSELLOR_RULE_TEXT });
@@ -834,7 +841,7 @@ export const updateLead = async (req: AuthenticatedRequest, res: Response<ApiRes
         ...(assignedTo !== undefined && { assignedTo: assignedTo || null }),
         // keep the assignment record in step, so a reassign is never undone by a stale 'assignment.assignedTo'
         ...(assignedTo !== undefined && String(assignedTo || '') !== String(oldAssignedToId || '') && { 'assignment.assignedTo': assignedTo || null, 'assignment.assignedBy': req.user!.id, 'assignment.assignedAt': new Date(), 'assignment.firstCallAt': null, 'assignment.bulkRunId': null }),
-        ...(nextFollowUp !== undefined && { nextFollowUp: nextFollowUp || null }),
+        ...(fuChanged && { nextFollowUp: fuNew }),
         ...(notes !== undefined && { notes }),
         ...(interestConcerns !== undefined && { interestConcerns }),
         ...(notInterestedReason !== undefined && { notInterestedReason }),
@@ -861,6 +868,21 @@ export const updateLead = async (req: AuthenticatedRequest, res: Response<ApiRes
 
     if (!lead) {
       return res.status(404).json({ success: false, message: 'Lead not found' });
+    }
+
+    // A changed follow-up date is a real follow-up: it replaces the open ones (one next step per lead),
+    // the same as "Schedule follow-up". Emptied: the open ones are closed. The lead's date then follows
+    // the tasks (models/FollowUpReminder.ts → syncLeadNextFollowUp).
+    if (fuChanged) {
+      try {
+        if (fuNew) {
+          const owner = (lead.assignedTo as any)?._id || lead.assignedTo || req.user!.id;
+          const t = await FollowUpReminder.create({ tenantId: req.tenantId, leadId: lead._id, assignedTo: owner, createdBy: req.user!.id, type: 'call', title: `Follow up with ${lead.name}`, description: 'Set in Edit lead', scheduledAt: fuNew, priority: 'medium', status: 'scheduled' } as any);
+          await closeOpenFollowUps(req.tenantId, lead._id, t._id, REPLACED_NOTE);
+        } else {
+          await closeOpenFollowUps(req.tenantId, lead._id, null, 'Closed: the follow-up date was cleared in Edit lead');
+        }
+      } catch (e: any) { console.error('[lead] follow-up from Edit lead failed:', e?.message); }
     }
 
     // Details that decide priority changed, or it was handed back to Automatic: decide again

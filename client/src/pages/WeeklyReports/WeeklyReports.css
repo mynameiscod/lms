@@ -288,11 +288,11 @@
 .sb-hint.warn { color: #B86B00; }
 .sb-list-tools { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
 .sb-search { padding: 8px 12px; border: 1.5px solid #E2EAF2; border-radius: 10px; font-size: 13.5px; color: #102A4F; min-width: 220px; }
-.sb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; max-height: 280px; overflow-y: auto; padding: 2px; }
+.sb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; max-height: 300px; overflow-y: auto; padding: 2px; }
 .sb-batch { display: flex; align-items: center; gap: 8px; padding: 9px 12px; border: 1px solid #DBE2EE; border-radius: 10px; background: #fff; cursor: pointer; font-size: 13.5px; color: #33475B; min-width: 0; }
 .sb-batch.on { border-color: #359AAD; background: #EEF8FA; color: #051D64; }
 .sb-batch input { margin: 0; flex: none; accent-color: #051D64; }
-.sb-batch-name { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sb-batch-name { flex: 1; min-width: 0; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .sb-batch-n { flex: none; font-size: 12px; font-weight: 700; color: #64748B; background: #F4F8FC; border-radius: 999px; padding: 1px 8px; }
 .sb-none { font-size: 13px; color: #64748B; padding: 6px 0; }
 .sb-foot { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding-top: 12px; border-top: 1px solid #EEF2F7; }

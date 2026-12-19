@@ -31,6 +31,8 @@ export { templateShape };
 const GRAPH = 'https://graph.facebook.com/v21.0';
 
 export class WaTemplateError extends Error {
+  /** Set when the template could not go to Meta and was kept as a draft instead (nothing typed is lost). */
+  public draft?: any;
   constructor(message: string, public status = 400, public code?: string) { super(message); }
 }
 
@@ -297,19 +299,97 @@ function fromMeta(m: any): Partial<IWhatsAppTemplate> {
 
 // ── CRUD ──────────────────────────────────────────────────────────────────────
 
-export async function createTemplate(tenantId: string, userId: string, input: TemplateInput) {
+const NAME_RE = /^[a-z0-9_]{1,512}$/;
+const NAME_HINT = 'Name: lowercase letters, numbers and underscores only (e.g. batch_start_reminder).';
+
+/** The stored content of a template, from what was typed (Authentication templates have a fixed shape). */
+function contentOf(input: TemplateInput) {
+  return {
+    header: input.category === 'AUTHENTICATION' ? { format: 'NONE' } : (input.header || { format: 'NONE' }),
+    body: input.category === 'AUTHENTICATION'
+      ? `*{{1}}* is your verification code.${input.auth?.securityRecommendation !== false ? ' For your security, do not share this code.' : ''}`
+      : (input.body || ''),
+    bodyExamples: input.category === 'AUTHENTICATION' ? ['123456'] : (input.bodyExamples || []),
+    footer: input.category === 'AUTHENTICATION'
+      ? (input.auth?.codeExpiryMinutes ? `This code expires in ${input.auth.codeExpiryMinutes} minutes.` : undefined)
+      : input.footer,
+    buttons: input.category === 'AUTHENTICATION' ? [{ type: 'OTP', text: 'Copy code' }] : (input.buttons || []),
+    auth: input.category === 'AUTHENTICATION' ? { securityRecommendation: input.auth?.securityRecommendation !== false, codeExpiryMinutes: input.auth?.codeExpiryMinutes } : undefined,
+  };
+}
+
+/** Another live template (not this draft, not deleted) already has this name + language. */
+async function nameTaken(tenantId: string, name: string, language: string, exceptId?: any) {
+  const other = await WhatsAppTemplate.findOne({ tenantId, name, language, ...(exceptId ? { _id: { $ne: exceptId } } : {}) }).select('status').lean();
+  return other && other.status !== 'DELETED' ? other : null;
+}
+
+/**
+ * Save a draft: kept in the LMS only, nothing goes to Meta. Only the name is checked (with the
+ * language it is the template's key); everything else can be half-done. `id` = an existing draft.
+ */
+export async function saveDraft(tenantId: string, userId: string, input: TemplateInput, id?: string, draftError?: string) {
+  if (!NAME_RE.test(input.name || '')) throw new WaTemplateError(`${NAME_HINT} The name is needed to save a draft.`);
+  const language = input.language || 'en';
+  const category = (['UTILITY', 'MARKETING', 'AUTHENTICATION'].includes(input.category) ? input.category : 'UTILITY') as WaTemplateCategory;
+  const current: any = id ? await WhatsAppTemplate.findOne({ _id: id, tenantId }) : null;
+  if (id && !current) throw new WaTemplateError('Template not found', 404);
+  if (current && current.status !== 'DRAFT') throw new WaTemplateError('Only drafts are saved without going to Meta.');
+  if (await nameTaken(tenantId, input.name, language, current?._id)) throw new WaTemplateError(`A template "${input.name}" (${language}) already exists. Pick another name.`);
+  // A deleted template with this name is only a leftover: the draft takes its place.
+  await WhatsAppTemplate.deleteMany({ tenantId, name: input.name, language, status: 'DELETED', ...(current ? { _id: { $ne: current._id } } : {}) });
+  const fields = {
+    name: input.name, language, category, status: 'DRAFT', ...contentOf({ ...input, category }),
+    draftError: draftError || undefined, rejectedReason: undefined, source: 'lms', createdBy: current?.createdBy || userId,
+  };
+  if (current) { Object.assign(current, fields); await current.save(); return current; }
+  return WhatsAppTemplate.create({ tenantId, ...fields });
+}
+
+/** A saved draft as template input (for "Submit for approval" from the list). */
+export async function getDraft(tenantId: string, id: string): Promise<TemplateInput> {
+  const d: any = await WhatsAppTemplate.findOne({ _id: id, tenantId }).lean();
+  if (!d) throw new WaTemplateError('Template not found', 404);
+  if (d.status !== 'DRAFT') throw new WaTemplateError('This template is already on Meta.');
+  return { name: d.name, language: d.language, category: d.category, header: d.header, body: d.body, bodyExamples: d.bodyExamples, footer: d.footer, buttons: d.buttons, auth: d.auth } as any;
+}
+
+/**
+ * Submit to Meta for approval. If it cannot go (our checks, or Meta refused it), what was typed is
+ * kept as a draft with the reason, and the error says so. `draftId` = submitting an existing draft.
+ */
+export async function createTemplate(tenantId: string, userId: string, input: TemplateInput, draftId?: string) {
+  const keepAsDraft = async (reason: string) => {
+    if (!NAME_RE.test(input.name || '')) return null;
+    try { return await saveDraft(tenantId, userId, input, draftId, reason); } catch { return null; }
+  };
+  const fail = async (reason: string, status = 400): Promise<never> => {
+    const draft = await keepAsDraft(reason);
+    const e = new WaTemplateError(draft ? `${reason} Saved as a draft: fix it and submit again.` : reason, status, draft ? 'SAVED_AS_DRAFT' : undefined);
+    e.draft = draft;
+    throw e;
+  };
   const errs = validateInput(input);
-  if (errs.length) throw new WaTemplateError(errs.join(' '));
-  const exists = await WhatsAppTemplate.findOne({ tenantId, name: input.name, language: input.language });
-  if (exists && exists.status !== 'DELETED') throw new WaTemplateError(`A template "${input.name}" (${input.language}) already exists.`);
+  if (errs.length) return fail(errs.join(' '));
+  const draft: any = draftId ? await WhatsAppTemplate.findOne({ _id: draftId, tenantId }) : null;
+  if (draftId && !draft) throw new WaTemplateError('Template not found', 404);
+  if (draft && draft.status !== 'DRAFT') throw new WaTemplateError('This template is already on Meta. Use Edit to change it.');
+  if (await nameTaken(tenantId, input.name, input.language, draft?._id)) throw new WaTemplateError(`A template "${input.name}" (${input.language}) already exists.`);
 
-  const created = await withConn(tenantId, async (c) => {
-    const components = await toMetaComponents(c, input);
-    return graph('POST', `${GRAPH}/${c.wabaId}/message_templates`, c.accessToken, {
-      name: input.name, language: input.language, category: input.category, components,
+  let created: any;
+  try {
+    created = await withConn(tenantId, async (c) => {
+      const components = await toMetaComponents(c, input);
+      return graph('POST', `${GRAPH}/${c.wabaId}/message_templates`, c.accessToken, {
+        name: input.name, language: input.language, category: input.category, components,
+      });
     });
-  });
+  } catch (e: any) {
+    return fail(e?.message || 'Meta did not accept the template.', e instanceof WaTemplateError ? e.status : 400);
+  }
 
+  // A draft submitted under another name: the draft becomes this template.
+  if (draft && (draft.name !== input.name || draft.language !== input.language)) await draft.deleteOne();
   const doc = await WhatsAppTemplate.findOneAndUpdate(
     { tenantId, name: input.name, language: input.language },
     {
@@ -318,6 +398,7 @@ export async function createTemplate(tenantId: string, userId: string, input: Te
       status: created.status || 'PENDING',
       metaId: created.id,
       rejectedReason: undefined,
+      draftError: undefined,
       header: input.category === 'AUTHENTICATION' ? { format: 'NONE' } : (input.header || { format: 'NONE' }),
       body: input.category === 'AUTHENTICATION'
         ? `*{{1}}* is your verification code.${input.auth?.securityRecommendation !== false ? ' For your security, do not share this code.' : ''}`
@@ -336,9 +417,10 @@ export async function createTemplate(tenantId: string, userId: string, input: Te
 }
 
 /** Edit an existing template. Meta re-reviews it; approved templates allow ~10 edits a month. */
-export async function updateTemplate(tenantId: string, id: string, input: TemplateInput) {
+export async function updateTemplate(tenantId: string, id: string, input: TemplateInput, userId?: string) {
   const doc = await WhatsAppTemplate.findOne({ _id: id, tenantId });
   if (!doc) throw new WaTemplateError('Template not found', 404);
+  if (doc.status === 'DRAFT') return createTemplate(tenantId, userId || String(doc.createdBy || ''), { ...input, name: input.name || doc.name, language: input.language || doc.language }, id);
   if (!doc.metaId) throw new WaTemplateError('This template is not on Meta yet — delete it and create it again.');
   const merged: TemplateInput = { ...input, name: doc.name, language: doc.language, category: input.category || doc.category };
   const errs = validateInput(merged);

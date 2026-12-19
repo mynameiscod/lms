@@ -10,6 +10,8 @@ import { weeklyReportService, resolveWeek } from './weeklyReportService';
 import type { WeeklyReportData } from './weeklyReportService';
 import { getWeeklyReportEmailHtml, getWeeklyReportEmailText } from './weeklyReportEmailTemplate';
 import { sendByPurpose } from './purposeMessaging';
+import { parseRange } from './periodReportService';
+import mongoose from 'mongoose';
 
 export type Channel = 'email' | 'whatsapp';
 
@@ -20,7 +22,9 @@ export const channelsOf = (raw: unknown): Channel[] => {
 };
 
 export const weeklyReportSubject = (r: WeeklyReportData) =>
-  r.overall.hasData
+  r.period.range
+    ? (r.overall.hasData ? `Your report: ${r.overall.score}/100 (${r.period.label}) — CodeBegun` : `Your report (${r.period.label}) — CodeBegun`)
+    : r.overall.hasData
     ? `Your weekly report: ${r.overall.score}/100 (${r.period.label}) — CodeBegun`
     : `Your weekly report (${r.period.label}) — CodeBegun`;
 
@@ -45,10 +49,37 @@ export const whatsappBody = (r: WeeklyReportData, weekLabel: string) => {
   ];
 };
 
+/** What a send covers: a Mon–Sun week (weekStart), or custom dates (from..to, 2026-12-19). */
+export interface SendPeriod { weekStart?: string; from?: string; to?: string }
+
+export interface ResolvedSendPeriod {
+  start: Date; end: Date; label: string; range: boolean;
+  /** The last day (00:00) of custom dates — the send log's key with start. Null for a week. */
+  periodEnd: Date | null;
+}
+
+/** Throws PeriodRangeError for bad custom dates. */
+export function resolveSendPeriod(p: SendPeriod): ResolvedSendPeriod {
+  if (p.from || p.to) {
+    const r = parseRange(p.from, p.to);
+    const periodEnd = new Date(r.end); periodEnd.setHours(0, 0, 0, 0);
+    return { start: r.start, end: r.end, label: r.label, range: true, periodEnd };
+  }
+  const w = resolveWeek(p.weekStart);
+  return { ...w, range: false, periodEnd: null };
+}
+
+/** One student's report for the period: the weekly one, or the custom-dates one. */
+export function reportFor(studentId: string, tenantId: string, per: ResolvedSendPeriod, p: SendPeriod) {
+  return per.range
+    ? weeklyReportService.build(studentId, tenantId, per.start, per.end, per.label, true)
+    : weeklyReportService.getReport(studentId, tenantId, p.weekStart);
+}
+
 /** Send one student's report on the chosen channels and log each channel separately. */
 export async function deliver(
   tenantId: string, report: WeeklyReportData, channels: Channel[], weekStart: Date, weekLabel: string,
-  sentBy?: string, mailer?: EmailService,
+  sentBy?: string, mailer?: EmailService, periodEnd?: Date | null,
 ) {
   const results: Record<string, { ok: boolean; error?: string }> = {};
   if (channels.includes('email')) {
@@ -57,7 +88,7 @@ export async function deliver(
       .catch(() => false);
     results.email = { ok: !!ok, error: ok ? undefined : 'Email failed to send' };
     await WeeklyReportLog.create({
-      tenantId, studentId: report.student.id, batchId: report.student.batchId || undefined, weekStart,
+      tenantId, studentId: report.student.id, batchId: report.student.batchId || undefined, weekStart, periodEnd: periodEnd || undefined,
       email: report.student.email, score: report.overall.score, status: ok ? 'sent' : 'failed', channel: 'email', sentBy,
     });
   }
@@ -66,7 +97,7 @@ export async function deliver(
     const r = await sendByPurpose(tenantId, u?.phone || '', 'WEEKLY_REPORT', whatsappBody(report, weekLabel));
     results.whatsapp = r;
     await WeeklyReportLog.create({
-      tenantId, studentId: report.student.id, batchId: report.student.batchId || undefined, weekStart,
+      tenantId, studentId: report.student.id, batchId: report.student.batchId || undefined, weekStart, periodEnd: periodEnd || undefined,
       email: report.student.email, phone: u?.phone, score: report.overall.score,
       status: r.ok ? 'sent' : 'failed', channel: 'whatsapp', error: r.ok ? undefined : r.error, sentBy,
     });
@@ -74,13 +105,25 @@ export async function deliver(
   return results;
 }
 
-/** Active students of every active batch of the institute. */
-export async function allBatchStudents(tenantId: string) {
-  const batches = await Batch.find({ tenantId, isActive: true }).select('_id').lean();
+/**
+ * Active students of the chosen active batches (2026-12-19), or of every active batch when none are
+ * chosen. Chosen batches that are gone or inactive are left out — never widened to all batches.
+ */
+export async function studentsOfBatches(tenantId: string, batchIds?: string[]) {
+  const q: any = { tenantId, isActive: true };
+  if (batchIds?.length) {
+    const ids = batchIds.filter((id) => mongoose.isValidObjectId(id));
+    if (!ids.length) return [];
+    q._id = { $in: ids };
+  }
+  const batches = await Batch.find(q).select('_id').lean();
   if (!batches.length) return [];
   return User.find({ tenantId, role: 'STUDENT', isActive: true, batchId: { $in: batches.map((b: any) => b._id) } })
-    .select('_id email phone').lean();
+    .select('_id email phone batchId').lean();
 }
+
+/** Active students of every active batch of the institute. */
+export const allBatchStudents = (tenantId: string) => studentsOfBatches(tenantId);
 
 export interface SendManyResult { total: number; sent: number; failed: number; skippedEmpty: number; skippedAlreadySent: number }
 
@@ -91,14 +134,15 @@ export interface SendManyResult { total: number; sent: number; failed: number; s
  */
 export async function sendMany(
   tenantId: string, studentIds: string[],
-  opts: { weekStart?: string; channels: Channel[]; sentBy?: string; skipEmpty?: boolean; skipAlreadySent?: boolean; label?: string },
+  opts: SendPeriod & { channels: Channel[]; sentBy?: string; skipEmpty?: boolean; skipAlreadySent?: boolean; label?: string },
 ): Promise<SendManyResult> {
-  const { start, label } = resolveWeek(opts.weekStart);
+  const per = resolveSendPeriod(opts);
+  const { start, label } = per;
   const out: SendManyResult = { total: studentIds.length, sent: 0, failed: 0, skippedEmpty: 0, skippedAlreadySent: 0 };
 
   let done = new Map<string, Set<string>>();
   if (opts.skipAlreadySent) {
-    const logs = await WeeklyReportLog.find({ tenantId, weekStart: start, status: 'sent' }).select('studentId channel').lean();
+    const logs = await WeeklyReportLog.find({ tenantId, weekStart: start, periodEnd: per.periodEnd, status: 'sent' }).select('studentId channel').lean();
     done = new Map();
     for (const l of logs) {
       const k = String(l.studentId);
@@ -113,10 +157,10 @@ export async function sendMany(
       const had = done.get(String(id));
       const channels = had ? opts.channels.filter((c) => !had.has(c)) : opts.channels;
       if (!channels.length) { out.skippedAlreadySent++; continue; }
-      const report = await weeklyReportService.getReport(String(id), tenantId, opts.weekStart);
+      const report = await reportFor(String(id), tenantId, per, opts);
       if (!report) continue;
       if (opts.skipEmpty && report.isEmpty) { out.skippedEmpty++; continue; }
-      const res = await deliver(tenantId, report, channels, start, label, opts.sentBy, mailer);
+      const res = await deliver(tenantId, report, channels, start, label, opts.sentBy, mailer, per.periodEnd);
       if (Object.values(res).some((r) => r.ok)) out.sent++; else out.failed++;
       if (channels.includes('whatsapp')) await new Promise((ok) => setTimeout(ok, 150));
     } catch (e: any) {

@@ -7,7 +7,9 @@ import WeeklyReportSetting from '../models/WeeklyReportSetting';
 import Batch from '../models/Batch';
 import User from '../models/User';
 import { estimateCost, purposeTemplate, waCostPerMessage } from '../services/purposeMessaging';
-import { channelsOf, deliver, sendMany, allBatchStudents } from '../services/weeklyReportSender';
+import { channelsOf, deliver, sendMany, allBatchStudents, studentsOfBatches, resolveSendPeriod, reportFor } from '../services/weeklyReportSender';
+import type { SendPeriod } from '../services/weeklyReportSender';
+import mongoose from 'mongoose';
 import { getPeriodReport, getBatchPeriodSummaries, searchStudents, parseRange, periodReportXlsx, periodFileName, PeriodRangeError, ReportCopy } from '../services/periodReportService';
 import { periodReportPdf } from '../services/periodReportPdf';
 import { startExport, exportStatus, exportFile } from '../services/reportExportService';
@@ -24,7 +26,7 @@ export const getBatchSummaries = async (req: AuthenticatedRequest, res: Response
     const summaries = await weeklyReportService.getBatchSummaries(tenantId, batchId, weekStart);
 
     // Attach last-sent info for this exact week
-    const logs = await WeeklyReportLog.find({ tenantId, batchId, weekStart: start })
+    const logs = await WeeklyReportLog.find({ tenantId, batchId, weekStart: start, periodEnd: null })
       .sort({ sentAt: -1 })
       .select('studentId sentAt status channel')
       .lean();
@@ -67,11 +69,12 @@ export const getStudentReportHtml = async (req: AuthenticatedRequest, res: Respo
   try {
     const tenantId = req.tenantId!;
     const { studentId } = req.params;
-    const { weekStart } = req.query as { weekStart?: string };
-    const report = await weeklyReportService.getReport(studentId, tenantId, weekStart);
+    const q = req.query as SendPeriod;
+    const report = await reportFor(studentId, tenantId, resolveSendPeriod(q), q);
     if (!report) return res.status(404).json({ success: false, message: 'Student not found' });
     res.json({ success: true, data: { html: getWeeklyReportEmailHtml(report) } });
   } catch (err: any) {
+    if (err instanceof PeriodRangeError) return res.status(400).json({ success: false, message: err.message });
     res.status(500).json({ success: false, message: err.message || 'Failed to render report' });
   }
 };
@@ -80,18 +83,18 @@ export const getStudentReportHtml = async (req: AuthenticatedRequest, res: Respo
 export const sendToStudent = async (req: AuthenticatedRequest, res: Response) => {
   try {
     const tenantId = req.tenantId!;
-    const { studentId, weekStart, channels } = req.body as { studentId: string; weekStart?: string; channels?: string[] };
+    const { studentId, weekStart, from, to, channels } = req.body as SendPeriod & { studentId: string; channels?: string[] };
     if (!studentId) return res.status(400).json({ success: false, message: 'studentId is required' });
     const chosen = channelsOf(channels);
     if (chosen.includes('whatsapp') && !purposeTemplate(tenantId, 'WEEKLY_REPORT') && chosen.length === 1) {
       return res.status(400).json({ success: false, message: 'No WhatsApp template is assigned for "Weekly learning report" (WhatsApp Templates → Where used).' });
     }
 
-    const report = await weeklyReportService.getReport(studentId, tenantId, weekStart);
+    const per = resolveSendPeriod({ weekStart, from, to });
+    const report = await reportFor(studentId, tenantId, per, { weekStart, from, to });
     if (!report) return res.status(404).json({ success: false, message: 'Student not found' });
 
-    const { start, label } = resolveWeek(weekStart);
-    const results = await deliver(tenantId, report, chosen, start, label, req.user?.id);
+    const results = await deliver(tenantId, report, chosen, per.start, per.label, req.user?.id, undefined, per.periodEnd);
     const failed = Object.entries(results).filter(([, r]) => !r.ok);
     if (failed.length === Object.keys(results).length) {
       return res.status(502).json({ success: false, message: failed.map(([c, r]) => `${c}: ${r.error}`).join(' · ') });
@@ -99,6 +102,7 @@ export const sendToStudent = async (req: AuthenticatedRequest, res: Response) =>
     const sent = Object.entries(results).filter(([, r]) => r.ok).map(([c]) => c).join(' + ');
     res.json({ success: true, message: `Report sent to ${report.student.name} by ${sent}${failed.length ? ` (${failed.map(([c, r]) => `${c} failed: ${r.error}`).join('; ')})` : ''}`, data: results });
   } catch (err: any) {
+    if (err instanceof PeriodRangeError) return res.status(400).json({ success: false, message: err.message });
     res.status(500).json({ success: false, message: err.message || 'Failed to send report' });
   }
 };
@@ -128,6 +132,37 @@ export const sendToBatch = async (req: AuthenticatedRequest, res: Response) => {
     }).catch(e => console.error('[WEEKLY REPORT] batch send crashed:', e?.message));
   } catch (err: any) {
     res.status(500).json({ success: false, message: err.message || 'Failed to start batch send' });
+  }
+};
+
+// POST /weekly-reports/send-batches  { batchIds[], weekStart | from+to, channels } (2026-12-19)
+// The chosen batches, for a week or for custom dates. Students with nothing in the period, and
+// those who already got this same period's report, are skipped — pressing Send twice is safe.
+export const sendToBatches = async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const tenantId = req.tenantId!;
+    const { batchIds, weekStart, from, to, channels } = req.body as SendPeriod & { batchIds?: string[]; channels?: string[] };
+    const ids = Array.isArray(batchIds) ? [...new Set(batchIds.map(String).filter((x) => mongoose.isValidObjectId(x)))] : [];
+    if (!ids.length) return res.status(400).json({ success: false, message: 'Pick at least one batch.' });
+    const chosen = channelsOf(channels);
+    if (chosen.includes('whatsapp') && !purposeTemplate(tenantId, 'WEEKLY_REPORT')) {
+      return res.status(400).json({ success: false, message: 'No WhatsApp template is assigned for "Weekly learning report" (WhatsApp Templates → Where used). Untick WhatsApp or assign one.' });
+    }
+    const per = resolveSendPeriod({ weekStart, from, to });
+    const students = await studentsOfBatches(tenantId, ids);
+    if (!students.length) return res.status(400).json({ success: false, message: 'No active students in the chosen batches.' });
+
+    res.json({
+      success: true,
+      message: `Sending ${per.label} reports to up to ${students.length} student(s) in ${ids.length} batch${ids.length === 1 ? '' : 'es'} by ${chosen.join(' + ')}… Students with nothing in this period, and those who already got this report, are skipped.`,
+      data: { queued: students.length, period: { label: per.label, range: per.range } },
+    });
+    sendMany(tenantId, students.map((s: any) => String(s._id)), {
+      weekStart, from, to, channels: chosen, sentBy: req.user?.id, skipEmpty: true, skipAlreadySent: true, label: `${ids.length} batch(es), ${per.label}`,
+    }).catch(e => console.error('[WEEKLY REPORT] batches send crashed:', e?.message));
+  } catch (err: any) {
+    if (err instanceof PeriodRangeError) return res.status(400).json({ success: false, message: err.message });
+    res.status(500).json({ success: false, message: err.message || 'Failed to start sending' });
   }
 };
 
@@ -164,6 +199,7 @@ export const getSettings = async (req: AuthenticatedRequest, res: Response) => {
     res.json({ success: true, data: {
       autoSend: !!row?.autoSend,
       channels: row?.channels?.length ? row.channels : ['email'],
+      autoBatchIds: (row?.autoBatchIds || []).map(String),
       lastAutoWeek: row?.lastAutoWeek || null,
       lastAutoAt: row?.lastAutoAt || null,
       lastAutoResult: row?.lastAutoResult || null,
@@ -178,12 +214,19 @@ export const getSettings = async (req: AuthenticatedRequest, res: Response) => {
 export const updateSettings = async (req: AuthenticatedRequest, res: Response) => {
   try {
     const tenantId = req.tenantId!;
-    const { autoSend, channels } = req.body as { autoSend?: boolean; channels?: string[] };
+    const { autoSend, channels, autoBatchIds } = req.body as { autoSend?: boolean; channels?: string[]; autoBatchIds?: string[] };
     const chosen = channelsOf(channels);
     if (autoSend && chosen.includes('whatsapp') && !purposeTemplate(tenantId, 'WEEKLY_REPORT')) {
       return res.status(400).json({ success: false, message: 'No WhatsApp template is assigned for "Weekly learning report". Untick WhatsApp or assign one first.' });
     }
     const set: any = { autoSend: !!autoSend, channels: chosen, updatedBy: req.user?.id };
+    // Only these batches (2026-12-19); empty = every active batch. Only this institute's batches are kept.
+    if (Array.isArray(autoBatchIds)) {
+      const asked = autoBatchIds.map(String).filter((x) => mongoose.isValidObjectId(x));
+      const mine = asked.length ? await Batch.find({ tenantId, _id: { $in: asked } }).select('_id').lean() : [];
+      if (asked.length && !mine.length) return res.status(400).json({ success: false, message: 'None of the chosen batches belong to this institute.' });
+      set.autoBatchIds = mine.map((b: any) => b._id);
+    }
     // Switching on mid-week must not send last week's report straight away when it was already
     // handled by hand: the first automatic run is next Monday.
     if (autoSend) {
@@ -194,7 +237,8 @@ export const updateSettings = async (req: AuthenticatedRequest, res: Response) =
       }
     }
     await WeeklyReportSetting.updateOne({ tenantId }, { $set: set }, { upsert: true });
-    res.json({ success: true, message: autoSend ? 'Automatic Monday reports are on. The first ones go out next Monday morning.' : 'Automatic Monday reports are off.' });
+    const scope = set.autoBatchIds?.length ? ` for ${set.autoBatchIds.length} batch${set.autoBatchIds.length === 1 ? '' : 'es'}` : '';
+    res.json({ success: true, message: autoSend ? `Automatic Monday reports are on${scope}. The first ones go out next Monday morning.` : 'Automatic Monday reports are off.' });
   } catch (err: any) {
     res.status(500).json({ success: false, message: err.message || 'Failed to save settings' });
   }
@@ -204,11 +248,14 @@ export const updateSettings = async (req: AuthenticatedRequest, res: Response) =
 export const estimateBatch = async (req: AuthenticatedRequest, res: Response) => {
   try {
     const tenantId = req.tenantId!;
-    const { batchId } = req.query as { batchId?: string };
-    if (!batchId) return res.status(400).json({ success: false, message: 'batchId is required' });
-    const students: any[] = batchId === 'all'
-      ? await allBatchStudents(tenantId)
-      : await User.find({ tenantId, role: 'STUDENT', isActive: true, batchId }).select('email phone').lean();
+    const { batchId, batchIds } = req.query as { batchId?: string; batchIds?: string };
+    if (!batchId && batchIds === undefined) return res.status(400).json({ success: false, message: 'batchId is required' });
+    // batchIds=a,b,c (2026-12-19): the batches ticked on the Send tab. An empty list reaches nobody.
+    const list = batchIds !== undefined ? batchIds.split(',').map((x) => x.trim()).filter(Boolean) : null;
+    let students: any[];
+    if (list) students = list.length ? await studentsOfBatches(tenantId, list) : [];
+    else if (batchId === 'all') students = await allBatchStudents(tenantId);
+    else students = await User.find({ tenantId, role: 'STUDENT', isActive: true, batchId }).select('email phone').lean();
     const withPhone = students.filter((u: any) => u.phone).length;
     res.json({ success: true, data: {
       students: students.length,
@@ -228,7 +275,13 @@ export const getBatches = async (req: AuthenticatedRequest, res: Response) => {
   try {
     const tenantId = req.tenantId!;
     const batches = await Batch.find({ tenantId, isActive: true }).select('name').sort({ name: 1 }).lean();
-    res.json({ success: true, data: batches });
+    // How many active students each has, for the batch checkboxes on the Send tab.
+    const rows: any[] = batches.length
+      ? await User.find({ tenantId, role: 'STUDENT', isActive: true, batchId: { $in: batches.map((b: any) => b._id) } }).select('batchId').lean()
+      : [];
+    const count = new Map<string, number>();
+    for (const u of rows) count.set(String(u.batchId), (count.get(String(u.batchId)) || 0) + 1);
+    res.json({ success: true, data: batches.map((b: any) => ({ ...b, students: count.get(String(b._id)) || 0 })) });
   } catch (err: any) {
     res.status(500).json({ success: false, message: err.message || 'Failed to load batches' });
   }

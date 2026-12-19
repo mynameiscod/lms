@@ -11,6 +11,8 @@ export interface IWeeklyReportSetting extends Document {
   tenantId: string;
   autoSend: boolean;
   channels: ('email' | 'whatsapp')[];
+  /** Only these batches get the automatic Monday report (2026-12-19). Empty = every active batch. */
+  autoBatchIds: mongoose.Types.ObjectId[];
   lastAutoWeek?: string;
   lastAutoAt?: Date;
   lastAutoResult?: { sent: number; failed: number; skippedEmpty: number; skippedAlreadySent: number };
@@ -24,6 +26,7 @@ const WeeklyReportSettingSchema = new Schema<IWeeklyReportSetting>(
     tenantId: { type: String, required: true, unique: true },
     autoSend: { type: Boolean, default: false },
     channels: { type: [String], enum: ['email', 'whatsapp'], default: ['email'] },
+    autoBatchIds: { type: [Schema.Types.ObjectId], ref: 'Batch', default: [] },
     lastAutoWeek: { type: String },
     lastAutoAt: { type: Date },
     lastAutoResult: { sent: Number, failed: Number, skippedEmpty: Number, skippedAlreadySent: Number },

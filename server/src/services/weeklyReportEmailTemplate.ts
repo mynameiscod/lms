@@ -83,21 +83,52 @@ const bar = (label: string, score: number, max = 100, suffix = '') => {
   </tr>`;
 };
 
-/** Mon–Sun: expected & done ✓ green, expected & not done ✗ red, done anyway ✓ teal, otherwise –. */
-const dayRow = (days: LabDay[]) => `
+interface StripCell { date: string; weekday: string; bg: string; fg: string; mark: string }
+
+/**
+ * Day cells, seven to a row. A week shows weekday names; a custom range (2026-12-19) adds the day
+ * of the month and wraps, and a range over a month leaves the strip out (the counts say it).
+ */
+const MAX_STRIP_DAYS = 31;
+const strip = (cells: StripCell[]) => {
+  if (!cells.length || cells.length > MAX_STRIP_DAYS) return '';
+  const many = cells.length > 7;
+  const rows: StripCell[][] = [];
+  for (let i = 0; i < cells.length; i += 7) rows.push(cells.slice(i, i + 7));
+  return `
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:12px;border-collapse:separate;border-spacing:3px;">
-    <tr>${days.map((d) => {
-      const [bg, fg, mark] = d.expected
-        ? (d.done ? [C.greenBg, C.green, '✓'] : [C.redBg, C.red, '✗'])
-        : (d.done ? ['#EEF8FA', C.teal, '✓'] : [C.greyBg, C.grey, '–']);
-      return `
-      <td align="center" width="14%" style="border-radius:9px;padding:7px 0;background:${bg};color:${fg};">
-        <div style="font-size:11px;line-height:14px;font-weight:700;">${d.weekday}</div>
-        <div style="font-size:15px;line-height:19px;font-weight:800;">${mark}</div>
-      </td>`;
-    }).join('')}
-    </tr>
+    ${rows.map((r) => `<tr>${r.map((c) => `
+      <td align="center" width="14%" style="border-radius:9px;padding:7px 0;background:${c.bg};color:${c.fg};">
+        <div style="font-size:11px;line-height:14px;font-weight:700;">${c.weekday}${many ? ` ${Number(c.date.slice(8, 10))}` : ''}</div>
+        <div style="font-size:15px;line-height:19px;font-weight:800;">${c.mark}</div>
+      </td>`).join('')}${r.length < 7 && many ? '<td colspan="' + (7 - r.length) + '"></td>' : ''}</tr>`).join('')}
   </table>`;
+};
+
+/** Expected & done ✓ green, expected & not done ✗ red, done anyway ✓ teal, otherwise –. */
+const dayRow = (days: LabDay[]) => strip(days.map((d) => {
+  const [bg, fg, mark] = d.expected
+    ? (d.done ? [C.greenBg, C.green, '✓'] : [C.redBg, C.red, '✗'])
+    : (d.done ? ['#EEF8FA', C.teal, '✓'] : [C.greyBg, C.grey, '–']);
+  return { date: d.date, weekday: d.weekday, bg, fg, mark };
+}));
+
+/** A custom-dates report says "in this period" where the weekly one says "this week". */
+const RANGE_WORDS: [RegExp, string][] = [
+  [/This week at a glance/g, 'At a glance'],
+  [/Your weekly learning report/g, 'Your learning report'],
+  [/Weekly learning report/g, 'Learning report'],
+  [/Weekly score/g, 'Score'],
+  [/Your week of/g, 'Your report for'],
+  [/Next week's focus/g, 'Focus from here'],
+  [/next week's focus/g, 'focus from here'],
+  [/every day next week/g, 'every day from here on'],
+  [/\(last week /g, '(previous period '],
+  [/No score this week/g, 'No score in this period'],
+  [/ this week/g, ' in this period'],
+];
+const forPeriod = (d: WeeklyReportData, s: string) =>
+  d.period.range ? RANGE_WORDS.reduce((acc, [re, to]) => acc.replace(re, to), s) : s;
 
 const aiNotes = (rows: [string, string, string][]) => {
   const shown = rows.filter(([, , v]) => v);
@@ -284,14 +315,12 @@ function practiceCard(d: WeeklyReportData) {
   const p = d.practice!;
   return card(`
     ${heading('🔥', 'Daily Practice Pass', `Every working day's tasks — ${p.metDays} of ${p.countedDays} practice days met this week.`)}
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:12px;border-collapse:separate;border-spacing:3px;">
-      <tr>${p.days.map((x) => `
-        <td align="center" width="14%" style="border-radius:9px;padding:7px 0;background:${x.excused ? C.greyBg : x.met ? C.greenBg : C.redBg};color:${x.excused ? C.grey : x.met ? C.green : C.red};">
-          <div style="font-size:11px;line-height:14px;font-weight:700;">${x.weekday}</div>
-          <div style="font-size:15px;line-height:19px;font-weight:800;">${x.excused ? '–' : x.met ? '✓' : '✗'}</div>
-        </td>`).join('')}
-      </tr>
-    </table>
+    ${strip(p.days.map((x) => ({
+      date: x.date, weekday: x.weekday,
+      bg: x.excused ? C.greyBg : x.met ? C.greenBg : C.redBg,
+      fg: x.excused ? C.grey : x.met ? C.green : C.red,
+      mark: x.excused ? '–' : x.met ? '✓' : '✗',
+    })))}
     <div style="font-size:12.5px;line-height:19px;color:${C.text};margin-top:10px;">Practice attendance <b>${p.pct}%</b> · placement support needs <b>${p.thresholdPct}%</b> · streak <b>${p.streak}</b></div>
     ${p.onHold
       ? note('red', '⛔ Placement support is on hold. Complete your daily practice every working day to lift it.')
@@ -337,7 +366,7 @@ export function getWeeklyReportEmailHtml(d: WeeklyReportData): string {
     ? `Score ${d.overall.score}/100 for ${d.period.label}${missedAreas.length ? ` · missed: ${missedAreas.join(', ')}` : ''}`
     : `Your week of ${d.period.label}`;
 
-  return `<!DOCTYPE html>
+  return forPeriod(d, `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
@@ -421,7 +450,7 @@ export function getWeeklyReportEmailHtml(d: WeeklyReportData): string {
     </td></tr>
   </table>
 </body>
-</html>`;
+</html>`);
 }
 
 /** Plain-text version for clients that do not show HTML. */
@@ -438,5 +467,5 @@ export function getWeeklyReportEmailText(d: WeeklyReportData): string {
   if (d.drives?.length) lines.push('', 'Placement drives attended:', ...d.drives.map((x) => `- ${x.company} — ${x.role} (${shortDay(x.day)})`));
   if (d.communication.focus) lines.push('', `Communication Lab — next week's focus: ${d.communication.focus}`);
   lines.push('', `Open CodeBegun: ${appBase()}/dashboard`);
-  return lines.join('\n');
+  return forPeriod(d, lines.join('\n'));
 }

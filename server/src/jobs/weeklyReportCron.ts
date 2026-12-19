@@ -3,7 +3,7 @@ import WeeklyReportSetting from '../models/WeeklyReportSetting';
 import Tenant from '../models/Tenant';
 import { effectiveModules } from '../config/tenantModules';
 import { resolveWeek } from '../services/weeklyReportService';
-import { allBatchStudents, sendMany, Channel } from '../services/weeklyReportSender';
+import { studentsOfBatches, sendMany, Channel } from '../services/weeklyReportSender';
 import { purposeTemplate } from '../services/purposeMessaging';
 
 /**
@@ -46,7 +46,8 @@ export async function runWeeklyReportTick(now: Date = istNow()): Promise<number>
       if (!purposeTemplate(s.tenantId, 'WEEKLY_REPORT')) channels = channels.filter((c) => c !== 'whatsapp');
       if (!channels.length) channels = ['email'];
       try {
-        const students = await allBatchStudents(s.tenantId);
+        // Only the chosen batches when the institute picked some (2026-12-19).
+        const students = await studentsOfBatches(s.tenantId, (s.autoBatchIds || []).map(String));
         const r = await sendMany(s.tenantId, students.map((u: any) => String(u._id)), {
           weekStart: weekKey, channels, skipEmpty: true, skipAlreadySent: true, label: 'automatic Monday send',
         });

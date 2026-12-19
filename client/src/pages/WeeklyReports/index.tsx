@@ -2,8 +2,9 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { weeklyReportApi } from '../../api';
 import './WeeklyReports.css';
 import CustomReport from './CustomReport';
+import SendToBatches, { BatchChecklist } from './SendToBatches';
 
-interface BatchOpt { _id: string; name: string; }
+interface BatchOpt { _id: string; name: string; students?: number }
 type GlanceState = 'done' | 'partial' | 'missed' | 'pending' | 'none';
 type GlanceKey = 'classes' | 'quizzes' | 'assignments' | 'interview' | 'communication' | 'thinking';
 interface GlanceItem { key: GlanceKey; label: string; state: GlanceState; detail: string }
@@ -19,7 +20,7 @@ interface Estimate { students: number; withEmail: number; withPhone: number; wha
 interface AutoSettings {
   autoSend: boolean; channels: Channel[]; lastAutoWeek: string | null; lastAutoAt: string | null;
   lastAutoResult: { sent: number; failed: number; skippedEmpty: number; skippedAlreadySent: number } | null;
-  whatsappTemplateReady: boolean;
+  whatsappTemplateReady: boolean; autoBatchIds: string[];
 }
 const inr = (n: number) => `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 
@@ -97,8 +98,7 @@ const WeeklyReports: React.FC = () => {
   const [previewHtml, setPreviewHtml] = useState('');
   const [previewLoading, setPreviewLoading] = useState(false);
   const [sendingId, setSendingId] = useState<string | null>(null);
-  const [sendingBatch, setSendingBatch] = useState(false);
-  const [sendingAll, setSendingAll] = useState(false);
+  const [autoPick, setAutoPick] = useState<string[] | null>(null);
   const [useEmail, setUseEmail] = useState(true);
   const [useWa, setUseWa] = useState(false);
   const [est, setEst] = useState<Estimate | null>(null);
@@ -144,7 +144,6 @@ const WeeklyReports: React.FC = () => {
     const set = cells.filter(c => c.state !== 'none');
     return { ...a, set: set.length, done: set.filter(c => c.state === 'done').length, missed: set.filter(c => c.state === 'missed').length };
   }), [students]);
-  const emptyCount = students.filter(s => s.isEmpty).length;
 
   const openPreview = async (s: StudentSummary) => {
     setPreviewId(s.id); setPreviewName(s.name); setPreviewHtml(''); setPreviewLoading(true);
@@ -168,48 +167,17 @@ const WeeklyReports: React.FC = () => {
     finally { setSendingId(null); }
   };
 
-  const sendBatch = async () => {
-    if (!channels.length) { setMsg({ type: 'err', text: 'Tick Email or WhatsApp first.' }); return; }
-    const lines = [`Send the weekly report to the students of ${batchName}?`, ''];
-    if (useEmail) lines.push(`• Email: ${est?.withEmail ?? students.length} student(s) — free`);
-    if (useWa) lines.push(`• WhatsApp: ${est?.withPhone ?? '?'} student(s) with a phone — about ${inr(est?.whatsappCostInr ?? 0)}`);
-    if (emptyCount) lines.push('', `${emptyCount} student(s) had nothing this week and will be skipped.`);
-    if (!window.confirm(lines.join('\n'))) return;
-    setSendingBatch(true); setMsg(null);
-    try {
-      const r = await weeklyReportApi.sendToBatch(batchId, weekStart, channels);
-      setMsg({ type: 'ok', text: r.message || 'Batch send started — refresh in a minute to see delivery status.' });
-    } catch (e: any) { setMsg({ type: 'err', text: e.message || 'Batch send failed' }); }
-    finally { setSendingBatch(false); }
-  };
-
-  const sendAll = async () => {
-    if (!channels.length) { setMsg({ type: 'err', text: 'Tick Email or WhatsApp first.' }); return; }
-    let all: Estimate | null = null;
-    try { all = await weeklyReportApi.estimate('all'); } catch { /* the confirm still works without numbers */ }
-    const wk = weeks.find(w => w.value === weekStart)?.label || weekLabel;
-    const lines = [`Send the report for ${wk} to every student in every active batch?`, ''];
-    if (useEmail) lines.push(`• Email: up to ${all?.withEmail ?? '?'} student(s) — free`);
-    if (useWa) lines.push(`• WhatsApp: up to ${all?.withPhone ?? '?'} student(s) — about ${inr(all?.whatsappCostInr ?? 0)}`);
-    lines.push('', 'Students with nothing this week, and those who already got this week\'s report, are skipped.');
-    if (!window.confirm(lines.join('\n'))) return;
-    setSendingAll(true); setMsg(null);
-    try {
-      const r = await weeklyReportApi.sendToAll(weekStart, channels);
-      setMsg({ type: 'ok', text: r.message || 'Sending to all batches started.' });
-    } catch (e: any) { setMsg({ type: 'err', text: e.message || 'Send failed' }); }
-    finally { setSendingAll(false); }
-  };
-
-  const saveAuto = async (next: { autoSend?: boolean; channels?: Channel[] }) => {
+  const saveAuto = async (next: { autoSend?: boolean; channels?: Channel[]; autoBatchIds?: string[] }) => {
     if (!auto) return;
     const autoSend = next.autoSend ?? auto.autoSend;
     const ch = next.channels ?? auto.channels;
-    if (next.autoSend === true && !window.confirm('Every Monday at 8 AM, email last week\'s report to every active student in every active batch?\n\nStudents with nothing that week, and those already sent by hand, are skipped. The first ones go out next Monday.')) return;
+    const scope = auto.autoBatchIds?.length ? `the students of ${auto.autoBatchIds.length} chosen batch${auto.autoBatchIds.length === 1 ? '' : 'es'}` : 'every active student in every active batch';
+    if (next.autoSend === true && !window.confirm(`Every Monday at 8 AM, email last week's report to ${scope}?\n\nStudents with nothing that week, and those already sent by hand, are skipped. The first ones go out next Monday.`)) return;
     setSavingAuto(true); setMsg(null);
     try {
-      const r = await weeklyReportApi.updateSettings(autoSend, ch.length ? ch : ['email']);
+      const r = await weeklyReportApi.updateSettings(autoSend, ch.length ? ch : ['email'], next.autoBatchIds);
       setAuto(await weeklyReportApi.getSettings());
+      setAutoPick(null);
       setMsg({ type: 'ok', text: r.message });
     } catch (e: any) { setMsg({ type: 'err', text: e.message || 'Could not save' }); }
     finally { setSavingAuto(false); }
@@ -367,15 +335,10 @@ const WeeklyReports: React.FC = () => {
                 </label>
               </div>
             </div>
-            <div className="wr-send-actions">
-              <button className="wr-btn primary" disabled={!students.length || sendingBatch || !channels.length} onClick={sendBatch}>
-                {sendingBatch ? 'Starting…' : `📤 Send to this batch (${students.length - emptyCount})`}
-              </button>
-              <button className="wr-btn outline" disabled={sendingAll || !channels.length || !batches.length} onClick={sendAll}>
-                {sendingAll ? 'Starting…' : '📨 Send to all batches'}
-              </button>
-            </div>
           </div>
+
+          <SendToBatches batches={batches} weeks={weeks} weekStart={weekStart} channels={channels}
+            useEmail={useEmail} useWa={useWa} onMessage={setMsg} />
 
           {auto && (
             <div className={`wr-auto ${auto.autoSend ? 'on' : ''}`}>
@@ -386,13 +349,34 @@ const WeeklyReports: React.FC = () => {
               </label>
               <div className="wr-auto-sub">
                 {auto.autoSend
-                  ? <>Last week's report goes to every active student by <b>{auto.channels.map(c => c === 'email' ? 'email' : 'WhatsApp').join(' + ')}</b>. Students with nothing that week, or already sent by hand, are skipped.</>
+                  ? <>Last week's report goes to {auto.autoBatchIds?.length ? 'the students of the batches below' : 'every active student'} by <b>{auto.channels.map(c => c === 'email' ? 'email' : 'WhatsApp').join(' + ')}</b>. Students with nothing that week, or already sent by hand, are skipped.</>
                   : <>Off — reports go out only when you send them.</>}
                 {auto.autoSend && auto.whatsappTemplateReady && (
                   <label className="wr-check wr-auto-wa">
                     <input type="checkbox" checked={auto.channels.includes('whatsapp')} disabled={savingAuto}
                       onChange={e => saveAuto({ channels: e.target.checked ? ['email', 'whatsapp'] : ['email'] })} /> Also WhatsApp
                   </label>
+                )}
+                {auto.autoSend && (
+                  <div className="wr-auto-scope">
+                    <span>Batches: <b>{auto.autoBatchIds?.length
+                      ? batches.filter(b => auto.autoBatchIds.includes(b._id)).map(b => b.name).join(', ') || `${auto.autoBatchIds.length} chosen (no longer active)`
+                      : 'All active batches'}</b></span>
+                    {autoPick === null && <button type="button" className="cr-link" disabled={savingAuto} onClick={() => setAutoPick(auto.autoBatchIds || [])}>Change</button>}
+                    {autoPick !== null && (
+                      <div className="wr-auto-pick">
+                        <div className="cr-seg sb-seg" role="radiogroup" aria-label="Automatic send batches">
+                          <button type="button" role="radio" aria-checked={autoPick.length === 0} className={autoPick.length === 0 ? 'on' : ''} onClick={() => setAutoPick([])}>All active batches</button>
+                          <button type="button" role="radio" aria-checked={autoPick.length > 0} className={autoPick.length > 0 ? 'on' : ''} onClick={() => { if (!autoPick.length && batches[0]) setAutoPick([batches[0]._id]); }}>Only these batches</button>
+                        </div>
+                        {autoPick.length > 0 && <BatchChecklist batches={batches} chosen={autoPick} onChange={setAutoPick} disabled={savingAuto} idPrefix="auto" />}
+                        <div className="wr-auto-pick-actions">
+                          <button type="button" className="wr-btn primary sm" disabled={savingAuto} onClick={() => saveAuto({ autoBatchIds: autoPick })}>{savingAuto ? 'Saving…' : 'Save'}</button>
+                          <button type="button" className="wr-btn ghost sm" disabled={savingAuto} onClick={() => setAutoPick(null)}>Cancel</button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 )}
                 {auto.lastAutoResult && auto.lastAutoAt && (
                   <div className="wr-auto-last">Last automatic run {new Date(auto.lastAutoAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}: {auto.lastAutoResult.sent} sent{auto.lastAutoResult.failed ? `, ${auto.lastAutoResult.failed} failed` : ''}, {auto.lastAutoResult.skippedEmpty} with nothing that week, {auto.lastAutoResult.skippedAlreadySent} already sent.</div>
@@ -408,6 +392,8 @@ const WeeklyReports: React.FC = () => {
             <div className="wr-cost muted">WhatsApp is off until a template is assigned to <b>Weekly learning report</b> in Admin → WhatsApp Templates → Where used.</div>
           )}
 
+          <h2 className="sb-title wr-one-title">One student at a time</h2>
+          <div className="wr-onebar">{batchName} · the week picked at the top. Preview or send a single student's report.</div>
           <div className="wr-card">
             {loading ? (
               <div className="wr-empty">Loading student reports…</div>

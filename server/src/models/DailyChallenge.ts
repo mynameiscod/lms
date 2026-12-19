@@ -20,6 +20,7 @@ export interface IDailyChallenge extends Document {
   seq: number;                 // 1st, 2nd… challenge that day (Next Challenge)
   problemId: mongoose.Types.ObjectId;
   contentKind?: 'problem' | 'question';
+  personalTaskId?: mongoose.Types.ObjectId;
   answers?: any[];
   bestShare?: number;
   difficulty: string;
@@ -62,6 +63,8 @@ const DailyChallengeSchema = new Schema<IDailyChallenge>(
     problemId:  { type: Schema.Types.ObjectId, ref: 'ThinkingProblem', required: true },
     /** 'question' = problemId is a shared-bank ThinkingQuestion (from a lab track); default an LMS ThinkingProblem. */
     contentKind: { type: String, enum: ['problem', 'question'], default: 'problem' },
+    /** Set when this is a question staff gave this student (LabStudentTask), not the batch's (2026-12-19). */
+    personalTaskId: { type: Schema.Types.ObjectId, ref: 'LabStudentTask' },
     /** A bank puzzle's attempts: answer, explanation, and how the reasoning was marked. */
     answers:    { type: Schema.Types.Mixed, default: undefined },
     bestShare:  { type: Number, default: 0 },

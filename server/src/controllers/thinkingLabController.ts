@@ -27,6 +27,8 @@ import { awardLabDay, labStreakSettingsFor, labDayXp } from '../services/labRewa
 import { advanceLabStreak, labStreakToday } from '../data/labStreakPolicy';
 import { XpLedger } from '../models/GamificationModels';
 import PassportProgress from '../models/PassportProgress';
+import LabStudentTask from '../models/LabStudentTask';
+import { personalItemsFor, hasUpcomingTask, PersonalItem } from '../services/labStudentTaskService';
 
 /** Ledger events that count as XP from the Thinking Lab: each day's award, and old lab XP moved in. */
 const LAB_XP_EVENTS = ['THINKING_LAB_DAILY_COMPLETED', 'THINKING_LAB_XP_MOVED'];
@@ -242,6 +244,12 @@ async function pickProblem(tenantId: string, studentId: string): Promise<any | n
   return null;
 }
 
+/** The window a challenge is answered in: its task's when staff gave it to this student, else the batch schedule's. */
+async function windowRowFor(req: Request, ch: any): Promise<any> {
+  if (ch.personalTaskId) return LabStudentTask.findOne({ _id: ch.personalTaskId, tenantId: tId(req) }).select('date startTime endTime').lean();
+  return ScheduledChallenge.findOne({ tenantId: tId(req), batchId: ch.batchId, date: ch.date }).lean();
+}
+
 // A batch-scheduled problem for today overrides the adaptive pick (same challenge for all).
 async function scheduledProblem(tenantId: string, batchId: any, dateStr: string): Promise<any | null> {
   if (!batchId) return null;
@@ -384,6 +392,37 @@ export const getToday = async (req: Request, res: Response) => {
       }
     }
 
+    /*
+     * Tasks given to this student (2026-12-19) come on top of the batch's question(s): the day becomes
+     * several questions, batch first. The one up is the first not finished whose window is open now,
+     * else the first not finished. LMS students only (they have a batch).
+     */
+    let personalUp: PersonalItem | null = null;
+    if (u?.batchId) {
+      const personal = await personalItemsFor(tId(req), uId(req), 'thinking', d);
+      if (personal.length) {
+        const baseWin = { date: d, startTime: sc?.startTime, endTime: sc?.endTime };
+        const base: any[] = (multiDay ? multiDay.items : sc ? [{ contentId: sc.problemId, contentKind: sc.contentKind || 'problem' }] : [])
+          .map((i: any) => ({ ...i, ...baseWin }));
+        const have = new Set(base.map((i) => String(i.contentId)));
+        const items: any[] = [...base, ...personal.filter((p) => !have.has(String(p.contentId)))];
+        const rows: any[] = await DailyChallenge.find({ tenantId: tId(req), studentId: uId(req), date: d, status: { $in: DONE } }).select('problemId').lean();
+        const done = new Set(rows.map((x) => String(x.problemId)));
+        const hm = istNowHM();
+        const open = (i: any) => { const w = windowStatus(i, d, hm); return w !== 'upcoming' && w !== 'closed'; };
+        const up = items.find((i) => !done.has(String(i.contentId)) && open(i))
+          || items.find((i) => !done.has(String(i.contentId)))
+          || items[items.length - 1];
+        multiDay = { items, done, dayIndex: multiDay?.dayIndex ?? dayIndex ?? 0 };
+        personalUp = up.personalTaskId ? up : null;
+        sc = {
+          tenantId: tId(req), batchId: u.batchId, date: d, problemId: up.contentId,
+          contentKind: up.contentKind === 'question' ? 'question' : 'problem',
+          startTime: up.startTime, endTime: up.endTime, fromTrack: sc?.fromTrack,
+        };
+      }
+    }
+
     // A CareerPilot member with no batch schedule: today's problem comes from the member bank.
     if (!sc && isCareerPilotMember(u?.passport)) return memberToday(req, res, u, d);
 
@@ -447,6 +486,7 @@ export const getToday = async (req: Request, res: Response) => {
         const made = await DailyChallenge.create({
           tenantId: tId(req), studentId: uId(req), studentName: [u?.firstName, u?.lastName].filter(Boolean).join(' '), batchId: u?.batchId,
           date: d, seq: (lastToday?.seq || 0) + 1, problemId: p._id, contentKind: fromBank ? 'question' : 'problem',
+          ...(personalUp && String(personalUp.contentId) === String(p._id) ? { personalTaskId: personalUp.personalTaskId } : {}),
           difficulty: p.difficulty, language: p.language, code: p.starterCode || '',
         });
         if (fromBank) await ThinkingQuestion.updateOne({ _id: p._id }, { $inc: { timesServed: 1 } });
@@ -456,7 +496,12 @@ export const getToday = async (req: Request, res: Response) => {
     }
     const p = await contentOf(ch);
     // "Question 2 of 3 today" when the day holds several.
-    res.json({ challenge: challengeView(ch, p), window: windowView(sc, wStatus), ...(multiDay ? { day: dayView(multiDay, ch.problemId) } : {}) });
+    res.json({
+      challenge: challengeView(ch, p), window: windowView(sc, wStatus), ...(multiDay ? { day: dayView(multiDay, ch.problemId) } : {}),
+      // A question given to this student by staff (not the batch's): who gave it and their note.
+      personalTask: personalUp && String(personalUp.contentId) === String(ch.problemId)
+        ? { _id: personalUp.personalTaskId, givenBy: personalUp.givenBy, note: personalUp.note } : null,
+    });
   } catch (err: any) { res.status(500).json({ message: err.message || 'Failed to load today\'s challenge' }); }
 };
 
@@ -500,9 +545,15 @@ export const nextChallenge = async (req: Request, res: Response) => {
     if (!isMemberView(u) && u?.batchId) {
       const bid = await labBatchFor(tId(req), uId(req), u.batchId, 'thinking');
       const day = await trackDayFor(req, bid);
-      if (day) {
-        if (day.items.some((i) => !day.done.has(String(i.contentId)))) return getToday(req, res);
-        return res.json({ challenge: null, empty: true, dayComplete: true, message: `That's all ${day.items.length} of today's problems done. Come back tomorrow for the next ones.` });
+      // Questions given to this student today (2026-12-19) come after the batch's.
+      const personal = await personalItemsFor(tId(req), uId(req), 'thinking', d);
+      if (day || personal.length) {
+        const done = day?.done || new Set((await DailyChallenge.find({ tenantId: tId(req), studentId: uId(req), date: d, status: { $in: DONE } }).select('problemId').lean()).map((x: any) => String(x.problemId)));
+        const open = [...(day?.items || []), ...personal].some((i) => !done.has(String(i.contentId)));
+        if (open) return getToday(req, res);
+        // Everything finished today: the batch's question(s), whether from a track or a one-day schedule, and the tasks.
+        const n = done.size;
+        return res.json({ challenge: null, empty: true, dayComplete: true, message: `That's all ${n} of today's problems done. Come back tomorrow for the next ones.` });
       }
     }
     const message = isMemberView(u)
@@ -581,7 +632,7 @@ export const submit = async (req: Request, res: Response) => {
     if (!ch) return res.status(404).json({ message: 'Challenge not found' });
     // Enforce the scheduled availability window (opt-in: only if a window is set for this batch+date).
     if (ch.batchId) {
-      const sc: any = await ScheduledChallenge.findOne({ tenantId: tId(req), batchId: ch.batchId, date: ch.date }).lean();
+      const sc: any = await windowRowFor(req, ch);
       const w = windowStatus(sc, today(), istNowHM());
       if (w === 'upcoming') return res.status(403).json({ message: `This challenge opens at ${sc.startTime} (IST).` });
       if (w === 'closed') return res.status(403).json({ message: `This challenge's window closed at ${sc.endTime} (IST). Submissions are no longer accepted.` });
@@ -1109,7 +1160,7 @@ export const puzzleAnswer = async (req: Request, res: Response) => {
     const ch: any = await DailyChallenge.findOne({ _id: req.params.id, tenantId: tId(req), studentId: uId(req) });
     if (!ch) return res.status(404).json({ message: 'Challenge not found' });
     if (ch.batchId) {
-      const sc: any = await ScheduledChallenge.findOne({ tenantId: tId(req), batchId: ch.batchId, date: ch.date }).lean();
+      const sc: any = await windowRowFor(req, ch);
       const w = windowStatus(sc, today(), istNowHM());
       if (w === 'closed') return res.status(403).json({ message: `This challenge's window closed at ${sc.endTime} (IST). Answers are no longer accepted.` });
     }
@@ -1193,6 +1244,6 @@ export const assigned = async (req: Request, res: Response) => {
     const track: any = a ? await LabTrack.findById(a.trackId).select('status').lean() : null;
     if (track?.status === 'published') return res.json({ assigned: true });
     const sc = await ScheduledChallenge.exists({ tenantId: tId(req), batchId: u.batchId, date: { $gte: today() } });
-    res.json({ assigned: !!sc });
+    res.json({ assigned: !!sc || await hasUpcomingTask(tId(req), uId(req), 'thinking') });
   } catch { res.json({ assigned: true }); }
 };

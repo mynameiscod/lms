@@ -8,6 +8,9 @@ import {
   listAssignments, upsertAssignment, bulkAssign, deleteAssignment, previewToday,
   myGate, studentGate, setBypass, labProgress, labStudentProgress, xpLeaderboard, labDayProgress, remindLabDay,
 } from '../controllers/labTrackController';
+import {
+  listStudentTasks, getStudentTask, createStudentTask, cancelStudentTask, removeTaskStudent, studentPicker, pickerBatches,
+} from '../controllers/labStudentTaskController';
 
 const router = Router();
 
@@ -36,6 +39,16 @@ router.get('/progress', authMiddleware, tenantResolver, VIEW, labProgress);
 router.get('/progress/student', authMiddleware, tenantResolver, VIEW, labStudentProgress);
 router.get('/progress/day', authMiddleware, tenantResolver, VIEW, labDayProgress);
 router.post('/progress/remind', authMiddleware, tenantResolver, VIEW, remindLabDay);
+
+// Student tasks (2026-12-19): a lab question for one or more chosen students, on top of the batch's day.
+// Before '/:id' so these paths are not read as a track id.
+router.get('/student-tasks', authMiddleware, tenantResolver, VIEW, listStudentTasks);
+router.post('/student-tasks', authMiddleware, tenantResolver, MANAGE, createStudentTask);
+router.get('/student-tasks/:id', authMiddleware, tenantResolver, VIEW, getStudentTask);
+router.delete('/student-tasks/:id', authMiddleware, tenantResolver, MANAGE, cancelStudentTask);
+router.delete('/student-tasks/:id/students/:studentId', authMiddleware, tenantResolver, MANAGE, removeTaskStudent);
+router.get('/student-picker', authMiddleware, tenantResolver, MANAGE, studentPicker);
+router.get('/student-picker/batches', authMiddleware, tenantResolver, MANAGE, pickerBatches);
 
 router.get('/:id', authMiddleware, tenantResolver, VIEW, getTrack);
 router.put('/:id', authMiddleware, tenantResolver, MANAGE, updateTrack);

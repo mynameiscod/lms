@@ -130,6 +130,13 @@ const RANGE_WORDS: [RegExp, string][] = [
 const forPeriod = (d: WeeklyReportData, s: string) =>
   d.period.range ? RANGE_WORDS.reduce((acc, [re, to]) => acc.replace(re, to), s) : s;
 
+/** "Tasks given to you": questions staff gave this student on top of the batch's. */
+const givenNote = (g?: { total: number; done: number; missed: number }) => {
+  if (!g?.total) return '';
+  const head = `<b>Tasks given to you:</b> ${g.done} of ${g.total} done`;
+  return g.missed ? note('amber', `${head} · ${g.missed} missed.`) : note(g.done === g.total ? 'green' : 'teal', `${head}.`);
+};
+
 const aiNotes = (rows: [string, string, string][]) => {
   const shown = rows.filter(([, , v]) => v);
   if (!shown.length) return '';
@@ -276,6 +283,7 @@ function communicationCard(d: WeeklyReportData, base: string) {
   return card(`
     ${heading('🎙️', 'AI Communication Lab', sourceLine(w.source, 'speaking challenge'))}
     ${dayRow(w.days)}
+    ${givenNote(w.given)}
     ${stats([
       w.expectedDays ? { value: `${w.doneDays}/${w.expectedDays}`, label: 'Days done', color: w.missedDays ? (w.doneDays ? C.amber : C.red) : C.green }
         : { value: String(w.activeDays), label: 'Days practised', color: C.teal },
@@ -298,6 +306,7 @@ function thinkingCard(d: WeeklyReportData, base: string) {
   return card(`
     ${heading('🧩', 'Thinking Lab', sourceLine(w.source, 'challenge'))}
     ${dayRow(w.days)}
+    ${givenNote(w.given)}
     ${stats([
       w.expectedDays ? { value: `${w.doneDays}/${w.expectedDays}`, label: 'Days done', color: w.missedDays ? (w.doneDays ? C.amber : C.red) : C.green }
         : { value: String(w.activeDays), label: 'Days practised', color: C.teal },

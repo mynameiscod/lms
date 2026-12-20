@@ -18,7 +18,7 @@ import mongoose from 'mongoose';
 import Lead from '../models/Lead';
 import LeadStage from '../models/LeadStage';
 import LeadSubStage from '../models/LeadSubStage';
-import FollowUpReminder from '../models/FollowUpReminder';
+import FollowUpReminder, { REAL_FOLLOW_UP } from '../models/FollowUpReminder';
 import LeadFollowUpLadder, { ILadderStep, DEFAULT_LADDER_STEPS, DEFAULT_LOST_REASON } from '../models/LeadFollowUpLadder';
 import { OPEN_FOLLOW_UP_STATUSES } from './leadFollowUpService';
 import { savedOfficeHours } from './workflow/officeHoursStore';
@@ -141,7 +141,7 @@ export async function dropLadderDate(tenantId: string, leadId: any, ladderTimes:
   const lead: any = await Lead.findOne({ _id: oid(leadId), tenantId: oid(tenantId) }).select('nextFollowUp').lean();
   const cur = lead?.nextFollowUp ? new Date(lead.nextFollowUp).getTime() : null;
   if (cur === null || !ladderTimes.some((t) => t && Math.abs(new Date(t).getTime() - cur) < 1000)) return;
-  const next: any = await FollowUpReminder.findOne({ tenantId: oid(tenantId), leadId: oid(leadId), status: { $in: OPEN_FOLLOW_UP_STATUSES } })
+  const next: any = await FollowUpReminder.findOne({ tenantId: oid(tenantId), leadId: oid(leadId), status: { $in: OPEN_FOLLOW_UP_STATUSES }, ...REAL_FOLLOW_UP })
     .sort({ scheduledAt: 1 }).select('scheduledAt').lean();
   await Lead.updateOne({ _id: oid(leadId) }, { $set: { nextFollowUp: next?.scheduledAt || null } });
 }

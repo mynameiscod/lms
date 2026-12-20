@@ -1,7 +1,7 @@
 import mongoose from 'mongoose';
 import dotenv from 'dotenv';
 import Lead from '../models/Lead';
-import FollowUpReminder, { OPEN_FOLLOW_UP_STATUSES } from '../models/FollowUpReminder';
+import FollowUpReminder, { OPEN_FOLLOW_UP_STATUSES, REAL_FOLLOW_UP, TODO_KEY_RE } from '../models/FollowUpReminder';
 
 /**
  * Before 2026-12-19 a lead's "Next follow-up" date (the leads list, Overdue, Due today) could differ
@@ -13,7 +13,10 @@ import FollowUpReminder, { OPEN_FOLLOW_UP_STATUSES } from '../models/FollowUpRem
  *   node dist/scripts/syncLeadFollowUpDates.js --apply    fix
  *   ... --tenant=<id>                                      one institute only
  *
- * Only leads WITH an open follow-up task are changed: their date becomes the earliest open task.
+ * Only leads WITH an open follow-up are changed: their date becomes the earliest open follow-up.
+ * Automatic to-dos (first-contact, reassigned, call again… — TODO_KEY_RE) are not follow-ups: a lead
+ * whose date was copied from one (the 2026-12-19 run, and the hook until 2026-12-20) and that has no
+ * real follow-up gets its date cleared — new leads stop showing "Tomorrow, 10:00 am".
  * Leads with an overdue date but no open task are listed, not changed (nothing says what is right).
  * Tasks are never touched. Running it again changes nothing.
  */
@@ -28,7 +31,7 @@ export async function syncLeadFollowUpDates(opts: { apply?: boolean; tenant?: st
 
   // Earliest open task per lead (aggregate: tenantId must be an ObjectId, it is not cast).
   const earliest: { _id: any; at: Date }[] = await FollowUpReminder.aggregate([
-    { $match: { status: { $in: OPEN_FOLLOW_UP_STATUSES }, ...tenantMatch } },
+    { $match: { status: { $in: OPEN_FOLLOW_UP_STATUSES }, ...REAL_FOLLOW_UP, ...tenantMatch } },
     { $group: { _id: '$leadId', at: { $min: '$scheduledAt' } } },
   ]).allowDiskUse(true);
 
@@ -47,21 +50,44 @@ export async function syncLeadFollowUpDates(opts: { apply?: boolean; tenant?: st
   }
 
   const withOpen = new Set(earliest.map((e) => String(e._id)));
+
+  // Leads with no real follow-up whose date is an automatic to-do's time: clear it.
+  const todos: { _id: any; times: Date[] }[] = await FollowUpReminder.aggregate([
+    { $match: { status: { $in: OPEN_FOLLOW_UP_STATUSES }, automationKey: TODO_KEY_RE, ...tenantMatch } },
+    { $group: { _id: '$leadId', times: { $push: '$scheduledAt' } } },
+  ]).allowDiskUse(true);
+  const fromTodo: { id: any; name: string; was: Date }[] = [];
+  const todoOnly = todos.filter((t) => !withOpen.has(String(t._id)));
+  for (let i = 0; i < todoOnly.length; i += CHUNK) {
+    const part = todoOnly.slice(i, i + CHUNK);
+    const leads: any[] = await Lead.find({ _id: { $in: part.map((p) => p._id) }, nextFollowUp: { $ne: null } }).select('_id name nextFollowUp').lean();
+    const byId = new Map(part.map((p) => [String(p._id), p.times]));
+    for (const l of leads) {
+      const cur = new Date(l.nextFollowUp).getTime();
+      if ((byId.get(String(l._id)) || []).some((t) => t && Math.abs(new Date(t).getTime() - cur) < 60_000)) fromTodo.push({ id: l._id, name: l.name || '', was: new Date(l.nextFollowUp) });
+    }
+  }
+  const cleared = new Set(fromTodo.map((f) => String(f.id)));
   const overdueNoTask: any[] = (await Lead.find({ ...tenantMatch, nextFollowUp: { $lt: new Date(), $ne: null }, archivedAt: null })
-    .select('_id name nextFollowUp').lean()).filter((l: any) => !withOpen.has(String(l._id)));
+    .select('_id name nextFollowUp').lean()).filter((l: any) => !withOpen.has(String(l._id)) && !cleared.has(String(l._id)));
 
   const fmt = (d: Date | null) => (d ? d.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '(none)');
   log(`Leads whose date differs from their open follow-up:  ${wrong.length}  ← fixed with --apply`);
+  log(`Leads whose date came from an automatic to-do:       ${fromTodo.length}  ← date cleared with --apply`);
   log(`Leads overdue with no open follow-up at all:         ${overdueNoTask.length}  ← listed only, not changed`);
   if (wrong.length) log(`\nSample (lead · list showed → follow-up task):\n  ${wrong.slice(0, 15).map((w) => `${w.id}  ${w.name} · ${fmt(w.was)} → ${fmt(w.now)}`).join('\n  ')}`);
+  if (fromTodo.length) log(`\nSample (date from a to-do → cleared):\n  ${fromTodo.slice(0, 15).map((f) => `${f.id}  ${f.name} · ${fmt(f.was)}`).join('\n  ')}`);
   if (overdueNoTask.length) log(`\nOverdue, no open follow-up (check by hand):\n  ${overdueNoTask.slice(0, 15).map((l) => `${l._id}  ${l.name || ''} · ${fmt(l.nextFollowUp)}`).join('\n  ')}`);
 
-  if (apply && wrong.length) {
-    const ops = wrong.map((w) => ({ updateOne: { filter: { _id: w.id }, update: { $set: { nextFollowUp: w.now } } } }));
+  if (apply && (wrong.length || fromTodo.length)) {
+    const ops = [
+      ...wrong.map((w) => ({ updateOne: { filter: { _id: w.id }, update: { $set: { nextFollowUp: w.now } } } })),
+      ...fromTodo.map((f) => ({ updateOne: { filter: { _id: f.id }, update: { $set: { nextFollowUp: null } } } })),
+    ];
     for (let i = 0; i < ops.length; i += CHUNK) await Lead.bulkWrite(ops.slice(i, i + CHUNK) as any, { ordered: false });
-    log(`\nWritten: ${wrong.length} lead dates now match their open follow-up.`);
+    log(`\nWritten: ${wrong.length} lead dates now match their open follow-up, ${fromTodo.length} to-do dates cleared.`);
   } else log(apply ? '\nNothing to write.' : '\nNothing written (dry run).');
-  return { fixed: apply ? wrong.length : 0, wrong: wrong.length, overdueNoTask: overdueNoTask.length };
+  return { fixed: apply ? wrong.length : 0, wrong: wrong.length, fromTodo: fromTodo.length, overdueNoTask: overdueNoTask.length };
 }
 
 if (require.main === module) {

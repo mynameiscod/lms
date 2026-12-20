@@ -29,7 +29,11 @@ import LeadTagsCard from '../../../components/leads/LeadTagsCard';
 import CopyPhone from '../../../components/leads/CopyPhone';
 import SendResourcesDialog from '../../../components/leads/SendResourcesDialog';
 import { useRefreshOnReturn } from '../../../hooks/useRefreshOnReturn';
+
 import './LeadDetailV3.css';
+
+/** Automatic to-do tasks, not follow-ups — same list as the server's TODO_KEY_RE. */
+const TODO_KEY_RE = /^(first-contact:|bulk-reassign:|retry:|noshow:|sla-first:|outpero:)/;
 
 /** "2026 · B.Tech / B.E · Data Analytics": what the priority rules read (server services/leadPriority). */
 function priorityWhy(f: any): string {
@@ -187,7 +191,9 @@ const LeadDetailV3: React.FC = () => {
   }, [pipeline]);
   const outcomeLabel = useCallback((code: string) => outcomes.find(o => o.code === code)?.label || code.replace(/_/g, ' '), [outcomes]);
   const rows = useMemo(() => tagFirstCalls(toRows(lead?.activities || [], outcomeLabel), lead?.owners, spanText), [lead, outcomeLabel]);
-  const openFollowUps = useMemo(() => followUps.filter(f => ['scheduled', 'pending', 'rescheduled'].includes(f.status))
+  // Automatic to-dos ("call this lead, just assigned to you", "reassigned to you", "call again"…) are not
+  // the next follow-up: the card shows what the list shows (server: models/FollowUpReminder.ts TODO_KEY_RE).
+  const openFollowUps = useMemo(() => followUps.filter(f => ['scheduled', 'pending', 'rescheduled'].includes(f.status) && !TODO_KEY_RE.test(f.automationKey || ''))
     .sort((a, b) => new Date(a.scheduledAt).getTime() - new Date(b.scheduledAt).getTime()), [followUps]);
   const nextTask = openFollowUps[0];
 

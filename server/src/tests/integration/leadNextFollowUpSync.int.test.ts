@@ -124,4 +124,51 @@ describe('lead next follow-up follows its tasks', () => {
     expect(await dateOf(lead._id)).toBe(at.getTime());
     expect((await syncLeadFollowUpDates({ tenant: String(tid), log: quiet })).wrong).toBe(0);
   });
+
+  describe('automatic to-dos are not follow-ups (2026-12-20)', () => {
+    it('a new lead with only its "call this lead" to-do shows no follow-up', async () => {
+      const lead: any = await newLead();
+      await FollowUpReminder.updateOne({ tenantId: tid, automationKey: `first-contact:${lead._id}` },
+        { $setOnInsert: { tenantId: tid, leadId: lead._id, assignedTo: uid, createdBy: uid, type: 'call', title: 'Call (new lead assigned to you)', scheduledAt: new Date(Date.now() + 14 * H), status: 'scheduled', automationKey: `first-contact:${lead._id}` } }, { upsert: true });
+      await task(lead._id, new Date(Date.now() + 20 * H), { automationKey: `bulk-reassign:r1:${lead._id}` });
+      expect(await dateOf(lead._id)).toBeNull();
+    });
+
+    it('the ladder and workflow follow-ups do count', async () => {
+      const a: any = await newLead();
+      const at = new Date(Date.now() + 3 * H);
+      await task(a._id, at, { automationKey: `ladder:${a._id}:2` });
+      expect(await dateOf(a._id)).toBe(at.getTime());
+      const b: any = await newLead();
+      const wf = new Date(Date.now() + 6 * H);
+      await task(b._id, wf, { automationKey: `wf:run1:step1` });
+      expect(await dateOf(b._id)).toBe(wf.getTime());
+    });
+
+    it('an earlier to-do never overrides a real follow-up, and is not used after Mark done', async () => {
+      const lead: any = await newLead();
+      const real: any = await task(lead._id, new Date(Date.now() + 30 * H));
+      await task(lead._id, new Date(Date.now() + 1 * H), { automationKey: `first-contact:${lead._id}` });
+      expect(await dateOf(lead._id)).toBe(new Date(real.scheduledAt).getTime());
+      await run(completeFollowUp, { params: { id: String(real._id) }, body: { outcome: 'done' } });
+      expect(await dateOf(lead._id)).toBeNull();
+    });
+
+    it('repair script clears a date copied from a to-do, and keeps real follow-ups', async () => {
+      const lead: any = await newLead();
+      const todo: any = await task(lead._id, new Date(Date.now() + 14 * H), { automationKey: `first-contact:${lead._id}` });
+      await Lead.collection.updateOne({ _id: lead._id }, { $set: { nextFollowUp: todo.scheduledAt } }); // what the 2026-12-19 run wrote
+      const keep: any = await newLead();
+      const realAt = new Date(Date.now() + 50 * H);
+      await task(keep._id, realAt);
+      const quiet = () => undefined;
+      const dry = await syncLeadFollowUpDates({ tenant: String(tid), log: quiet });
+      expect(dry.fromTodo).toBeGreaterThanOrEqual(1);
+      await syncLeadFollowUpDates({ tenant: String(tid), apply: true, log: quiet });
+      expect(await dateOf(lead._id)).toBeNull();
+      expect(await dateOf(keep._id)).toBe(realAt.getTime());
+      const again = await syncLeadFollowUpDates({ tenant: String(tid), log: quiet });
+      expect(again.fromTodo + again.wrong).toBe(0);
+    });
+  });
 });

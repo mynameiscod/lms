@@ -187,6 +187,19 @@ FollowUpReminderSchema.plugin(leadScopePlugin, { path: 'leadId' });
 export const OPEN_FOLLOW_UP_STATUSES = ['scheduled', 'pending', 'rescheduled'];
 
 /**
+ * Automatic TO-DO tasks, not follow-ups (2026-12-20). They remind the owner to act (call a lead just
+ * assigned or reassigned, first contact overdue, call again, rebook a missed demo, the AI caller's
+ * hand-over) but are NOT "the next follow-up": they never set the lead's Next follow-up date, the
+ * Overdue / Due today lists, or the lead page card. Only follow-ups a person sets, the follow-up
+ * ladder (no answer / not connected / call back) and the institute's own workflow steps do.
+ * (Bug 2026-12-20: new leads showed "Tomorrow, 10:00 am" — their first-contact to-do.)
+ */
+export const TODO_KEY_RE = /^(first-contact:|bulk-reassign:|retry:|noshow:|sla-first:|outpero:)/;
+export const isTodoTask = (t: { automationKey?: string | null } | null | undefined) => !!t?.automationKey && TODO_KEY_RE.test(t.automationKey);
+/** Mongo filter: real follow-ups only (no key, or a key that is not a to-do's). */
+export const REAL_FOLLOW_UP = { automationKey: { $not: TODO_KEY_RE } };
+
+/**
  * ONE SOURCE FOR "NEXT FOLLOW-UP" (2026-12-19).
  *
  * The leads list, the Overdue / Due today tabs and counts read Lead.nextFollowUp; the lead page card
@@ -194,8 +207,9 @@ export const OPEN_FOLLOW_UP_STATUSES = ['scheduled', 'pending', 'rescheduled'];
  * rule, so the two drifted: the card said 21 Dec while the list still said "Today 5:10 pm" overdue,
  * and Mark done / Change on the card did not fix the list.
  *
- * Now, whenever a task is created, deleted, or its status / time / lead changes — from any code path —
- * the lead's date is set from its tasks: the earliest open one. With no open task left, a date already
+ * Now, whenever a follow-up is created, deleted, or its status / time / lead changes — from any code
+ * path — the lead's date is set from its follow-ups: the earliest open one. Automatic to-dos
+ * (TODO_KEY_RE) neither count nor trigger it. With no open task left, a date already
  * in the past is cleared (that follow-up was dealt with); a future date typed by hand is kept.
  * Only those fields trigger it (not reminder flags), so the reminder cron adds no work.
  */
@@ -208,7 +222,7 @@ export async function syncLeadNextFollowUp(leadIds: any[]) {
   const now = new Date();
   for (const id of ids) {
     try {
-      const next: any = await Task.findOne({ leadId: id, status: { $in: OPEN_FOLLOW_UP_STATUSES } }).sort({ scheduledAt: 1 }).select('scheduledAt').lean();
+      const next: any = await Task.findOne({ leadId: id, status: { $in: OPEN_FOLLOW_UP_STATUSES }, ...REAL_FOLLOW_UP }).sort({ scheduledAt: 1 }).select('scheduledAt').lean();
       if (next?.scheduledAt) await Lead.updateOne({ _id: id, nextFollowUp: { $ne: next.scheduledAt } }, { $set: { nextFollowUp: next.scheduledAt } });
       else await Lead.updateOne({ _id: id, nextFollowUp: { $lte: now } }, { $set: { nextFollowUp: null } });
     } catch (e: any) {
@@ -226,31 +240,32 @@ const updateTouches = (u: any) => {
 
 FollowUpReminderSchema.pre('save', function (next) {
   const doc: any = this;
-  doc.$locals.syncLead = doc.isNew || SYNC_FIELDS.some((f) => doc.isModified(f));
+  doc.$locals.syncLead = !isTodoTask(doc) && (doc.isNew || SYNC_FIELDS.some((f) => doc.isModified(f)));
   next();
 });
 FollowUpReminderSchema.post('save', async function (doc: any) {
   if (doc.$locals?.syncLead) await syncLeadNextFollowUp([doc.leadId]);
 });
 FollowUpReminderSchema.post('insertMany', async function (docs: any[]) {
-  await syncLeadNextFollowUp((docs || []).map((d) => d.leadId));
+  await syncLeadNextFollowUp((docs || []).filter((d) => !isTodoTask(d)).map((d) => d.leadId));
 });
 // Query updates and deletes: remember which leads the matched tasks belong to, then sync them.
 for (const op of ['updateOne', 'updateMany', 'findOneAndUpdate', 'deleteOne', 'deleteMany', 'findOneAndDelete'] as const) {
   FollowUpReminderSchema.pre(op as any, { document: false, query: true } as any, async function (this: any) {
     const isDelete = /delete/i.test(op);
     if (!isDelete && !updateTouches(this.getUpdate())) return;
-    const leads = await this.model.find(this.getFilter()).select('leadId').lean();
-    this._syncLeadIds = leads.map((t: any) => t.leadId);
+    const leads = await this.model.find(this.getFilter()).select('leadId automationKey').lean();
+    this._syncLeadIds = leads.filter((t: any) => !isTodoTask(t)).map((t: any) => t.leadId);
     const u = this.getUpdate?.();
     const newLead = u?.$set?.leadId || u?.leadId || u?.$setOnInsert?.leadId;
-    if (newLead) this._syncLeadIds.push(newLead);
+    const newKey = u?.$setOnInsert?.automationKey || u?.$set?.automationKey || u?.automationKey || this.getFilter()?.automationKey;
+    if (newLead && !isTodoTask({ automationKey: typeof newKey === 'string' ? newKey : undefined })) this._syncLeadIds.push(newLead);
   });
   FollowUpReminderSchema.post(op as any, { document: false, query: true } as any, async function (this: any) {
     if (this._syncLeadIds?.length) await syncLeadNextFollowUp(this._syncLeadIds);
   });
 }
 FollowUpReminderSchema.post('deleteOne', { document: true, query: false }, async function (doc: any) {
-  await syncLeadNextFollowUp([doc?.leadId]);
+  if (!isTodoTask(doc)) await syncLeadNextFollowUp([doc?.leadId]);
 });
 export default mongoose.model<IFollowUpReminder>('FollowUpReminder', FollowUpReminderSchema);

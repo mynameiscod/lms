@@ -1,6 +1,6 @@
 import { Response } from 'express';
 import mongoose from 'mongoose';
-import FollowUpReminder from '../models/FollowUpReminder';
+import FollowUpReminder, { REAL_FOLLOW_UP } from '../models/FollowUpReminder';
 import Lead from '../models/Lead';
 import { validCallOutcomeCodes } from '../services/leadPicklistService';
 import { closeOpenFollowUps, OPEN_FOLLOW_UP_STATUSES, REPLACED_NOTE, CLOSED_WITH_DONE_NOTE } from '../services/leadFollowUpService';
@@ -211,6 +211,7 @@ async function refreshNextFollowUp(lead: any, closed: { _id: any; scheduledAt?: 
     leadId: lead._id,
     _id: { $ne: closed._id },
     status: { $in: OPEN_FOLLOW_UP_STATUSES },
+    ...REAL_FOLLOW_UP, // an automatic to-do is not the next follow-up
   }).sort({ scheduledAt: 1 }).select('scheduledAt').lean() as any;
   lead.nextFollowUp = next?.scheduledAt || undefined;
 }

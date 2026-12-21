@@ -528,6 +528,16 @@ export async function createLogin(tenantId: string, id: string, input: { email?:
   if (e.userId) throw new EmployeeError('This employee already has a login.', 409);
   const email = (str(input.email) || e.workEmail || '').toLowerCase();
   if (!email || !/^\S+@\S+\.\S+$/.test(email)) throw new EmployeeError('Add a work email for this employee first. It becomes their login.');
+  // Most staff had a login before HR records existed. Emails are unique across the platform, so a
+  // second login cannot be made: link the one they have (keeps their access, adds the portal).
+  const existing: any = await User.findOne({ email: new RegExp(`^${escapeRe(email)}$`, 'i') }).select('role tenantId isActive firstName lastName').lean();
+  if (existing) {
+    if (String(existing.tenantId) !== String(tenantId)) throw new EmployeeError(`${email} is already used by a login in another institute. Give this employee a different work email.`, 409);
+    if (['STUDENT', 'GUEST'].includes(existing.role)) throw new EmployeeError(`${email} already belongs to a student login. Give this employee a different work email.`, 409);
+    if (existing.isActive === false) throw new EmployeeError(`${email} already has a login, but it is switched off. Switch it on in Users, then use "Link an existing login".`, 409);
+    await linkUser(tenantId, id, String(existing._id));
+    return { linked: true, linkedName: [existing.firstName, existing.lastName].filter(Boolean).join(' '), emailSent: false };
+  }
   try { await assertSeats(tenantId, 'STAFF'); } catch (err: any) { if (err instanceof LimitError) throw new EmployeeError(err.message, 403); throw err; }
   const roleId = await portalRole(tenantId);
   const user: any = await userService.createUser(email, e.firstName, e.lastName || '-', crypto.randomBytes(18).toString('base64url'), 'STAFF', tenantId, undefined, roleId);

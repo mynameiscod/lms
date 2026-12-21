@@ -158,7 +158,7 @@ export const employeesApi = {
   remove: (id: string) => axios.delete(`${API}/employees/${id}`, h()).then(d),
   change: (id: string, body: ChangeInput) => axios.post(`${API}/employees/${id}/change`, body, h()).then(d) as Promise<Employee>,
   addNote: (id: string, text: string) => axios.post(`${API}/employees/${id}/notes`, { text }, h()).then(d),
-  createLogin: (id: string, email?: string) => axios.post(`${API}/employees/${id}/login`, { email }, h()).then(d) as Promise<{ emailSent: boolean; emailError?: string; setupLink?: string }>,
+  createLogin: (id: string, email?: string) => axios.post(`${API}/employees/${id}/login`, { email }, h()).then(d) as Promise<{ emailSent: boolean; emailError?: string; setupLink?: string; linked?: boolean; linkedName?: string }>,
   linkUser: (id: string, userId: string) => axios.post(`${API}/employees/${id}/link`, { userId }, h()).then(d),
   removeLogin: (id: string, deactivate = false) => axios.delete(`${API}/employees/${id}/login${qs({ deactivate })}`, h()).then(d),
   uploadFile: (id: string, file: File, kind: 'document' | 'photo', documentType?: string) =>

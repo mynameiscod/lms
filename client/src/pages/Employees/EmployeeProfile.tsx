@@ -664,7 +664,7 @@ const LoginTab: React.FC<TabProps> = ({ emp, canManage, reload, say }) => {
             </div>
           )
         )}
-        {canManage && <button type="button" className="emp-btn" disabled={busy || !emp.workEmail} onClick={() => run(async () => { const r = await employeesApi.createLogin(emp._id); setResult(r); await reload(); })}>Create login</button>}
+        {canManage && <button type="button" className="emp-btn" disabled={busy || !emp.workEmail} onClick={() => run(async () => { const r = await employeesApi.createLogin(emp._id); if (r.linked) { await reload(); say('ok', `${emp.workEmail} already had a login${r.linkedName ? ` (${r.linkedName})` : ''}, so it was linked. They keep their current access and can now open the employee portal.`); return; } setResult(r); await reload(); })}>Create login</button>}
       </div>
       {canManage && (
         <div className="emp-card">

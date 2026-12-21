@@ -10,6 +10,7 @@ import { startMongo, stopMongo, clearCollections } from './mongoHarness';
 jest.setTimeout(180_000);
 
 import Employee from '../../models/Employee';
+import User from '../../models/User';
 import EmployeeFile from '../../models/EmployeeFile';
 import * as svc from '../../services/employeeService';
 import * as act from '../../services/employeeActivityService';
@@ -214,5 +215,32 @@ describe('expenses', () => {
     expect(fixed.status).toBe('submitted'); expect(fixed.category).toBe('Travel');
     await exp.actOn(T, approver, String(made._id), 'approve');
     await expect(exp.updateExpense(T, actor, e, String(made._id), { amount: 1 })).rejects.toThrow('already been acted on');
+  });
+});
+
+describe('Create login when the work email already has a login', () => {
+  const addUser = (email: string, o: any = {}) => User.collection.insertOne({
+    email, firstName: 'Arun', lastName: 'Kumar', role: 'STAFF', isActive: true, tenantId: new mongoose.Types.ObjectId(T), ...o,
+  } as any);
+  const empId = (e: any) => String(e._id || e.employee?._id);
+
+  it('links the existing staff login instead of failing', async () => {
+    const { insertedId } = await addUser('arunu@x.test');
+    const e = await mkEmp({ workEmail: 'ArunU@x.test' });
+    const r: any = await svc.createLogin(T, empId(e));
+    expect(r).toMatchObject({ linked: true, linkedName: 'Arun Kumar' });
+    const saved: any = await Employee.findById(empId(e)).lean();
+    expect(String(saved.userId)).toBe(String(insertedId));
+    expect(saved.portalOnly).toBe(false);
+    expect(await User.countDocuments({ email: /arunu@x\.test/i })).toBe(1);
+  });
+
+  it('refuses with a clear message for a student, a switched-off or another institute\'s login', async () => {
+    await addUser('stu@x.test', { role: 'STUDENT' });
+    await addUser('off@x.test', { isActive: false });
+    await addUser('other@x.test', { tenantId: new mongoose.Types.ObjectId() });
+    await expect(svc.createLogin(T, empId(await mkEmp({ workEmail: 'stu@x.test' })))).rejects.toThrow('student login');
+    await expect(svc.createLogin(T, empId(await mkEmp({ workEmail: 'off@x.test' })))).rejects.toThrow('switched off');
+    await expect(svc.createLogin(T, empId(await mkEmp({ workEmail: 'other@x.test' })))).rejects.toThrow('another institute');
   });
 });

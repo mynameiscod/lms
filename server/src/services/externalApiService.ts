@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import mongoose from 'mongoose';
 import { Request, Response, NextFunction } from 'express';
-import ApiClient, { ApiUsage, IApiClient, API_SCOPES, ApiScope } from '../models/ApiClient';
+import ApiClient, { ApiUsage, IApiClient, API_SCOPES, DEFAULT_API_SCOPES, ApiScope } from '../models/ApiClient';
 import CodingProblem, { CodingProblemTestCase } from '../models/CodingProblem';
 import ProblemSet from '../models/ProblemSet';
 import ProblemSubmission from '../models/ProblemSubmission';
@@ -320,7 +320,7 @@ export async function createClient(a: { tenantId: string; userId: string }, inpu
   const key = generateKey();
   const c = await ApiClient.create({
     ...clean, tenantId: a.tenantId, keyHash: hashKey(key), keyPrefix: keyPrefix(key), createdBy: a.userId,
-    ...(clean.scopes ? {} : { scopes: API_SCOPES }),
+    ...(clean.scopes ? {} : { scopes: DEFAULT_API_SCOPES }),
   });
   return { client: adminView(c), key };
 }

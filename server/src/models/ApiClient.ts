@@ -15,8 +15,14 @@ import mongoose, { Schema, Document } from 'mongoose';
  * difficulty/topic filter. A client owned by an institute additionally sees that institute's
  * own published problems when `includeTenantProblems` is on.
  */
-export type ApiScope = 'problems:read' | 'judge:run' | 'judge:submit' | 'submissions:read';
-export const API_SCOPES: ApiScope[] = ['problems:read', 'judge:run', 'judge:submit', 'submissions:read'];
+export type ApiScope = 'problems:read' | 'judge:run' | 'judge:submit' | 'submissions:read' | 'leads:read';
+/** What a new key gets when no scopes are chosen: the Problem Bank, never leads. */
+export const DEFAULT_API_SCOPES: ApiScope[] = ['problems:read', 'judge:run', 'judge:submit', 'submissions:read'];
+/**
+ * `leads:read` = the read-only leads feed for ad-attribution tools (campaign, ad, stage and
+ * milestone dates, no personal details). Only ever granted when an admin ticks it.
+ */
+export const API_SCOPES: ApiScope[] = [...DEFAULT_API_SCOPES, 'leads:read'];
 
 export interface IApiClient extends Document {
   tenantId: string;
@@ -47,7 +53,7 @@ const ApiClientSchema = new Schema<IApiClient>({
   description: { type: String, default: '' },
   keyPrefix: { type: String, required: true },
   keyHash: { type: String, required: true, unique: true },
-  scopes: { type: [String], enum: API_SCOPES, default: ['problems:read', 'judge:run', 'judge:submit', 'submissions:read'] },
+  scopes: { type: [String], enum: API_SCOPES, default: DEFAULT_API_SCOPES },
   entitlement: {
     mode: { type: String, enum: ['all', 'sets', 'filter'], default: 'all' },
     setIds: { type: [String], default: [] },

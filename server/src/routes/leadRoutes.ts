@@ -39,7 +39,7 @@ import {
 import { authMiddleware } from '../middleware/auth';
 import { getBulkReassignOptions, previewBulkReassign, runBulkReassign, listBulkReassignRuns, getBulkReassignRun, undoBulkReassign } from '../controllers/leadBulkReassignController';
 import { getLeadWebsiteVisits, deleteLeadWebsiteVisits, deleteWebsiteVisitorById } from '../controllers/websiteVisitsController';
-import { getLeadLive } from '../controllers/leadLiveController';
+import { getLeadLive, getLeadLiveTvSettings, putLeadLiveTvSettings } from '../controllers/leadLiveController';
 import { tenantResolver } from '../middleware/tenantResolver';
 import { roleGuard } from '../middleware/roleGuard';
 
@@ -117,6 +117,8 @@ router.post('/bulk-reassign/runs/:runId/undo', authMiddleware, tenantResolver, c
 // CRUD — granular permissions
 // Live Leads Dashboard: today, right now (own scope; admins see everyone).
 router.get('/live', authMiddleware, tenantResolver, roleGuard(['view_leads', 'manage_leads', 'view_lead_analytics']), getLeadLive);
+router.get('/live/tv-settings', authMiddleware, tenantResolver, roleGuard(['view_leads', 'manage_leads', 'view_lead_analytics']), getLeadLiveTvSettings);
+router.put('/live/tv-settings', authMiddleware, tenantResolver, roleGuard(['manage_leads']), putLeadLiveTvSettings);
 
 // Website visits (visitor tracking): the lead page's timeline; delete requests are admin-only.
 router.delete('/website-visitors/:visitorId', authMiddleware, tenantResolver, roleGuard(['manage_leads']), deleteWebsiteVisitorById);

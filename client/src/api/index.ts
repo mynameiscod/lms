@@ -2214,7 +2214,10 @@ export const leadApi = {
     });
   },
   /** Live Leads Dashboard: today, right now (limited to the viewer's own leads). */
-  getLive: async () => authenticatedFetch(`${API_BASE_URL}/leads/live`),
+  getLive: async (tv = false) => authenticatedFetch(`${API_BASE_URL}/leads/live${tv ? '?tv=1' : ''}`),
+  /** TV mode settings (call target off until switched on, idle minutes, popup, chime, slide seconds). */
+  getLiveTvSettings: async () => authenticatedFetch(`${API_BASE_URL}/leads/live/tv-settings`),
+  saveLiveTvSettings: async (body: Record<string, any>) => authenticatedFetch(`${API_BASE_URL}/leads/live/tv-settings`, { method: 'PUT', body: JSON.stringify(body) }),
   /** Website visits linked to this lead (visitor tracking): summary, top interest, hot badge, timeline. */
   websiteVisits: async (leadId: string) => authenticatedFetch(`${API_BASE_URL}/leads/${leadId}/website-visits`),
   /** A delete request: everything tracked on the website for this lead (admin). */

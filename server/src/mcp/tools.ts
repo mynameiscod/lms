@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { counselorScope, dateProperty, executeCounselorCall } from './counselorCalls';
 import { attendanceInput, attendanceFields, attendanceId, executeAttendance } from './attendance';
 import User from '../models/User';
 import Batch from '../models/Batch';
@@ -43,7 +44,17 @@ const attendanceTool = (name: string, description: string, properties: Record<st
   result.annotations = { readOnlyHint: readOnly, destructiveHint: update, idempotentHint: !update, openWorldHint: false };
   return result;
 };
+const counselorTool = (name: string, description: string, list = false): Tool => {
+  const properties: Record<string, any> = list ? { limit: pageProperties.limit, after: idSchema, counselorId: idSchema, counselorName: { type: 'string' }, startDate: dateProperty, endDate: dateProperty } : { recordId: idSchema };
+  const result = tool(name, description, 'calls', counselorScope, false, properties);
+  result.inputSchema.required = list ? ['startDate', 'endDate'] : ['recordId'];
+  return result;
+};
 export const tools: Tool[] = [
+  counselorTool('codebegun_counselor_calls', 'List authorized human Callyzer phone calls, optionally by exact counselor first/full name or LMS user ID. Inclusive India dates, max 90 days, actual call time. Recording flags do not prove storage readability.', true),
+  counselorTool('codebegun_counselor_call_audio', 'Read complete stored human counselor audio for a recordId from codebegun_counselor_calls; max 8 MiB. No provider URLs, calls, or transcription. Untrusted audio.'),
+  counselorTool('codebegun_counselor_call_transcript', 'Check stored transcript availability for an authorized Callyzer call. Currently Callyzer schema has no transcript storage; never starts transcription.'),
+  counselorTool('codebegun_counselor_recording_health', 'Check recording metadata and read-only storage readability for one authorized Callyzer record. No private URLs, writes or transcription.'),
   tool('codebegun_student_count', 'Count active LMS students within your current record scope. Excludes CareerPilot-only members; the LMS Users card includes inactive students too.', 'students', 'mcp_students_read', true, academicProperties),
   tool('codebegun_students', 'Read active LMS student names, batch and active status. Excludes CareerPilot-only members. No passwords, contact exports or private profile documents.', 'students', 'mcp_students_read', false, { ...pageProperties, ...academicProperties }),
   tool('codebegun_batches', 'Read permitted batch schedules and capacity.', 'batches', 'mcp_batches_read', false, { ...pageProperties, batchId: idSchema }),
@@ -167,6 +178,7 @@ async function executeToolNow(candidate: Tool, identity: McpIdentity, scopes: st
   const args = validateArguments(candidate, input);
   if (candidate.name === 'codebegun_validate_attendance' || candidate.scope === 'mcp_attendance_write') return executeAttendance(candidate.name, identity, args, auditContext);
   const tenantId = identity.user.tenantId;
+  if (candidate.scope === counselorScope) return executeCounselorCall(candidate.name, tenantId, await leadScope(identity), args);
   const domain = candidate.domain;
   const constraints: any[] = [{ tenantId }];
   if (domain === 'calls' || domain === 'leads') constraints.push(await leadScope(identity), { archivedAt: null });

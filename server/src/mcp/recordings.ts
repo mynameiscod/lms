@@ -43,6 +43,18 @@ export async function readRecordingAudio(tenantId: string, call: { _id: any; cal
       !/^[a-zA-Z0-9_-]{1,200}$/.test(call.callId)) throw new McpError('recording_not_found', 404);
   const expected = `outpero-recordings/${tenantId}/${call.callId}`;
   if (!call.recordingKey || call.recordingKey !== expected) throw new McpError('recording_not_found', 404);
+  return readCanonicalAudio(tenantId, expected, String(call._id));
+}
+
+/** Only canonical Callyzer IDs are accepted; do not risk collisions from lossy sanitization. */
+export async function readCallyzerAudio(tenantId: string, call: { _id: any; callyzerId: string; recordingKey?: string }) {
+  if (!/^[a-f0-9]{24}$/.test(tenantId) || typeof call.callyzerId !== 'string' || !/^[a-zA-Z0-9_-]{1,200}$/.test(call.callyzerId))
+    throw new McpError('recording_not_found', 404);
+  const expected = `callyzer-recordings/${tenantId}/${call.callyzerId}`;
+  if (call.recordingKey !== expected) throw new McpError('recording_not_found', 404);
+  return readCanonicalAudio(tenantId, expected, String(call._id));
+}
+async function readCanonicalAudio(tenantId: string, expected: string, recordId: string) {
   const c = storage();
   if (!c || c.tenantId !== tenantId) throw new McpError('recording_storage_not_configured', 503);
   if (activeDownloads >= 2) throw new McpError('recording_busy', 429);
@@ -76,7 +88,7 @@ export async function readRecordingAudio(tenantId: string, call: { _id: any; cal
     } finally { await reader.cancel().catch(() => {}); reader.releaseLock(); }
     const bytes = Buffer.concat(chunks);
     if (!bytes.length) throw new McpError('recording_not_found', 404);
-    return new McpAudioResult(bytes, audioType(bytes), String(call._id));
+    return new McpAudioResult(bytes, audioType(bytes), recordId);
   } catch (error) {
     if (error instanceof McpError) throw error;
     throw new McpError('recording_unavailable', 503); // Never log provider URLs, response bodies or keys.

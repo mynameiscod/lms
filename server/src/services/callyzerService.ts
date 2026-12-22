@@ -617,15 +617,34 @@ export async function syncTenant(tenantId: string): Promise<SyncStatus> {
 /** "Fetch the last N days" from the admin page — by call time, runs in the background. */
 export function backfill(tenantId: string, days: number) {
   const d = Math.min(Math.max(Math.round(days) || 1, 1), 30);
+  const now = Math.floor(Date.now() / 1000);
+  return startBackfill(tenantId, now - d * 86400, now, d);
+}
+
+/** Explicit inclusive Indian calendar dates. Admin route only; no MCP writes or transcription. */
+export function backfillDates(tenantId: string, startDate: string, endDate: string) {
+  const parse = (s: string) => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) throw new CallyzerError('Use YYYY-MM-DD dates.');
+    const ms = Date.parse(s + 'T00:00:00.000Z');
+    if (!Number.isFinite(ms) || new Date(ms).toISOString().slice(0, 10) !== s) throw new CallyzerError('Invalid calendar date.');
+    return (ms - TZ_OFFSET_MS) / 1000;
+  };
+  const from = parse(startDate), through = parse(endDate);
+  const days = (through - from) / 86400 + 1;
+  if (days < 1 || days > 30) throw new CallyzerError('Choose an inclusive range of up to 30 days.');
+  return startBackfill(tenantId, from, Math.min(through + 86400 - 1, Math.floor(Date.now() / 1000)), days);
+}
+
+function startBackfill(tenantId: string, from: number, to: number, d: number) {
+  if (from > to) throw new CallyzerError('Date range is in the future.');
   if (running.has(tenantId)) throw new CallyzerError('A sync is already running. Try again in a minute.', 409);
   running.add(tenantId);
-  const now = Math.floor(Date.now() / 1000);
-  void writeJson(KEYS.lastSync, tenantId, { at: new Date().toISOString(), ok: true, running: true, message: `Fetching the last ${d} day${d > 1 ? 's' : ''}…` });
+  void writeJson(KEYS.lastSync, tenantId, { at: new Date().toISOString(), ok: true, running: true, message: `Fetching ${d} day${d > 1 ? 's' : ''}…` });
   void runWithTenant(tenantId, async () => {
     try {
-      const calls = await fetchCalls(tenantId, now - d * 86400, now, 'call');
+      const calls = await fetchCalls(tenantId, from, to, 'call');
       const r = await ingest(tenantId, calls, 'api');
-      await writeJson(KEYS.lastSync, tenantId, { at: new Date().toISOString(), ok: true, message: `Last ${d} day${d > 1 ? 's' : ''}: ${r.received} calls checked, ${r.matched} with leads.`, ...r });
+      await writeJson(KEYS.lastSync, tenantId, { at: new Date().toISOString(), ok: true, message: `Requested ${d} day${d > 1 ? 's' : ''}: ${r.received} calls checked, ${r.matched} with leads. Provider retention and pagination can limit coverage.`, ...r });
     } catch (e: any) {
       await writeJson(KEYS.lastSync, tenantId, { at: new Date().toISOString(), ok: false, message: e?.message || 'Fetch failed' });
     } finally {

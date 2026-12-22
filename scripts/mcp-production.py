@@ -750,7 +750,7 @@ def main():
     parser.add_argument('--all-read-domains', action='store_true', help='prepare or scope-plan: explicitly select all eight MCP read domains, including finance and CRM.')
     parser.add_argument('--attendance-writers-paused', action='store_true', help='attendance-prepare: operator attests all attendance and leave writers are paused.')
     parser.add_argument('--authorize-attendance-write', action='store_true', help='scope-plan: explicitly authorize attendance insert/update privileges; requires --domains attendance_write.')
-    parser.add_argument('--domains', help='scope-plan: comma-separated domains to add: students,batches,attendance,exams,fees,placements,leads,calls,recordings,attendance_write. Recordings and attendance_write are excluded from --all-read-domains.')
+    parser.add_argument('--domains', help='scope-plan: comma-separated domains to add: students,batches,attendance,exams,fees,placements,leads,calls,recordings,counselor_recordings,attendance_write. Recording domains and attendance_write are excluded from --all-read-domains.')
     parser.add_argument('--storage-zone', help='recording-storage: existing Bunny Storage zone name.')
     parser.add_argument('--storage-hostname', help='recording-storage: existing regional storage hostname; default storage.bunnycdn.com.')
     parser.add_argument('--plan-id', help='scope-apply: exact ID from the reviewed scope-plan preview (valid for one hour).')

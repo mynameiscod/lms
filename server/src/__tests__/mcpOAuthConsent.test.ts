@@ -75,3 +75,27 @@ test.each(['client', 'module', 'role', 'native'])('rejects an offer when its %s 
   if (source === 'native') identity.permissions = identity.permissions.filter((p: string) => p !== 'manage_all_users');
   expect(() => acceptReadConsent(offered, identity, client, ['mcp_connect'])).toThrow('invalid_scope');
 });
+
+test('legacy mixed requests can explicitly add eligible sales recordings without adding offline or write scopes', () => {
+  const requested = ['mcp_connect', 'mcp_students_read', 'mcp_attendance_write'];
+  identity.permissions.push('mcp_attendance_write', 'mark_attendance', 'mcp_sales_recordings_read', 'manage_leads');
+  identity.modules.leads = true;
+  client.scopes.push('mcp_attendance_write', 'mcp_sales_recordings_read');
+  const offered = readConsentOffer(identity, client, requested);
+  expect(offered).toEqual([...requested, 'mcp_batches_read', 'mcp_sales_recordings_read']);
+  expect(acceptReadConsent(offered, identity, client, requested)).toBe(offered.join(' '));
+  expect(() => acceptReadConsent(offered.filter(s => s !== 'mcp_attendance_write'), identity, client, requested)).toThrow('invalid_scope');
+  expect(() => acceptReadConsent([...offered, 'offline_access'], identity, client, requested)).toThrow('invalid_scope');
+  identity.permissions = identity.permissions.filter((p: string) => p !== 'mcp_sales_recordings_read');
+  expect(() => acceptReadConsent(offered, identity, client, requested)).toThrow('invalid_scope');
+});
+
+test('mixed consent rejects a stored offer if a requested scope is revoked', () => {
+  const requested = ['mcp_connect', 'mcp_students_read', 'mcp_attendance_write'];
+  identity.permissions.push('mcp_attendance_write');
+  client.scopes.push('mcp_attendance_write');
+  const offered = readConsentOffer(identity, client, requested);
+  expect(offered).toContain('mcp_attendance_write');
+  identity.permissions = identity.permissions.filter((p: string) => p !== 'mcp_attendance_write');
+  expect(() => acceptReadConsent(offered, identity, client, requested)).toThrow('invalid_scope');
+});

@@ -35,14 +35,20 @@ export const DASHBOARD_FUNNEL = [
 ] as const;
 
 export type CountBy = 'created' | 'activity';
-export interface DashboardInput { tenantId: string; scope: Record<string, any>; userId: string; from?: Date; to?: Date; countBy?: CountBy }
+/**
+ * `narrow`: the Lead Dashboard's filter row (stage, course, source, counsellor, search…) as the list's
+ * own filter, without dates or tab. Everything below is limited to it, so the charts follow the filters.
+ */
+export interface DashboardInput { tenantId: string; scope: Record<string, any>; userId: string; from?: Date; to?: Date; countBy?: CountBy; narrow?: Record<string, any> | null }
 
 /** IST calendar-day start for a date. */
 const istDayStart = (d: Date) => { const ist = new Date(d.getTime() + 330 * 60_000); ist.setUTCHours(0, 0, 0, 0); return new Date(ist.getTime() - 330 * 60_000); };
 
-export async function leadDashboard({ tenantId, scope, userId, from, to, countBy = 'created' }: DashboardInput) {
+export async function leadDashboard({ tenantId, scope, userId, from, to, countBy = 'created', narrow }: DashboardInput) {
   const tid = new mongoose.Types.ObjectId(tenantId);
   const base: any = { tenantId: tid, ...scope, archivedAt: null };
+  // Inside $and, so it narrows what the viewer may see and never replaces the scope's own conditions.
+  if (narrow) base.$and = [...(base.$and || []), narrow];
   const created = from || to ? { createdAt: { ...(from ? { $gte: from } : {}), ...(to ? { $lte: to } : {}) } } : {};
   const period = { ...base, ...created };
   const activity = countBy === 'activity';
@@ -128,6 +134,7 @@ export async function leadDashboard({ tenantId, scope, userId, from, to, countBy
   }
 
   // Lost leads that came back in these dates, by campaign (services/leadComebackService).
+  // Its aggregate does not cast ids, so the filter row is not applied there (the page says so).
   const comebacks = await comebackReport(tenantId, scope, from, to).catch(() => null);
   // Existing leads that enquired again in these dates (came in before them): listed with the new
   // ones, tagged "Re-enquired", and shown beside — never inside — the new-lead count and funnel.
@@ -145,6 +152,7 @@ export async function leadDashboard({ tenantId, scope, userId, from, to, countBy
   return {
     range: { from: from || null, to: to || null },
     countBy,
+    filtered: !!narrow,
     tiles: {
       total: { count: total, reEnquired, previous: prevTotal, changePct: prevTotal ? Math.round(((total - prevTotal) / prevTotal) * 1000) / 10 : null },
       connected: tile('connected'), qualified: tile('qualified'), demoAttended: tile('demoAttended'),

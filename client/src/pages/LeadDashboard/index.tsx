@@ -26,6 +26,7 @@ import './LeadDashboard.css';
 
 type RangeKey = 'today' | 'yesterday' | 'this_month' | 'last_month' | '7' | '30' | '90' | 'all' | 'custom';
 type Tab = 'all' | 'mine' | 'dueToday' | 'overdue' | 'nurture' | 'lost';
+const TAB_KEYS: Tab[] = ['all', 'mine', 'dueToday', 'overdue', 'nurture', 'lost'];
 /**
  * What the dates mean. 'activity' (default): each step counted on the day it happened — an old
  * lead that reserves a seat today is today's seat reservation. 'created': leads that came in during
@@ -58,6 +59,7 @@ const COMEBACK_CHANNEL: Record<string, string> = {
   google_ads: 'Google Ads', whatsapp: 'WhatsApp', assessment: 'Skill assessment',
 };
 const REACHED_STEPS: [string, string][] = [['connected', 'Connected'], ['qualified', 'Qualified'], ['demoAttended', 'Demo Attended'], ['seatReserved', 'Seat Reserved'], ['enrolled', 'Enrolled']];
+const STEP_KEYS = REACHED_STEPS.map(([k]) => k);
 const DATE_FIELDS: [string, string][] = [['created', 'Lead created (new only)'], ['seatReserved', 'Seat reserved on'], ['enrolled', 'Enrolled on'], ['qualified', 'Qualified on'],
   ['connected', 'Connected on'], ['demoAttended', 'Demo attended on'], ['lastContact', 'Last contact']];
 const RANGE_LABEL: Record<RangeKey, string> = {
@@ -231,32 +233,67 @@ const LeadDashboard: React.FC = () => {
   const loadViews = useCallback(() => { leadApi.getSavedViews().then((r: any) => setViews(r.data || [])).catch(() => setViews([])); }, []);
   useEffect(() => { loadViews(); }, [loadViews]);
 
+  // The filter row without dates or tab: the charts (trend, previous period, upcoming) follow it too.
+  const rowFilters = useMemo(() => ({
+    search: search || undefined, stageId: filters.stageId || undefined, subStageId: (filters.stageId && filters.subStageId) || undefined, course: filters.course || undefined,
+    source: filters.source || undefined, campaign: filters.campaign || undefined, assignedTo: filters.assignedTo || undefined, teamManager: filters.teamManager || undefined,
+    gender: filters.gender || undefined, priority: extra.priority || undefined, adId: extra.adId || undefined, reEnquiry: extra.reEnquiry || undefined, reached: filters.reached || undefined,
+  }), [search, filters, extra]);
+  const rowFiltersKey = JSON.stringify(rowFilters);
   const loadDash = useCallback(() => {
     setDashError('');
-    leadReportApi.dashboard(range.from, range.to, countBy).then((r: any) => setDash(r.data)).catch((e: any) => setDashError(e.message || 'Could not load the dashboard'));
-  }, [range.from, range.to, countBy]);
+    leadReportApi.dashboard(range.from, range.to, countBy, JSON.parse(rowFiltersKey)).then((r: any) => setDash(r.data)).catch((e: any) => setDashError(e.message || 'Could not load the dashboard'));
+  }, [range.from, range.to, countBy, rowFiltersKey]);
   useEffect(() => { loadDash(); }, [loadDash]);
 
-  // The table: tab + filters (+ the date range for the period tabs).
-  const listParams = useMemo(() => {
-    const p: any = { page, limit: pageSize, search: search || undefined, stageId: filters.stageId || undefined, subStageId: (filters.stageId && filters.subStageId) || undefined, course: filters.course || undefined,
-      source: filters.source || undefined, campaign: filters.campaign || undefined, assignedTo: filters.assignedTo || undefined, teamManager: filters.teamManager || undefined, gender: filters.gender || undefined, sort: 'lastEnquiryAt', dir: 'desc',
-      priority: extra.priority || undefined, adId: extra.adId || undefined, reEnquiry: extra.reEnquiry || undefined, reached: filters.reached || undefined };
+  /**
+   * The list's params for one tab (no paging). The table, the tab counts and the tiles are all built
+   * here and counted by the server with the list's own filter, so every number matches its list.
+   */
+  const paramsFor = useCallback((t: Tab, f: typeof filters = filters) => {
+    const p: any = { search: search || undefined, stageId: f.stageId || undefined, subStageId: (f.stageId && f.subStageId) || undefined, course: f.course || undefined,
+      source: f.source || undefined, campaign: f.campaign || undefined, assignedTo: f.assignedTo || undefined, teamManager: f.teamManager || undefined, gender: f.gender || undefined, sort: 'lastEnquiryAt', dir: 'desc',
+      priority: extra.priority || undefined, adId: extra.adId || undefined, reEnquiry: extra.reEnquiry || undefined, reached: f.reached || undefined };
     // The dates mean what the dashboard counts by, unless "Dates:" is set. 'auto' = when the
     // selected step happened (no step picked → when the lead came in).
     // 'enquired': came in, or an old lead enquired again ("Re-enquired" pill), in the dates.
-    const period = { dateFrom: range.from, dateTo: range.to, dateField: filters.dateField || (countBy === 'activity' ? 'auto' : 'enquired') };
-    switch (tab) {
+    const period = { dateFrom: range.from, dateTo: range.to, dateField: f.dateField || (countBy === 'activity' ? 'auto' : 'enquired') };
+    switch (t) {
       case 'mine': Object.assign(p, period, { assignedTo: myId }); break;
       case 'dueToday': Object.assign(p, { followUp: 'today', openOnly: '1', sort: 'nextFollowUp', dir: 'asc' }); break;
       case 'overdue': Object.assign(p, { followUp: 'overdue', openOnly: '1', sort: 'nextFollowUp', dir: 'asc' }); break;
       case 'nurture': Object.assign(p, { milestone: 'nurture', stageId: undefined, subStageId: undefined, reached: undefined }); break;
-      case 'lost': Object.assign(p, period, { milestone: 'lost', stageId: undefined, subStageId: undefined, reached: undefined, ...(!filters.dateField && countBy === 'activity' ? { dateField: 'lost' } : {}) }); break;
+      case 'lost': Object.assign(p, period, { milestone: 'lost', stageId: undefined, subStageId: undefined, reached: undefined, ...(!f.dateField && countBy === 'activity' ? { dateField: 'lost' } : {}) }); break;
       default: Object.assign(p, period);
     }
+    return p;
+  }, [search, filters, extra, range.from, range.to, myId, countBy]);
+
+  // The table: tab + filters (+ the date range for the period tabs).
+  const listParams = useMemo(() => {
+    const p: any = { ...paramsFor(tab), page, limit: pageSize };
     if (sort) Object.assign(p, { sort: sort.key, dir: sort.dir }); // a clicked column header wins
     return p;
-  }, [page, pageSize, search, filters, extra, sort, tab, range.from, range.to, myId, countBy]);
+  }, [paramsFor, tab, page, pageSize, sort]);
+
+  // Every number on the board, as the list would count it: the tabs, and the step tiles (= the "All"
+  // list with "Reached: <step>", exactly what clicking the tile or funnel row opens).
+  const countSetsKey = useMemo(() => {
+    const strip = (p: any) => { const { sort: _s, dir: _d, ...rest } = p; return rest; };
+    const sets: Record<string, any> = {};
+    TAB_KEYS.forEach(t => { sets[t] = strip(paramsFor(t)); });
+    STEP_KEYS.forEach(k => { sets[k] = strip(paramsFor('all', { ...filters, reached: k })); });
+    return JSON.stringify(sets);
+  }, [paramsFor, filters]);
+  const [counts, setCounts] = useState<Record<string, number> | null>(null);
+  const countsSeq = useRef(0);
+  const loadCounts = useCallback(() => {
+    const seq = ++countsSeq.current;
+    leadApi.getLeadCounts(JSON.parse(countSetsKey))
+      .then((r: any) => { if (seq === countsSeq.current) setCounts(r?.data?.counts || null); })
+      .catch(() => { if (seq === countsSeq.current) setCounts(null); });
+  }, [countSetsKey]);
+  useEffect(() => { loadCounts(); }, [loadCounts]);
 
   const loadLeads = useCallback(async () => {
     setLoadingLeads(true);
@@ -270,7 +307,7 @@ const LeadDashboard: React.FC = () => {
   useEffect(() => { loadLeads(); }, [loadLeads]);
   useEffect(() => { setSelected(new Set()); }, [listParams]);
 
-  const refreshAll = () => { loadDash(); loadLeads(); };
+  const refreshAll = () => { loadDash(); loadLeads(); loadCounts(); };
   // Back on this tab after 30 s or more: reload the counts and the list quietly (same page,
   // filters and scroll). Not while a dialog or menu is open or rows are ticked.
   const busyWithSomething = addOpen || assignOpen || importOpen || waOpen || reassignOpen || rangeOpen || !!stageDialog || !!sendFor || !!menuFor || selected.size > 0;
@@ -290,7 +327,8 @@ const LeadDashboard: React.FC = () => {
   };
   /** A funnel row opens the list with exactly the leads that row counts. */
   const openFunnelStep = (key: string) => {
-    setFilters(f => ({ ...f, stageId: '', subStageId: '', reached: key === 'new' ? '' : key, dateField: '' }));
+    // Only "Reached" changes: the other filters stay, as the tile counted them.
+    setFilters(f => ({ ...f, reached: key === 'new' ? '' : key }));
     goTab('all');
   };
 
@@ -401,14 +439,44 @@ const LeadDashboard: React.FC = () => {
   const toggleAll = () => setSelected(allChecked ? new Set() : new Set(leads.map(l => l._id)));
   const toggleOne = (id: string) => setSelected(s => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
 
+  /** The filters in use, in words ("Kavitha Reddy · Meta Ads"), for the line above the tiles. */
+  function activeFilterSummary(): string {
+    const parts: string[] = [];
+    if (filters.reached) parts.push(`Reached: ${REACHED_STEPS.find(([k]) => k === filters.reached)?.[1] || filters.reached}`);
+    if (filters.stageId) {
+      parts.push(`Now in: ${stages.find(x => x._id === filters.stageId)?.name || 'a stage'}`);
+      const sub = filters.subStageId && (subStagesByStage[filters.stageId] || []).find(x => x._id === filters.subStageId);
+      if (sub) parts.push(sub.name);
+    }
+    if (filters.dateField) parts.push(`Dates: ${DATE_FIELDS.find(([k]) => k === filters.dateField)?.[1] || filters.dateField}`);
+    if (filters.course) parts.push(filters.course);
+    if (filters.source) parts.push(SOURCE_LABEL[filters.source] || filters.source.replace(/_/g, ' '));
+    if (filters.campaign) parts.push(`Campaign: ${filters.campaign}`);
+    if (filters.assignedTo) { const u = staff.find(x => x._id === filters.assignedTo); parts.push(u ? `${u.firstName || ''} ${u.lastName || ''}`.trim() || u.email : 'One counsellor'); }
+    if (filters.teamManager) parts.push(`Team: ${managers.find(m => m._id === filters.teamManager)?.name || 'one manager'}`);
+    if (filters.gender) parts.push(filters.gender === 'unknown' ? 'Gender unknown' : filters.gender === 'male' ? 'Male' : 'Female');
+    if (extra.priority) parts.push(extra.priority[0].toUpperCase() + extra.priority.slice(1));
+    if (extra.adId) parts.push('One ad');
+    if (extra.reEnquiry) parts.push('Enquired again');
+    if (search) parts.push(`Search “${search}”`);
+    return parts.join(' · ');
+  }
   const tiles = dash?.tiles;
+  const allCount = counts?.all;
+  // Share of Total Leads: only when every step counts the same leads (Leads created); by activity each step is different leads.
+  const shareOf = (n?: number) => (countBy === 'created' && n !== undefined && allCount ? Math.round((n / allCount) * 1000) / 10 : null);
+  // The "new · re-enquired" split comes from the dashboard; shown only while it adds up to the exact total.
+  const showSplit = !!tiles && (tiles.total.reEnquired || 0) > 0 && allCount !== undefined && (tiles.total.count || 0) + (tiles.total.reEnquired || 0) === allCount;
+  const funnelSteps = (dash?.funnel || []).map((s: any) => ({ ...s, count: s.key === 'new' ? allCount : counts?.[s.key] }))
+    .map((s: any, i: number, arr: any[]) => ({ ...s, fromPrevious: countBy === 'created' && i > 0 && arr[i - 1].count ? Math.round(((s.count || 0) / arr[i - 1].count) * 1000) / 10 : null }));
+  const filterSummary = activeFilterSummary();
   const TABS: { key: Tab; label: string; icon: string; count?: number }[] = [
-    { key: 'all', label: 'All Leads', icon: 'bi-collection', count: dash?.tabs.all },
-    { key: 'mine', label: 'My Leads', icon: 'bi-person', count: dash?.tabs.mine },
-    { key: 'dueToday', label: 'Due Today', icon: 'bi-calendar-event', count: dash?.tabs.dueToday },
-    { key: 'overdue', label: 'Overdue', icon: 'bi-exclamation-triangle', count: dash?.tabs.overdue },
-    { key: 'nurture', label: 'Nurture', icon: 'bi-flower1', count: dash?.tabs.nurture },
-    { key: 'lost', label: 'Lost', icon: 'bi-x-circle', count: dash?.tabs.lost },
+    { key: 'all', label: 'All Leads', icon: 'bi-collection', count: counts?.all },
+    { key: 'mine', label: 'My Leads', icon: 'bi-person', count: counts?.mine },
+    { key: 'dueToday', label: 'Due Today', icon: 'bi-calendar-event', count: counts?.dueToday },
+    { key: 'overdue', label: 'Overdue', icon: 'bi-exclamation-triangle', count: counts?.overdue },
+    { key: 'nurture', label: 'Nurture', icon: 'bi-flower1', count: counts?.nurture },
+    { key: 'lost', label: 'Lost', icon: 'bi-x-circle', count: counts?.lost },
   ];
 
   return (
@@ -479,13 +547,20 @@ const LeadDashboard: React.FC = () => {
       {dashError && <div className="alert alert-danger py-2">{dashError}</div>}
 
       {/* ── tiles ── */}
+      {filterSummary && (
+        <div className="ldb-filtered-note" role="status">
+          <i className="bi bi-funnel" aria-hidden="true" />
+          <span><b>Filtered:</b> {filterSummary}. Every number below counts only these leads.</span>
+          <button type="button" className="ldb-link" onClick={clearFilters}>Clear filters</button>
+        </div>
+      )}
       <section className="ldb-tiles" aria-label="Headline numbers">
         <div className="ldb-tile ldb-tile-hero">
           <span className="ldb-tile-icon" aria-hidden="true"><i className="bi bi-people" /></span>
           <div>
             <div className="ldb-tile-label">Total Leads</div>
             <div className="ldb-tile-row">
-              <span className="ldb-tile-value">{tiles ? fmtN((tiles.total.count || 0) + (tiles.total.reEnquired || 0)) : fmtN(undefined)}</span>
+              <span className="ldb-tile-value">{fmtN(allCount)}</span>
               {tiles?.total.changePct !== null && tiles?.total.changePct !== undefined && (
                 <span className={`ldb-change ${tiles.total.changePct >= 0 ? 'up' : 'down'}`}>
                   <i className={`bi ${tiles.total.changePct >= 0 ? 'bi-arrow-up' : 'bi-arrow-down'}`} aria-hidden="true" />
@@ -493,7 +568,7 @@ const LeadDashboard: React.FC = () => {
                 </span>
               )}
             </div>
-            {(tiles?.total.reEnquired || 0) > 0 && (
+            {showSplit && (
               <div className="ldb-tile-split" title="Re-enquired: older leads that filled a form again in these dates. Not counted in the funnel or conversion %.">
                 {fmtN(tiles.total.count)} new · <span className="ldb-tile-re">🔁 {fmtN(tiles.total.reEnquired)} re-enquired</span>
               </div>
@@ -507,8 +582,8 @@ const LeadDashboard: React.FC = () => {
             <div>
               <div className="ldb-tile-label">{label}</div>
               <div className="ldb-tile-row">
-                <span className="ldb-tile-value">{fmtN(tiles?.[k]?.count)}</span>
-                {tiles?.[k]?.ofTotal !== null && tiles?.[k]?.ofTotal !== undefined && <span className="ldb-tile-pct">{tiles[k].ofTotal}%</span>}
+                <span className="ldb-tile-value">{fmtN(counts?.[k])}</span>
+                {shareOf(counts?.[k]) !== null && <span className="ldb-tile-pct">{shareOf(counts?.[k])}%</span>}
               </div>
             </div>
           </div>
@@ -526,11 +601,11 @@ const LeadDashboard: React.FC = () => {
           </p>
           {dash ? (
             <div className="ldb-funnel">
-              <FunnelChart steps={dash.funnel} />
+              <FunnelChart steps={funnelSteps.map((s: any) => ({ ...s, count: s.count || 0 }))} />
               <table className="ldb-mini-table">
                 <thead><tr><th>Reached</th><th className="num">Leads</th>{countBy === 'created' && <th className="num">Conversion</th>}</tr></thead>
                 <tbody>
-                  {dash.funnel.map((s: any, i: number) => (
+                  {funnelSteps.map((s: any, i: number) => (
                     <tr key={s.key} className="ldb-click-row" onClick={() => openFunnelStep(s.key)} title={`Show these ${s.count} leads`}>
                       <td><span className="ldb-dot" style={{ background: FUNNEL_RAMP[i] }} aria-hidden="true" />{s.label}</td>
                       <td className="num">{fmtN(s.count)}</td>
@@ -542,7 +617,7 @@ const LeadDashboard: React.FC = () => {
             </div>
           ) : <div className="ldb-skeleton" />}
           <p className="ldb-footnote">
-            Each row includes leads that went further (Seat Reserved includes Enrolled). Click a row to see the leads.
+            Each row includes leads that went further (Seat Reserved includes Enrolled). Each number is the list you get by clicking its row.
             {countBy === 'activity' && ' Different leads sit at each step, so there is no step conversion % here; switch to \u201cLeads created\u201d for that.'}
             {' '}Demo Attended counts only when a demo meeting is marked attended.
           </p>
@@ -571,7 +646,7 @@ const LeadDashboard: React.FC = () => {
                 <button onClick={() => (t ? goTab(t) : navigate('/follow-up-queue'))}>
                   <i className={`bi ${icon} ldb-task-icon ${tone}`} aria-hidden="true" />
                   <span className="ldb-task-label">{label}</span>
-                  <span className={`ldb-count ${tone}`}>{fmtN(dash?.tasks?.[k])}</span>
+                  <span className={`ldb-count ${tone}`}>{fmtN(k === 'upcoming7' ? dash?.tasks?.[k] : counts?.[k])}</span>
                   <i className="bi bi-chevron-right" aria-hidden="true" />
                 </button>
               </li>
@@ -612,7 +687,7 @@ const LeadDashboard: React.FC = () => {
               </table>
             </div>
           )}
-          <p className="ldb-footnote">Counted on the day they enquired again, in the dates above. Use the “Enquired again” filter below to see the leads.</p>
+          <p className="ldb-footnote">Counted on the day they enquired again, in the dates above. Use the “Enquired again” filter below to see the leads.{dash.filtered ? ' The filters below are not applied to this table.' : ''}</p>
         </section>
       )}
 
@@ -717,6 +792,10 @@ const LeadDashboard: React.FC = () => {
 
       {/* ── table ── */}
       {view === 'table' && (<>
+      <div className="ldb-resultbar" aria-live="polite">
+        <span><b>{loadingLeads && !leads.length ? '…' : fmtN(total)}</b> lead{total === 1 ? '' : 's'} {filterSummary ? 'match these filters' : 'in this list'}</span>
+        {totalPages > 1 && <span className="ldb-muted">Page {page} of {totalPages}</span>}
+      </div>
       <div className="ldb-table-wrap">
         <table className="ldb-table">
           <thead>

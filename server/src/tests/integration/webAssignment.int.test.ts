@@ -90,8 +90,14 @@ it('saves all files, marks the checklist share, and the rubric adds the rest', a
   expect(done.status).toBe(SubmissionStatus.SUBMITTED);
   expect(done.autoGradeTrusted).toBe(false);
 
-  await new Promise(r => setTimeout(r, 50));
-  row = await Submission.findById(sub._id).lean();
+  // The review is intentionally asynchronous. Wait for the persisted result, not a
+  // machine-dependent 50 ms delay. Keep the same exact assertion and a bounded deadline.
+  const reviewDeadline = Date.now() + 5000;
+  do {
+    row = await Submission.findById(sub._id).lean();
+    if (row.aiReview === '- Good structure') break;
+    await new Promise(r => setTimeout(r, 50));
+  } while (Date.now() < reviewDeadline);
   expect(row.aiReview).toBe('- Good structure');
 
   const graded: any = await submissionService.grade(sub._id, TENANT as any, {

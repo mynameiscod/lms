@@ -195,7 +195,10 @@ describe('Sales Teams', () => {
 
   it('alerts each new assignment once, not self-assignments', async () => {
     const stage = new mongoose.Types.ObjectId();
-    const now = new Date();
+    // Use a fixed time outside the earlier fixtures' assignment windows.
+    const now = at(23);
+    const future = new Date(now.getTime() + 60_000);
+    await new Lead({ tenantId: tid, name: 'Future', phone: '9000000012', source: 'walkin', stageId: stage, createdBy: ids.mgr, assignedTo: ids.bda1, assignment: { assignedTo: ids.bda1, assignedBy: ids.mgr, assignedAt: future } } as any).save();
     await new Lead({ tenantId: tid, name: 'Deepa', phone: '9000000010', source: 'walkin', stageId: stage, createdBy: ids.mgr, assignedTo: ids.bda2, assignment: { assignedTo: ids.bda2, assignedBy: ids.mgr, assignedAt: now } } as any).save();
     await new Lead({ tenantId: tid, name: 'Self', phone: '9000000011', source: 'walkin', stageId: stage, createdBy: ids.bda3, assignedTo: ids.bda3, assignment: { assignedTo: ids.bda3, assignedBy: ids.bda3, assignedAt: now } } as any).save();
     expect(await svc.alertNewAssignments(now)).toBe(1);
@@ -203,6 +206,7 @@ describe('Sales Teams', () => {
     const n: any = await Notification.findOne({ userId: ids.bda2, title: /New lead assigned: Deepa/ }).lean();
     expect(n.link).toMatch(/^\/leads\//);
     expect(await Notification.countDocuments({ userId: ids.bda3 })).toBe(0);
+    expect(await Notification.countDocuments({ userId: ids.bda1, title: /New lead assigned: Future/ })).toBe(0);
   });
 
   it('removing a team keeps its reports and frees the members', async () => {

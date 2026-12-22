@@ -9,7 +9,7 @@ const bcrypt = require('bcryptjs');
 const { mcpModels, assertMcpReady } = require('../../server/dist/mcp/bootstrap');
 const { SCOPE_LABELS, mcpConfig } = require('../../server/dist/mcp/oauthPolicy');
 const model = name => require('../../server/dist/models/' + name).default;
-const lmsNames = ['User', 'Tenant', 'Role', 'Batch', 'Attendance', 'Exam', 'Fee', 'Lead', 'OutperoCall'];
+const lmsNames = ['User', 'Tenant', 'Role', 'Batch', 'Attendance', 'Exam', 'Fee', 'Lead', 'OutperoCall', 'CallyzerCall'];
 const lmsModels = lmsNames.map(model);
 const id = name => new mongoose.Types.ObjectId(settings.fixtureId(name));
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));

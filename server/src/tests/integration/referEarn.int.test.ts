@@ -49,7 +49,9 @@ describe('Refer & Earn', () => {
     const ref: any = await svc.createReferral({ referrer, name: 'Sita', phone: '+91 98480 22222', course: 'Java Full Stack with AI', via: 'link' });
     refId = ref._id;
     expect(ref.friendPhone).toBe('9848022222');
-    const lead: any = await Lead.findOne({ tenantId: tid, phone: '9848022222' }).lean();
+    const lead: any = await Lead.findOne({ tenantId: tid, phone: '+919848022222' }).lean();
+    expect(lead).not.toBeNull();
+    expect(lead.phone).toBe('+919848022222');
     expect(lead.source).toBe('referral');
     expect(lead.referral.referrerName).toBe('Ravi K');
     expect(lead.courseInterest).toEqual(['Java Full Stack with AI']);
@@ -68,7 +70,7 @@ describe('Refer & Earn', () => {
 
   it('pending → joined → on hold only on FULL fee → earned after 30 days', async () => {
     const friend: any = await student('Sita', '9848022222');
-    await Lead.updateOne({ phone: '9848022222' }, { $set: { convertedStudentId: friend._id } });
+    await Lead.updateOne({ tenantId: tid, phone: '+919848022222' }, { $set: { convertedStudentId: friend._id } });
     expect(await svc.syncReferral(refId)).toBe('joined');
 
     const fee = await new Fee({ tenantId: tid, studentId: friend._id, totalAmount: 50000, discount: 5000, paidAmount: 20000, receivedBy: tid } as any).save();

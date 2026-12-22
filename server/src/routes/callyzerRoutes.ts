@@ -37,7 +37,7 @@ router.post('/test', wrap((req) => svc.testConnection(tId(req))));
 router.post('/webhook/rotate', wrap((req) => svc.webhookFor(tId(req), uId(req), true)));
 router.get('/employees', wrap((req) => svc.employees(tId(req))));
 router.put('/employees/:number', wrap((req) => svc.saveEmployeeOverride(tId(req), uId(req), String(req.params.number), req.body?.staffId ? String(req.body.staffId) : null)));
-router.post('/sync', wrap((req) => (req.body?.days ? svc.backfill(tId(req), Number(req.body.days)) : svc.syncTenant(tId(req)))));
+router.post('/sync', wrap((req) => (req.body?.startDate !== undefined || req.body?.endDate !== undefined) ? svc.backfillDates(tId(req), String(req.body?.startDate || ''), String(req.body?.endDate || '')) : req.body?.days ? svc.backfill(tId(req), Number(req.body.days)) : svc.syncTenant(tId(req))));
 router.get('/calls', wrap((req) => svc.recentCalls(tId(req))));
 
 export default router;

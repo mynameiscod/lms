@@ -32,9 +32,9 @@ beforeAll(async () => {
     { tenantId, battleId: b1, name: 'Kiran', mobile: '9876533333', status: 'no_show' },
   ]);
   await col('users').insertMany([
-    { tenantId: tid, name: 'Member', phone: '9876544444', passport: { active: true, activatedAt: new Date(), stage: 'build' } },
+    { tenantId: tid, name: 'Member', email: 'member@example.test', phone: '9876544444', passport: { active: true, activatedAt: new Date(), stage: 'build' } },
     // passport.active defaults false on every user — an admin with no membership is never a member.
-    { tenantId: tid, name: 'Admin', phone: '9876555555', role: 'TENANT_ADMIN', passport: { active: false } },
+    { tenantId: tid, name: 'Admin', email: 'admin@example.test', phone: '9876555555', role: 'TENANT_ADMIN', passport: { active: false } },
   ]);
 });
 afterAll(stopMongo);

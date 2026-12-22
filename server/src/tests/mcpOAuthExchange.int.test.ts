@@ -931,6 +931,45 @@ test('attendance write OAuth requires fresh explicit consent and never expands o
 });
 
 
+
+test('legacy mixed consent explicitly upgrades recording discovery while normal approval stays exact', async () => {
+  const previous = process.env.MCP_OAUTH_CLIENTS!;
+  const recordingScope = 'mcp_sales_recordings_read';
+  const writeScope = 'mcp_attendance_write';
+  const requested = [...legacyScopes, writeScope];
+  try {
+    const clients = JSON.parse(previous);
+    clients[0].scopes.push(writeScope, recordingScope);
+    process.env.MCP_OAUTH_CLIENTS = JSON.stringify(clients);
+    await Role.updateOne({ _id: roleA }, { $addToSet: { permissions: { $each: [writeScope, recordingScope, 'mark_attendance'] } } });
+    const record = id();
+    await SalesCallRecording.collection.insertOne({ _id: record, tenantId: tenantA, leadId: leadA, recordedBy: staff,
+      createdAt: new Date('2026-12-10T00:00:00Z'), status: 'processed', durationSeconds: 60,
+      audioUrl: 'uploads/sales-calls/123-abcd.wav', fileSize: 24, analysis: { transcript: 'existing test transcript' } });
+    const discover = (token: string) => request(app).post('/mcp').set('Authorization', 'Bearer ' + token)
+      .send({ jsonrpc: '2.0', id: 1, method: 'tools/list' });
+    const args = { startDate: '2026-12-01', endDate: '2026-12-22', counselorId: String(staff) };
+    const old = await tokenFor('admin@example.test', { scope: requested.join(' ') });
+    expect(old.scope.split(' ').sort()).toEqual([...requested].sort());
+    expect((await discover(old.access_token)).body.result.tools.map((tool: any) => tool.name)).not.toContain('codebegun_sales_recordings');
+    expect((await call(old.access_token, 'codebegun_sales_recordings', args)).status).toBe(403);
+    const { signed } = await login('admin@example.test', { scope: requested.join(' ') });
+    expect(signed.text).toContain('Allow requested access and additional reads');
+    expect(signed.text).toContain(SCOPE_LABELS[recordingScope]);
+    const consent = await request(app).post('/mcp-oauth/consent').set('Cookie', cookie(signed)).type('form')
+      .send({ csrf: csrf(signed), decision: 'approve_read' });
+    expect(consent.status).toBe(303);
+    const upgraded = await exchange(new URL(consent.headers.location).searchParams.get('code')!);
+    expect(upgraded.status).toBe(200);
+    expect(upgraded.body.scope.split(' ').sort()).toEqual([...requested, recordingScope].sort());
+    expect((await discover(upgraded.body.access_token)).body.result.tools.map((tool: any) => tool.name)).toContain('codebegun_sales_recordings');
+    expect(payload(await call(upgraded.body.access_token, 'codebegun_sales_recordings', args)).items.map((item: any) => item._id)).toEqual([String(record)]);
+    expect(payload(await call(upgraded.body.access_token, 'codebegun_sales_recording_transcript', { recordId: String(record) })).text).toBe('existing test transcript');
+    expect((await call(old.access_token, 'codebegun_sales_recordings', args)).status).toBe(403);
+    expect((await refresh(old.refresh_token)).body.scope).not.toContain(recordingScope);
+  } finally { process.env.MCP_OAUTH_CLIENTS = previous; }
+});
+
 describe('Human counselor Callyzer recording scope', () => {
   test('separate consent, actual IST date, ownership, foreign link and private field isolation', async () => {
     const scope = 'mcp_counselor_recordings_read';

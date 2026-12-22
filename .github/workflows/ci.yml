@@ -79,6 +79,10 @@ jobs:
 
       - name: Server - TypeScript build
         run: npm run build --workspace=server
+        # The full server typecheck can exceed Node 18's default ~2 GiB heap.
+        # Keep the same compiler and error gates; use the existing client build allowance.
+        env:
+          NODE_OPTIONS: '--max-old-space-size=4096'
 
       # 122 suites / 2,182 tests, ~2 minutes. These are unit tests over pure
       # functions and mocked models: no MongoDB, no Redis, no Piston, no network.

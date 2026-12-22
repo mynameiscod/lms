@@ -140,9 +140,9 @@ class ScopeTests(unittest.TestCase):
 
     def test_sales_scope_is_explicit_and_mount_must_be_reviewed(self):
         args = SimpleNamespace(email='owner@example.com', all_read_domains=False, domains='sales_recordings')
-        with patch.object(p, 'sales_mount', side_effect=p.m.MigrationError('unsafe mount')):
+        with patch.object(p, 'sales_mount', side_effect=lambda s: (_ for _ in ()).throw(p.m.MigrationError('unsafe mount')) if p.SALES_SCOPE in s['scopes'] else None):
             with self.assertRaises(p.m.MigrationError): self.change.plan(args)
-        with patch.object(p, 'sales_mount', return_value=Path('/synthetic/sales-calls')), redirect_stdout(io.StringIO()):
+        with patch.object(p, 'sales_mount', side_effect=lambda s: Path('/synthetic/sales-calls') if p.SALES_SCOPE in s['scopes'] else None), redirect_stdout(io.StringIO()):
             self.change.plan(args)
         plan = json.loads((self.directory / 'scope-plan.json').read_text())
         self.assertEqual(set(plan['newState']['scopes']) - set(self.old_state['scopes']), {'mcp_sales_recordings_read'})

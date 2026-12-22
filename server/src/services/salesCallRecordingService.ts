@@ -3,6 +3,8 @@ import path from 'path';
 import FormData from 'form-data';
 import axios from 'axios';
 import SalesCallRecording from '../models/SalesCallRecording';
+import SalesPlaybook from '../models/SalesPlaybook';
+import { coachRecording, MAX_ATTEMPTS } from './salesCallCoachService';
 
 const OPENAI_BASE = 'https://api.openai.com/v1';
 
@@ -100,6 +102,13 @@ export async function processCallRecording(recordingId: string): Promise<void> {
   const recording = await SalesCallRecording.findById(recordingId).populate('leadId', 'name');
   if (!recording) throw new Error(`Recording ${recordingId} not found`);
 
+  // Coach v2: when the institute switched it on, coach the call against its sales playbook.
+  const pb: any = await SalesPlaybook.findOne({ tenantId: recording.tenantId }).lean();
+  if (pb?.coachEnabled && pb.version > 0) {
+    await coachRecording(recording, pb);
+    return;
+  }
+
   const localPath = path.join(process.cwd(), recording.audioUrl);
   if (!fs.existsSync(localPath)) {
     await SalesCallRecording.findByIdAndUpdate(recordingId, {
@@ -111,7 +120,7 @@ export async function processCallRecording(recordingId: string): Promise<void> {
 
   try {
     // Step 1 — transcription
-    await SalesCallRecording.findByIdAndUpdate(recordingId, { status: 'processing', processingProgress: 10 });
+    await SalesCallRecording.findByIdAndUpdate(recordingId, { status: 'processing', processingProgress: 10, $inc: { attempts: 1 } });
     const { text, durationSeconds } = await transcribeAudio(localPath);
 
     await SalesCallRecording.findByIdAndUpdate(recordingId, { processingProgress: 60 });
@@ -158,5 +167,46 @@ export async function processCallRecording(recordingId: string): Promise<void> {
       processingProgress: 0,
     });
     console.error('[SALES-CALL] Processing error:', err.message);
+  }
+}
+
+// ── Calls that got stuck ─────────────────────────────────────────────────────
+
+const STUCK_MIN = 15;
+let sweeping = false;
+
+/**
+ * Processing starts in the background right after upload, so a server restart mid-way used to
+ * leave a call "processing" for good. Every few minutes, pick up calls that have sat in
+ * uploaded/processing for 15+ minutes (or whose AI-credit wait is over) and run them again,
+ * up to 3 tries each. One at a time: speech-to-text and the coach are slow.
+ */
+export async function retryStuckRecordings(limit = 3): Promise<number> {
+  if (sweeping) return 0;
+  sweeping = true;
+  try {
+    const now = Date.now();
+    const stale = new Date(now - STUCK_MIN * 60_000);
+    const rows: any[] = await SalesCallRecording.find({
+      status: { $in: ['uploaded', 'processing'] },
+      updatedAt: { $lte: stale },
+      createdAt: { $gte: new Date(now - 7 * 86_400_000) },
+      $and: [
+        { $or: [{ attempts: { $lt: MAX_ATTEMPTS } }, { attempts: { $exists: false } }] },
+        { $or: [{ retryAt: { $exists: false } }, { retryAt: null }, { retryAt: { $lte: new Date(now) } }] },
+      ],
+    }).sort({ createdAt: 1 }).limit(limit).select('_id').lean();
+    let n = 0;
+    for (const r of rows) {
+      try { await processCallRecording(String(r._id)); n++; } catch (e: any) { console.error('[SALES-CALL] retry failed', String(r._id), e?.message); }
+    }
+    // Out of tries: say so instead of spinning forever.
+    await SalesCallRecording.updateMany(
+      { status: { $in: ['uploaded', 'processing'] }, updatedAt: { $lte: stale }, attempts: { $gte: MAX_ATTEMPTS } },
+      { $set: { status: 'failed', processingProgress: 0, errorMessage: 'Could not be analysed after 3 tries. Press retry to try again.' } },
+    );
+    return n;
+  } finally {
+    sweeping = false;
   }
 }

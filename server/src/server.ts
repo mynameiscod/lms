@@ -35,6 +35,7 @@ import { registerUserSocket } from './realtime/userSocket';
 import { startAssessmentMissedSweep } from './jobs/assessmentMissedSweepCron';
 import { startRecordingAlertScheduler } from './jobs/recordingAlertCron';
 import { startBunnyStatusScheduler } from './jobs/bunnyStatusCron';
+import { startSalesCallSweepScheduler } from './jobs/salesCallSweepCron';
 import { startPracticePassScheduler } from './jobs/practicePassCron';
 import { startWeeklyReportScheduler } from './jobs/weeklyReportCron';
 import { startInactivityScheduler } from './jobs/inactivityCron';
@@ -452,6 +453,9 @@ const startServer = async () => {
 
     // Bunny videos: mirror encode status (failed vs processing) for every institute (every 10 min)
     startBunnyStatusScheduler();
+
+    // Sales call recordings stuck mid-analysis (server restart, AI credits): re-run them (every 5 min)
+    startSalesCallSweepScheduler();
 
     // The old speaking module's daily reminder is off (2026-11-28): the AI Communication Lab replaced it, and
     // its pages are off the menu, so students were reminded about a page they could not reach.

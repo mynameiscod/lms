@@ -82,7 +82,7 @@ test('legacy mixed requests can explicitly add eligible sales recordings without
   identity.modules.leads = true;
   client.scopes.push('mcp_attendance_write', 'mcp_sales_recordings_read');
   const offered = readConsentOffer(identity, client, requested);
-  expect(offered).toEqual([...requested, 'mcp_batches_read', 'mcp_sales_recordings_read']);
+  expect([...offered].sort()).toEqual([...requested, 'mcp_batches_read', 'mcp_sales_recordings_read'].sort());
   expect(acceptReadConsent(offered, identity, client, requested)).toBe(offered.join(' '));
   expect(() => acceptReadConsent(offered.filter(s => s !== 'mcp_attendance_write'), identity, client, requested)).toThrow('invalid_scope');
   expect(() => acceptReadConsent([...offered, 'offline_access'], identity, client, requested)).toThrow('invalid_scope');

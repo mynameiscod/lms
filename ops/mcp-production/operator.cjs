@@ -50,7 +50,7 @@ async function verify() {
   assert.deepEqual(normalized(auth.authenticatedUserPrivileges), normalized(privileges()));
   // These filters cannot match any document, even if a privilege regresses.
   const never = { $expr: { $eq: [1, 0] } };
-  for (const m of [...lmsModels, ...(c.clients.some(client => client.scopes.includes('mcp_counselor_recordings_read')) ? [model('CallyzerCall')] : []), model('McpAuditEvent')]) {
+  for (const m of [...lmsModels, ...(c.clients.some(client => client.scopes.includes('mcp_counselor_recordings_read')) ? [model('CallyzerCall')] : []), ...(c.clients.some(client => client.scopes.includes('mcp_sales_recordings_read')) ? [model('SalesCallRecording')] : []), model('McpAuditEvent')]) {
     if (!(m.modelName === 'Attendance' && c.clients.some(client => client.scopes.includes('mcp_attendance_write')))) await assert.rejects(m.collection.updateOne(never, { $set: { mcpPrivilegeProbe: true } }), e => e.code === 13);
     await assert.rejects(m.collection.deleteOne(never), e => e.code === 13);
   }

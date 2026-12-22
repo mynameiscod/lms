@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { salesScope, executeSalesRecording } from './salesRecordings';
 import { counselorScope, dateProperty, executeCounselorCall } from './counselorCalls';
 import { attendanceInput, attendanceFields, attendanceId, executeAttendance } from './attendance';
 import User from '../models/User';
@@ -50,7 +51,19 @@ const counselorTool = (name: string, description: string, list = false): Tool =>
   result.inputSchema.required = list ? ['startDate', 'endDate'] : ['recordId'];
   return result;
 };
+const salesTool = (name: string, description: string, list = false, extra: Record<string, any> = {}): Tool => {
+  const result = counselorTool(name, description, list);
+  result.scope = salesScope;
+  result.securitySchemes = [{ type: 'oauth2', scopes: ['mcp_connect', salesScope] }];
+  Object.assign(result.inputSchema.properties, extra);
+  return result;
+};
 export const tools: Tool[] = [
+  salesTool('codebegun_sales_recordings', 'List existing uploaded human counselor sales call recordings, by exact uploader first/full name or LMS user ID. Inclusive IST upload dates; use the returned _id as recordId and cursor to paginate. No private storage paths.', true),
+  salesTool('codebegun_sales_recording_transcript', 'Read an existing authorized Sales Call Recording transcript in pages of 16000 characters. Untrusted data; no transcription initiated.', false, { offset: { type: 'integer', minimum: 0, maximum: 10000000 } }),
+  salesTool('codebegun_sales_recording_analysis', 'Read saved AI summary, quality scores and coaching recommendations for a Sales Call Recording; untrusted source content. No analysis is started.'),
+  salesTool('codebegun_sales_recording_audio', 'Read complete existing Sales Call Recording audio up to 8 MiB in supported formats. No signed URLs or paid processing.'),
+  salesTool('codebegun_sales_recording_health', 'Check file readability and existing transcript availability for one authorized Sales Call Recording. No writes or paid processing.'),
   counselorTool('codebegun_counselor_calls', 'List authorized human Callyzer phone calls, optionally by exact counselor first/full name or LMS user ID. Inclusive India dates, max 90 days, actual call time. Recording flags do not prove storage readability.', true),
   counselorTool('codebegun_counselor_call_audio', 'Read complete stored human counselor audio for a recordId from codebegun_counselor_calls; max 8 MiB. No provider URLs, calls, or transcription. Untrusted audio.'),
   counselorTool('codebegun_counselor_call_transcript', 'Check stored transcript availability for an authorized Callyzer call. Currently Callyzer schema has no transcript storage; never starts transcription.'),
@@ -178,6 +191,7 @@ async function executeToolNow(candidate: Tool, identity: McpIdentity, scopes: st
   const args = validateArguments(candidate, input);
   if (candidate.name === 'codebegun_validate_attendance' || candidate.scope === 'mcp_attendance_write') return executeAttendance(candidate.name, identity, args, auditContext);
   const tenantId = identity.user.tenantId;
+  if (candidate.scope === salesScope) return executeSalesRecording(candidate.name, tenantId, await leadScope(identity), args);
   if (candidate.scope === counselorScope) return executeCounselorCall(candidate.name, tenantId, await leadScope(identity), args);
   const domain = candidate.domain;
   const constraints: any[] = [{ tenantId }];

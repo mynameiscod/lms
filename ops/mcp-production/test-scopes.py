@@ -132,10 +132,28 @@ class ScopeTests(unittest.TestCase):
     def test_recordings_require_explicit_domain_and_do_not_follow_all_reads(self):
         self.plan()
         self.assertNotIn('mcp_recordings_read', self.plan_data['newState']['scopes'])
+        self.assertNotIn('mcp_sales_recordings_read', self.plan_data['newState']['scopes'])
         with redirect_stdout(io.StringIO()):
             self.change.plan(SimpleNamespace(email='owner@example.com', all_read_domains=False, domains='recordings'))
         plan = json.loads((self.directory / 'scope-plan.json').read_text())
         self.assertEqual(set(plan['newState']['scopes']) - set(self.old_state['scopes']), {'mcp_recordings_read'})
+
+    def test_sales_scope_is_explicit_and_mount_must_be_reviewed(self):
+        args = SimpleNamespace(email='owner@example.com', all_read_domains=False, domains='sales_recordings')
+        with patch.object(p, 'sales_mount', side_effect=lambda s: (_ for _ in ()).throw(p.m.MigrationError('unsafe mount')) if p.SALES_SCOPE in s['scopes'] else None):
+            with self.assertRaises(p.m.MigrationError): self.change.plan(args)
+        with patch.object(p, 'sales_mount', side_effect=lambda s: Path('/synthetic/sales-calls') if p.SALES_SCOPE in s['scopes'] else None), redirect_stdout(io.StringIO()):
+            self.change.plan(args)
+        plan = json.loads((self.directory / 'scope-plan.json').read_text())
+        self.assertEqual(set(plan['newState']['scopes']) - set(self.old_state['scopes']), {'mcp_sales_recordings_read'})
+        self.assertFalse(self.db_expanded)
+        with patch.object(p, 'sales_mount', return_value=Path('/synthetic/sales-calls')):
+            current = self.container(self.old_id)
+            with self.assertRaises(p.m.MigrationError): p.assert_gateway_mounts(current, plan['newState'])
+            current['Mounts'].append(dict(Type='bind', Source='/synthetic/sales-calls', Destination=p.SALES_TARGET, RW=False))
+            p.assert_gateway_mounts(current, plan['newState'])
+            current['Mounts'][-1]['RW'] = True
+            with self.assertRaises(p.m.MigrationError): p.assert_gateway_mounts(current, plan['newState'])
 
     def test_attendance_write_requires_explicit_authorization_and_compatible_native_lms(self):
         self.plan()

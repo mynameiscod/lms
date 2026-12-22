@@ -13,7 +13,7 @@ import uuid
 DOMAINS = dict(students='mcp_students_read', batches='mcp_batches_read',
                attendance='mcp_attendance_read', exams='mcp_assessments_read',
                fees='mcp_finance_read', placements='mcp_placements_read',
-               leads='mcp_leads_read', calls='mcp_calls_read', recordings='mcp_recordings_read', counselor_recordings='mcp_counselor_recordings_read', attendance_write='mcp_attendance_write')
+               leads='mcp_leads_read', calls='mcp_calls_read', recordings='mcp_recordings_read', counselor_recordings='mcp_counselor_recordings_read', sales_recordings='mcp_sales_recordings_read', attendance_write='mcp_attendance_write')
 
 
 class ScopeChange:
@@ -96,8 +96,8 @@ class ScopeChange:
                   len(runtime['clients']) == 1 and runtime['clients'][0]['id'] == 'codebegun-production-chatgpt' and
                   runtime['clients'][0]['scopes'] == s['scopes'] + ['offline_access'], 'Installed identity/scopes changed.')
         h.require(not (args.all_read_domains and args.domains), 'Choose --domains or --all-read-domains, not both.')
-        names = [name for name in DOMAINS if name not in ('recordings', 'counselor_recordings', 'attendance_write')] if args.all_read_domains else [name.strip() for name in (args.domains or '').split(',') if name.strip()]
-        h.require(names and all(name in DOMAINS for name in names), 'Specify --domains students,batches,attendance,exams,fees,placements,leads,calls,recordings or counselor_recordings or attendance_write or --all-read-domains (recordings require explicit --domains recordings).')
+        names = [name for name in DOMAINS if name not in ('recordings', 'counselor_recordings', 'sales_recordings', 'attendance_write')] if args.all_read_domains else [name.strip() for name in (args.domains or '').split(',') if name.strip()]
+        h.require(names and all(name in DOMAINS for name in names), 'Specify --domains students,batches,attendance,exams,fees,placements,leads,calls,recordings or counselor_recordings or sales_recordings or attendance_write or --all-read-domains (recordings require explicit --domains recordings).')
         selected = set(s['scopes']) | {DOMAINS[name] for name in names}
         h.require(set(s['scopes']) <= {'mcp_connect', *DOMAINS.values()} and 'mcp_connect' in s['scopes'], 'Unrecognized installed scopes.')
         target = ['mcp_connect'] + [scope for scope in DOMAINS.values() if scope in selected]
@@ -115,6 +115,8 @@ class ScopeChange:
             active = h.current_lms(s)
             probe = h.docker('exec', active['id'], 'node', '-e', "const fs=require('fs'); const p=['server/dist/models/Attendance.js','dist/models/Attendance.js'].find(p=>fs.existsSync(p)); process.exit(p && fs.readFileSync(p,'utf8').includes('attendanceDay') ? 0 : 1)", check=False)
             h.require(probe.returncode == 0, 'Release the compatible Attendance model to the native LMS through its normal reviewed rollout before enabling writes.')
+        if 'mcp_sales_recordings_read' in target:
+            h.sales_mount({**s, 'scopes': target})
         operation = str(uuid.uuid4())
         request = dict(operationId=operation, email=email, clientId=runtime['clients'][0]['id'],
                        access=applied, oldScopes=s['scopes'], newScopes=target)

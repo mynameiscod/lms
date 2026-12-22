@@ -99,11 +99,6 @@
 .ll-table .n { text-align: right; font-variant-numeric: tabular-nums; }
 .ll-page table.ll-table { min-width: 0; } /* the admin surface's 680px table minimum does not apply */
 
-/* TV mode: the page alone, full screen, bigger. */
-.ll-page.tv { overflow-y: auto; height: 100vh; padding: 24px 32px; }
-.ll-page.tv .ll-head h1 { font-size: 2.2rem; }
-.ll-page.tv .ll-tile b { font-size: 2.4rem; }
-.ll-page.tv .ll-wait-list, .ll-page.tv .ll-feed-list { max-height: none; }
 
 @media (max-width: 1280px) { .ll-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (max-width: 1000px) { .ll-grid, .ll-grid-2 { grid-template-columns: minmax(0, 1fr); } }
@@ -119,3 +114,19 @@
 .ll-reenq { display: inline-block; padding: 1px 8px; border-radius: 999px; background: #e6f4f6; color: #0f5560; border: 1px solid #9fd3dd; font-size: 11.5px; font-weight: 700; white-space: nowrap; }
 .ll-reenq-n { color: #0f5560; font-weight: 600; }
 .ll-feed-top { flex-wrap: wrap; }
+
+/* TV settings dialog */
+.ll-tvset { display: flex; flex-direction: column; gap: 14px; color: #33475B; }
+.ll-tvset-row { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.ll-tvset-row input { margin-top: 3px; width: 18px; height: 18px; flex: none; }
+.ll-tvset-row span { display: flex; flex-direction: column; gap: 2px; }
+.ll-tvset-row small, .ll-tvset-field { color: #64748B; font-size: 0.82rem; }
+.ll-tvset-field { display: flex; flex-direction: column; gap: 4px; font-weight: 600; }
+.ll-tvset input[type='number'] { width: 110px; padding: 7px 10px; border: 1px solid #CBD5E1; border-radius: 8px; font-size: 0.9rem; color: #102A4F; }
+.ll-tvset-slides { border: 1px solid #E2EAF2; border-radius: 10px; padding: 10px 14px 12px; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.ll-tvset-slides legend { font-weight: 700; font-size: 0.86rem; padding: 0 6px; color: #102A4F; }
+.ll-tvset-slides label { display: flex; flex-direction: column; gap: 4px; font-size: 0.8rem; color: #64748B; }
+.ll-tvset-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.ll-btn-primary { background: #051D64; color: #fff; border-color: #051D64; }
+.ll-btn-primary:hover { background: #0B2D72; }
+.ll-btn-primary:disabled { opacity: .6; }

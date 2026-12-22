@@ -2,6 +2,9 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom';
 import { leadApi } from '../../api';
 import { useSocket } from '../../contexts/SocketContext';
+import { useAuth } from '../../contexts/AuthContext';
+import TvMode, { TvData } from './TvMode';
+import TvSettingsDialog from './TvSettingsDialog';
 import './leadLive.css';
 
 /**
@@ -9,6 +12,8 @@ import './leadLive.css';
  * Workflows → Office Hours (from the previous working day's close, so overnight leads count).
  * Updates by itself: a new lead arrives through the socket ("lead:live"), and the numbers are
  * re-read every 30 s anyway. Admins see everyone; a counsellor sees their own leads.
+ * TV mode (2026-12-22): full-screen slides that turn by themselves, with a popup for each new lead
+ * given to someone (TvMode.tsx); it asks the server for a little more (?tv=1).
  */
 type Prio = 'hot' | 'warm' | 'cold';
 interface Waiting { id: string; name: string; phone: string; priority: Prio; course: string; source: string; campaign: string; owner: string | null; createdAt: string; assignedAt?: string; reassigned?: boolean; waitMin: number; clockStartsAt: string | null; level: 'ok' | 'amber' | 'red' }
@@ -23,6 +28,8 @@ interface Live {
   totals: { created: number; createdPrev: number; reEnquired?: number; called: number; calledPrev: number; connected: number; connectedPrev: number; demos: number; enrolled: number; priority: Record<Prio, number>; notCalled: number; waitingAll: number; overdue: number; avgFirstCallMin: number | null; medianFirstCallMin: number | null; afterHours: number };
   waiting: Waiting[]; feed: FeedItem[]; hourly: { hour: number; today: number; previous: number }[];
   sources: { source: string; campaign: string; leads: number; hot: number }[]; counsellors: Counsellor[];
+  /** Only when asked with ?tv=1 (TV mode). */
+  tv?: TvData['tv'];
 }
 
 const PRIO: Record<Prio, { label: string; icon: string }> = { hot: { label: 'Hot', icon: 'fa-fire' }, warm: { label: 'Warm', icon: 'fa-temperature-half' }, cold: { label: 'Cold', icon: 'fa-snowflake' } };
@@ -92,6 +99,10 @@ const LeadLive: React.FC = () => {
   const [clock, setClock] = useState(Date.now());
   const [sound, setSound] = useState(() => localStorage.getItem('cb:live-sound') !== 'off');
   const [tv, setTv] = useState(false);
+  const tvRef = useRef(false);
+  const [tvSettingsOpen, setTvSettingsOpen] = useState(false);
+  const { user } = useAuth();
+  const canSetTv = !!user && (['TENANT_ADMIN', 'SUPER_ADMIN'].includes(String((user as any).role)) || ((user as any).permissions || []).includes('manage_leads'));
   const [fresh, setFresh] = useState<Set<string>>(new Set());
   const seen = useRef<Set<string> | null>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -99,7 +110,7 @@ const LeadLive: React.FC = () => {
 
   const load = useCallback(async () => {
     try {
-      const r: any = await leadApi.getLive();
+      const r: any = await leadApi.getLive(tvRef.current);
       if (r?.success === false) throw new Error(r.message);
       const d: Live = r.data;
       // New leads since the last look: highlight them, and beep for a Hot one.
@@ -132,17 +143,22 @@ const LeadLive: React.FC = () => {
     socket.on('lead:live', on);
     return () => { socket.off('connect', join); socket.off('lead:live', on); window.clearTimeout(timer); };
   }, [socket, load]);
+  // Leaving full screen (Esc, F11) leaves TV mode too.
   useEffect(() => {
-    const onFs = () => setTv(document.fullscreenElement === root.current);
+    const onFs = () => { if (!document.fullscreenElement && tvRef.current) { tvRef.current = false; setTv(false); } };
     document.addEventListener('fullscreenchange', onFs);
     return () => document.removeEventListener('fullscreenchange', onFs);
   }, []);
 
   const toggleSound = () => { const next = !sound; setSound(next); localStorage.setItem('cb:live-sound', next ? 'on' : 'off'); if (next) beep(); };
-  const toggleTv = () => {
-    if (document.fullscreenElement) document.exitFullscreen().catch(() => setTv(false));
-    else if (root.current?.requestFullscreen) root.current.requestFullscreen().catch(() => setTv((v) => !v));
-    else setTv((v) => !v);
+  const exitTv = useCallback(() => {
+    tvRef.current = false; setTv(false);
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => undefined);
+  }, []);
+  const enterTv = () => {
+    tvRef.current = true; setTv(true); load();
+    // Full screen where the browser allows it; otherwise the slides still cover the window.
+    document.documentElement.requestFullscreen?.().catch(() => undefined);
   };
   // Waits tick between reads (the server's minutes + time since the read).
   const since = Math.max(0, Math.floor((clock - fetchedAt) / 60000));
@@ -158,7 +174,9 @@ const LeadLive: React.FC = () => {
   const t = data.totals; const w = data.window;
 
   return (
-    <div className={`ll-page${tv ? ' tv' : ''}`} ref={root}>
+    <div className="ll-page" ref={root}>
+      {tv && data.tv && <TvMode data={data as unknown as TvData} fetchedAt={fetchedAt} connected={isConnected} sound={sound} onExit={exitTv} />}
+      <TvSettingsDialog open={tvSettingsOpen} onClose={() => setTvSettingsOpen(false)} onSaved={load} />
       <header className="ll-head">
         <div>
           <h1>Live Leads {data.personal && <span className="ll-mine">My leads</span>}</h1>
@@ -172,7 +190,8 @@ const LeadLive: React.FC = () => {
           <button type="button" className={`ll-btn${sound ? ' on' : ''}`} onClick={toggleSound} aria-pressed={sound} title="A short sound when a Hot lead arrives">
             <i className={`fa-solid ${sound ? 'fa-volume-high' : 'fa-volume-xmark'}`} aria-hidden="true" /> {sound ? 'Sound on' : 'Sound off'}
           </button>
-          <button type="button" className="ll-btn" onClick={toggleTv}><i className={`fa-solid ${tv ? 'fa-compress' : 'fa-tv'}`} aria-hidden="true" /> {tv ? 'Exit TV mode' : 'TV mode'}</button>
+          {canSetTv && <button type="button" className="ll-btn" onClick={() => setTvSettingsOpen(true)} title="Slides, popup, idle time, call target"><i className="fa-solid fa-gear" aria-hidden="true" /> TV settings</button>}
+          <button type="button" className="ll-btn" onClick={enterTv} title="Full-screen slides for a TV in the office"><i className="fa-solid fa-tv" aria-hidden="true" /> TV mode</button>
         </div>
       </header>
 

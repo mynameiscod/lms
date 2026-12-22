@@ -4,6 +4,7 @@ import mongoose from 'mongoose';
 import multer from 'multer';
 import fs from 'fs';
 import crypto from 'crypto';
+import { jwtSecret } from '../config/secrets';
 import { AuthenticatedRequest } from '../types';
 import SalesCallRecording from '../models/SalesCallRecording';
 import { processCallRecording } from '../services/salesCallRecordingService';
@@ -56,7 +57,7 @@ function relPath(absPath: string): string {
 // a few hours. Only people who can open the lead get it (the list route is behind the lead permissions).
 
 const PLAY_LINK_HOURS = 6;
-const playKey = () => `sales-call-play:${process.env.JWT_SECRET || ''}`;
+const playKey = () => `sales-call-play:${jwtSecret()}`;
 const signPlay = (id: string, exp: number) => crypto.createHmac('sha256', playKey()).update(`${id}.${exp}`).digest('hex').slice(0, 40);
 
 export function playUrlFor(id: string, now = Date.now()): string {

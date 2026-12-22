@@ -300,7 +300,7 @@ const brief = (l: any): LeadBrief => ({
 /** New assignments of the last few minutes, each alerted once (any instance, any number of runs). */
 export async function alertNewAssignments(now = new Date()): Promise<number> {
   const since = new Date(now.getTime() - 10 * 60_000);
-  const leads: any[] = await Lead.find({ 'assignment.assignedAt': { $gte: since }, assignedTo: { $ne: null }, archivedAt: null })
+  const leads: any[] = await Lead.find({ 'assignment.assignedAt': { $gte: since, $lte: now }, assignedTo: { $ne: null }, archivedAt: null })
     .select('tenantId name courseInterest source assignedTo assignment.assignedAt assignment.assignedBy').limit(500).lean();
   const byUser = new Map<string, { tenantId: string; leads: LeadBrief[] }>();
   for (const l of leads) {
@@ -325,7 +325,7 @@ export async function alertNewAssignments(now = new Date()): Promise<number> {
     const a = assignedAlert(v.tenantId, userId, v.leads, s);
     if (s.enabled) { await deliver(a, s, now); continue; }
     // Switched off: what it always did — the bell and a short popup.
-    createNotifications(v.tenantId, [userId], 'general', a.title, a.body, a.link).catch((e: any) => console.error('[sales-teams] assign alert failed', e?.message));
+    await createNotifications(v.tenantId, [userId], 'general', a.title, a.body, a.link).catch((e: any) => console.error('[sales-teams] assign alert failed', e?.message));
     emitToUser(userId, 'lead:assigned', { title: a.title, body: a.body, link: a.link, count: v.leads.length });
   }
   return byUser.size;

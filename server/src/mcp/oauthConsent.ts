@@ -6,9 +6,14 @@ import { canUseTool, tools } from './tools';
  * domains. The normal approval retains the exact request. Never apply this
  * offer to an existing grant or a refresh request. */
 export function readConsentOffer(identity: McpIdentity, client: McpClient, requested: string[]) {
-  if (requested.includes('mcp_attendance_write')) return []; // write requests use their own explicitly listed consent
   const reads = [...new Set(tools.filter(tool => tool.annotations.readOnlyHint && canUseTool(identity, client.scopes, tool)).map(tool => tool.scope))];
   if (!reads.some(scope => !requested.includes(scope))) return [];
+  // A cached mixed request can opt in to additional reads without gaining any
+  // unrequested write or offline scope. Preserve its exact original scopes.
+  if (requested.includes('mcp_attendance_write')) {
+    if (!requested.every(scope => client.scopes.includes(scope) && (scope === 'offline_access' || identity.permissions.includes(scope)))) return [];
+    return [...new Set([...requested, ...reads])];
+  }
   return ['mcp_connect', ...reads, ...(client.scopes.includes('offline_access') ? ['offline_access'] : [])];
 }
 
@@ -19,5 +24,6 @@ export function acceptReadConsent(offered: unknown, identity: McpIdentity, clien
   if (!Array.isArray(offered) || offered.length < 2 || !offered.includes('mcp_connect') ||
       !offered.some(scope => scope !== 'mcp_connect' && scope !== 'offline_access') ||
       !offered.every(scope => typeof scope === 'string' && current.includes(scope))) throw new McpError('invalid_scope', 403);
+  if (requested.includes('mcp_attendance_write') && !requested.every(scope => offered.includes(scope))) throw new McpError('invalid_scope', 403);
   return parseScopes(offered.join(' '), client).join(' ');
 }

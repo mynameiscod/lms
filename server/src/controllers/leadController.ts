@@ -252,8 +252,8 @@ async function resolveAutoDateField(query: any, tenantId: string) {
  * Shared by the list and by "Bulk reassign → all leads matching the filters", so both pick the
  * same leads.
  */
-export async function resolveLeadListFilter(req: AuthenticatedRequest, params: any) {
-  const scopeFilter = await buildLeadScopeFilter(req);
+export async function resolveLeadListFilter(req: AuthenticatedRequest, params: any, scope?: Record<string, any>) {
+  const scopeFilter = scope || await buildLeadScopeFilter(req);
   const query: any = { ...(params || {}) };
   // Server-only keys are never taken from the request.
   for (const k of ['_milestoneStageIds', '_closedStageIds', '_lostStageIds', '_teamOwnerIds']) delete query[k];
@@ -271,6 +271,44 @@ export async function resolveLeadListFilter(req: AuthenticatedRequest, params: a
   const teamIndex = await withTeamOwners(query, String(req.tenantId));
   return { filter: buildLeadFilter(query, req.tenantId!, scopeFilter), teamIndex };
 }
+
+/** Only plain values reach the filter builder: an object or array (?stageId[$ne]=…) is dropped. */
+export function plainListParams(raw: any): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  for (const [k, v] of Object.entries(raw)) {
+    if (k.startsWith('_') || k.startsWith('$')) continue;
+    if (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') out[k] = String(v);
+  }
+  return out;
+}
+
+const MAX_COUNT_SETS = 20;
+
+/**
+ * POST /leads/counts { sets: { <name>: <the list's query params> } } → { counts: { <name>: n } }.
+ * The Lead Dashboard's tiles, funnel and tab counts: each one is counted with exactly the filter the
+ * list uses for the same params (resolveLeadListFilter), so a number on the board always equals the
+ * list you get by clicking it.
+ */
+export const getLeadCounts = async (req: AuthenticatedRequest, res: Response<ApiResponse<any>>) => {
+  try {
+    const sets = req.body?.sets;
+    if (!sets || typeof sets !== 'object' || Array.isArray(sets)) return res.status(400).json({ success: false, message: 'sets is required' });
+    const names = Object.keys(sets).filter((k) => /^[A-Za-z0-9_-]{1,40}$/.test(k));
+    if (!names.length || names.length > MAX_COUNT_SETS) return res.status(400).json({ success: false, message: `Between 1 and ${MAX_COUNT_SETS} sets` });
+    const scope = await buildLeadScopeFilter(req);
+    const values = await Promise.all(names.map(async (n) => {
+      const { filter } = await resolveLeadListFilter(req, plainListParams(sets[n]), scope);
+      return Lead.countDocuments(filter);
+    }));
+    const counts: Record<string, number> = {};
+    names.forEach((n, i) => { counts[n] = values[i]; });
+    res.json({ success: true, message: 'ok', data: { counts } });
+  } catch (error: any) {
+    res.status(500).json({ success: false, message: 'Failed to count leads', error: error.message });
+  }
+};
 
 // Get all leads for tenant with filters + data scope
 export const getLeads = async (req: AuthenticatedRequest, res: Response<ApiResponse<any>>) => {

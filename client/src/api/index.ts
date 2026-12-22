@@ -2175,6 +2175,9 @@ export const leadApi = {
   getLeadById: async (leadId: string) => {
     return authenticatedFetch(`${API_BASE_URL}/leads/${leadId}`);
   },
+  /** Lead Dashboard tiles and tab counts: each set holds the list's own params, counted with the list's filter. */
+  getLeadCounts: async (sets: Record<string, Record<string, any>>) =>
+    authenticatedFetch(`${API_BASE_URL}/leads/counts`, { method: 'POST', body: JSON.stringify({ sets }) }),
   /** Counts per milestone + follow-up/nurture counts, with the same filters as the list. */
   getMilestoneSummary: async (filters: Record<string, string | undefined>) => {
     const params = new URLSearchParams();
@@ -3691,8 +3694,10 @@ export const metaCrmApi = {
 // Admissions reports (server: routes/leadReportRoutes.ts)
 export const leadReportApi = {
   /** Lead Dashboard: tiles, funnel, trend, follow-up tasks, tab counts. Omit dates for all time. */
-  dashboard: (from?: string, to?: string, countBy?: 'created' | 'activity') => {
+  dashboard: (from?: string, to?: string, countBy?: 'created' | 'activity', rowFilters?: Record<string, any>) => {
     const q = new URLSearchParams(); if (from) q.append('from', from); if (to) q.append('to', to); if (countBy) q.append('countBy', countBy);
+    // The filter row (stage, course, source, counsellor, search…): the charts follow it too.
+    Object.entries(rowFilters || {}).forEach(([k, v]) => { if (v !== undefined && v !== null && v !== '' && v !== false) q.append(k, String(v)); });
     return authenticatedFetch(`${API_BASE_URL}/lead-reports/dashboard?${q.toString()}`);
   },
   admissions: (params: { from: string; to: string; assignedTo?: string; source?: string; course?: string }) => {

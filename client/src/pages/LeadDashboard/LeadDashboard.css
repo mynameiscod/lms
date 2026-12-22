@@ -43,6 +43,12 @@
 .ldb-range-custom input { border: 1px solid var(--ldb-line); border-radius: 6px; padding: 4px 6px; }
 
 /* tiles */
+/* "Filtered: …" above the tiles, and the exact list count at the top of the table. */
+.ldb-filtered-note { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 12px; margin-bottom: 12px; border: 1px solid #c7cbff; background: #f4f5ff; border-radius: 8px; font-size: 0.86rem; color: var(--ldb-ink-2); }
+.ldb-filtered-note > i { color: var(--ldb-accent); }
+.ldb-filtered-note > span { flex: 1 1 240px; min-width: 0; overflow-wrap: anywhere; }
+.ldb-resultbar { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 4px 2px 8px; font-size: 0.9rem; color: var(--ldb-ink-2); }
+.ldb-resultbar b { font-size: 1.05rem; color: var(--ldb-ink, #0f172a); }
 .ldb-tiles { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 14px; margin-bottom: 16px; }
 .ldb-tile { background: var(--ldb-surface); border: 1px solid var(--ldb-line); border-radius: var(--ldb-radius); padding: 16px; display: flex; gap: 12px; align-items: center; min-width: 0; }
 .ldb-tile-hero { background: var(--ldb-accent-soft); border-color: #dcdfff; }

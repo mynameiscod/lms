@@ -4,7 +4,7 @@ import multer from 'multer';
 import path from 'path';
 import fs from 'fs';
 import {
-  getLeads,
+  getLeads, getLeadCounts,
   getLeadById,
   createLead,
   updateLead,
@@ -124,6 +124,8 @@ router.get('/:leadId/website-visits', authMiddleware, tenantResolver, roleGuard(
 router.delete('/:leadId/website-visits', authMiddleware, tenantResolver, roleGuard(['manage_leads']), deleteLeadWebsiteVisits);
 
 router.get('/', authMiddleware, tenantResolver, roleGuard(['view_leads', 'manage_leads']), getLeads);
+// The Lead Dashboard's tiles, funnel and tab counts, counted with the list's own filter.
+router.post('/counts', authMiddleware, tenantResolver, roleGuard(['view_leads', 'manage_leads']), getLeadCounts);
 router.get('/:leadId', authMiddleware, tenantResolver, roleGuard(['view_leads', 'manage_leads']), getLeadById);
 router.get('/:leadId/ai-calls', authMiddleware, tenantResolver, roleGuard(['view_leads', 'manage_leads']), listLeadAiCalls);
 router.get('/:leadId/ai-calls/:callId/recording', authMiddleware, tenantResolver, roleGuard(['view_leads', 'manage_leads']), streamLeadAiCallRecording);

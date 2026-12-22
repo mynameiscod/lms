@@ -6,6 +6,10 @@ import { buildLeadScopeFilter } from '../middleware/leadScope';
 import { AuthenticatedRequest } from '../types';
 import { admissionsReport } from '../services/admissionsReportService';
 import { leadDashboard } from '../services/leadDashboardService';
+import { resolveLeadListFilter, plainListParams } from '../controllers/leadController';
+
+/** Query keys of /dashboard that are not part of the Lead Dashboard's filter row. */
+const NOT_ROW_FILTERS = ['from', 'to', 'countBy', 'dateFrom', 'dateTo', 'dateField', 'page', 'limit', 'sort', 'dir', 'followUp', 'openOnly', 'milestone', 'tab'];
 
 /** Admissions reports — mounted at /lead-reports. */
 const router = express.Router();
@@ -43,7 +47,12 @@ router.get('/dashboard', authMiddleware, tenantResolver, roleGuard(['view_leads'
     if ((from && Number.isNaN(from.getTime())) || (to && Number.isNaN(to.getTime())) || (from && to && from > to)) {
       return res.status(400).json({ success: false, message: 'Invalid date range' });
     }
-    const data = await leadDashboard({ tenantId: String(req.tenantId), scope: await buildLeadScopeFilter(req), userId: String(req.user!.id), from, to, countBy: q.countBy === 'activity' ? 'activity' : 'created' });
+    const scope = await buildLeadScopeFilter(req);
+    // The filter row (stage, course, source, counsellor, search…): the list's own filter, without dates.
+    const rowParams = plainListParams(q);
+    for (const k of NOT_ROW_FILTERS) delete rowParams[k];
+    const narrow = Object.values(rowParams).some(Boolean) ? (await resolveLeadListFilter(req, rowParams, scope)).filter : null;
+    const data = await leadDashboard({ tenantId: String(req.tenantId), scope, userId: String(req.user!.id), from, to, countBy: q.countBy === 'activity' ? 'activity' : 'created', narrow });
     res.json({ success: true, data });
   } catch (err: any) {
     res.status(500).json({ success: false, message: err.message || 'Failed to load the dashboard' });

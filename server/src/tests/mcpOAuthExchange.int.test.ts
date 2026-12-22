@@ -22,6 +22,7 @@ import Fee from '../models/Fee';
 import Lead from '../models/Lead';
 import OutperoCall from '../models/OutperoCall';
 import CallyzerCall from '../models/CallyzerCall';
+import SalesCallRecording from '../models/SalesCallRecording';
 import Grant from '../models/McpOAuthGrant';
 import Code from '../models/McpOAuthCode';
 import Access from '../models/McpOAuthAccessToken';
@@ -42,7 +43,7 @@ const clientId = 'integration-client';
 const secondClientId = 'second-client';
 const confidentialId = 'confidential-client';
 const clientSecret = 'test-only-confidential-secret-' + 'x'.repeat(32);
-const legacyScopes = Object.keys(SCOPE_LABELS).filter(s => s !== 'mcp_recordings_read' && s !== 'mcp_counselor_recordings_read' && s !== 'mcp_attendance_write');
+const legacyScopes = Object.keys(SCOPE_LABELS).filter(s => s !== 'mcp_recordings_read' && s !== 'mcp_counselor_recordings_read' && s !== 'mcp_sales_recordings_read' && s !== 'mcp_attendance_write');
 const scopes = legacyScopes.join(' ');
 const verifier = 'test-verifier-' + 'a'.repeat(43);
 const challenge = crypto.createHash('sha256').update(verifier).digest('base64url');
@@ -53,7 +54,7 @@ const batchA = id(), batchOther = id(), batchB = id(), roleA = id(), roleB = id(
 const leadA = id(), leadOther = id(), leadB = id(), leadTeam = id();
 const native = ['view_enrolled_students', 'view_courses', 'view_attendance', 'view_exams', 'view_fees', 'view_placement', 'view_leads', 'manage_leads'];
 const permissions = [...legacyScopes.filter(s => s !== 'offline_access'), 'mcp_recordings_read', ...native];
-const models = [User, Tenant, Role, Batch, Attendance, Exam, Fee, Lead, OutperoCall, CallyzerCall, Grant, Code, Access, Refresh, Session, Audit, McpRateLimit];
+const models = [User, Tenant, Role, Batch, Attendance, Exam, Fee, Lead, OutperoCall, CallyzerCall, SalesCallRecording, Grant, Code, Access, Refresh, Session, Audit, McpRateLimit];
 let mongo: MongoMemoryReplSet;
 let hashedPassword: string;
 const saved = { ...process.env };
@@ -665,7 +666,7 @@ describe('OAuth resource, data isolation and audit boundary', () => {
   });
   test('all tool domains execute real queries and remain in the authenticated tenant', async () => {
     const token = await tokenFor();
-    for (const candidate of tools.filter(t => t.scope !== 'mcp_recordings_read' && t.scope !== 'mcp_counselor_recordings_read' && t.scope !== 'mcp_attendance_write')) {
+    for (const candidate of tools.filter(t => t.scope !== 'mcp_recordings_read' && t.scope !== 'mcp_counselor_recordings_read' && t.scope !== 'mcp_sales_recordings_read' && t.scope !== 'mcp_attendance_write')) {
       const r = await call(token.access_token, candidate.name, candidate.name === 'codebegun_validate_attendance' ? { batchId: String(batchA), date: '2026-10-08', records: [{ studentId: String(studentA), status: 'present' }] } : {});
       expect(r.status).toBe(200);
       expect(r.body.error).toBeUndefined();
@@ -958,5 +959,46 @@ describe('Human counselor Callyzer recording scope', () => {
     for (const inaccessible of [other, foreign, archive]) {
       expect((await call(token.access_token, 'codebegun_counselor_call_audio', { recordId: String(inaccessible) })).body.error.message).toBe('recording_not_found');
     }
+  });
+});
+
+describe('Uploaded sales recording OAuth integration', () => {
+  test('new consent, uploader, upload dates, pagination, tenant and lead restrictions, stored transcript and analysis only', async () => {
+    const scope = 'mcp_sales_recordings_read';
+    process.env.MCP_OAUTH_CLIENTS = JSON.stringify(JSON.parse(process.env.MCP_OAUTH_CLIENTS!).map((c: any) => ({ ...c, scopes: [...c.scopes, scope] })));
+    await Role.updateOne({ _id: roleA }, { $addToSet: { permissions: scope } });
+    const own = id(), second = id(), other = id(), foreign = id(), before = id(), archived = id(), wrongUploader = id();
+    await Lead.collection.updateOne({ _id: leadTeam }, { $set: { archivedAt: new Date() } });
+    const at = new Date('2026-11-30T18:30:00.000Z');
+    const base = { tenantId: tenantA, recordedBy: staff, createdAt: at, durationSeconds: 60, status: 'processed',
+      audioUrl: 'uploads/sales-calls/123-abcd.wav', fileSize: 24, notes: 'private-note', analysis: { transcript: 'x'.repeat(16001), summary: 'stored summary', qualityScore: 55, model: 'private-model' } };
+    await SalesCallRecording.collection.insertMany([
+      { ...base, _id: own, leadId: leadA }, { ...base, _id: second, leadId: leadA },
+      { ...base, _id: other, leadId: leadOther }, { ...base, _id: foreign, leadId: leadB },
+      { ...base, _id: archived, leadId: leadTeam }, { ...base, _id: before, leadId: leadA, createdAt: new Date(+at - 1) },
+      { ...base, _id: wrongUploader, leadId: leadA, recordedBy: studentB },
+    ]);
+    const args = { startDate: '2026-12-01', endDate: '2026-12-22', counselorId: String(staff), limit: 1 };
+    const old = await tokenFor('staff@example.test');
+    expect((await call(old.access_token, 'codebegun_sales_recordings', args)).status).toBe(403);
+    const token = await tokenFor('staff@example.test', { scope: 'mcp_connect ' + scope });
+    const first = payload(await call(token.access_token, 'codebegun_sales_recordings', args));
+    expect(first.dateBasis).toBe('upload_time_IST');
+    expect(first.items[0]).toMatchObject({ _id: String(own), hasStoredTranscript: true, hasStoredSummary: true });
+    const next = payload(await call(token.access_token, 'codebegun_sales_recordings', { ...args, after: first.nextCursor }));
+    expect(next.items.map((r: any) => r._id)).toEqual([String(second)]);
+    expect(next.nextCursor).toBeNull();
+    expect(JSON.stringify(first)).not.toMatch(/private-|audioUrl|uploads\//);
+    const transcript = payload(await call(token.access_token, 'codebegun_sales_recording_transcript', { recordId: String(own) }));
+    expect(transcript.text.length).toBe(16000);
+    expect(payload(await call(token.access_token, 'codebegun_sales_recording_transcript', { recordId: String(own), offset: transcript.nextOffset })).text).toBe('x');
+    const analysis = payload(await call(token.access_token, 'codebegun_sales_recording_analysis', { recordId: String(own) }));
+    expect(analysis).toMatchObject({ summary: 'stored summary', qualityScore: 55, untrustedContent: true });
+    expect(JSON.stringify(analysis)).not.toContain('private-model');
+    expect(payload(await call(token.access_token, 'codebegun_sales_recording_health', { recordId: String(own) })).storageHealth).toBe('recording_not_found');
+    for (const inaccessible of [other, foreign, archived, wrongUploader]) {
+      expect((await call(token.access_token, 'codebegun_sales_recording_transcript', { recordId: String(inaccessible) })).body.error.message).toBe('recording_not_found');
+    }
+    expect(await SalesCallRecording.collection.countDocuments({})).toBe(7);
   });
 });

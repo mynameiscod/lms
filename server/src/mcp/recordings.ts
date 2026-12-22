@@ -29,7 +29,7 @@ export class McpAudioResult {
   }
 }
 
-function audioType(b: Buffer): string {
+export function audioType(b: Buffer): string {
   if (b.subarray(0, 3).toString() === 'ID3' || (b.length > 1 && b[0] === 0xff && (b[1] & 0xe0) === 0xe0)) return 'audio/mpeg';
   if (b.subarray(0, 4).toString() === 'RIFF' && b.subarray(8, 12).toString() === 'WAVE') return 'audio/wav';
   if (b.subarray(0, 4).toString() === 'OggS') return 'audio/ogg';

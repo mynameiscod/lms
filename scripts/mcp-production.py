@@ -280,14 +280,53 @@ def build_image(s):
     return json.loads(docker('image', 'inspect', s['image']).stdout)[0]['Id']
 
 
+SALES_SCOPE = 'mcp_sales_recordings_read'
+SALES_TARGET = '/run/mcp/sales-calls'
+
+
+def sales_mount(s):
+    """Only the sales-calls subdirectory of the reviewed shared LMS uploads volume."""
+    if SALES_SCOPE not in s.get('scopes', []):
+        return None
+    active = active_lms()
+    app = inspect(active['id'])
+    mounts = [x for x in app['Mounts'] if x['Destination'] == '/app/uploads' and
+              x['Type'] == 'volume' and x.get('Name') == 'lms_uploads_data']
+    require(len(mounts) == 1, 'Expected the shared LMS uploads volume; refusing arbitrary host paths.')
+    parent = Path(mounts[0]['Source'])
+    source = parent / 'sales-calls'
+    require(parent == Path('/var/lib/docker/volumes/lms_uploads_data/_data') and
+            source.is_dir() and source.resolve() == source, 'Sales recordings directory is absent or unsafe.')
+    require(active_lms() == active, 'Live LMS changed while resolving the uploads volume.')
+    return source
+
+
+def gateway_mounts(s):
+    expected = {'/run/mcp/runtime.json': str(STATE / 'runtime.json')}
+    source = sales_mount(s)
+    if source is not None:
+        expected[SALES_TARGET] = str(source)
+    return expected
+
+
+def assert_gateway_mounts(c, s):
+    expected = gateway_mounts(s)
+    mounts = c['Mounts']
+    require(len(mounts) == len(expected) and
+            all(x['Destination'] in expected and x['Source'] == expected[x['Destination']] and
+                x['Type'] == 'bind' and not x['RW'] for x in mounts) and
+            {x['Destination'] for x in mounts} == set(expected),
+            'Gateway runtime mount changed or unexpected files mounted.')
+
+
 def start_gateway(s, operation=None):
     labels = ['--label', 'codebegun.upgrade=' + operation] if operation else []
+    mounts = [arg for target, source in gateway_mounts(s).items() for arg in ['--mount', 'type=bind,source=' + source + ',target=' + target + ',readonly']]
     docker('run', '-d', '--name', CONTAINER, '--label', 'codebegun.managed=' + MARKER, *labels,
            '--restart', 'unless-stopped', '--network', NETWORK, '--read-only', '--cap-drop', 'ALL',
            '--security-opt', 'no-new-privileges:true', '--memory', '1g', '--cpus', '1', '--pids-limit', '128',
            '-e', 'NODE_OPTIONS=--max-old-space-size=768', '-p', '127.0.0.1:5011:5000',
-           '--mount', 'type=bind,source=' + str(STATE / 'runtime.json') + ',target=/run/mcp/runtime.json,readonly',
-           s['imageId'])
+           *mounts, s['imageId'])
 
 
 def upgrade_container(s):
@@ -298,10 +337,7 @@ def upgrade_container(s):
             and NETWORK in c['NetworkSettings']['Networks'], 'Gateway security or network configuration changed.')
     require(c['HostConfig']['PortBindings'] == {'5000/tcp': [{'HostIp': '127.0.0.1', 'HostPort': '5011'}]},
             'Gateway must use only the reviewed localhost port.')
-    mounts = c['Mounts']
-    require(len(mounts) == 1 and mounts[0]['Destination'] == '/run/mcp/runtime.json'
-            and mounts[0]['Source'] == str(STATE / 'runtime.json') and mounts[0]['Type'] == 'bind' and not mounts[0]['RW'],
-            'Gateway runtime mount changed.')
+    assert_gateway_mounts(c, s)
     require(c['HostConfig']['RestartPolicy']['Name'] == 'unless-stopped', 'Gateway restart policy changed.')
     return c
 
@@ -491,7 +527,7 @@ def verify(s):
     require(current and current['State']['Running'] and current['Image'] == s['imageId'], 'The intended MCP image is not running.')
     require(current['HostConfig']['PortBindings'].get('5000/tcp') == [{'HostIp': '127.0.0.1', 'HostPort': '5011'}], 'Unexpected MCP port binding.')
     require(current['Config']['User'] == 'node' and current['HostConfig']['ReadonlyRootfs'], 'MCP container security settings changed.')
-    require([x['Destination'] for x in current['Mounts']] == ['/run/mcp/runtime.json'], 'Unexpected credentials/files mounted in MCP.')
+    assert_gateway_mounts(current, s)
     for path, key, value in [('/.well-known/oauth-authorization-server', 'issuer', ISSUER),
                               ('/.well-known/oauth-protected-resource', 'resource', ISSUER + '/mcp'),
                               ('/.well-known/oauth-protected-resource/mcp', 'resource', ISSUER + '/mcp')]:
@@ -750,7 +786,7 @@ def main():
     parser.add_argument('--all-read-domains', action='store_true', help='prepare or scope-plan: explicitly select all eight MCP read domains, including finance and CRM.')
     parser.add_argument('--attendance-writers-paused', action='store_true', help='attendance-prepare: operator attests all attendance and leave writers are paused.')
     parser.add_argument('--authorize-attendance-write', action='store_true', help='scope-plan: explicitly authorize attendance insert/update privileges; requires --domains attendance_write.')
-    parser.add_argument('--domains', help='scope-plan: comma-separated domains to add: students,batches,attendance,exams,fees,placements,leads,calls,recordings,counselor_recordings,attendance_write. Recording domains and attendance_write are excluded from --all-read-domains.')
+    parser.add_argument('--domains', help='scope-plan: comma-separated domains to add: students,batches,attendance,exams,fees,placements,leads,calls,recordings,counselor_recordings,sales_recordings,attendance_write. Recording domains and attendance_write are excluded from --all-read-domains.')
     parser.add_argument('--storage-zone', help='recording-storage: existing Bunny Storage zone name.')
     parser.add_argument('--storage-hostname', help='recording-storage: existing regional storage hostname; default storage.bunnycdn.com.')
     parser.add_argument('--plan-id', help='scope-apply: exact ID from the reviewed scope-plan preview (valid for one hour).')

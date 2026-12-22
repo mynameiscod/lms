@@ -21,25 +21,26 @@ export function counselorDateRange(start: string, end: string) {
   return { $gte: new Date(from), $lt: new Date(through + 86400000) };
 }
 
-export function counselorPipeline(tenantId: any, ownership: any, args: any, selected: boolean): any[] {
+export function counselorPipeline(tenantId: any, ownership: any, args: any, selected: boolean, sales = false): any[] {
   const match: any = { tenantId };
   if (selected) match._id = oid(args.recordId);
   else {
-    match.callAt = counselorDateRange(args.startDate, args.endDate);
+    match[sales ? 'createdAt' : 'callAt'] = counselorDateRange(args.startDate, args.endDate);
     if (args.after) match._id = { $gt: oid(args.after) };
-    if (args.counselorId) match.userId = oid(args.counselorId);
+    if (args.counselorId) match[sales ? 'recordedBy' : 'userId'] = oid(args.counselorId);
   }
   const pipeline: any[] = [{ $match: match },
     { $lookup: { from: Lead.collection.name, let: { lead: '$leadId' }, pipeline: [
       { $match: { $and: [{ tenantId, archivedAt: null }, ownership, { $expr: { $eq: ['$_id', '$$lead'] } }] } },
       { $project: { _id: 1 } },
     ], as: 'authorizedLead' } }, { $match: { 'authorizedLead.0': { $exists: true } } }];
-  if (!selected) {
-    pipeline.push({ $lookup: { from: User.collection.name, let: { user: '$userId' }, pipeline: [
+  if (!selected || sales) {
+    pipeline.push({ $lookup: { from: User.collection.name, let: { user: sales ? '$recordedBy' : '$userId' }, pipeline: [
       { $match: { tenantId, role: { $ne: 'STUDENT' }, $expr: { $eq: ['$_id', '$$user'] } } },
       { $project: { firstName: 1, lastName: 1 } },
     ], as: 'counselor' } });
-    if (args.counselorName) {
+    if (sales) pipeline.push({ $match: { 'counselor.0': { $exists: true } } });
+    if (!selected && args.counselorName) {
       const name = args.counselorName.trim().toLowerCase();
       if (!name) throw new McpError('invalid_arguments');
       pipeline.push({ $match: { $expr: { $anyElementTrue: [{ $map: {

@@ -207,7 +207,7 @@ const PATH_MODULE: [string, ModuleKey][] = ([
   ['/sales-teams', 'crmSalesTeams'], ['/my-team', 'crmSalesTeams'], ['/my-day', 'crmSalesTeams'], ['/lead-report', 'crmLeadReport'],
   ['/workflows', 'crmAutomation'], ['/lead-automation', 'crmAutomation'], ['/lead-assignment-settings', 'crmAutomation'], ['/lead-alerts', 'crmAutomation'], ['/lead-scoring-settings', 'crmAutomation'], ['/lead-priority-settings', 'crmAutomation'],
   ['/lead-sources', 'crmSources'], ['/meta-sync', 'crmSources'], ['/google-sheet-integration', 'crmSources'], ['/event-apis', 'crmSources'],
-  ['/admin/outpero', 'crmCalling'], ['/ai-call-config', 'crmCalling'], ['/admin/callyzer', 'crmCalling'],
+  ['/admin/outpero', 'crmCalling'], ['/ai-call-config', 'crmCalling'], ['/admin/callyzer', 'crmCalling'], ['/sales-playbook', 'crmCalling'],
   ['/sales-content', 'crmSalesContent'],
   ['/leads/archive', 'crmArchive'], ['/lead-audit-logs', 'crmArchive'],
   ['/demo-slots', 'crmDemoBooking'],

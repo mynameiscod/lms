@@ -10,6 +10,8 @@ import {
   reanalyzeRecording,
   updateNotes,
   deleteRecording,
+  giveFeedback,
+  translateRecording,
 } from '../controllers/salesCallRecordingController';
 
 const router = express.Router();
@@ -33,6 +35,8 @@ router.get('/', getRecordingsForLead as any);
 router.get('/:id', getRecordingById as any);
 router.post('/:id/reanalyze', reanalyzeRecording as any);
 router.patch('/:id/notes', updateNotes as any);
+router.post('/:id/feedback', giveFeedback as any);
+router.post('/:id/translate', translateRecording as any);
 router.delete('/:id', deleteRecording as any);
 
 export default router;

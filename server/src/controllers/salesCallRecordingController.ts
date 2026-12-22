@@ -8,6 +8,7 @@ import { jwtSecret } from '../config/secrets';
 import { AuthenticatedRequest } from '../types';
 import SalesCallRecording from '../models/SalesCallRecording';
 import { processCallRecording } from '../services/salesCallRecordingService';
+import { translateTranscript } from '../services/salesCallCoachService';
 
 // ── Multer config ─────────────────────────────────────────────────────────────
 const ALLOWED_MIME_TYPES = [
@@ -188,9 +189,8 @@ export const reanalyzeRecording = async (req: AuthenticatedRequest, res: Respons
     }
 
     await SalesCallRecording.findByIdAndUpdate(req.params.id, {
-      status: 'uploaded',
-      processingProgress: 0,
-      errorMessage: undefined,
+      $set: { status: 'uploaded', processingProgress: 0, attempts: 0 },
+      $unset: { errorMessage: '', retryAt: '' },
     });
 
     processCallRecording(req.params.id).catch((e) =>
@@ -236,5 +236,38 @@ export const deleteRecording = async (req: AuthenticatedRequest, res: Response) 
     res.json({ success: true, message: 'Recording deleted' });
   } catch (error: any) {
     res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// POST /api/v1/sales-call-recordings/:id/feedback  { momentIndex, useful }
+// A counsellor's 👍/👎 on one coaching card. One vote per person per card (a new vote replaces theirs).
+export const giveFeedback = async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const momentIndex = Number(req.body?.momentIndex);
+    if (!Number.isInteger(momentIndex) || momentIndex < 0 || momentIndex > 10 || typeof req.body?.useful !== 'boolean') {
+      return res.status(400).json({ success: false, message: 'momentIndex and useful are required' });
+    }
+    const filter = { _id: req.params.id, tenantId: new mongoose.Types.ObjectId(req.tenantId!) };
+    const rec = await SalesCallRecording.findOne(filter).select('_id');
+    if (!rec) return res.status(404).json({ success: false, message: 'Recording not found' });
+    const by = new mongoose.Types.ObjectId(req.user!.id);
+    await SalesCallRecording.updateOne(filter, { $pull: { feedback: { momentIndex, by } } });
+    await SalesCallRecording.updateOne(filter, { $push: { feedback: { momentIndex, useful: req.body.useful, by, at: new Date() } } });
+    res.json({ success: true });
+  } catch (error: any) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// POST /api/v1/sales-call-recordings/:id/translate — English version of the transcript, made once.
+export const translateRecording = async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    // Lead access is checked by the find (leadScopePlugin) before anything is spent.
+    const rec = await SalesCallRecording.findOne({ _id: req.params.id, tenantId: new mongoose.Types.ObjectId(req.tenantId!) }).select('_id');
+    if (!rec) return res.status(404).json({ success: false, message: 'Recording not found' });
+    const english = await translateTranscript(req.tenantId!, req.params.id);
+    res.json({ success: true, data: { transcriptEnglish: english } });
+  } catch (error: any) {
+    res.status(error.status || 500).json({ success: false, message: error.message });
   }
 };

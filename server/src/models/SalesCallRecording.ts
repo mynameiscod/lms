@@ -26,6 +26,36 @@ export interface ISalesCallAnalysis {
   wordsPerMinute: number;
   processedAt: Date;
   model: string;
+  // ── Coach v2 (docs/design/sales-call-coach.md). Absent on v1 analyses. ──
+  /** 2 = coached against the playbook. Missing/1 = the old generic analysis. */
+  version?: number;
+  playbookVersion?: number;
+  language?: string;
+  callType?: string;
+  /** English translation of `transcript`, made only when someone asks for it. */
+  transcriptEnglish?: string;
+  /** Speech-to-text timings, when the model gives them (lets a tip jump to its place in the audio). */
+  segments?: { start: number; text: string }[];
+  topTip?: string;
+  strengths?: { quote: string; why: string }[];
+  moments?: ICoachMoment[];
+  playbookSteps?: { step: string; status: 'done' | 'partly' | 'missed'; note?: string }[];
+  wrongInfo?: { said: string; correct: string }[];
+  nextCall?: string;
+  objectionsRaised?: string[];
+  /** Too little was said to coach. */
+  tooShort?: boolean;
+}
+
+export interface ICoachMoment {
+  kind: string;
+  leadSaid?: string;
+  agentSaid?: string;
+  why: string;
+  betterLine: string;
+  betterLineEnglish?: string;
+  playbookRef?: string;
+  atSec?: number;
 }
 
 export interface ISalesCallRecording extends Document {
@@ -44,6 +74,12 @@ export interface ISalesCallRecording extends Document {
   notes?: string;                              // Manual notes by manager
   reviewedBy?: mongoose.Types.ObjectId;
   reviewedAt?: Date;
+  /** Counsellors' 👍/👎 on each coaching card. */
+  feedback?: { momentIndex: number; useful: boolean; by: mongoose.Types.ObjectId; at: Date }[];
+  /** Failed processing tries (the stuck-call sweep stops at 3). */
+  attempts?: number;
+  /** Do not retry before this (set when the AI service is out of credits or rate limited). */
+  retryAt?: Date;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -75,6 +111,20 @@ const AnalysisSchema = new Schema(
     wordsPerMinute:       { type: Number, default: 0 },
     processedAt:          { type: Date },
     model:                { type: String, default: '' },
+    version:              { type: Number },
+    playbookVersion:      { type: Number },
+    language:             { type: String },
+    callType:             { type: String },
+    transcriptEnglish:    { type: String },
+    segments:             [{ _id: false, start: Number, text: String }],
+    topTip:               { type: String },
+    strengths:            [{ _id: false, quote: String, why: String }],
+    moments:              [{ _id: false, kind: String, leadSaid: String, agentSaid: String, why: String, betterLine: String, betterLineEnglish: String, playbookRef: String, atSec: Number }],
+    playbookSteps:        [{ _id: false, step: String, status: { type: String, enum: ['done', 'partly', 'missed'] }, note: String }],
+    wrongInfo:            [{ _id: false, said: String, correct: String }],
+    nextCall:             { type: String },
+    objectionsRaised:     [{ type: String }],
+    tooShort:             { type: Boolean },
   },
   { _id: false }
 );
@@ -96,6 +146,9 @@ const SalesCallRecordingSchema = new Schema(
     notes:               { type: String },
     reviewedBy:          { type: mongoose.Types.ObjectId, ref: 'User' },
     reviewedAt:          { type: Date },
+    feedback:            [{ _id: false, momentIndex: Number, useful: Boolean, by: { type: mongoose.Types.ObjectId, ref: 'User' }, at: Date }],
+    attempts:            { type: Number, default: 0 },
+    retryAt:             { type: Date },
   },
   { timestamps: true }
 );

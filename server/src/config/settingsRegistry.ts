@@ -50,6 +50,8 @@ export const SETTING_DEFS: SettingDef[] = [
   { key: 'ASSESSMENT_ROADMAP_MODEL', label: 'Assessment — Roadmap Model', group: 'ai', type: 'text', placeholder: 'claude-sonnet-4-6' },
   { key: 'GITHUB_API_TOKEN', label: 'GitHub API Token (candidate scoring)', group: 'ai', isSecret: true, type: 'password', placeholder: 'ghp_...', help: 'Optional but recommended. A GitHub personal-access token (public read is enough) raises the API limit from 60→5,000/hr used to score candidates’ public GitHub in the Career DNA assessment.' },
   { key: 'OPENAI_MODEL', label: 'OpenAI Model', group: 'ai', type: 'text', placeholder: 'gpt-4o-mini' },
+  { key: 'SALES_COACH_MODEL', label: 'Sales Call Coach Model', group: 'ai', type: 'text', placeholder: 'claude-sonnet-4-6', help: 'Claude model that coaches sales call recordings against the Sales Playbook. Leave blank for the default.' },
+  { key: 'SALES_COACH_STT_MODEL', label: 'Sales Call Speech-to-Text Model', group: 'ai', type: 'text', placeholder: 'gpt-4o-transcribe', help: 'OpenAI speech-to-text model for sales calls. whisper-1 also gives timings (jump-to-moment links).' },
   { key: 'INTERVIEW_AI_PRICE_IN', label: 'AI Price — Input ($/1M tokens)', group: 'ai', type: 'number', placeholder: '3', help: 'Used to estimate AI cost in analytics. Defaults ≈ Claude Sonnet.' },
   { key: 'INTERVIEW_AI_PRICE_OUT', label: 'AI Price — Output ($/1M tokens)', group: 'ai', type: 'number', placeholder: '15' },
 

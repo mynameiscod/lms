@@ -294,6 +294,7 @@ const SalesContentLibraryPage = lazy(() => import('./pages/SalesContentLibrary')
 const LeadAnalyticsPage = lazy(() => import('./pages/LeadAnalytics'));
 const MeetingsPage = lazy(() => import('./pages/Meetings'));
 const LeadAssignmentSettingsPage = lazy(() => import('./pages/LeadAssignmentSettings'));
+const SalesPlaybookPage = lazy(() => import('./pages/SalesPlaybook'));
 const WorkflowsPage = lazy(() => import('./pages/Workflows'));
 const WorkflowBuilderPage = lazy(() => import('./pages/Workflows/Builder'));
 const FollowUpCalendarPage = lazy(() => import('./pages/FollowUpCalendar'));
@@ -2712,6 +2713,10 @@ const AppRoutes: React.FC = () => {
           </ProtectedRoute>
         }
       />
+      {/* Sales Playbook: what the sales call coach judges calls against (2026-12-22). */}
+      <Route path="/sales-playbook" element={
+        <ProtectedRoute requiredRoles={['SUPER_ADMIN', 'TENANT_ADMIN', 'STAFF', 'INSTRUCTOR']} requiredPermissions={['manage_leads']}><Layout><SalesPlaybookPage /></Layout></ProtectedRoute>
+      } />
       {/* Workflow Builder: WhatsApp / lead automations (2026-11-17). */}
       <Route
         path="/workflows"

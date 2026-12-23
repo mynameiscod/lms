@@ -135,6 +135,19 @@ describe('daily activity', () => {
     await expect(act.saveLog(T, id, today(), { summary: 'again' })).rejects.toThrow('already approved');
   });
 
+  it('still lets someone check out after they submitted their tasks, once', async () => {
+    const e = await mkEmp(); const id = String(e._id);
+    await act.checkIn(T, id, 'office');
+    await act.saveLog(T, id, today(), { tasks: [{ title: 'Handling the classes', hours: 9, status: 'done' }] });
+    expect((await act.submitLog(T, id, today())).status).toBe('submitted');
+    const out: any = await act.checkOut(T, id);
+    expect(out.checkOutAt).toBeTruthy();
+    expect(out.status).toBe('submitted');
+    await expect(act.checkOut(T, id)).rejects.toThrow('already checked out');
+    const hist = await act.myHistory(T, id, today(), today());
+    expect(hist[0].checkOutAt).toBeTruthy();
+  });
+
   it('refuses future days and days older than the edit window', async () => {
     const e = await mkEmp(); const id = String(e._id);
     await expect(act.saveLog(T, id, daysAgo(-2), { tasks: [{ title: 'x', hours: 1 }] })).rejects.toThrow('not happened yet');

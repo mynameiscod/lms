@@ -73,7 +73,9 @@ export async function checkOut(tenantId: string, employeeId: string) {
   const log: any = await EmployeeDailyLog.findOne({ tenantId: oid(tenantId), employeeId: oid(employeeId), date: today });
   if (!log?.checkInAt && cfg.activityPolicy.requireCheckIn) throw new EmployeeError('Check in first.');
   const l: any = log || await getOrCreate(tenantId, employeeId, today);
-  if (['submitted', 'approved'].includes(l.status)) throw new EmployeeError('Today is already submitted.');
+  // Check-out is attendance, not part of the task report: it must still work after the day is submitted,
+  // or someone who submits their tasks before leaving can never record when they left.
+  if (l.checkOutAt) throw new EmployeeError('You have already checked out today.');
   l.checkOutAt = new Date();
   await l.save();
   return l.toObject();

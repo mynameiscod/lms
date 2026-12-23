@@ -26,7 +26,7 @@ jest.mock('../../services/aiGateway', () => ({
 import SalesCallRecording from '../../models/SalesCallRecording';
 import { SalesPlaybookVersion } from '../../models/SalesPlaybook';
 import { savePlaybook, setCoachEnabled, getPlaybook, playbookText, STARTER_PLAYBOOK } from '../../services/salesPlaybookService';
-import { parseCoach, quoteInTranscript, coachRecording } from '../../services/salesCallCoachService';
+import { parseCoach, quoteInTranscript, coachRecording, inventsNumbers, looksCut } from '../../services/salesCallCoachService';
 import { retryStuckRecordings } from '../../services/salesCallRecordingService';
 
 const tenantId = String(new mongoose.Types.ObjectId());
@@ -101,6 +101,20 @@ describe('grounding', () => {
     expect(a.qualityScore).toBe(45);
     expect(parseCoach('not json', TRANSCRIPT)).toBeNull();
   });
+
+  it('drops better lines with made-up numbers, but allows clock times and numbers from the call or playbook', () => {
+    expect(inventsNumbers('We have tie-ups with 60+ companies', TRANSCRIPT)).toBe(true);
+    expect(inventsNumbers('Can I call you tomorrow at 6 PM or 11:30 am?', TRANSCRIPT)).toBe(false);
+    expect(inventsNumbers('The fee is ₹35,000 with EMI', 'Java | fee: ₹35,000')).toBe(false);
+    const a = parseCoach(coachJson({ moments: [{ kind: 'objection', leadSaid: 'Fees konchem ekkuva undi madam', why: 'x', betterLine: 'We have 60+ hiring partners' }] }), TRANSCRIPT)!;
+    expect(a.moments).toHaveLength(0);
+  });
+
+  it('spots a transcript cut short', () => {
+    expect(looksCut('Hello?', 75)).toBe(true);
+    expect(looksCut('x'.repeat(700), 75)).toBe(false);
+    expect(looksCut('Hello?', 12)).toBe(false); // a very short call is just short
+  });
 });
 
 describe('coaching a recording', () => {
@@ -132,6 +146,19 @@ describe('coaching a recording', () => {
     const prompt = mockAi.mock.calls[0][0];
     expect(prompt.prefer).toBe('anthropic');
     expect(prompt.user).toContain('Referral ₹1,500');
+  });
+
+  it('retries in English with whisper-1 when the transcript comes back cut short, and keeps the longer one', async () => {
+    const rec: any = await make();
+    mockPost.mockResolvedValueOnce({ data: { text: 'Hello?', duration: 75 } }).mockResolvedValueOnce({ data: { text: TRANSCRIPT, duration: 75, segments: [{ start: 12, text: 'So tell me how much you can pay?' }] } });
+    mockAi.mockResolvedValue(coachJson());
+    await coachRecording(await SalesCallRecording.findById(rec._id), await getPlaybook(tenantId));
+    expect(mockPost).toHaveBeenCalledTimes(2);
+    const retry = (mockPost.mock.calls[1][1] as any)._streams.filter((x: unknown) => typeof x === 'string').join('');
+    expect(retry).toContain('whisper-1');
+    const saved: any = await SalesCallRecording.findById(rec._id).lean();
+    expect(saved.analysis.transcript).toBe(TRANSCRIPT);
+    expect(saved.analysis.moments[0].atSec).toBe(12);
   });
 
   it('does not coach a call where almost nothing was said', async () => {

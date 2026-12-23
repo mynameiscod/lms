@@ -5,6 +5,7 @@ import { spawn } from 'child_process';
 import FormData from 'form-data';
 import axios from 'axios';
 import SalesCallRecording from '../models/SalesCallRecording';
+import User from '../models/User';
 import * as settings from './settingsService';
 import { aiComplete, recordUsage } from './aiGateway';
 import { playbookText, vocabularyHint } from './salesPlaybookService';
@@ -57,26 +58,47 @@ async function sendableAudio(file: string): Promise<{ file: string; cleanup: () 
 
 export interface Transcript { text: string; durationSec: number | null; segments: { start: number; text: string }[]; model: string }
 
-/** Speech to text in the language spoken (no forced English). */
+/**
+ * A transcript that is far too short for the audio: gpt-4o-transcribe sometimes stops after the
+ * first words (trial 22 Dec 2026: a 75 s fee call came back as "Hello?"). Real calls run 8-12
+ * characters a second; under 4 means most of the call is missing.
+ */
+export const looksCut = (text: string, durationSec: number | null) => durationSec != null && durationSec >= 30 && String(text || '').length / durationSec < 4;
+
+async function sttCall(tenantId: string, apiKey: string, file: string, model: string, vocab: string, english: boolean) {
+  const form = new FormData();
+  form.append('file', fs.createReadStream(file));
+  form.append('model', model);
+  // whisper-1 gives timings (verbose_json); the gpt-4o models answer json only.
+  form.append('response_format', model === 'whisper-1' ? 'verbose_json' : 'json');
+  if (english) form.append('language', 'en');
+  form.append('prompt', `Sales call from ${vocab}. The speakers may mix Telugu, Hindi and English.`);
+  const r = await axios.post('https://api.openai.com/v1/audio/transcriptions', form, {
+    headers: { ...form.getHeaders(), Authorization: `Bearer ${apiKey}` }, maxContentLength: Infinity, maxBodyLength: Infinity, timeout: 300_000,
+  });
+  const segments = Array.isArray(r.data?.segments) ? r.data.segments.map((x: any) => ({ start: Number(x.start) || 0, text: String(x.text || '').trim() })) : [];
+  return { text: String(r.data?.text || '').trim(), duration: typeof r.data?.duration === 'number' ? r.data.duration : null, segments };
+}
+
+/**
+ * Speech to text in the language spoken (no forced English). When that comes back cut short,
+ * try again with whisper-1 in English (the old way, which never dropped content) and keep the longer.
+ */
 export async function transcribe(tenantId: string, file: string, vocab: string): Promise<Transcript> {
   const apiKey = settings.getStr('OPENAI_API_KEY', process.env.OPENAI_API_KEY || '');
   if (!apiKey) throw new Error('OPENAI_API_KEY is not configured (needed for speech-to-text).');
   const model = settings.getStr('SALES_COACH_STT_MODEL', '') || 'gpt-4o-transcribe';
   const audio = await sendableAudio(file);
   try {
-    const form = new FormData();
-    form.append('file', fs.createReadStream(audio.file));
-    form.append('model', model);
-    // whisper-1 gives timings (verbose_json); the gpt-4o models answer json only.
-    form.append('response_format', model === 'whisper-1' ? 'verbose_json' : 'json');
-    form.append('prompt', `Sales call from ${vocab}. The speakers may mix Telugu, Hindi and English.`);
-    const r = await axios.post('https://api.openai.com/v1/audio/transcriptions', form, {
-      headers: { ...form.getHeaders(), Authorization: `Bearer ${apiKey}` }, maxContentLength: Infinity, maxBodyLength: Infinity, timeout: 300_000,
-    });
-    const durationSec = typeof r.data?.duration === 'number' ? r.data.duration : await audioSeconds(file);
-    const segments = Array.isArray(r.data?.segments) ? r.data.segments.map((s: any) => ({ start: Number(s.start) || 0, text: String(s.text || '').trim() })) : [];
+    const first = await sttCall(tenantId, apiKey, audio.file, model, vocab, false);
+    const durationSec = first.duration ?? await audioSeconds(file);
     await recordUsage({ tenantId, module: 'sales_coach', provider: 'whisper', model, audioSeconds: Math.round(durationSec || 0) }).catch(() => {});
-    return { text: String(r.data?.text || '').trim(), durationSec, segments, model };
+    if (model !== 'whisper-1' && looksCut(first.text, durationSec)) {
+      const again = await sttCall(tenantId, apiKey, audio.file, 'whisper-1', vocab, true);
+      await recordUsage({ tenantId, module: 'sales_coach', provider: 'whisper', model: 'whisper-1', audioSeconds: Math.round(durationSec || 0) }).catch(() => {});
+      if (again.text.length > first.text.length) return { text: again.text, durationSec: again.duration ?? durationSec, segments: again.segments, model: 'whisper-1 (English, retry)' };
+    }
+    return { text: first.text, durationSec, segments: first.segments, model };
   } finally {
     audio.cleanup();
   }
@@ -118,6 +140,15 @@ export function secondsOf(quote: string | undefined, segments: { start: number; 
   return best >= Math.min(2, qw.size) ? Math.max(0, Math.floor(at || 0)) : undefined;
 }
 
+/** Clock times (6 PM, 11:30 am) are fine in a suggestion; other numbers must come from the call or the playbook. */
+const TIME = /\b\d{1,2}(?::\d{2})?\s*(?:am|pm)\b/gi;
+const numbersIn = (s: string) => (String(s || '').replace(TIME, ' ').match(/\d[\d,.]*/g) || []).map((n) => n.replace(/[,.]+$/, '').replace(/,/g, ''));
+/** A suggested line that states a number (fee, %, count, date) found in neither the call nor the playbook is made up. */
+export function inventsNumbers(line: string, known: string): boolean {
+  const have = new Set(numbersIn(known));
+  return numbersIn(line).some((n) => Number(n) >= 10 && !have.has(n));
+}
+
 const txt = (v: unknown, max = 600) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 const arr = (v: unknown, max: number) => (Array.isArray(v) ? v.slice(0, max) : []);
 const score = (v: unknown) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : 0; };
@@ -129,7 +160,7 @@ const CALL_TYPES = ['first_call', 'after_demo', 'fee_discussion', 'follow_up', '
  * Read the coach's JSON and keep only what is grounded: a moment needs a quote that is in the
  * transcript, and so does a wrong-info alert. Returns null when the answer cannot be read.
  */
-export function parseCoach(raw: string, transcript: string, segments: { start: number; text: string }[] = []): any | null {
+export function parseCoach(raw: string, transcript: string, segments: { start: number; text: string }[] = [], playbook = ''): any | null {
   let j: any;
   try { j = JSON.parse(String(raw || '').replace(/^```(?:json)?/i, '').replace(/```\s*$/i, '').trim()); } catch { return null; }
   if (!j || typeof j !== 'object' || !txt(j.summary)) return null;
@@ -137,6 +168,7 @@ export function parseCoach(raw: string, transcript: string, segments: { start: n
   const scores = { opening: score(s.opening), needsDiscovery: score(s.needsDiscovery), productKnowledge: score(s.productKnowledge), objectionHandling: score(s.objectionHandling), closingAttempt: score(s.closingAttempt), professionalism: score(s.professionalism) };
   const avg = Math.round(Object.values(scores).reduce((a, b) => a + b, 0) / 6);
   const grounded = (q: string) => !!q && quoteInTranscript(q, transcript);
+  const known = `${transcript}\n${playbook}`;
 
   const moments = arr(j.moments, 6).map((m: any) => {
     const leadSaid = txt(m?.leadSaid, 400); const agentSaid = txt(m?.agentSaid, 400);
@@ -147,7 +179,7 @@ export function parseCoach(raw: string, transcript: string, segments: { start: n
       why: txt(m?.why, 500), betterLine: txt(m?.betterLine, 600), betterLineEnglish: txt(m?.betterLineEnglish, 600), playbookRef: txt(m?.playbookRef, 200),
       atSec: secondsOf(agentSaid || leadSaid, segments),
     };
-  }).filter((m) => (m.leadSaid || m.agentSaid) && m.why && m.betterLine).slice(0, 4);
+  }).filter((m) => (m.leadSaid || m.agentSaid) && m.why && m.betterLine && !inventsNumbers(`${m.betterLine} ${m.betterLineEnglish}`, known)).slice(0, 4);
 
   return {
     summary: txt(j.summary, 1500),
@@ -160,7 +192,7 @@ export function parseCoach(raw: string, transcript: string, segments: { start: n
     moments,
     playbookSteps: arr(j.playbookSteps, 15).map((x: any) => ({ step: txt(x?.step, 120), status: STEP_STATUS.includes(x?.status) ? x.status : 'missed', note: txt(x?.note, 300) })).filter((x) => x.step),
     wrongInfo: arr(j.wrongInfo, 5).map((x: any) => ({ said: txt(x?.said, 400), correct: txt(x?.correct, 400) })).filter((x) => x.correct && grounded(x.said)),
-    nextCall: txt(j.nextCall, 500),
+    nextCall: inventsNumbers(txt(j.nextCall, 500), known) ? '' : txt(j.nextCall, 500),
     leadInterestLevel: ['high', 'medium', 'low', 'unknown'].includes(j.leadInterest) ? j.leadInterest : 'unknown',
     sentimentOverall: ['positive', 'neutral', 'negative'].includes(j.sentiment) ? j.sentiment : 'neutral',
     objectionsRaised: arr(j.objectionsRaised, 8).map((x) => txt(x, 120)).filter(Boolean),
@@ -173,18 +205,22 @@ Rules:
 - The transcript has no speaker labels. Work out from context who is the counsellor (calls from CodeBegun, explains courses) and who is the student.
 - leadSaid / agentSaid must be copied EXACTLY from the transcript, in the same script and words. Never paraphrase a quote.
 - betterLine is what the counsellor should have said instead. Write it the way our counsellors speak: if the call is in Telugu or Hindi, write it in that language using English letters (e.g. "Meeru cheppindi correct, kani..."), mixed with English words as they naturally do; if the call is in English, write English. betterLineEnglish is its English meaning.
-- A betterLine may only use facts from the playbook. Never invent a fee, discount, offer, date, salary or promise. If the playbook has no offer, do not suggest one.
-- wrongInfo: only when the counsellor clearly stated a fee, offer, duration or promise that contradicts the playbook or is in its NEVER SAY list. Copy what they said exactly.
+- A betterLine may only use facts from the playbook or the call. Never invent a fee, discount, offer, statistic (e.g. "60+ companies"), date, salary or promise. If the playbook has no offer, do not suggest one.
+- For a callback or visit, suggest a relative time the student can accept ("tomorrow evening", "this Saturday 11 AM"); never a calendar date or weekday-and-date.
+- The counsellor's name is given below. Use it if the line needs a name; never make up a name.
+- wrongInfo: only when the counsellor stated a fee, offer, duration or promise and the playbook states something DIFFERENT, or it is in the NEVER SAY list. If the playbook says nothing about that fact, it is NOT wrong info.
+- Speech-to-text often misspells the institute's name (CodeBegin, Code Beacon, CodeBeginner...). That is never the counsellor's mistake: ignore it.
 - Pick the moments that matter most for winning this student (max 4), most important first. Be specific to this call, not generic advice.
 - Be fair: also note up to 2 things done well.
 - Output ONLY raw JSON.`;
 
-export function coachPrompt(playbook: string, transcript: string, leadName: string, durationSec: number | null): string {
+export function coachPrompt(playbook: string, transcript: string, leadName: string, durationSec: number | null, counsellor = ''): string {
   return `SALES PLAYBOOK
 """
 ${playbook}
 """
 
+Counsellor: ${counsellor || 'unknown'}
 Lead name: ${leadName || 'unknown'}
 Call length: ${durationSec ? `${Math.round(durationSec)} seconds` : 'unknown'}
 
@@ -213,10 +249,10 @@ Return JSON with exactly these keys:
 }
 
 /** Coach one call: transcript in, grounded coaching out. Throws on service errors. */
-export async function coach(tenantId: string, pb: any, transcript: string, leadName: string, durationSec: number | null, segments: { start: number; text: string }[]) {
+export async function coach(tenantId: string, pb: any, transcript: string, leadName: string, durationSec: number | null, segments: { start: number; text: string }[], counsellor = '') {
   const model = settings.getStr('SALES_COACH_MODEL', '') || 'claude-sonnet-4-6';
-  const raw = await aiComplete({ tenantId, module: 'sales_coach', prefer: 'anthropic', anthropicModel: model, maxTokens: 3000, system: SYSTEM, user: coachPrompt(playbookText(pb), transcript, leadName, durationSec) });
-  const a = parseCoach(raw, transcript, segments);
+  const raw = await aiComplete({ tenantId, module: 'sales_coach', prefer: 'anthropic', anthropicModel: model, maxTokens: 3000, system: SYSTEM, user: coachPrompt(playbookText(pb), transcript, leadName, durationSec, counsellor) });
+  const a = parseCoach(raw, transcript, segments, playbookText(pb));
   if (!a) throw new Error('The coach answer could not be read.');
   return { ...a, model };
 }
@@ -252,7 +288,8 @@ export async function coachRecording(recording: any, pb: any): Promise<void> {
       return;
     }
     const leadName = recording.leadId?.name || '';
-    const a = await coach(tenantId, pb, t.text, leadName, t.durationSec, t.segments);
+    const who: any = await User.findById(recording.recordedBy).select('firstName').lean();
+    const a = await coach(tenantId, pb, t.text, leadName, t.durationSec, t.segments, who?.firstName || '');
     await SalesCallRecording.updateOne({ _id: id }, { $set: {
       status: 'processed', processingProgress: 100, durationSeconds: t.durationSec || undefined,
       analysis: { ...base, ...a, keyMoments: [], improvements: a.topTip ? [a.topTip] : [], competitorsMentioned: [] },

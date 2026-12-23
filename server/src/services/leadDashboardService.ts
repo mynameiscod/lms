@@ -86,7 +86,13 @@ export async function leadDashboard({ tenantId, scope, userId, from, to, countBy
     Lead.countDocuments({ ...open, nextFollowUp: { $gte: tomorrow, $lt: in7 } }),
     Lead.countDocuments({ ...base, stageId: { $in: idsFor('nurture') } }),
     Lead.distinct('courseInterest', { tenantId: tid, archivedAt: null }),
-    Lead.distinct('sourceDetails.campaignName', { tenantId: tid, archivedAt: null }),
+    // Newest campaigns first: an A–Z list buries the running ones under years of old names.
+    Lead.aggregate([
+      { $match: { tenantId: tid, archivedAt: null, 'sourceDetails.campaignName': { $nin: [null, ''] } } },
+      { $group: { _id: '$sourceDetails.campaignName', last: { $max: '$createdAt' } } },
+      { $sort: { last: -1 } },
+      { $limit: 200 },
+    ]),
   ]);
 
   const counts = DASHBOARD_FUNNEL.map((s, i) => (s.field ? reached[i] : total));
@@ -165,7 +171,7 @@ export async function leadDashboard({ tenantId, scope, userId, from, to, countBy
     tabs: { all: total + reEnquired, mine: mine + mineRe, dueToday, overdue, nurture, lost: lost + lostRe },
     options: {
       courses: (courses as any[]).filter(Boolean).map(String).sort().slice(0, 200),
-      campaigns: (campaigns as any[]).filter(Boolean).map(String).sort().slice(0, 200),
+      campaigns: (campaigns as any[]).map((r) => String(r._id)),
     },
   };
 }

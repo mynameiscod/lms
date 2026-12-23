@@ -13,12 +13,21 @@
  * "Missed today" per counsellor: their new leads waiting 15+ min, follow-ups that were due today
  * and are still open, and first calls made 15+ min after they were given the lead.
  *
+ * Counsellors shown (v2, 2026-12-23): only the members of Leads → Lead Assignment who are switched on
+ * as available. An institute that has not set Lead Assignment up sees everyone who can take leads.
+ * The team totals (new leads, called, funnel, waiting) still count every lead.
+ *
+ * SLA (2026-12-23): every new lead gets its first call within SLA_MIN (5) minutes of being given to
+ * someone (after-hours leads: of the office opening). Compliance = called in time ÷ (all first calls
+ * today + leads still waiting past the limit). A lead still inside its 5 minutes is not counted yet.
+ *
  * The whole answer is kept for 5 s per institute and viewer scope, so many screens share one read.
  */
 import mongoose from 'mongoose';
 import Lead from '../models/Lead';
 import LeadLiveTvConfig from '../models/LeadLiveTvConfig';
-import { liveSnapshot, liveWindow, RED_MIN } from './leadLive';
+import LeadAssignmentConfig from '../models/LeadAssignmentConfig';
+import { liveSnapshot, liveWindow, RED_MIN, AMBER_MIN } from './leadLive';
 import { savedOfficeHours } from './workflow/officeHoursStore';
 import { ownerFirstCallAt, ownerFirstCallIn } from './leadFirstCallService';
 import { clockStart, localParts } from './workflow/officeHours';
@@ -31,15 +40,19 @@ const ONLINE_MS = 3 * 60_000;
 const CACHE_MS = 5_000;
 
 /* ── Settings ─────────────────────────────────────────────────────────────── */
+export type TvSound = 'buzzer' | 'chime' | 'off';
 export interface TvSettings {
   callTargetOn: boolean; callTarget: number; idleMin: number; popupOn: boolean; chimeOn: boolean;
-  slides: { team: number; now: number; board: number; waiting: number; person: number };
+  sound: TvSound; volume: number; repeatBuzz: boolean; quotesOn: boolean; quotes: string[];
+  slides: { team: number; now: number; board: number; sla: number; waiting: number; person: number };
 }
 export const DEFAULT_TV_SETTINGS: TvSettings = {
   callTargetOn: false, callTarget: 20, idleMin: 15, popupOn: true, chimeOn: true,
-  slides: { team: 20, now: 20, board: 15, waiting: 15, person: 12 },
+  sound: 'buzzer', volume: 80, repeatBuzz: true, quotesOn: true, quotes: [],
+  slides: { team: 20, now: 20, board: 15, sla: 15, waiting: 15, person: 12 },
 };
 const settingsCache = new Map<string, { at: number; v: TvSettings }>();
+export const forgetTvSettings = (tenantId: any) => settingsCache.delete(String(tenantId));
 
 export async function tvSettings(tenantId: any): Promise<TvSettings> {
   const k = String(tenantId);
@@ -49,6 +62,10 @@ export async function tvSettings(tenantId: any): Promise<TvSettings> {
   const v: TvSettings = d ? {
     callTargetOn: !!d.callTargetOn, callTarget: d.callTarget ?? 20, idleMin: d.idleMin ?? 15,
     popupOn: d.popupOn !== false, chimeOn: d.chimeOn !== false,
+    // A screen saved before v2 with the chime off stays silent.
+    sound: d.sound || (d.chimeOn === false ? 'off' : 'buzzer'),
+    volume: d.volume ?? 80, repeatBuzz: d.repeatBuzz !== false, quotesOn: d.quotesOn !== false,
+    quotes: Array.isArray(d.quotes) ? d.quotes : [],
     slides: { ...DEFAULT_TV_SETTINGS.slides, ...(d.slides || {}) },
   } : DEFAULT_TV_SETTINGS;
   settingsCache.set(k, { at: Date.now(), v });
@@ -65,12 +82,21 @@ export async function saveTvSettings(tenantId: any, body: any, by?: any): Promis
   const cur = await tvSettings(tenantId);
   const b = body || {};
   const s = b.slides || {};
+  const sound: TvSound = ['buzzer', 'chime', 'off'].includes(b.sound) ? b.sound : cur.sound;
+  const quotes = Array.isArray(b.quotes)
+    ? b.quotes.filter((q: any) => typeof q === 'string').map((q: string) => q.replace(/\s+/g, ' ').trim().slice(0, 160)).filter(Boolean).slice(0, 50)
+    : cur.quotes;
   const next: TvSettings = {
     callTargetOn: typeof b.callTargetOn === 'boolean' ? b.callTargetOn : cur.callTargetOn,
     callTarget: b.callTarget !== undefined ? int(b.callTarget, 1, 500, cur.callTarget) : cur.callTarget,
     idleMin: b.idleMin !== undefined ? int(b.idleMin, 3, 240, cur.idleMin) : cur.idleMin,
     popupOn: typeof b.popupOn === 'boolean' ? b.popupOn : cur.popupOn,
-    chimeOn: typeof b.chimeOn === 'boolean' ? b.chimeOn : cur.chimeOn,
+    chimeOn: sound !== 'off',
+    sound,
+    volume: b.volume !== undefined ? int(b.volume, 0, 100, cur.volume) : cur.volume,
+    repeatBuzz: typeof b.repeatBuzz === 'boolean' ? b.repeatBuzz : cur.repeatBuzz,
+    quotesOn: typeof b.quotesOn === 'boolean' ? b.quotesOn : cur.quotesOn,
+    quotes,
     slides: Object.fromEntries((Object.keys(DEFAULT_TV_SETTINGS.slides) as (keyof TvSettings['slides'])[])
       .map((k) => [k, s[k] !== undefined ? int(s[k], 5, 300, cur.slides[k]) : cur.slides[k]])) as TvSettings['slides'],
   };
@@ -101,8 +127,20 @@ export function tvSnapshot(tenantId: any, scope: Record<string, any>, viewer: { 
   return v;
 }
 
+/** The members of Lead Assignment who are switched on, or null when the institute has none set up. */
+async function assignmentTeam(tenantId: any): Promise<Set<string> | null> {
+  const cfg: any = await LeadAssignmentConfig.findOne({ tenantId: oid(tenantId) }).select('members').lean();
+  const on = ((cfg?.members || []) as any[]).filter((m) => m.available !== false).map((m) => String(m.userId));
+  // Members listed but all on leave: nobody to show (not everyone).
+  return (cfg?.members || []).length ? new Set(on) : null;
+}
+
 async function buildTv(tenantId: any, scope: Record<string, any>, viewer: { id: string; personal: boolean }, now: Date) {
-  const [live, settings, oh] = await Promise.all([liveSnapshot(tenantId, scope, viewer, now), tvSettings(tenantId), savedOfficeHours(String(tenantId))]);
+  const [full, settings, oh, team] = await Promise.all([
+    liveSnapshot(tenantId, scope, viewer, now), tvSettings(tenantId), savedOfficeHours(String(tenantId)), assignmentTeam(tenantId),
+  ]);
+  // Only the Lead Assignment team (when there is one); a counsellor's own view is always their own card.
+  const live = team && !viewer.personal ? { ...full, counsellors: full.counsellors.filter((c: any) => team.has(c.id)) } : full;
   const w = liveWindow(now, oh);
   const t = oid(tenantId);
   const base: Record<string, any> = { tenantId: t, archivedAt: null, ...(Object.keys(scope).length ? { $and: [scope] } : {}) };
@@ -156,6 +194,16 @@ async function buildTv(tenantId: any, scope: Record<string, any>, viewer: { id: 
   // First calls: the team's by hour, and each owner's late ones.
   const hourlyCalled = Array.from({ length: 24 }, () => 0);
   const late = new Map<string, { name: string; waited: number }[]>();
+  const SLA_MIN = AMBER_MIN;
+  const slaBy = new Map<string, { met: number; total: number }>();
+  const slaRows: any[] = [];
+  const nameOf = new Map((full.counsellors as any[]).map((c) => [c.id, c.name]));
+  const tally = (owner: string, met: boolean) => {
+    if (!owner) return;
+    const x = slaBy.get(owner) || { met: 0, total: 0 };
+    x.total++; if (met) x.met++;
+    slaBy.set(owner, x);
+  };
   const waitsBy = new Map<string, number[]>();
   for (const l of firstCalls as any[]) {
     const at = ownerFirstCallAt(l);
@@ -163,7 +211,10 @@ async function buildTv(tenantId: any, scope: Record<string, any>, viewer: { id: 
     hourlyCalled[localParts(at, tz).hh]++;
     const owner = l.assignedTo ? String(l.assignedTo) : '';
     if (!owner) continue;
-    const waited = minutes(at.getTime() - clockStart(new Date(l.assignment?.assignedAt || l.createdAt), oh).getTime());
+    const received = new Date(l.assignment?.assignedAt || l.createdAt);
+    const waited = minutes(at.getTime() - clockStart(received, oh).getTime());
+    tally(owner, waited <= SLA_MIN);
+    slaRows.push({ id: String(l._id), lead: l.name || 'Lead', ownerId: owner, owner: nameOf.get(owner) || null, receivedAt: received, firstCallAt: at, responseMin: waited, status: waited <= SLA_MIN ? 'met' : 'violated' });
     if (!waitsBy.has(owner)) waitsBy.set(owner, []);
     waitsBy.get(owner)!.push(waited);
     if (waited >= RED_MIN) {
@@ -171,6 +222,17 @@ async function buildTv(tenantId: any, scope: Record<string, any>, viewer: { id: 
       late.get(owner)!.push({ name: l.name || 'Lead', waited });
     }
   }
+
+  // Still waiting: past the limit is already a miss; inside it, not counted yet.
+  for (const l of live.waiting as any[]) {
+    if (!l.ownerId || l.clockStartsAt) continue;
+    const over = l.waitMin > SLA_MIN;
+    if (over) tally(l.ownerId, false);
+    slaRows.push({ id: l.id, lead: l.name, ownerId: l.ownerId, owner: l.owner, receivedAt: l.assignedAt || l.createdAt, firstCallAt: null, responseMin: l.waitMin, status: over ? 'violated' : 'waiting' });
+  }
+  const slaTeam = [...slaBy.values()].reduce((a, x) => ({ met: a.met + x.met, total: a.total + x.total }), { met: 0, total: 0 });
+  const pct = (x?: { met: number; total: number }) => (x && x.total ? Math.round((x.met / x.total) * 100) : null);
+  slaRows.sort((a, b) => new Date(b.receivedAt).getTime() - new Date(a.receivedAt).getTime());
 
   const R = new Map((recent as any[]).map((r) => [String(r._id), r.acts as any[]]));
   const H = new Map<string, number[]>();
@@ -222,6 +284,7 @@ async function buildTv(tenantId: any, scope: Record<string, any>, viewer: { id: 
       now: last ? { leadId: String(last.leadId), lead: last.lead || 'Lead', course: last.course || '', priority: last.priority || '', type: last.type, at: last.at } : null,
       before: acts[1] ? { lead: acts[1].lead || 'Lead', type: acts[1].type, at: acts[1].at } : null,
       callsByHour: H.get(c.id) || Array.from({ length: 24 }, () => 0),
+      sla: { ...(slaBy.get(c.id) || { met: 0, total: 0 }), pct: pct(slaBy.get(c.id)) },
       avgFirstCallMin: waits.length ? Math.round(waits.reduce((a, b) => a + b, 0) / waits.length) : null,
       missed: { total: lateNew.length + (due?.n || 0) + lateFirst.length, lateNew: lateNew.length, followUps: due?.n || 0, lateFirst: lateFirst.length },
       missedItems,
@@ -243,6 +306,7 @@ async function buildTv(tenantId: any, scope: Record<string, any>, viewer: { id: 
         { key: 'enrolled', label: 'Joined', n: fEnrolled },
       ],
       hourlyCalled,
+      sla: { minutes: SLA_MIN, ...slaTeam, pct: pct(slaTeam), rows: slaRows.slice(0, 40) },
       missedFollowUps: Object.values(people).reduce((a: number, p: any) => a + p.missed.followUps, 0),
       people,
     },

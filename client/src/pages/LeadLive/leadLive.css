@@ -123,6 +123,11 @@
 .ll-tvset-row small, .ll-tvset-field { color: #64748B; font-size: 0.82rem; }
 .ll-tvset-field { display: flex; flex-direction: column; gap: 4px; font-weight: 600; }
 .ll-tvset input[type='number'] { width: 110px; padding: 7px 10px; border: 1px solid #CBD5E1; border-radius: 8px; font-size: 0.9rem; color: #102A4F; }
+.ll-tvset-sound { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto; gap: 12px; align-items: end; }
+.ll-tvset select, .ll-tvset textarea { padding: 7px 10px; border: 1px solid #CBD5E1; border-radius: 8px; font-size: 0.9rem; color: #102A4F; background: #fff; font-family: inherit; }
+.ll-tvset textarea { resize: vertical; font-weight: 400; }
+.ll-tvset input[type='range'] { accent-color: #359AAD; }
+@media (max-width: 520px) { .ll-tvset-sound { grid-template-columns: 1fr; } }
 .ll-tvset-slides { border: 1px solid #E2EAF2; border-radius: 10px; padding: 10px 14px 12px; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
 .ll-tvset-slides legend { font-weight: 700; font-size: 0.86rem; padding: 0 6px; color: #102A4F; }
 .ll-tvset-slides label { display: flex; flex-direction: column; gap: 4px; font-size: 0.8rem; color: #64748B; }

@@ -13,6 +13,7 @@ import LeadStage from '../../models/LeadStage';
 import User from '../../models/User';
 import StaffPresence from '../../models/StaffPresence';
 import { WorkflowSettings } from '../../models/Workflow';
+import LeadAssignmentConfig from '../../models/LeadAssignmentConfig';
 import { DEFAULT_OFFICE_HOURS } from '../../services/workflow/officeHours';
 import { forgetSavedOfficeHours } from '../../services/workflow/officeHoursStore';
 import { tvSnapshot, tvSettings, saveTvSettings, DEFAULT_TV_SETTINGS } from '../../services/leadLiveTv';
@@ -118,5 +119,54 @@ describe('TV mode', () => {
     expect((saved as any).evil).toBeUndefined();
     expect(await tvSettings(tenantId)).toMatchObject({ callTargetOn: true, callTarget: 500 });
     await saveTvSettings(tenantId, { callTargetOn: false, callTarget: 20 });
+  });
+  it('waiting leads carry the exact moment their wait began', async () => {
+    const s = await snap();
+    const sneha = s.waiting.find((l: any) => l.name === 'Sneha');
+    expect(new Date(sneha.waitStartsAt).getTime()).toBe(ago(20).getTime());
+  });
+
+  it('only the Lead Assignment team (switched on) is shown; totals still count every lead', async () => {
+    const before = await snap();
+    await LeadAssignmentConfig.create({ tenantId, mode: 'round_robin', members: [
+      { userId: u.priya, available: true }, { userId: u.suresh, available: true }, { userId: u.divya, available: false },
+    ] } as any);
+    const s = await snap();
+    expect(s.counsellors.map((c: any) => c.id).sort()).toEqual([String(u.priya), String(u.suresh)].sort());
+    expect(Object.keys(s.tv.people).sort()).toEqual([String(u.priya), String(u.suresh)].sort());
+    expect(s.totals.created).toBe(before.totals.created);
+    expect(s.waiting.length).toBe(before.waiting.length);
+    // Everyone listed is on leave: nobody, not everyone.
+    await LeadAssignmentConfig.updateOne({ tenantId }, { $set: { 'members.0.available': false, 'members.1.available': false } });
+    expect((await snap()).counsellors).toHaveLength(0);
+    await LeadAssignmentConfig.deleteOne({ tenantId });
+    expect((await snap()).counsellors.length).toBe(before.counsellors.length);
+  });
+
+  it('sound, volume, repeat and quotes: buzzer by default, old "chime off" stays silent, quotes cleaned', async () => {
+    expect(DEFAULT_TV_SETTINGS).toMatchObject({ sound: 'buzzer', volume: 80, repeatBuzz: true, quotesOn: true, quotes: [] });
+    const saved = await saveTvSettings(tenantId, { sound: 'nope', volume: 250, quotes: ['  Call  now ', '', 7, 'x'.repeat(300)] } as any);
+    expect(saved).toMatchObject({ sound: 'buzzer', volume: 100 });
+    expect(saved.quotes).toEqual(['Call now', 'x'.repeat(160)]);
+    await saveTvSettings(tenantId, { sound: 'off' });
+    expect((await tvSettings(tenantId))).toMatchObject({ sound: 'off', chimeOn: false });
+    const LeadLiveTvConfig = (await import('../../models/LeadLiveTvConfig')).default;
+    await LeadLiveTvConfig.updateOne({ tenantId }, { $set: { chimeOn: false }, $unset: { sound: '' } });
+    const { forgetTvSettings } = await import('../../services/leadLiveTv');
+    forgetTvSettings(tenantId);
+    expect((await tvSettings(tenantId)).sound).toBe('off');
+    await saveTvSettings(tenantId, { sound: 'buzzer', volume: 80, quotes: [] });
+  });
+  it('SLA: first call within 5 min; leads still waiting past 5 min count as misses', async () => {
+    const s = await snap();
+    // First calls today: Kiran 3 min, Rahul 2 min (both Priya, met), Teja 30 min (Suresh, missed).
+    // Still waiting past 5 min: Sneha (Suresh), Lokesh (Kavitha), Harsha (Divya).
+    expect(s.tv.sla).toMatchObject({ minutes: 5, met: 2, total: 6, pct: 33 });
+    expect(person(s, 'priya').sla).toEqual({ met: 2, total: 2, pct: 100 });
+    expect(person(s, 'suresh').sla).toEqual({ met: 0, total: 2, pct: 0 });
+    const teja = s.tv.sla.rows.find((r: any) => r.lead === 'Teja');
+    expect(teja).toMatchObject({ status: 'violated', responseMin: 30, owner: 'Suresh T' });
+    expect(s.tv.sla.rows.find((r: any) => r.lead === 'Rahul')).toMatchObject({ status: 'met', responseMin: 2 });
+    expect(s.tv.sla.rows.find((r: any) => r.lead === 'Sneha')).toMatchObject({ status: 'violated', firstCallAt: null });
   });
 });

@@ -2,17 +2,20 @@ import React, { useEffect, useState } from 'react';
 import Modal from '../../components/common/Modal';
 import { leadApi } from '../../api';
 import type { TvSettings } from './TvMode';
+import { playTvSound, unlockSound } from './tvSound';
+import { TV_QUOTES } from './tvQuotes';
 
 /** Live Dashboard → TV settings (admins). The daily call target is off until someone switches it on. */
 const SLIDES: { key: keyof TvSettings['slides']; label: string }[] = [
   { key: 'team', label: 'Admissions today' }, { key: 'now', label: 'Right now' }, { key: 'board', label: 'Scoreboard' },
-  { key: 'waiting', label: 'Waiting & arriving' }, { key: 'person', label: 'Each counsellor' },
+  { key: 'sla', label: 'Called within 5 min' }, { key: 'waiting', label: 'Waiting & arriving' }, { key: 'person', label: 'Each counsellor' },
 ];
 
 const TvSettingsDialog: React.FC<{ open: boolean; onClose: () => void; onSaved: () => void }> = ({ open, onClose, onSaved }) => {
   const [s, setS] = useState<TvSettings | null>(null);
   const [err, setErr] = useState('');
   const [saving, setSaving] = useState(false);
+  const [quoteText, setQuoteText] = useState('');
 
   useEffect(() => {
     if (!open) return;
@@ -20,6 +23,7 @@ const TvSettingsDialog: React.FC<{ open: boolean; onClose: () => void; onSaved: 
     leadApi.getLiveTvSettings().then((r: any) => {
       if (r?.success === false) throw new Error(r.message);
       setS(r.data);
+      setQuoteText((r.data?.quotes || []).join('\n'));
     }).catch((e: any) => setErr(e?.message || 'Could not load the settings'));
   }, [open]);
 
@@ -27,7 +31,8 @@ const TvSettingsDialog: React.FC<{ open: boolean; onClose: () => void; onSaved: 
     if (!s) return;
     setSaving(true); setErr('');
     try {
-      const r: any = await leadApi.saveLiveTvSettings(s);
+      const quotes = quoteText.split('\n').map((q) => q.trim()).filter(Boolean);
+      const r: any = await leadApi.saveLiveTvSettings({ ...s, quotes, chimeOn: s.sound !== 'off' });
       if (r?.success === false) throw new Error(r.message || 'Could not save');
       onSaved(); onClose();
     } catch (e: any) { setErr(e?.message || 'Could not save'); } finally { setSaving(false); }
@@ -54,10 +59,34 @@ const TvSettingsDialog: React.FC<{ open: boolean; onClose: () => void; onSaved: 
             <input type="checkbox" checked={s.popupOn} onChange={(e) => setS({ ...s, popupOn: e.target.checked })} />
             <span><b>New lead popup</b><small>A big popup when a lead is given to someone. It closes when they call.</small></span>
           </label>
+          <div className="ll-tvset-sound">
+            <label className="ll-tvset-field">Sound with the popup
+              <select value={s.sound} disabled={!s.popupOn} onChange={(e) => setS({ ...s, sound: e.target.value as TvSettings['sound'] })}>
+                <option value="buzzer">Buzzer (3 short buzzes)</option>
+                <option value="chime">Soft chime</option>
+                <option value="off">No sound</option>
+              </select>
+            </label>
+            <label className="ll-tvset-field">Volume {s.volume}%
+              <input type="range" min={0} max={100} step={5} value={s.volume} disabled={!s.popupOn || s.sound === 'off'} onChange={(e) => setS({ ...s, volume: num(e.target.value) })} />
+            </label>
+            <button type="button" className="ll-btn" disabled={!s.popupOn || s.sound === 'off'} onClick={() => { unlockSound(); playTvSound(s.sound, s.volume); }}>
+              <i className="fa-solid fa-volume-high" aria-hidden="true" /> Play test
+            </button>
+          </div>
           <label className="ll-tvset-row">
-            <input type="checkbox" checked={s.chimeOn} disabled={!s.popupOn} onChange={(e) => setS({ ...s, chimeOn: e.target.checked })} />
-            <span><b>Chime with the popup</b><small>Plays on the TV after someone has clicked the page once.</small></span>
+            <input type="checkbox" checked={s.repeatBuzz} disabled={!s.popupOn || s.sound === 'off'} onChange={(e) => setS({ ...s, repeatBuzz: e.target.checked })} />
+            <span><b>Sound again if nobody calls</b><small>Every 2 minutes, at most 3 more times. The TV plays sound after someone has clicked it once.</small></span>
           </label>
+          <label className="ll-tvset-row">
+            <input type="checkbox" checked={s.quotesOn} onChange={(e) => setS({ ...s, quotesOn: e.target.checked })} />
+            <span><b>A quote at the bottom of every slide</b><small>Leave the box empty to use our {TV_QUOTES.length} built-in quotes.</small></span>
+          </label>
+          {s.quotesOn && (
+            <label className="ll-tvset-field">Your own quotes (one per line, up to 160 letters each)
+              <textarea rows={4} value={quoteText} placeholder={TV_QUOTES.slice(0, 2).join('\n')} onChange={(e) => setQuoteText(e.target.value)} />
+            </label>
+          )}
           <fieldset className="ll-tvset-slides">
             <legend>Seconds each slide stays up</legend>
             {SLIDES.map((x) => (

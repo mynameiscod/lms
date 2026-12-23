@@ -148,6 +148,8 @@ export async function liveSnapshot(tenantId: any, scope: Record<string, any>, vi
       id: String(l._id), name: l.name || 'New lead', phone: l.phone || '', priority: l.priority || 'warm', course: (l.courseInterest || [])[0] || '',
       source: l.source || '', campaign: l.sourceDetails?.campaignName || l.utmParams?.campaign || '', ownerId: l.assignedTo?._id ? String(l.assignedTo._id) : null,
       owner: ownerName(l.assignedTo), createdAt: l.createdAt, waitMin, clockStartsAt: from > now ? from : null,
+      // The exact moment the wait began (after-hours leads: the office opening), so a screen can count seconds.
+      waitStartsAt: from,
       level: waitMin >= RED_MIN ? 'red' : waitMin >= AMBER_MIN ? 'amber' : 'ok',
     };
   }).sort((a, b) => (RANK[b.priority] || 0) - (RANK[a.priority] || 0) || b.waitMin - a.waitMin || new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());

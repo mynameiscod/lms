@@ -1,6 +1,8 @@
 import mongoose from 'mongoose';
 import Lead from '../models/Lead';
 import LeadStage from '../models/LeadStage';
+import LeadReason from '../models/LeadReason';
+import User from '../models/User';
 import { IApiClient } from '../models/ApiClient';
 import { PbError } from './problemBankService';
 
@@ -9,7 +11,8 @@ import { PbError } from './problemBankService';
  *
  * It answers one question: which campaign / ad set / ad did each lead come from, and how far did
  * it get. So it carries attribution, the current stage and the milestone dates, and NOTHING that
- * identifies a person — no name, phone, email, notes, chats or call recordings. A key needs the
+ * identifies a person — no name, phone, email, notes, chats or call recordings. The one name it
+ * carries is the counsellor's (staff, first and last name only), so a tool can compare counsellors. A key needs the
  * `leads:read` scope, which is never granted by default.
  */
 
@@ -30,6 +33,13 @@ function parseDate(raw: unknown, name: string, endOfDay: boolean): Date | undefi
 }
 
 const iso = (d?: Date | null) => (d ? new Date(d).toISOString() : null);
+
+/** The first call anyone made to the lead: the earliest call recorded for any owner, past or current. */
+function firstCall(l: any): Date | null {
+  const all = [l.telecallerMetrics?.firstCallAt, l.assignment?.firstCallAt, ...((l.assignment?.previousAssignees || []).map((p: any) => p.firstCallAt))]
+    .filter(Boolean).map((d: any) => new Date(d).getTime()).filter((t) => !Number.isNaN(t));
+  return all.length ? new Date(Math.min(...all)) : null;
+}
 
 export async function listLeads(client: IApiClient, q: Record<string, any>) {
   if (!mongoose.isValidObjectId(client.tenantId)) throw new PbError('This key is not linked to an institute.', 403);
@@ -54,12 +64,19 @@ export async function listLeads(client: IApiClient, q: Record<string, any>) {
   const [total, leads, stages] = await Promise.all([
     Lead.countDocuments(filter),
     Lead.find(filter)
-      .select('source sourceDetails utmParams stageId milestones paymentStatus createdAt updatedAt')
+      .select('source sourceDetails utmParams stageId stageEnteredAt reasonId lostReason milestones paymentStatus assignedTo assignment.firstCallAt assignment.previousAssignees.firstCallAt telecallerMetrics.firstCallAt metaSubmissionIds customFields.gclid createdAt updatedAt')
       .sort({ [dateField]: 1, _id: 1 })
       .skip((page - 1) * limit).limit(limit).lean(),
-    LeadStage.find({ tenantId }).select('name category milestone').lean(),
+    LeadStage.find({ tenantId }).select('name category milestone isLostStage').lean(),
   ]);
   const stageById = new Map(stages.map((s: any) => [String(s._id), s]));
+  const idsOf = (k: string) => [...new Set(leads.map((l: any) => l[k]).filter(Boolean).map(String))];
+  const [users, reasons] = await Promise.all([
+    User.find({ _id: { $in: idsOf('assignedTo') } }).select('firstName lastName').lean(),
+    LeadReason.find({ _id: { $in: idsOf('reasonId') }, tenantId }).select('name').lean(),
+  ]);
+  const userName = new Map(users.map((u: any) => [String(u._id), [u.firstName, u.lastName].filter(Boolean).join(' ').trim() || null]));
+  const reasonName = new Map(reasons.map((r: any) => [String(r._id), r.name]));
 
   const data = leads.map((l: any) => {
     const sd = l.sourceDetails || {};
@@ -67,6 +84,8 @@ export async function listLeads(client: IApiClient, q: Record<string, any>) {
     const m = l.milestones || {};
     const st: any = stageById.get(String(l.stageId)) || null;
     const enrolled = !!m.enrolledAt || st?.milestone === 'enrolled' || st?.category === 'converted';
+    const lost = !!st && (st.isLostStage || st.category === 'lost' || st.milestone === 'lost');
+    const gclid = l.customFields instanceof Map ? l.customFields.get('gclid') : l.customFields?.gclid;
     return {
       id: String(l._id),
       createdAt: iso(l.createdAt),
@@ -97,6 +116,13 @@ export async function listLeads(client: IApiClient, q: Record<string, any>) {
       seatReservedAt: iso(m.seatReservedAt),
       enrolledAt: iso(m.enrolledAt),
       lostAt: iso(m.lostAt),
+      stageUpdatedAt: iso(l.stageEnteredAt),
+      counselorName: l.assignedTo ? userName.get(String(l.assignedTo)) || null : null,
+      firstCallAt: iso(firstCall(l)),
+      // Only for a lead that is lost now; a reopened lead keeps no stale reason.
+      lostReason: lost ? (l.reasonId && reasonName.get(String(l.reasonId))) || l.lostReason || null : null,
+      metaLeadId: (l.metaSubmissionIds || [])[0] || null,
+      gclid: gclid ? String(gclid) : null,
     };
   });
 

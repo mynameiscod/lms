@@ -14,7 +14,7 @@ jest.mock('../models/MetaSyncState', () => ({ __esModule: true, default: {
 } }));
 jest.mock('../models/LeadSourceConfig', () => ({ __esModule: true, default: { find: () => ({ select: () => ({ lean: async () => [] }) }) } }));
 jest.mock('../controllers/leadSourceConfigController', () => ({ getDecryptedTokens: async () => ({ metaAds: config }) }));
-jest.mock('../controllers/metaLeadAdsController', () => ({ graphGet: (...args: any[]) => graph(...args), createOrUpdateLeadFromData: (...args: any[]) => ingest(...args) }));
+jest.mock('../controllers/metaLeadAdsController', () => ({ graphGet: (...args: any[]) => graph(...args), createOrUpdateLeadFromData: (...args: any[]) => ingest(...args), fillAdNames: async (l: any) => l }));
 import { graphPages, recoverMetaLeads, MetaSyncBusy, withMetaImportLock } from '../services/metaRecoveryService';
 beforeEach(() => { state = {}; config = { pageId: 'page', pageAccessToken: 'token', formIds: [] }; graph.mockReset(); ingest.mockReset().mockResolvedValue('created'); });
 async function collect(iterator: AsyncGenerator<any>) { const rows = []; for await (const page of iterator) rows.push(...page); return rows; }

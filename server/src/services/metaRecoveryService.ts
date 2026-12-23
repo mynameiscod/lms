@@ -3,6 +3,7 @@ import MetaSyncState from '../models/MetaSyncState';
 import LeadSourceConfig from '../models/LeadSourceConfig';
 import { getDecryptedTokens } from '../controllers/leadSourceConfigController';
 import { isMetaSyncStale } from '../utils/metaSyncStale';
+import { getCredential } from './settingsService';
 export { isMetaSyncStale, SYNC_STALE_MS } from '../utils/metaSyncStale';
 
 /**
@@ -82,7 +83,8 @@ export async function recoverMetaLeads(tenantId: string) {
   try {
     const config = (await getDecryptedTokens(tenantId))?.metaAds;
     if (!config?.pageAccessToken || !config.pageId) throw new Error('Save a valid Meta Page token and Page ID in Configure.');
-    const { graphGet, createOrUpdateLeadFromData } = await import('../controllers/metaLeadAdsController');
+    const { graphGet, createOrUpdateLeadFromData, fillAdNames } = await import('../controllers/metaLeadAdsController');
+    const adTokens = [config.pageAccessToken, getCredential('META_ADS_ACCESS_TOKEN', tenantId).trim()];
     const key = JSON.stringify([config.pageId, [...(config.formIds || [])].sort()]);
     const since = state.connectionKey === key && state.checkpoint ? new Date(state.checkpoint.getTime() - 10 * 60000) : new Date(Date.now() - 30 * 86400000);
     const renew = async () => {
@@ -100,7 +102,7 @@ export async function recoverMetaLeads(tenantId: string) {
           for (const lead of leads) {
             if (lead.created_time && new Date(lead.created_time) < since) continue;
             await renew();
-            const result = await createOrUpdateLeadFromData({ ...lead, page_id: lead.page_id || config.pageId }, form.id, tenantId);
+            const result = await createOrUpdateLeadFromData(await fillAdNames({ ...lead, page_id: lead.page_id || config.pageId }, adTokens), form.id, tenantId);
             counts[result]++;
           }
         }

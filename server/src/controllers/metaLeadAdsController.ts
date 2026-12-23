@@ -122,9 +122,13 @@ function metaAttribution(leadData: MetaLeadData): Record<string, any> {
 
 // ===================== HELPER: Fetch Lead Data from Meta Graph API =====================
 
+// Meta sends only id, created_time and field_data unless the ad fields are asked for by name
+// (before 2026-12-23 they were not, so every lead that came by webhook had no campaign or ad name).
+export const META_LEAD_FIELDS = 'id,created_time,field_data,ad_id,ad_name,adset_id,adset_name,campaign_id,campaign_name,form_id,platform';
+
 function fetchLeadFromMeta(leadgenId: string, accessToken: string): Promise<MetaLeadData> {
   return new Promise((resolve, reject) => {
-    const url = `https://graph.facebook.com/v19.0/${leadgenId}?access_token=${accessToken}`;
+    const url = `https://graph.facebook.com/v19.0/${leadgenId}?fields=${META_LEAD_FIELDS}&access_token=${accessToken}`;
     const maskedUrl = `https://graph.facebook.com/v19.0/${leadgenId}?access_token=***MASKED***`;
     
     debugLog('FETCH', `Making request to Meta Graph API: ${maskedUrl}`);
@@ -437,13 +441,37 @@ async function fetchAndCreateLead(
 
   // Meta leaves the ad fields off the lead when the ad sits in an ad account the page token cannot read,
   // but the webhook itself still names the ad and campaign, so keep those rather than lose the ad.
-  await createOrUpdateLeadFromData({
+  const withAd = await fillAdNames({
     ...leadData,
     id: leadData.id || leadgenId,
     ad_id: leadData.ad_id || meta.adId,
     campaign_id: leadData.campaign_id || meta.campaignId,
     page_id: leadData.page_id || meta.pageId,
-  }, meta.formId || leadData.form_id || '', tenantId);
+  }, [accessToken, settings.getCredential('META_ADS_ACCESS_TOKEN', tenantId).trim()]);
+  await createOrUpdateLeadFromData(withAd, meta.formId || leadData.form_id || '', tenantId);
+}
+
+/**
+ * The lead names its ad but not the campaign (or the ad's name): ask the ad itself. Tries each token
+ * (the Page token, then the ads token); never throws — a lead is never lost over its campaign name.
+ */
+export async function fillAdNames(lead: MetaLeadData, tokens: string[]): Promise<MetaLeadData> {
+  if (!lead.ad_id || (lead.campaign_name && lead.ad_name)) return lead;
+  for (const t of tokens.filter(Boolean)) {
+    try {
+      const ad = await graphGet(String(lead.ad_id), t, { fields: 'name,adset{id,name},campaign{id,name}' });
+      if (!ad?.campaign?.name && !ad?.name) continue;
+      return {
+        ...lead,
+        ad_name: lead.ad_name || ad.name,
+        adset_id: lead.adset_id || ad.adset?.id,
+        adset_name: lead.adset_name || ad.adset?.name,
+        campaign_id: lead.campaign_id || ad.campaign?.id,
+        campaign_name: lead.campaign_name || ad.campaign?.name,
+      };
+    } catch { /* this token cannot read the ad: try the next */ }
+  }
+  return lead;
 }
 
 // ===================== GRAPH API HELPER =====================

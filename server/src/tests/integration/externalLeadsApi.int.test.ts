@@ -96,3 +96,28 @@ it('pages through results', async () => {
   expect(r.body.data).toHaveLength(2);
   expect(r.body.hasMore).toBe(true);
 });
+
+it('adds the counsellor, first call, lost reason, stage time, Meta lead id and gclid', async () => {
+  const counsellor = new mongoose.Types.ObjectId();
+  await mongoose.connection.collection('users').insertOne({ _id: counsellor, tenantId: T1, firstName: 'Sunil', lastName: 'Rao', email: 'sunil@example.com', role: 'STAFF' });
+  const lostStage = (await LeadStage.collection.insertOne({ tenantId: T1, name: 'Lost', order: 20, category: 'lost', isLostStage: true })).insertedId;
+  const reason = (await mongoose.connection.collection('leadreasons').insertOne({ tenantId: T1, name: 'Fee too high' })).insertedId;
+  await Lead.collection.insertMany([
+    lead(T1, lostStage, '2026-12-20T10:00:00+05:30', {
+      assignedTo: counsellor, reasonId: reason, stageEnteredAt: new Date('2026-12-21T09:00:00Z'),
+      telecallerMetrics: { firstCallAt: new Date('2026-12-20T05:10:00Z') },
+      assignment: { firstCallAt: new Date('2026-12-21T05:00:00Z'), previousAssignees: [{ firstCallAt: new Date('2026-12-20T04:45:00Z') }] },
+      metaSubmissionIds: ['9001', '9002'], customFields: { gclid: 'Cj0KCQ' },
+    }),
+    // Not lost now: an old reason must not be reported.
+    lead(T1, (await LeadStage.findOne({ tenantId: T1, name: 'New' }))!._id, '2026-12-21T10:00:00+05:30', { reasonId: reason, lostReason: 'Old reason' }),
+  ]);
+  const r = await request(app).get('/external/leads?from=2026-12-20&to=2026-12-31').set('X-API-Key', leadsKey);
+  const [lostLead, openLead] = r.body.data;
+  expect(lostLead).toMatchObject({
+    counselorName: 'Sunil Rao', firstCallAt: '2026-12-20T04:45:00.000Z', lostReason: 'Fee too high',
+    stageUpdatedAt: '2026-12-21T09:00:00.000Z', metaLeadId: '9001', gclid: 'Cj0KCQ',
+  });
+  expect(openLead).toMatchObject({ counselorName: null, firstCallAt: null, lostReason: null, metaLeadId: null, gclid: null });
+  expect(JSON.stringify(r.body)).not.toContain('sunil@example.com');
+});

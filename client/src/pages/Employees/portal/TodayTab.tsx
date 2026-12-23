@@ -58,6 +58,9 @@ const TodayTab: React.FC<Props> = ({ me, reload }) => {
   else banner = { cls: 'grey', title: 'Day not started', text: 'Check in to start your day.' };
 
   const lockedStatus = today.status === 'submitted' || today.status === 'approved';
+  // Submitting the tasks does not end the working day: keep check-out open until they actually leave.
+  const canCheckOut = checkedIn && !checkedOut && !isOffDay(today.workMode as DayMode);
+  if (lockedStatus && canCheckOut) banner.note = 'Remember to check out when you leave for the day.';
 
   return (
     <div>
@@ -86,7 +89,7 @@ const TodayTab: React.FC<Props> = ({ me, reload }) => {
         </div>
       )}
 
-      {checkedIn && !checkedOut && !lockedStatus && (
+      {canCheckOut && (
         <div className="emp-card">
           <h2>You are working</h2>
           <div className="emp-big">{elapsed(today.checkInAt as string, now)}</div>

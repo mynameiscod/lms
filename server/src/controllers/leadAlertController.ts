@@ -12,6 +12,7 @@ import { templateShape } from '../services/whatsAppTemplateService';
 import { normalizeLeadPhone } from '../utils/leadPhone';
 import { istRange } from '../utils/istTime';
 import * as alerts from '../services/leadAlertService';
+import { followUpsOf } from '../services/leadFollowUpAlertService';
 
 /**
  * /lead-alerts — Lead Alerts over HTTP. The rules are in services/leadAlertService.ts.
@@ -73,7 +74,7 @@ async function screen(tenantId: string) {
   const personOf = new Map(people.map((p: any) => [String(p.userId), p]));
   const devicesOf = new Map(devices.map((d: any) => [String(d._id), d.n]));
   return {
-    settings: s,
+    settings: { ...s, followUps: followUpsOf(s) },
     usage: { ...usage, limit: s.whatsapp?.monthlyLimit ?? 0, month: alerts.monthStart().toISOString() },
     templates: templates.map((t: any) => {
       const sh = templateShape(t);
@@ -120,11 +121,27 @@ export const saveSettings = admin(async (req, res) => {
     replies: { on: b.replies && typeof b.replies === 'object' ? b.replies.on !== false : cur.replies?.on !== false },
     updatedBy: oid(req.user!.id),
   };
+  // Follow-up alerts: missing from older screens = keep what is saved.
+  const prevFu = followUpsOf(cur);
+  const f = b.followUps && typeof b.followUps === 'object' ? b.followUps : prevFu;
+  next.followUps = {
+    on: !!f.on,
+    soonOn: !!f.soonOn, soonMin: int(f.soonMin, 5, 120, 15),
+    overdueOn: !!f.overdueOn, overdueAfterMin: int(f.overdueAfterMin, 0, 1440, 15),
+    morningOn: !!f.morningOn, morningAt: HHMM.test(f.morningAt) ? f.morningAt : '09:30',
+    managerOn: !!f.managerOn, managerAfterMin: int(f.managerAfterMin, 15, 1440, 60),
+    push: !!f.push, email: !!f.email, whatsapp: !!f.whatsapp,
+    // Switched on now (or never stamped): follow-ups missed before this moment are never alerted.
+    onAt: f.on && (!prevFu.on || !prevFu.onAt) ? new Date() : prevFu.onAt,
+  };
+  if (next.followUps.managerOn && next.followUps.overdueOn && next.followUps.managerAfterMin <= next.followUps.overdueAfterMin) {
+    return fail(res, 400, 'Tell the manager later than the overdue alert: the manager time must be more minutes than the overdue time.');
+  }
   if (next.escalation.remindOn && next.escalation.managerOn && next.escalation.managerAfterMin <= next.escalation.remindAfterMin) {
     return fail(res, 400, 'Tell the manager later than the reminder: the manager time must be more minutes than the reminder time.');
   }
   if (next.quiet.on && next.quiet.start === next.quiet.end) return fail(res, 400, 'Quiet hours need a different start and end time.');
-  if (next.channels.whatsapp) {
+  if (next.channels.whatsapp || next.followUps.whatsapp) {
     if (!next.whatsapp.templateId) return fail(res, 400, 'Pick the WhatsApp template first (it must be approved by Meta).');
     const tpl: any = await WhatsAppTemplate.findOne({ _id: next.whatsapp.templateId, tenantId: oid(t) }).select('status name').lean();
     if (!tpl) return fail(res, 400, 'That WhatsApp template no longer exists.');
@@ -158,6 +175,7 @@ export const savePerson = admin(async (req, res) => {
 
 const STAGE_LABEL: Record<string, string> = {
   assigned: 'New lead', remind: 'Reminder', manager: 'Manager alert', summary: 'After quiet hours', test: 'Test', limit: 'Limit reached', reply: 'WhatsApp reply',
+  fu_soon: 'Follow-up due soon', fu_overdue: 'Follow-up overdue', fu_manager: 'Overdue, manager told', fu_morning: 'Morning follow-ups',
 };
 
 export const getLog = admin(async (req, res) => {

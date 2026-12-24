@@ -21,6 +21,14 @@ export const NOTIFICATIONS_REFRESH = 'cb:notifications-refresh';
 const LATER_KEY = 'cb:lead-alerts-push-later';
 const LATER_DAYS = 7;
 
+/** Card colour and icon by what the alert is about (stages: server models/LeadAlert.ts). */
+const cardClass = (stage?: string) => (stage === 'manager' || stage === 'fu_manager' || stage === 'fu_overdue' ? ' warn'
+  : stage === 'remind' || stage === 'fu_soon' || stage === 'fu_morning' ? ' remind' : '');
+const cardIcon = (stage?: string) => ({
+  manager: 'bi-exclamation-triangle-fill', fu_manager: 'bi-exclamation-triangle-fill', remind: 'bi-alarm-fill', reply: 'bi-whatsapp',
+  fu_soon: 'bi-alarm-fill', fu_overdue: 'bi-clock-history', fu_morning: 'bi-calendar-check-fill',
+} as Record<string, string>)[stage || ''] || 'bi-telephone-inbound-fill';
+
 const laterActive = () => {
   try { const v = Number(localStorage.getItem(LATER_KEY) || 0); return v > Date.now(); } catch { return false; }
 };
@@ -121,8 +129,8 @@ export default function LeadAssignedAlert() {
       {alerts.length > 0 && (
         <div className="laa" role="region" aria-label="New lead alerts">
           {alerts.map(a => (
-            <div key={a.id} className={`laa-card${a.stage === 'manager' ? ' warn' : a.stage === 'remind' ? ' remind' : ''}`} role="alert">
-              <span className="laa-ic"><i className={`bi ${a.stage === 'manager' ? 'bi-exclamation-triangle-fill' : a.stage === 'remind' ? 'bi-alarm-fill' : a.stage === 'reply' ? 'bi-whatsapp' : 'bi-telephone-inbound-fill'}`} /></span>
+            <div key={a.id} className={`laa-card${cardClass(a.stage)}`} role="alert">
+              <span className="laa-ic"><i className={`bi ${cardIcon(a.stage)}`} /></span>
               <div className="laa-body">
                 <b>{a.title}</b>
                 {a.body && <span>{a.body}</span>}

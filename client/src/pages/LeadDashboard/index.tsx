@@ -60,7 +60,7 @@ const COMEBACK_CHANNEL: Record<string, string> = {
 };
 const REACHED_STEPS: [string, string][] = [['connected', 'Connected'], ['qualified', 'Qualified'], ['demoAttended', 'Demo Attended'], ['seatReserved', 'Seat Reserved'], ['enrolled', 'Enrolled']];
 const STEP_KEYS = REACHED_STEPS.map(([k]) => k);
-const DATE_FIELDS: [string, string][] = [['created', 'Lead created (new only)'], ['seatReserved', 'Seat reserved on'], ['enrolled', 'Enrolled on'], ['qualified', 'Qualified on'],
+const DATE_FIELDS: [string, string][] = [['created', 'Lead created (new only)'], ['enquired', 'Came in or re-enquired'], ['seatReserved', 'Seat reserved on'], ['enrolled', 'Enrolled on'], ['qualified', 'Qualified on'],
   ['connected', 'Connected on'], ['demoAttended', 'Demo attended on'], ['lastContact', 'Last contact']];
 const RANGE_LABEL: Record<RangeKey, string> = {
   today: 'Today', yesterday: 'Yesterday', this_month: 'This month', last_month: 'Last month', '7': 'Last 7 days', '30': 'Last 30 days', '90': 'Last 90 days', all: 'All time', custom: 'Custom',
@@ -149,7 +149,9 @@ const LeadDashboard: React.FC = () => {
   const [dash, setDash] = useState<any>(null);
   const [dashError, setDashError] = useState('');
   const [tab, setTab] = useState<Tab>(saved.tab || 'all');
-  const [countBy, setCountBy] = useState<CountBy>(saved.countBy === 'created' ? 'created' : 'activity');
+  // Leads created is the default (2026-12-24): "Today" = the leads that came in today. The choice is
+  // saved under a new name so an old saved "activity" from before the change does not stick.
+  const [countBy, setCountBy] = useState<CountBy>(saved.countByV2 === 'activity' ? 'activity' : 'created');
   const [filters, setFilters] = useState({ stageId: '', subStageId: '', course: '', source: '', campaign: '', assignedTo: '', teamManager: '', gender: '', reached: '', dateField: '', ...(saved.filters || {}) });
   const [searchInput, setSearchInput] = useState<string>(saved.search || '');
   const [search, setSearch] = useState<string>(saved.search || '');
@@ -211,7 +213,7 @@ const LeadDashboard: React.FC = () => {
   }, [searchInput]);
   // Remember the filters so opening a lead and pressing Back brings them back.
   useEffect(() => {
-    try { sessionStorage.setItem(SAVED_KEY, JSON.stringify({ rangeKey, custom, tab, filters, extra, search: searchInput, sort, page, pageSize, view, countBy })); } catch { /* storage unavailable */ }
+    try { sessionStorage.setItem(SAVED_KEY, JSON.stringify({ rangeKey, custom, tab, filters, extra, search: searchInput, sort, page, pageSize, view, countByV2: countBy })); } catch { /* storage unavailable */ }
   }, [rangeKey, custom, tab, filters, extra, searchInput, sort, page, pageSize, view, countBy]);
   useEffect(() => { const close = () => setMenuFor(null); window.addEventListener('click', close); return () => window.removeEventListener('click', close); }, []);
 
@@ -256,8 +258,9 @@ const LeadDashboard: React.FC = () => {
       priority: extra.priority || undefined, adId: extra.adId || undefined, reEnquiry: extra.reEnquiry || undefined, reached: f.reached || undefined };
     // The dates mean what the dashboard counts by, unless "Dates:" is set. 'auto' = when the
     // selected step happened (no step picked → when the lead came in).
-    // 'enquired': came in, or an old lead enquired again ("Re-enquired" pill), in the dates.
-    const period = { dateFrom: range.from, dateTo: range.to, dateField: f.dateField || (countBy === 'activity' ? 'auto' : 'enquired') };
+    // 'created' (Leads created): only the leads that came in in the dates. Old leads that enquired
+    // again are left out; "Dates: came in or re-enquired" ('enquired') lists them too.
+    const period = { dateFrom: range.from, dateTo: range.to, dateField: f.dateField || (countBy === 'activity' ? 'auto' : 'created') };
     switch (t) {
       case 'mine': Object.assign(p, period, { assignedTo: myId }); break;
       case 'dueToday': Object.assign(p, { followUp: 'today', openOnly: '1', sort: 'nextFollowUp', dir: 'asc' }); break;
@@ -573,6 +576,13 @@ const LeadDashboard: React.FC = () => {
                 {fmtN(tiles.total.count)} new · <span className="ldb-tile-re">🔁 {fmtN(tiles.total.reEnquired)} re-enquired</span>
               </div>
             )}
+            {/* Leads created counts new leads only; older leads that enquired again are one click away. */}
+            {countBy === 'created' && !filters.dateField && (tiles?.total.reEnquired || 0) > 0 && (
+              <button type="button" className="ldb-tile-split ldb-link" onClick={() => setFilter('dateField', 'enquired')}
+                title="Older leads that filled a form again in these dates. Not counted above. Click to list them with the new ones.">
+                <span className="ldb-tile-re">🔁 {fmtN(tiles.total.reEnquired)} older {tiles.total.reEnquired === 1 ? 'lead' : 'leads'} enquired again</span> · not counted
+              </button>
+            )}
           </div>
         </div>
         {([['connected', 'Connected', 'bi-telephone'], ['qualified', 'Qualified', 'bi-bullseye'], ['demoAttended', 'Demo Attended', 'bi-calendar-check'],
@@ -719,7 +729,7 @@ const LeadDashboard: React.FC = () => {
         )}
         <select value={filters.dateField} onChange={e => setFilter('dateField', e.target.value)} aria-label="What the dates mean" disabled={tab === 'dueToday' || tab === 'overdue' || tab === 'nurture'}
           title="Which date the date range at the top applies to">
-          <option value="">Dates: {countBy === 'activity' ? 'when the step happened' : 'lead came in or re-enquired'}</option>
+          <option value="">Dates: {countBy === 'activity' ? 'when the step happened' : 'lead came in'}</option>
           {DATE_FIELDS.map(([k, label]) => <option key={k} value={k}>Dates: {label}</option>)}
         </select>
         <select value={filters.course} onChange={e => setFilter('course', e.target.value)} aria-label="Course">

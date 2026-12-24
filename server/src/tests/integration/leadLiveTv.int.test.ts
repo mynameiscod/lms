@@ -160,13 +160,27 @@ describe('TV mode', () => {
   it('SLA: first call within 5 min; leads still waiting past 5 min count as misses', async () => {
     const s = await snap();
     // First calls today: Kiran 3 min, Rahul 2 min (both Priya, met), Teja 30 min (Suresh, missed).
-    // Still waiting past 5 min: Sneha (Suresh), Lokesh (Kavitha), Harsha (Divya).
-    expect(s.tv.sla).toMatchObject({ minutes: 5, met: 2, total: 6, pct: 33 });
+    // Still waiting past 5 min: Sneha (Suresh). Lokesh and Harsha came in yesterday noon: not today's leads.
+    expect(s.tv.sla).toMatchObject({ minutes: 5, met: 2, total: 4, pct: 50 });
     expect(person(s, 'priya').sla).toEqual({ met: 2, total: 2, pct: 100 });
     expect(person(s, 'suresh').sla).toEqual({ met: 0, total: 2, pct: 0 });
     const teja = s.tv.sla.rows.find((r: any) => r.lead === 'Teja');
     expect(teja).toMatchObject({ status: 'violated', responseMin: 30, owner: 'Suresh T' });
     expect(s.tv.sla.rows.find((r: any) => r.lead === 'Rahul')).toMatchObject({ status: 'met', responseMin: 2 });
     expect(s.tv.sla.rows.find((r: any) => r.lead === 'Sneha')).toMatchObject({ status: 'violated', firstCallAt: null });
+  });
+
+  it('only today\'s leads: an old lead reassigned and called today is not counted; its call and follow-ups still are', async () => {
+    const before = await snap();
+    const r = await lead({ name: 'Old moved', assignedTo: u.anil, createdAt: IST('2026-11-20T10:00:00'),
+      assignment: { assignedAt: ago(30), firstCallAt: ago(20) }, telecallerMetrics: { firstCallAt: ago(20) },
+      milestones: { connectedAt: ago(19) }, activities: [act(u.anil, 'call', ago(20), { callOutcome: 'connected' })] });
+    const s = await snap();
+    const f = (x: any) => Object.fromEntries(x.tv.funnel.map((y: any) => [y.key, y.n]));
+    expect(f(s)).toEqual(f(before));
+    expect(s.tv.sla.total).toBe(before.tv.sla.total);
+    expect(s.tv.missedFollowUps).toBe(1); // Old follow (created 1 Dec) is still a missed follow-up
+    expect(person(s, 'anil').callsByHour[10]).toBe(1); // his work on the old lead still shows
+    await Lead.deleteOne({ _id: r.insertedId });
   });
 });

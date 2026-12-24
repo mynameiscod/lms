@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { leadAlertsApi, LogPage, Person, Screen, Settings, Template } from './leadAlertsApi';
+import { FollowUpAlerts, leadAlertsApi, LogPage, Person, Screen, Settings, Template } from './leadAlertsApi';
 import './LeadAlerts.css';
 
 /**
@@ -225,6 +225,8 @@ const LeadAlerts: React.FC = () => {
             </div>
           </section>
 
+          <FollowUpCard fu={draft.followUps} waReady={approved.length > 0 && !!draft.whatsapp.templateId} onChange={(v) => set('followUps', v)} />
+
           <section className="lal-card">
             <div className="lal-row">
               <h2>When a lead replies on WhatsApp</h2>
@@ -261,7 +263,57 @@ const LeadAlerts: React.FC = () => {
   );
 };
 
-const pick = (s: Settings) => ({ enabled: s.enabled, channels: s.channels, whatsapp: { ...s.whatsapp, templateId: s.whatsapp.templateId ? String(s.whatsapp.templateId) : null }, escalation: s.escalation, quiet: s.quiet, replies: { on: s.replies?.on !== false } });
+const pick = (s: Settings) => {
+  const { onAt, ...followUps } = s.followUps || ({} as Settings['followUps']);
+  return { enabled: s.enabled, channels: s.channels, whatsapp: { ...s.whatsapp, templateId: s.whatsapp.templateId ? String(s.whatsapp.templateId) : null }, escalation: s.escalation, quiet: s.quiet, replies: { on: s.replies?.on !== false }, followUps };
+};
+
+/** Follow-up alerts: works even while the master switch is off. */
+const FollowUpCard: React.FC<{ fu: FollowUpAlerts; waReady: boolean; onChange: (v: Partial<FollowUpAlerts>) => void }> = ({ fu, waReady, onChange }) => (
+  <section className={`lal-card${fu.on ? '' : ' dim'}`}>
+    <div className="lal-row">
+      <h2><i className="bi bi-clock-history" aria-hidden /> Follow-up alerts</h2>
+      <Switch checked={fu.on} onChange={(v) => onChange({ on: v })} label="Follow-up alerts" />
+    </div>
+    <p className="lal-muted">The lead's owner is told before a follow-up is due and when it is overdue. Only open leads (not Lost or Enrolled). Works even while the lead alerts above are off. A follow-up moved to a new time is alerted again at the new time.</p>
+    <div className="lal-esc">
+      <div className="lal-esc-row">
+        <Switch checked={fu.soonOn} onChange={(v) => onChange({ soonOn: v })} label="Before it is due" disabled={!fu.on} />
+        <div className="lal-esc-text"><b>Before it is due</b>,
+          <input type="number" min={5} max={120} value={fu.soonMin} aria-label="Minutes before the follow-up" disabled={!fu.on || !fu.soonOn}
+            onChange={(e) => onChange({ soonMin: Number(e.target.value) })} /> minutes ahead</div>
+      </div>
+      <div className="lal-esc-row">
+        <Switch checked={fu.overdueOn} onChange={(v) => onChange({ overdueOn: v })} label="When it is overdue" disabled={!fu.on} />
+        <div className="lal-esc-text"><b>When it is overdue</b>,
+          <input type="number" min={0} max={1440} value={fu.overdueAfterMin} aria-label="Minutes after the follow-up time" disabled={!fu.on || !fu.overdueOn}
+            onChange={(e) => onChange({ overdueAfterMin: Number(e.target.value) })} /> minutes after its time
+          <small>Not if they called, or set a new follow-up date, before then.</small></div>
+      </div>
+      <div className="lal-esc-row">
+        <Switch checked={fu.morningOn} onChange={(v) => onChange({ morningOn: v })} label="Morning list" disabled={!fu.on} />
+        <div className="lal-esc-text"><b>Morning list</b> at
+          <input type="time" value={fu.morningAt} aria-label="Morning list time" disabled={!fu.on || !fu.morningOn}
+            onChange={(e) => onChange({ morningAt: e.target.value })} />
+          <small>“4 due today, 7 overdue”, once each working day. Older overdue follow-ups are only in this list, not popups.</small></div>
+      </div>
+      <div className="lal-esc-row">
+        <Switch checked={fu.managerOn} onChange={(v) => onChange({ managerOn: v })} label="Tell the team manager" disabled={!fu.on} />
+        <div className="lal-esc-text"><b>Tell their team manager</b> if still overdue after
+          <input type="number" min={15} max={1440} value={fu.managerAfterMin} aria-label="Tell manager after minutes" disabled={!fu.on || !fu.managerOn}
+            onChange={(e) => onChange({ managerAfterMin: Number(e.target.value) })} /> minutes</div>
+      </div>
+    </div>
+    <div className="lal-fu-ch">
+      <span className="lal-muted">Besides the bell and popup, also by:</span>
+      <label className="lal-check"><input type="checkbox" checked={fu.push} disabled={!fu.on} onChange={(e) => onChange({ push: e.target.checked })} /> <span>Push <span className="lal-pill free">Free</span></span></label>
+      <label className="lal-check"><input type="checkbox" checked={fu.email} disabled={!fu.on} onChange={(e) => onChange({ email: e.target.checked })} /> <span>Email <span className="lal-pill free">Free</span></span></label>
+      <label className="lal-check" title={waReady ? '' : 'Choose an approved WhatsApp template in WhatsApp cost control first'}>
+        <input type="checkbox" checked={fu.whatsapp} disabled={!fu.on || (!waReady && !fu.whatsapp)} onChange={(e) => onChange({ whatsapp: e.target.checked })} /> <span>WhatsApp <span className="lal-pill paid">Paid</span></span>
+      </label>
+    </div>
+  </section>
+);
 
 const ChannelRow: React.FC<{ icon: string; title: string; text: string; checked: boolean; onChange: (v: boolean) => void; free?: boolean; paid?: boolean; disabled?: boolean; note?: string }> = (p) => (
   <div className={`lal-channel${p.checked ? ' on' : ''}`}>

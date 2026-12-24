@@ -85,7 +85,13 @@ export function liveWindow(now: Date, oh: OfficeHours | null): LiveWindow {
 /* ── The snapshot ─────────────────────────────────────────────────────────── */
 const ownerName = (u: any) => (u ? `${u.firstName || ''} ${u.lastName || ''}`.trim() || u.email || 'Someone' : null);
 
-export async function liveSnapshot(tenantId: any, scope: Record<string, any>, viewer: { id: string; personal: boolean }, now = new Date()) {
+/**
+ * `todayOnly` (TV mode, 2026-12-24): every lead number — calls, connects, demos, joins, first-call
+ * times, the waiting list and each counsellor's counts — is about leads that came in today. Older
+ * leads (reassigned, called again, moved on) stay out. Calls and actions logged today still count
+ * all of the counsellor's work, follow-ups on older leads included.
+ */
+export async function liveSnapshot(tenantId: any, scope: Record<string, any>, viewer: { id: string; personal: boolean }, now = new Date(), opts: { todayOnly?: boolean } = {}) {
   const t = oid(tenantId);
   const oh = await savedOfficeHours(String(tenantId));
   const w: LiveWindow = liveWindow(now, oh);
@@ -98,14 +104,18 @@ export async function liveSnapshot(tenantId: any, scope: Record<string, any>, vi
   const cutAt = w.open && w.prevOpen ? w.prevOpen.getTime() + (now.getTime() - w.open.getTime()) : w.prevStart.getTime() + (now.getTime() - w.start.getTime());
   const prevCut = new Date(Math.max(w.prevStart.getTime(), Math.min(cutAt, w.start.getTime())));
   const prevWin = inWin(w.prevStart, prevCut);
+  // Today-only: the lead itself came in today (the comparison: came in the previous working day).
+  const todayOnly = !!opts.todayOnly;
+  const ofToday: Record<string, any> = todayOnly ? { createdAt: win } : {};
+  const ofPrev: Record<string, any> = todayOnly ? { createdAt: inWin(w.prevStart, w.start) } : {};
 
   const count = (q: Record<string, any>) => Lead.countDocuments({ ...base, ...q });
   const [created, createdPrev, called, calledPrev, connected, connectedPrev, demos, enrolled, prioRows] = await Promise.all([
     count({ createdAt: win }), count({ createdAt: prevWin }),
-    count({ 'telecallerMetrics.firstCallAt': win }), count({ 'telecallerMetrics.firstCallAt': prevWin }),
-    count({ 'milestones.connectedAt': win }), count({ 'milestones.connectedAt': prevWin }),
-    count({ $or: [{ demoBookedAt: win }, { 'milestones.demoAt': win }] }),
-    count({ 'milestones.enrolledAt': win }),
+    count({ 'telecallerMetrics.firstCallAt': win, ...ofToday }), count({ 'telecallerMetrics.firstCallAt': prevWin, ...ofPrev }),
+    count({ 'milestones.connectedAt': win, ...ofToday }), count({ 'milestones.connectedAt': prevWin, ...ofPrev }),
+    count({ $or: [{ demoBookedAt: win }, { 'milestones.demoAt': win }], ...ofToday }),
+    count({ 'milestones.enrolledAt': win, ...ofToday }),
     Lead.aggregate([{ $match: { ...base, createdAt: win } }, { $group: { _id: '$priority', n: { $sum: 1 } } }]),
   ]);
   // Existing leads that enquired again today (came in before today): beside "new", never inside it.
@@ -115,7 +125,7 @@ export async function liveSnapshot(tenantId: any, scope: Record<string, any>, vi
 
   // Time to first call, counted in office hours only: each owner's own first call, from the time
   // they were given the lead (a reassigned old lead counts from the reassignment, not from the enquiry).
-  const firstCalls: any[] = await Lead.find({ ...base, $and: [...(base.$and || []), ownerFirstCallIn(win)] })
+  const firstCalls: any[] = await Lead.find({ ...base, ...ofToday, $and: [...(base.$and || []), ownerFirstCallIn(win)] })
     .select('createdAt assignment.assignedAt assignment.firstCallAt telecallerMetrics.firstCallAt').limit(3000).lean();
   const waits = firstCalls.map((l) => {
     const at = ownerFirstCallAt(l);
@@ -126,9 +136,10 @@ export async function liveSnapshot(tenantId: any, scope: Record<string, any>, vi
 
   // Waiting to be called: open, not called by its current owner yet, given to them (or enquired)
   // in the last few days. Hot first, then the longest wait. A reassigned lead waits from the reassignment.
-  const lookback = { $gte: new Date(now.getTime() - WAIT_LOOKBACK_DAYS * 86_400_000) };
+  // Today-only: just today's leads (an older lead reassigned today is not on the board).
+  const lookback = { $gte: todayOnly ? w.start : new Date(now.getTime() - WAIT_LOOKBACK_DAYS * 86_400_000) };
   const waitingRows: any[] = (await Lead.find({
-    ...base, 'milestones.lostAt': null, 'milestones.enrolledAt': null,
+    ...base, ...(todayOnly ? { createdAt: { $gte: w.start } } : {}), 'milestones.lostAt': null, 'milestones.enrolledAt': null,
     $or: [
       { 'telecallerMetrics.firstCallAt': null, createdAt: lookback },
       { assignedTo: { $ne: null }, 'assignment.firstCallAt': null, 'assignment.assignedAt': lookback },
@@ -197,9 +208,9 @@ export async function liveSnapshot(tenantId: any, scope: Record<string, any>, vi
     : await User.find({ _id: { $in: (scopedIds.length ? scopedIds : [viewer.id]).map(oid) } }).select('firstName lastName email').lean();
   const ids = people.map((u) => oid(u._id));
   const [assignedRows, firstCallRows, connectedRows, actionRows, presence] = await Promise.all([
-    Lead.aggregate([{ $match: { ...base, assignedTo: { $in: ids }, $or: [{ 'assignment.assignedAt': win }, { createdAt: win }] } }, { $group: { _id: '$assignedTo', n: { $sum: 1 } } }]),
-    Lead.aggregate([{ $match: { ...base, assignedTo: { $in: ids }, $and: [...(base.$and || []), ownerFirstCallIn(win)] } }, { $group: { _id: '$assignedTo', n: { $sum: 1 } } }]),
-    Lead.aggregate([{ $match: { ...base, assignedTo: { $in: ids }, 'milestones.connectedAt': win } }, { $group: { _id: '$assignedTo', n: { $sum: 1 } } }]),
+    Lead.aggregate([{ $match: { ...base, assignedTo: { $in: ids }, ...(todayOnly ? { createdAt: win } : { $or: [{ 'assignment.assignedAt': win }, { createdAt: win }] }) } }, { $group: { _id: '$assignedTo', n: { $sum: 1 } } }]),
+    Lead.aggregate([{ $match: { ...base, ...ofToday, assignedTo: { $in: ids }, $and: [...(base.$and || []), ownerFirstCallIn(win)] } }, { $group: { _id: '$assignedTo', n: { $sum: 1 } } }]),
+    Lead.aggregate([{ $match: { ...base, ...ofToday, assignedTo: { $in: ids }, 'milestones.connectedAt': win } }, { $group: { _id: '$assignedTo', n: { $sum: 1 } } }]),
     Lead.aggregate([
       { $match: { ...base, updatedAt: { $gte: w.start } } },
       { $unwind: '$activities' },

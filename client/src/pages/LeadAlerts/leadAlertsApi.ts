@@ -21,6 +21,17 @@ export interface Settings {
   quiet: { on: boolean; start: string; end: string };
   /** Tell the lead's owner when the lead replies on WhatsApp (missing on older settings = on). */
   replies?: { on: boolean };
+  /** Follow-up alerts to the lead owner (server fills the defaults). Independent of `enabled`. */
+  followUps: FollowUpAlerts;
+}
+export interface FollowUpAlerts {
+  on: boolean;
+  soonOn: boolean; soonMin: number;
+  overdueOn: boolean; overdueAfterMin: number;
+  morningOn: boolean; morningAt: string;
+  managerOn: boolean; managerAfterMin: number;
+  push: boolean; email: boolean; whatsapp: boolean;
+  onAt?: string;
 }
 export interface Template { _id: string; name: string; language: string; category: string; status: string; body: string; variables: number; urlButton: boolean }
 export interface Person { _id: string; name: string; email: string; roleName?: string; profilePhone: string; whatsapp: string; whatsappOff: boolean; devices: number }

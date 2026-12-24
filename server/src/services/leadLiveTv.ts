@@ -137,7 +137,8 @@ async function assignmentTeam(tenantId: any): Promise<Set<string> | null> {
 
 async function buildTv(tenantId: any, scope: Record<string, any>, viewer: { id: string; personal: boolean }, now: Date) {
   const [full, settings, oh, team] = await Promise.all([
-    liveSnapshot(tenantId, scope, viewer, now), tvSettings(tenantId), savedOfficeHours(String(tenantId)), assignmentTeam(tenantId),
+    // The TV is a daily report: only leads that came in today (follow-ups due today still show).
+    liveSnapshot(tenantId, scope, viewer, now, { todayOnly: true }), tvSettings(tenantId), savedOfficeHours(String(tenantId)), assignmentTeam(tenantId),
   ]);
   // Only the Lead Assignment team (when there is one); a counsellor's own view is always their own card.
   const live = team && !viewer.personal ? { ...full, counsellors: full.counsellors.filter((c: any) => team.has(c.id)) } : full;
@@ -156,8 +157,8 @@ async function buildTv(tenantId: any, scope: Record<string, any>, viewer: { id: 
     Lead.countDocuments({ ...cohort, 'milestones.qualifiedAt': { $ne: null } }),
     Lead.countDocuments({ ...cohort, $or: [{ demoBookedAt: { $ne: null } }, { 'milestones.demoAt': { $ne: null } }] }),
     Lead.countDocuments({ ...cohort, 'milestones.enrolledAt': { $ne: null } }),
-    // Each owner's first call today, with how long the lead waited for it.
-    Lead.find({ ...base, $and: [...(base.$and || []), ownerFirstCallIn(win)] })
+    // Each owner's first call today on today's leads, with how long the lead waited for it.
+    Lead.find({ ...cohort, $and: [...(base.$and || []), ownerFirstCallIn(win)] })
       .select('name assignedTo createdAt assignment.assignedAt assignment.firstCallAt telecallerMetrics.firstCallAt').limit(3000).lean(),
     // The last two actions of each counsellor today (what they are doing, and what they did before).
     Lead.aggregate([

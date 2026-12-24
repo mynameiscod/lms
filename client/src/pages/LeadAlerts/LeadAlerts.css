@@ -101,8 +101,12 @@
 .lal-esc { display: grid; gap: 12px; margin-top: 10px; }
 .lal-esc-row { display: flex; gap: 14px; align-items: flex-start; }
 .lal-esc-row .lal-switch { margin-top: 4px; }
+.lal-fu-ch { display: flex; flex-wrap: wrap; gap: 6px 20px; align-items: center; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line, #E3EAF2); }
+.lal-fu-ch .lal-check { margin-top: 0; align-items: center; }
+.lal-fu-ch > .lal-muted { flex-basis: 100%; margin: 0; }
 .lal-esc-text { line-height: 2; }
 .lal-esc-text input { width: 76px; min-height: 36px; margin: 0 8px; border: 1px solid var(--line2); border-radius: 8px; padding: 0 8px; font: inherit; text-align: center; }
+.lal-esc-text input[type="time"] { width: 124px; }
 .lal-esc-text small { display: block; color: var(--muted); font-size: 13.5px; line-height: 1.4; }
 .lal-quiet { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 10px; }
 .lal-quiet label { display: flex; gap: 8px; align-items: center; font-weight: 700; }

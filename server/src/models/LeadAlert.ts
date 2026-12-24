@@ -18,8 +18,20 @@ export type AlertStage = 'assigned' | 'remind' | 'manager' | 'summary' | 'test' 
   // A Lost lead enquired again (WhatsApp too), or any other lead did (no WhatsApp: services/leadReEnquiryService.ts).
   | 'comeback' | 'reenquiry'
   // A lead replied on WhatsApp (services/leadReplyAlertService.ts): bell, popup and push only.
-  | 'reply';
+  | 'reply'
+  // Follow-ups (services/leadFollowUpAlertService.ts): due soon, overdue, the manager, the morning list.
+  | 'fu_soon' | 'fu_overdue' | 'fu_manager' | 'fu_morning';
 export type AlertStatus = 'sent' | 'failed' | 'held' | 'skipped' | 'released';
+
+export interface FollowUpAlertSettings {
+  on: boolean;
+  soonOn: boolean; soonMin: number;
+  overdueOn: boolean; overdueAfterMin: number;
+  morningOn: boolean; morningAt: string;
+  managerOn: boolean; managerAfterMin: number;
+  push: boolean; email: boolean; whatsapp: boolean;
+  onAt?: Date;
+}
 
 export interface ILeadAlertSetting extends Document {
   tenantId: mongoose.Types.ObjectId;
@@ -31,6 +43,8 @@ export interface ILeadAlertSetting extends Document {
   quiet: { on: boolean; start: string; end: string };
   /** Tell the lead's owner when the lead replies on WhatsApp. */
   replies: { on: boolean };
+  /** Follow-up alerts to the lead's owner. Runs whatever the master switch says. */
+  followUps: FollowUpAlertSettings;
   updatedBy?: mongoose.Types.ObjectId;
   updatedAt: Date;
 }
@@ -64,6 +78,22 @@ const LeadAlertSettingSchema = new Schema<ILeadAlertSetting>({
     end: { type: String, default: '08:00' },
   },
   replies: { on: { type: Boolean, default: true } },
+  followUps: {
+    on: { type: Boolean, default: true },
+    soonOn: { type: Boolean, default: true },
+    soonMin: { type: Number, default: 15, min: 5, max: 120 },
+    overdueOn: { type: Boolean, default: true },
+    overdueAfterMin: { type: Number, default: 15, min: 0, max: 24 * 60 },
+    morningOn: { type: Boolean, default: true },
+    morningAt: { type: String, default: '09:30' },
+    managerOn: { type: Boolean, default: false },
+    managerAfterMin: { type: Number, default: 60, min: 15, max: 24 * 60 },
+    push: { type: Boolean, default: true },
+    email: { type: Boolean, default: false },
+    whatsapp: { type: Boolean, default: false },
+    // When follow-up alerts were last switched on: follow-ups missed before that are never alerted.
+    onAt: Date,
+  },
   updatedBy: { type: Schema.Types.ObjectId, ref: 'User' },
 }, { timestamps: true });
 

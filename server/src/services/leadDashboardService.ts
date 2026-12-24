@@ -147,11 +147,11 @@ export async function leadDashboard({ tenantId, scope, userId, from, to, countBy
   const reCount = (extra: Record<string, any> = {}) => (from
     ? Lead.countDocuments({ ...base, ...extra, createdAt: { $lt: from }, reEnquiries: { $elemMatch: { at: { $gte: from, ...(to ? { $lte: to } : {}) } } } })
     : Promise.resolve(0));
-  // The tabs list them too (dateField "enquired"), so their counts include them. "Lost" by activity
-  // counts when the lead was lost, not when it came in, so it is left as it was.
-  const [reEnquired, mineRe, lostRe] = await Promise.all([
-    reCount(), reCount({ assignedTo: new mongoose.Types.ObjectId(userId) }),
-    activity ? Promise.resolve(0) : reCount({ stageId: { $in: idsFor('lost') } }),
+  // By activity the tabs list them too (no step picked → dateField "enquired"), so their counts include
+  // them. Leads created (the default since 2026-12-24) is new leads only: the tabs leave them out and
+  // the page shows them on a separate link.
+  const [reEnquired, mineRe] = await Promise.all([
+    reCount(), activity ? reCount({ assignedTo: new mongoose.Types.ObjectId(userId) }) : Promise.resolve(0),
   ]);
 
   const tile = (key: string) => { const f = funnel.find(x => x.key === key)!; return { count: f.count, ofTotal: f.ofTotal }; };
@@ -168,7 +168,7 @@ export async function leadDashboard({ tenantId, scope, userId, from, to, countBy
     trend: { unit, points: buckets.map(b => ({ label: b.label, start: b.start, total: b.total, qualified: b.qualified })) },
     tasks: { dueToday, overdue, upcoming7, nurture },
     comebacks,
-    tabs: { all: total + reEnquired, mine: mine + mineRe, dueToday, overdue, nurture, lost: lost + lostRe },
+    tabs: { all: total + (activity ? reEnquired : 0), mine: mine + mineRe, dueToday, overdue, nurture, lost },
     options: {
       courses: (courses as any[]).filter(Boolean).map(String).sort().slice(0, 200),
       campaigns: (campaigns as any[]).map((r) => String(r._id)),

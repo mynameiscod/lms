@@ -89,8 +89,12 @@ it('the Total tile and tabs count it beside the new leads, never inside the funn
   await seed();
   const d = await leadDashboard({ tenantId: String(T), scope: {}, userId: String(ME), from: new Date(Date.now() - DAY), to: new Date() });
   expect(d.tiles.total).toMatchObject({ count: 3, reEnquired: 1 });
-  expect(d.tabs).toMatchObject({ all: 4, mine: 4 });
+  // "Leads created in these dates" (the default, 2026-12-24): only leads that came in, so tabs match the tile.
+  expect(d.tabs).toMatchObject({ all: 3, mine: 3 });
   expect(d.funnel[0].count).toBe(3);
+  // "Happened in these dates": the old lead that enquired again counts beside them.
+  const act = await leadDashboard({ tenantId: String(T), scope: {}, userId: String(ME), from: new Date(Date.now() - DAY), to: new Date(), countBy: 'activity' });
+  expect(act.tabs).toMatchObject({ all: 4, mine: 4 });
   // All time: everyone is already counted once.
   const all = await leadDashboard({ tenantId: String(T), scope: {}, userId: String(ME) });
   expect(all.tiles.total).toMatchObject({ count: 5, reEnquired: 0 });

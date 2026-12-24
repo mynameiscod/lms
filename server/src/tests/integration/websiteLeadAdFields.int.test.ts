@@ -140,6 +140,27 @@ describe('test mode', () => {
     expect(await Lead.countDocuments({})).toBe(0);
   });
 
+  it('echoes fbp, fbc and adConsent as a real enquiry would store them', async () => {
+    const r = await send({ ...FULL, test: true, fbp: 'fb.1.1766500000000.1234567890', fbc: 'fb.1.1766500000000.IwAR_Abc', adConsent: 'granted' });
+    expect(r.body.received).toMatchObject({ fbp: 'fb.1.1766500000000.1234567890', fbc: 'fb.1.1766500000000.IwAR_Abc', adConsent: true });
+    expect(r.body.warnings).toBeUndefined();
+    // No fbc: built from fbclid, as a real enquiry does. Nothing sent: null.
+    const r2 = await send({ ...FULL, test: true });
+    expect(r2.body.received.fbc).toMatch(/^fb\.1\.\d{13}\.IwAR_Abc$/);
+    expect(r2.body.received).toMatchObject({ fbp: null, adConsent: null });
+    expect(await Lead.countDocuments({})).toBe(0);
+  });
+
+  it('warns when fbp, fbc or adConsent would be dropped', async () => {
+    const { fbclid, ...noClick } = FULL;
+    const r = await send({ ...noClick, test: true, fbp: '1234567890', fbc: 'IwAR_only', adConsent: 'maybe' });
+    expect(r.body.received).toMatchObject({ fbp: null, fbc: null, adConsent: null });
+    expect(r.body.warnings).toHaveLength(3);
+    expect(r.body.warnings[0]).toMatch(/^fbp was sent/);
+    const r2 = await send({ ...FULL, test: true, fbc: 'not-a-cookie' });
+    expect(r2.body.warnings).toEqual([expect.stringMatching(/built from fbclid/)]);
+  });
+
   it('still says what is missing', async () => {
     const r = await send({ test: 'true', phone: '9876543210' });
     expect(r.status).toBe(400);

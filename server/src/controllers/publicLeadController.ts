@@ -80,12 +80,26 @@ export const submitWebsiteLead = async (req: Request, res: Response) => {
       const hasContact = !!String(phone || mobile || '').replace(/[^\d+]/g, '') || !!String(email || '').trim();
       if (!hasName) return res.status(400).json({ success: false, test: true, message: 'Name is required.' });
       if (!hasContact) return res.status(400).json({ success: false, test: true, message: 'Phone number or email is required.' });
+      // Meta browser ids + consent exactly as a real enquiry would store them (null = not stored).
+      const web = websiteTrackingFrom(req);
+      const b = req.body || {};
+      const sent = (v: unknown) => String(v ?? '').trim() !== '';
+      const warnings: string[] = [];
+      if (sent(b.fbp) && !web?.fbp) warnings.push('fbp was sent but is not in the _fbp cookie format (fb.1.<time>.<number>), so it would not be stored.');
+      if (sent(b.fbc) && web?.fbc !== String(b.fbc).trim()) {
+        warnings.push(web?.fbc
+          ? 'fbc was sent but is not in the _fbc cookie format (fb.1.<time>.<fbclid>); it would be built from fbclid instead.'
+          : 'fbc was sent but is not in the _fbc cookie format (fb.1.<time>.<fbclid>), so it would not be stored.');
+      }
+      if (sent(b.adConsent) && web?.adConsent === undefined) warnings.push('adConsent was sent but is not true / false, so it would not be stored.');
       return res.status(200).json({
         success: true, test: true, message: 'Test enquiry checked. Nothing was saved.',
         received: {
           campaign: ad.utm.campaign || 'website', utm: ad.utm, clickIds: ad.clickIds,
           degree: ad.degree || null, graduationYear: ad.graduationYear ?? null, leadEventId: ad.leadEventId || null,
+          fbp: web?.fbp || null, fbc: web?.fbc || null, adConsent: web?.adConsent ?? null,
         },
+        ...(warnings.length ? { warnings } : {}),
       });
     }
 

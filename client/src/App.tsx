@@ -301,6 +301,7 @@ const FollowUpCalendarPage = lazy(() => import('./pages/FollowUpCalendar'));
 const FollowUpQueuePage = lazy(() => import('./pages/FollowUpQueue'));
 const LeadTagsPage = lazy(() => import('./pages/LeadTags'));
 const AdmissionsDashboardPage = lazy(() => import('./pages/AdmissionsDashboard'));
+const LeadsAnalysisPage = lazy(() => import('./pages/LeadsAnalysis'));
 const LeadAutomationPage = lazy(() => import('./pages/LeadAutomation'));
 const LeadDashboardPage = lazy(() => import('./pages/LeadDashboard'));
 const SeatReservationsPage = lazy(() => import('./pages/SeatReservations'));
@@ -2819,6 +2820,16 @@ const AppRoutes: React.FC = () => {
           <ProtectedRoute requiredRoles={['SUPER_ADMIN', 'TENANT_ADMIN']}>
             <Layout>
               <LeadAutomationPage />
+            </Layout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/leads-analysis"
+        element={
+          <ProtectedRoute requiredRoles={['SUPER_ADMIN', 'TENANT_ADMIN']} requiredPermissions={['view_leads_analysis']}>
+            <Layout>
+              <LeadsAnalysisPage />
             </Layout>
           </ProtectedRoute>
         }

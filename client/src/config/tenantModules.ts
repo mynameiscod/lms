@@ -203,7 +203,7 @@ const PATH_MODULE: [string, ModuleKey][] = ([
   ['/leads', 'leads'], ['/follow-ups', 'leads'], ['/follow-up-queue', 'leads'], ['/lead-', 'leads'],
   // each CRM screen under its own switch (mirrors server/src/config/crmFeatures.ts `paths`)
   ['/lead-stages', 'crmPipeline'], ['/qualification-settings', 'crmPipeline'], ['/lead-form-settings', 'crmPipeline'],
-  ['/admissions-dashboard', 'crmReports'], ['/leads/analytics', 'crmReports'], ['/lead-manager-board', 'crmReports'], ['/team-activity', 'crmReports'], ['/lead-my-performance', 'crmReports'],
+  ['/admissions-dashboard', 'crmReports'], ['/leads-analysis', 'crmReports'], ['/leads/analytics', 'crmReports'], ['/lead-manager-board', 'crmReports'], ['/team-activity', 'crmReports'], ['/lead-my-performance', 'crmReports'],
   ['/sales-teams', 'crmSalesTeams'], ['/my-team', 'crmSalesTeams'], ['/my-day', 'crmSalesTeams'], ['/lead-report', 'crmLeadReport'],
   ['/workflows', 'crmAutomation'], ['/lead-automation', 'crmAutomation'], ['/lead-assignment-settings', 'crmAutomation'], ['/lead-alerts', 'crmAutomation'], ['/lead-scoring-settings', 'crmAutomation'], ['/lead-priority-settings', 'crmAutomation'],
   ['/lead-sources', 'crmSources'], ['/meta-sync', 'crmSources'], ['/google-sheet-integration', 'crmSources'], ['/event-apis', 'crmSources'],

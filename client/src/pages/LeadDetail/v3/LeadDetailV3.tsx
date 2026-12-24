@@ -265,6 +265,13 @@ const LeadDetailV3: React.FC = () => {
   const source = lead.source || 'other';
   const sd = lead.sourceDetails || {};
   const metaId = (lead.metaSubmissionIds || [])[0];
+  // Website (and landing page) enquiries: the ad they came from, from the UTMs the page sent.
+  const utm = lead.utmParams || {};
+  const campaign: string = sd.campaignName || utm.campaign || '';
+  const utmFrom = [utm.source, utm.medium].filter(Boolean).join(' / ');
+  const clickIds = Object.entries(sd.clickIds || {}).filter(([, v]) => !!v) as [string, string][];
+  const CLICK_LABEL: Record<string, string> = { gclid: 'Google click ID', gbraid: 'Google click ID (gbraid)', wbraid: 'Google click ID (wbraid)', fbclid: 'Meta click ID', oppref: 'ChatGPT click ref' };
+  const copy = (v: string) => { navigator.clipboard?.writeText(v); notify('success', 'Copied'); };
   // A Meta lead's createdAt is when the form was FILLED (Meta's time). The record id carries when it
   // actually REACHED the LMS. A gap means the lead was stuck between Meta and us, not with the team.
   const isMeta = lead.source === 'meta_form' || sd.platform === 'meta';
@@ -469,7 +476,7 @@ const LeadDetailV3: React.FC = () => {
             ) : null}
             <dl className="ldx-keys">
               <div><dt>Course interested</dt><dd>{(lead.courseInterest || []).length ? lead.courseInterest.map((c: string) => <span key={c} className="ldx-pill blue">{c}</span>) : <span className="ldx-muted">Not set</span>}</dd></div>
-              <div><dt>Source</dt><dd><span className="ldx-pill slate"><i className={`bi ${SOURCE_ICON[source] || 'bi-dot'}`} aria-hidden="true" /> {SOURCE_LABEL[source] || source.replace(/_/g, ' ')}</span>{sd.campaignName && <span className="ldx-muted ldx-campaign">{sd.campaignName}</span>}</dd></div>
+              <div><dt>Source</dt><dd><span className="ldx-pill slate"><i className={`bi ${SOURCE_ICON[source] || 'bi-dot'}`} aria-hidden="true" /> {SOURCE_LABEL[source] || source.replace(/_/g, ' ')}</span>{campaign && <span className="ldx-muted ldx-campaign">{campaign}</span>}{utmFrom && <span className="ldx-muted ldx-campaign">{utmFrom}</span>}</dd></div>
               <div><dt>Current owner</dt><dd><span className="ldx-pill slate"><i className="bi bi-person" aria-hidden="true" /> {owner || 'Unassigned'}</span></dd></div>
               {joining && <div><dt>Joining</dt><dd>{String(joining)}</dd></div>}
             </dl>
@@ -620,16 +627,24 @@ const LeadDetailV3: React.FC = () => {
           ]} />
           <LeadTagsCard leadId={lead._id} version={tagsVersion} onChanged={m => { notify('success', m); load(); }} onError={m => notify('danger', m)} />
           <LeadWebsiteVisitsCard leadId={lead._id} canDelete={isAdmin || perms.includes('manage_leads')} onDeleted={m => notify('success', m)} onError={m => notify('danger', m)} />
-          {(metaId || sd.platform === 'meta' || sd.adId || sd.campaignName) && (
+          {(metaId || sd.platform === 'meta' || sd.adId || campaign || clickIds.length > 0 || sd.leadEventId) && (
             <section className="ldv-card">
-              <div className="ldv-card-head"><h3><i className="bi bi-meta" aria-hidden="true" /> Meta Ads Details</h3></div>
+              <div className="ldv-card-head"><h3><i className={`bi ${isMeta ? 'bi-meta' : 'bi-megaphone'}`} aria-hidden="true" /> {isMeta ? 'Meta Ads Details' : 'Ad Details'}</h3></div>
               <dl className="ldv-kv">
                 {metaId && (
-                  <div><dt>Meta Lead ID</dt><dd>{metaId} <button className="ldv-copy" aria-label="Copy Meta lead ID" onClick={() => { navigator.clipboard?.writeText(metaId); notify('success', 'Copied'); }}><i className="bi bi-copy" /></button></dd></div>
+                  <div><dt>Meta Lead ID</dt><dd>{metaId} <button className="ldv-copy" aria-label="Copy Meta lead ID" onClick={() => copy(metaId)}><i className="bi bi-copy" /></button></dd></div>
                 )}
-                {sd.campaignName && <div><dt>Campaign</dt><dd>{sd.campaignName}</dd></div>}
+                {campaign && <div><dt>Campaign</dt><dd>{campaign}</dd></div>}
+                {!isMeta && utmFrom && <div><dt>Source / medium</dt><dd>{utmFrom}</dd></div>}
                 {sd.adSetName && <div><dt>Ad Set</dt><dd>{sd.adSetName}</dd></div>}
                 {(sd.adName || sd.adHeadline || sd.adId) && <div><dt>Ad</dt><dd>{sd.adName || sd.adHeadline || sd.adId}</dd></div>}
+                {!isMeta && utm.term && <div><dt>Keyword</dt><dd>{utm.term}</dd></div>}
+                {clickIds.map(([k, v]) => (
+                  <div key={k}><dt>{CLICK_LABEL[k] || k}</dt><dd><span className="ldx-break">{v.length > 40 ? `${v.slice(0, 40)}…` : v}</span> <button className="ldv-copy" aria-label={`Copy ${CLICK_LABEL[k] || k}`} onClick={() => copy(v)}><i className="bi bi-copy" /></button></dd></div>
+                ))}
+                {sd.leadEventId && (
+                  <div><dt>Enquiry ID</dt><dd><span className="ldx-break">{sd.leadEventId}</span> <button className="ldv-copy" aria-label="Copy enquiry ID" onClick={() => copy(sd.leadEventId)}><i className="bi bi-copy" /></button></dd></div>
+                )}
                 {sd.formId && <div><dt>Form</dt><dd>{sd.formId}</dd></div>}
                 {lead.createdAt && <div><dt>Form filled</dt><dd>{when(lead.createdAt)}</dd></div>}
                 {reachedAt && (

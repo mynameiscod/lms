@@ -12,6 +12,7 @@ import LeadStage from '../models/LeadStage';
 import * as placement from '../services/placementProgramService';
 import { applyPriority } from '../services/leadPriority/applyPriority';
 import { courseNamesForLead } from '../services/leadCourseCodes';
+import { websiteAdFieldsFrom, isTestEnquiry, WebsiteAdFields } from '../services/websiteLeadAttribution';
 
 // Rate limiting map (simple in-memory)
 const submitCounts = new Map<string, { count: number; resetAt: number }>();
@@ -27,6 +28,29 @@ function checkRateLimit(ip: string): boolean {
   if (entry.count >= RATE_LIMIT) return false;
   entry.count++;
   return true;
+}
+
+/**
+ * A known lead enquiring again from the website: keep this enquiry's leadEventId (so a retry of it is
+ * ignored) and fill in only the ad details and profile answers the lead does not have yet.
+ */
+export function repeatEnquiryFill(existing: any, ad: WebsiteAdFields): Record<string, any> | null {
+  const set: Record<string, any> = {};
+  const sd = existing.sourceDetails || {};
+  if (ad.utm.campaign && !sd.campaignName && !existing.utmParams?.campaign) {
+    set['sourceDetails.campaignName'] = ad.utm.campaign;
+    if (ad.utm.content && !sd.adName) set['sourceDetails.adName'] = ad.utm.content;
+    for (const [k, v] of Object.entries(ad.utm)) if (v) set[`utmParams.${k}`] = v.toLowerCase();
+  }
+  for (const [k, v] of Object.entries(ad.clickIds)) if (v && !sd.clickIds?.[k]) set[`sourceDetails.clickIds.${k}`] = v;
+  const cf = existing.customFields;
+  const has = (k: string) => { const v = cf?.get ? cf.get(k) : cf?.[k]; return v !== undefined && v !== null && String(v).trim() !== ''; };
+  if (ad.degree && !has('degree')) set['customFields.degree'] = ad.degree;
+  if (ad.graduationYear && !has('graduationYear')) set['customFields.graduationYear'] = String(ad.graduationYear);
+  const update: Record<string, any> = {};
+  if (Object.keys(set).length) update.$set = set;
+  if (ad.leadEventId) update.$addToSet = { leadEventIds: ad.leadEventId };
+  return Object.keys(update).length ? update : null;
 }
 
 // POST /api/v1/public/:tenantSlug/website-lead
@@ -46,8 +70,24 @@ export const submitWebsiteLead = async (req: Request, res: Response) => {
       return res.status(404).json({ success: false, message: 'Invalid form endpoint.' });
     }
 
-    const { name, phone, mobile, email, courseInterest, course, message, notes,
-            utm_source, utm_medium, utm_campaign, utm_content, utm_term, visitorId, sessionId } = req.body;
+    const { name, phone, mobile, email, courseInterest, course, message, notes, visitorId, sessionId } = req.body;
+    // Ad details (UTMs, click ids, degree / year, leadEventId) — services/websiteLeadAttribution.ts.
+    const ad = websiteAdFieldsFrom(req.body);
+
+    // Test mode: the same checks, nothing saved, and what we read back so the website can see it.
+    if (isTestEnquiry(req.body)) {
+      const hasName = !!String(name || '').trim();
+      const hasContact = !!String(phone || mobile || '').replace(/[^\d+]/g, '') || !!String(email || '').trim();
+      if (!hasName) return res.status(400).json({ success: false, test: true, message: 'Name is required.' });
+      if (!hasContact) return res.status(400).json({ success: false, test: true, message: 'Phone number or email is required.' });
+      return res.status(200).json({
+        success: true, test: true, message: 'Test enquiry checked. Nothing was saved.',
+        received: {
+          campaign: ad.utm.campaign || 'website', utm: ad.utm, clickIds: ad.clickIds,
+          degree: ad.degree || null, graduationYear: ad.graduationYear ?? null, leadEventId: ad.leadEventId || null,
+        },
+      });
+    }
 
     // The placements-2026 page posts here too, but those registrations belong to the Placement
     // Program only — no CRM lead. Same endpoint so the website needs no change.
@@ -78,6 +118,12 @@ export const submitWebsiteLead = async (req: Request, res: Response) => {
       return res.status(400).json({ success: false, message: 'Phone number or email is required.' });
     }
 
+    // The same enquiry sent twice (the visitor pressed "Try again"): already handled, do nothing more —
+    // no second lead, no second "came back" entry or alert.
+    if (ad.leadEventId && await Lead.exists({ tenantId: tenant._id, leadEventIds: ad.leadEventId })) {
+      return res.status(200).json({ success: true, message: 'Thank you! We will contact you shortly.', isExisting: true, duplicate: true });
+    }
+
     // Duplicate check by phone, then email
     const dupQuery: any[] = [];
     // Same person whatever format the number was saved in.
@@ -105,8 +151,12 @@ export const submitWebsiteLead = async (req: Request, res: Response) => {
       }
       // A repeat enquiry about another course adds that course, so the lead is counted under it too.
       if (courses.length) await Lead.updateOne({ _id: existing._id }, { $addToSet: { courseInterest: { $each: courses } } });
+      // Ad details fill only what the lead does not have yet: its first campaign stays its campaign
+      // (this enquiry's campaign goes in the "came back" history below).
+      const fill = repeatEnquiryFill(existing, ad);
+      if (fill) await Lead.updateOne({ _id: existing._id }, fill);
       // Timeline entry, hot priority, flag and a notification to the owner (see leadReEnquiryService).
-      await recordReEnquiry(String(tenant._id), existing._id, { channel: 'website', note: noteText ? String(noteText).slice(0, 300) : undefined });
+      await recordReEnquiry(String(tenant._id), existing._id, { channel: 'website', campaignName: ad.utm.campaign, note: noteText ? String(noteText).slice(0, 300) : undefined });
       await applyPriority(existing._id, tenant._id);
       await recordWebsiteEnquiry(String(tenant._id), existing._id, webTracking, { isNew: false });
       // Website visits: this device's visits join the lead too (one lead, many devices).
@@ -130,7 +180,20 @@ export const submitWebsiteLead = async (req: Request, res: Response) => {
       phone:     contactPhone || undefined,
       email:     contactEmail || undefined,
       source:    'website',
-      sourceDetails: { platform: 'website', referrerUrl: req.headers.referer || '', ...(webTracking ? { metaWeb: webTracking } : {}) },
+      sourceDetails: {
+        platform: 'website', referrerUrl: req.headers.referer || '', ...(webTracking ? { metaWeb: webTracking } : {}),
+        // utm_campaign is the lead's Campaign (as for Meta lead-form leads); none = plain "website".
+        ...(ad.utm.campaign ? { campaignName: ad.utm.campaign } : {}),
+        ...(ad.utm.content ? { adName: ad.utm.content } : {}),
+        ...(Object.keys(ad.clickIds).length ? { clickIds: ad.clickIds } : {}),
+        ...(ad.leadEventId ? { leadEventId: ad.leadEventId } : {}),
+      },
+      ...(ad.leadEventId ? { leadEventIds: [ad.leadEventId] } : {}),
+      // Same keys as course-lead, so the priority rules read the degree and year.
+      ...(ad.degree || ad.graduationYear ? { customFields: new Map(Object.entries({
+        ...(ad.degree ? { degree: ad.degree } : {}),
+        ...(ad.graduationYear ? { graduationYear: String(ad.graduationYear) } : {}),
+      })) } : {}),
       priority:  'hot',
       stageId:   defaultStage._id,
       courseInterest: courses,
@@ -140,7 +203,7 @@ export const submitWebsiteLead = async (req: Request, res: Response) => {
         createdBy:   adminId,
         createdAt:   new Date(),
       }],
-      utmParams: { source: utm_source, medium: utm_medium, campaign: utm_campaign, content: utm_content, term: utm_term },
+      utmParams: ad.utm,
     });
 
     await lead.save();

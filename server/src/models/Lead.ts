@@ -47,6 +47,10 @@ export interface ISourceDetails {
   metaLeadCreatedAt?: Date;
   /** Website enquiries: what Meta needs to match this person's later stages to the ad click. */
   metaWeb?: IMetaWebTracking;
+  /** Website enquiries: ad click ids exactly as the website sent them (services/websiteLeadAttribution.ts). */
+  clickIds?: { gclid?: string; gbraid?: string; wbraid?: string; fbclid?: string; oppref?: string };
+  /** Website enquiries: the leadEventId of the enquiry that created the lead (its id for ad conversions). */
+  leadEventId?: string;
 }
 
 /**
@@ -174,6 +178,7 @@ export interface ILeadActivity {
 
 export interface ILead extends Document {
   metaSubmissionIds?: string[];
+  leadEventIds?: string[];
   name: string;
   email?: string;
   phone: string;
@@ -510,6 +515,8 @@ const LeadSchema: Schema = new Schema(
       code: { type: String },
     },
     metaSubmissionIds: { type: [String], default: undefined },
+    /** Every website leadEventId this lead came in with — a repeat of one is ignored. */
+    leadEventIds: { type: [String], default: undefined },
     activities: [LeadActivitySchema],
     
     // Campaign tracking
@@ -618,7 +625,16 @@ const LeadSchema: Schema = new Schema(
           capturedAt: { type: Date },
         }, { _id: false }),
         default: undefined,
-      }
+      },
+      // No trim / lowercase: the ad platforms match these on the exact value.
+      clickIds: {
+        type: new Schema({
+          gclid: { type: String }, gbraid: { type: String }, wbraid: { type: String },
+          fbclid: { type: String }, oppref: { type: String },
+        }, { _id: false }),
+        default: undefined,
+      },
+      leadEventId: { type: String },
     },
     
     // NEW: Cost tracking (admin visibility only)
@@ -882,6 +898,7 @@ const LeadSchema: Schema = new Schema(
 );
 
 LeadSchema.index({ tenantId: 1, metaSubmissionIds: 1 });
+LeadSchema.index({ tenantId: 1, leadEventIds: 1 }, { partialFilterExpression: { leadEventIds: { $exists: true } }, name: 'leadEventIds_partial' });
 LeadSchema.index({ tenantId: 1, stageId: 1 });
 LeadSchema.index({ tenantId: 1, subStageId: 1 }, { sparse: true });
 LeadSchema.index({ tenantId: 1, 'nurture.reactivateAt': 1 }, { sparse: true });

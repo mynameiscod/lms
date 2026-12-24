@@ -61,7 +61,7 @@ Add these fields to the JSON body of **every** call in Change 1 (the final submi
 | `fbp` | Value of the `_fbp` cookie, e.g. `fb.1.1764000000000.1234567890` | When the cookie exists |
 | `fbc` | Value of the `_fbc` cookie, e.g. `fb.1.1764000000000.IwAR...` | When the cookie exists |
 | `fbclid` | The `fbclid` from the visitor's landing URL (see below) | When there was one |
-| `metaEventId` | A new random id for this submit, e.g. `lead-` + `crypto.randomUUID()` | Always |
+| `leadEventId` | A new random id for this submit, e.g. `lead_` + `crypto.randomUUID()` (the older name `metaEventId` is still read) | Always |
 | `pageUrl` | `window.location.href` of the page the form is on | Always (course-lead and book already send it) |
 
 **Keeping `fbclid`:** visitors from a Meta ad land on a URL with `?fbclid=...`, then often browse before enquiring. On the first page load, if the URL has `fbclid`, save it with the time it was captured, and send it with any form submitted in the next 7 days. The pixel stores this as the `_fbc` cookie when consent is given. Sending `fbclid` covers visitors who enquire before the pixel has loaded.
@@ -86,7 +86,7 @@ Example `course-lead` body:
   "fbp": "fb.1.1764000000000.1234567890",
   "fbc": "fb.1.1764000000000.IwAR_abc123",
   "fbclid": "IwAR_abc123",
-  "metaEventId": "lead-6f1c2a9e-4b7d-4c1e-9a55-2f0f3c7e8d11"
+  "leadEventId": "lead_6f1c2a9e-4b7d-4c1e-9a55-2f0f3c7e8d11"
 }
 ```
 
@@ -95,10 +95,10 @@ Example `course-lead` body:
 After the LMS answers **201 or 200** (a new lead or a repeat enquiry), and only if the visitor accepted advertising:
 
 ```js
-fbq('track', 'Lead', { content_name: courseName }, { eventID: metaEventId });
+fbq('track', 'Lead', { content_name: courseName }, { eventID: leadEventId });
 ```
 
-Use the same `metaEventId` you sent in Change 3. The LMS sends its own server-side `Lead` with that id, so Meta counts **one** lead, not two. The server copy still arrives when an ad blocker stops the browser copy.
+Use the same `leadEventId` you sent in Change 3. The LMS sends its own server-side `Lead` with that id, so Meta counts **one** lead, not two. If the website also sends a server-side `Lead` (Conversions API), use the same id as its `event_id` with `event_name: "Lead"`. The server copy still arrives when an ad blocker stops the browser copy.
 
 Don't fire `Lead` when the request fails (4xx/5xx) or for the OTP steps.
 
@@ -107,7 +107,7 @@ Don't fire `Lead` when the request fails (4xx/5xx) or for the OTP steps.
 ## 3. What the LMS does with it (already built)
 
 - It stores `fbp`, `fbc`, IP, browser, page and consent on the lead.
-- New lead: if the visitor gave consent, it sends Meta a server-side `Lead` event with `event_id = metaEventId`, plus hashed phone and email.
+- New lead: if the visitor gave consent, it sends Meta a server-side `Lead` event with `event_id = leadEventId`, plus hashed phone and email.
 - As counsellors move the lead (Contacting, Connected, Qualified Lead, Demo, Seat Reserved, Enrolled, Lost), it sends each stage once, matched by the same browser IDs. The marketing team can then optimise website campaigns on a real stage such as "Qualified Lead" or "Demo".
 - Visitors who rejected advertising cookies are not sent (an admin setting on the LMS **Meta sync** page).
 - Forms without these fields keep working exactly as before. Nothing breaks if the website ships before or after the LMS switch is turned on.
@@ -117,7 +117,7 @@ Don't fire `Lead` when the request fails (4xx/5xx) or for the OTP steps.
 ## 4. How to test before going live
 
 1. **Consent:** in a fresh browser, accept advertising, close the tab and come back the next day. The pixel should still fire without asking again. Check with Meta Pixel Helper (a Chrome extension).
-2. **Fields:** submit each form and check in the browser Network tab that the request body has `adConsent`, `fbp`, `fbc`/`fbclid`, `metaEventId` and `pageUrl`.
+2. **Fields:** submit each form and check in the browser Network tab that the request body has `adConsent`, `fbp`, `fbc`/`fbclid`, `leadEventId` and `pageUrl`.
 3. **Deduplication:** the LMS team switches the **Meta sync** page to *Test* mode and gives you the test event code. Submit a form. Events Manager → dataset → **Test events** should show one `Lead` received from both Browser and Server, marked *Deduplicated*.
 4. **Routing:** the enquiry appears in the LMS Leads screen within a few seconds, with source *website*.
 5. **Rejected consent:** with advertising rejected, the form still submits, no pixel loads, and the LMS lead shows no Meta event sent.

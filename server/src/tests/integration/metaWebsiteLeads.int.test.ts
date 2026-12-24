@@ -89,6 +89,19 @@ describe('reading the form', () => {
     expect(parseConsent(undefined)).toBeUndefined();
     expect(browserEventId({ metaEventId: 'lead-7f3a9c' })).toBe('lead-7f3a9c');
     expect(browserEventId({ metaEventId: 'bad id with spaces' })).toBeUndefined();
+    // The website sends leadEventId (2026-12-24); it wins over the older name.
+    expect(browserEventId({ leadEventId: 'lead_5715381c-1ba1-4203-a418-554bc27f42d7' })).toBe('lead_5715381c-1ba1-4203-a418-554bc27f42d7');
+    expect(browserEventId({ leadEventId: 'lead_new', metaEventId: 'lead-old' })).toBe('lead_new');
+  });
+});
+
+describe('the website sends leadEventId', () => {
+  it('is used as the event_id of the Lead the LMS sends', async () => {
+    const r = await enquire({ fbclid: 'IwAR_abc123', adConsent: true, leadEventId: 'lead_5715381c-1ba1' });
+    expect(r.status).toBe(201);
+    await settle(1);
+    const ev: any = await MetaCrmEvent.findOne({}).lean();
+    expect(ev).toMatchObject({ milestone: 'lead', eventName: 'Lead', eventId: 'lead_5715381c-1ba1', channel: 'website' });
   });
 });
 

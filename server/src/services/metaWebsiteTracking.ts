@@ -6,7 +6,8 @@
  *   fbc          the _fbc cookie, or                  fb.1.1700000000000.IwAR...
  *   fbclid       the fbclid from the landing URL (turned into fbc when there is no _fbc)
  *   adConsent    the visitor's advertising-cookie choice (true / false)
- *   metaEventId  the eventID the browser pixel used for its own "Lead" event, so Meta counts one lead
+ *   leadEventId  the eventID the browser pixel (and the website's server) used for its "Lead" event,
+ *                so Meta counts one lead (older name: metaEventId)
  *   pageUrl      the page the form was on
  * IP and browser are read from the request itself (the browser posts straight to us; trust proxy is set).
  */
@@ -56,8 +57,16 @@ export function websiteTrackingFrom(req: Pick<Request, 'ip' | 'headers'> & { bod
   };
 }
 
-/** The browser pixel's eventID for this lead, when the website sent a usable one. */
+/**
+ * The Meta event id for this enquiry's "Lead", when the website sent a usable one. The website sends
+ * `leadEventId` (2026-12-24): the same value is the pixel's eventID and the event_id of the website's
+ * own server-side Lead, so with ours Meta counts the lead once. `metaEventId` (the older spec name,
+ * never sent by the live site) is still read as a fallback.
+ */
 export function browserEventId(body: any): string | undefined {
-  const id = clip(body?.metaEventId, 100);
-  return EVENT_ID_RE.test(id) ? id : undefined;
+  for (const v of [body?.leadEventId, body?.metaEventId]) {
+    const id = clip(v, 100);
+    if (EVENT_ID_RE.test(id)) return id;
+  }
+  return undefined;
 }

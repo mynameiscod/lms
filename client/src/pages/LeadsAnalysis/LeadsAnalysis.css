@@ -11,6 +11,7 @@
 .la-muted { color: var(--la-muted); }
 .la-strong { font-weight: 600; color: var(--la-ink); }
 .la-small { font-size: 0.75rem; color: var(--la-muted); font-weight: 400; }
+.la-nowrap { white-space: nowrap; }
 .la-block { display: block; }
 .la-good { color: var(--la-good); font-weight: 700; }
 .la-bad { color: var(--la-bad); font-weight: 600; }

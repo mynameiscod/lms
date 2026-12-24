@@ -118,9 +118,9 @@ router.get('/analysis/campaign.xlsx', authMiddleware, tenantResolver, roleGuard(
     const t = r.totals;
     const summary: any[][] = [
       ['Campaign', r.name], ['From', day(new Date(r.range.from))], ['To', day(new Date(r.range.to))],
-      ['Counted', 'Leads that came in between these dates, with where they are today'], [],
+      ['Counted', 'Leads that came in, or came back through this campaign, between these dates, with where they are today'], [],
       ['Measure', 'Count', '% of leads'],
-      ['Leads', t.leads, ''], ['Contacted', t.contacted, p(t.contactedPct)], ['Connected', t.connected, p(t.connectedPct)],
+      ['Leads', t.leads, ''], ['  New leads', t.newLeads, ''], ['  Came back (already a lead)', t.cameBack, ''], ['Contacted', t.contacted, p(t.contactedPct)], ['Connected', t.connected, p(t.connectedPct)],
       ['Qualified', t.qualified, p(t.qualifiedPct)], ['Demo booked', t.demoBooked, ''], ['Demo attended', t.demoAttended, p(t.demoAttendedPct)],
       ['Seat reserved', t.seatReserved, p(t.seatReservedPct)], ['Enrolled', t.enrolled, p(t.enrolledPct)],
       ['Lost', t.lost, p(t.lostPct)], ['Still open', t.open, p(t.openPct)],

@@ -135,12 +135,14 @@ async function checkStageAsks(t: mongoose.Types.ObjectId, stage: any, input: Rea
     if (!reason || reason.isActive === false) throw new BulkReassignError(400, `That reason is not part of "${sub.name}"`);
   }
   const typed = clip(input.reasonText, 500);
-  if (sub?.requiresReason && !reason) {
+  // A Lost stage always needs a reason, as when moving one lead (leadLifecycleService).
+  const lostTarget = !!stage.isLostStage || stage.category === 'lost' || stage.milestone === 'lost';
+  if (sub && (sub.requiresReason || lostTarget) && !reason) {
     const hasList = await LeadReason.exists({ tenantId: t, subStageId: sub._id, isActive: true });
     if (hasList) throw new BulkReassignError(400, `"${sub.name}" needs a reason: pick one`);
     if (!typed) throw new BulkReassignError(400, `"${sub.name}" needs a reason: type one`);
   }
-  if ((stage.requiresReason || stage.name === 'Not Interested') && !reason && !typed) {
+  if ((stage.requiresReason || stage.name === 'Not Interested' || lostTarget) && !reason && !typed) {
     throw new BulkReassignError(400, `"${stage.name}" needs a reason`);
   }
   if (reason?.requiresDetail && !clip(input.reasonDetail)) throw new BulkReassignError(400, `"${reason.name}" needs details`);

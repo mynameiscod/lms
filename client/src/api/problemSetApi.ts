@@ -131,7 +131,7 @@ export const codingPracticeApi = {
 
 /* ── External API clients ─────────────────────────────────────────────────────────────────── */
 
-export type ApiScope = 'problems:read' | 'judge:run' | 'judge:submit' | 'submissions:read' | 'leads:read';
+export type ApiScope = 'problems:read' | 'judge:run' | 'judge:submit' | 'submissions:read' | 'leads:read' | 'calls:read';
 export interface ApiClientRow {
   _id: string; name: string; description: string; keyPrefix: string; scopes: ApiScope[];
   entitlement: { mode: 'all' | 'sets' | 'filter'; setIds: string[]; difficulties: string[]; topics: string[]; includeTenantProblems: boolean };

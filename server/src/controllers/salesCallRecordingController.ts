@@ -9,6 +9,7 @@ import { AuthenticatedRequest } from '../types';
 import SalesCallRecording from '../models/SalesCallRecording';
 import { processCallRecording } from '../services/salesCallRecordingService';
 import { translateTranscript } from '../services/salesCallCoachService';
+import { callStartFromFileName } from '../services/salesCallStartTime';
 
 // ── Multer config ─────────────────────────────────────────────────────────────
 const ALLOWED_MIME_TYPES = [
@@ -61,10 +62,18 @@ const PLAY_LINK_HOURS = 6;
 const playKey = () => `sales-call-play:${jwtSecret()}`;
 const signPlay = (id: string, exp: number) => crypto.createHmac('sha256', playKey()).update(`${id}.${exp}`).digest('hex').slice(0, 40);
 
-export function playUrlFor(id: string, now = Date.now()): string {
+export function playUrlFor(id: string, now = Date.now(), hours = PLAY_LINK_HOURS, ext = ''): string {
   // Rounded to the hour so the link stays the same while the page refreshes (the browser can cache it).
-  const exp = Math.floor(now / 3_600_000) * 3_600_000 + PLAY_LINK_HOURS * 3_600_000;
-  return `/api/v1/public/sales-call-recordings/${id}/audio?exp=${exp}&sig=${signPlay(id, exp)}`;
+  const exp = Math.floor(now / 3_600_000) * 3_600_000 + hours * 3_600_000;
+  // `ext` (e.g. "wav") puts the file type in the path, for tools that go by the link's extension.
+  const file = ext ? `audio.${ext}` : 'audio';
+  return `/api/v1/public/sales-call-recordings/${id}/${file}?exp=${exp}&sig=${signPlay(id, exp)}`;
+}
+
+/** The file type of a stored recording as a link extension ("wav", "m4a"…), or '' when unknown. */
+export function audioExtFor(audioUrl: string): string {
+  const ext = path.extname(String(audioUrl || '')).toLowerCase().replace('.', '');
+  return /^[a-z0-9]{2,5}$/.test(ext) ? ext : '';
 }
 
 const MIME_BY_EXT: Record<string, string> = {
@@ -121,6 +130,7 @@ export const uploadRecording = async (req: AuthenticatedRequest, res: Response) 
       fileName: file.originalname,
       fileSize: file.size,
       mimeType: file.mimetype,
+      callStartedAt: callStartFromFileName(file.originalname, new Date()),
       notes,
       status: 'uploaded',
       processingProgress: 0,

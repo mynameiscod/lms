@@ -196,7 +196,7 @@ describe('no Lost without a contact attempt', () => {
   const COUNSELLOR = () => ({ id: A, role: 'STAFF' });
   const BOSS = () => ({ id: ADMIN, role: 'TENANT_ADMIN' });
   const newLead = (over: any = {}) => Lead.create({ tenantId: T, name: 'Kiran', phone: `91${String(Math.floor(Math.random() * 1e8)).padStart(8, '0')}`, stageId: fresh._id, createdBy: ADMIN, assignedTo: A, courseInterest: [], ...over } as any);
-  const toLost = (l: any, actor: any, over: any = {}) => changeStage({ tenantId: String(T), leadId: String(l._id), stageId: String(lost._id), subStageId: String(notInterested._id), actor, source: 'manual', ...over });
+  const toLost = (l: any, actor: any, over: any = {}) => changeStage({ tenantId: String(T), leadId: String(l._id), stageId: String(lost._id), subStageId: String(notInterested._id), reasonText: 'Not interested', actor, source: 'manual', ...over });
   const refused = async (p: Promise<any>) => { const e = await p.then(() => null, (err) => err); expect(e).toBeInstanceOf(LifecycleError); expect(e.code).toBe('CONTACT_REQUIRED'); return e; };
 
   it('a counsellor cannot mark a never-contacted lead Lost', async () => {
@@ -249,7 +249,7 @@ describe('no Lost without a contact attempt', () => {
   });
 
   it('wrong numbers and duplicates need no call (picked by name until the admin saves)', async () => {
-    expect((await changeStage({ tenantId: String(T), leadId: String((await newLead())._id), stageId: String(wrongNo._id), actor: COUNSELLOR(), source: 'manual' })).status).toBe('moved');
+    expect((await changeStage({ tenantId: String(T), leadId: String((await newLead())._id), stageId: String(wrongNo._id), reasonText: 'Number does not exist', actor: COUNSELLOR(), source: 'manual' })).status).toBe('moved');
     expect((await toLost(await newLead(), COUNSELLOR(), { subStageId: String(duplicate._id) })).status).toBe('moved');
     const view = await comebackSettingsView(String(T));
     expect(view.exemptStageIds).toEqual([String(wrongNo._id)]);
@@ -259,7 +259,7 @@ describe('no Lost without a contact attempt', () => {
   it('once saved, the admin\'s exemptions are the list', async () => {
     await saveComebackSettings(String(T), ADMIN, { exemptStageIds: [], exemptSubStageIds: [String(notInterested._id)] });
     expect((await toLost(await newLead(), COUNSELLOR())).status).toBe('moved');
-    await refused(changeStage({ tenantId: String(T), leadId: String((await newLead())._id), stageId: String(wrongNo._id), actor: COUNSELLOR(), source: 'manual' }));
+    await refused(changeStage({ tenantId: String(T), leadId: String((await newLead())._id), stageId: String(wrongNo._id), reasonText: 'Number does not exist', actor: COUNSELLOR(), source: 'manual' }));
   });
 
   it('the follow-up ladder and other automations are never blocked', async () => {

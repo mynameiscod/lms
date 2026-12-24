@@ -17,6 +17,7 @@ const SCOPES: { key: ApiScope; label: string; help: string }[] = [
   { key: 'judge:submit', label: 'Submit for grading', help: 'Grade against every hidden test and record the result.' },
   { key: 'submissions:read', label: 'Read submissions', help: "Fetch this client's own recorded submissions." },
   { key: 'leads:read', label: 'Read leads (for ad tools)', help: 'Campaign, ad set, ad, stage and milestone dates of each lead. No names, phones or emails. Tick only for an ad-attribution tool such as Puppy.' },
+  { key: 'calls:read', label: 'Read recorded calls (for coaching tools)', help: 'Recorded sales calls: counsellor, start time, length, a recording link and the full transcript. No student name, phone or email, but the transcript is what the student said. Tick only for a call-coaching tool such as Puppy.' },
 ];
 
 const BASE = `${window.location.origin}/api/v1/external`;
@@ -27,7 +28,7 @@ const ClientForm: React.FC<{ initial?: ApiClientRow; meta: PbMeta | null; sets: 
       name: initial.name, description: initial.description, scopes: initial.scopes, entitlement: initial.entitlement, limits: initial.limits,
       expiresAt: initial.expiresAt ? initial.expiresAt.slice(0, 10) : '',
     } : {
-      name: '', description: '', scopes: SCOPES.map((s) => s.key).filter((k) => k !== 'leads:read'),
+      name: '', description: '', scopes: SCOPES.map((s) => s.key).filter((k) => k !== 'leads:read' && k !== 'calls:read'),
       entitlement: { mode: 'all', setIds: [], difficulties: [], topics: [], includeTenantProblems: false },
       limits: { perMinute: 60, judgePerDay: 2000 }, expiresAt: '',
     });
@@ -136,6 +137,7 @@ const ENDPOINTS: { m: string; path: string; scope: string; what: string }[] = [
   { m: 'GET', path: '/submissions', scope: 'submissions:read', what: "Your recorded submissions. Query: externalUserId, problemId, reference, limit." },
   { m: 'GET', path: '/submissions/{id}', scope: 'submissions:read', what: 'One submission, with code and score.' },
   { m: 'GET', path: '/leads', scope: 'leads:read', what: 'Leads with campaign / ad set / ad, stage, isCustomer and milestone dates; no personal details. Query: from, to (2026-12-01 or ISO; default last 90 days), by (created | updated), page, limit (≤10000). List sits in "data".' },
+  { m: 'GET', path: '/calls', scope: 'calls:read', what: 'Recorded calls with a recording or transcript: callId, leadId, counsellor, startedAt (+05:30), durationSeconds, recordingUrl (works 48 h), transcript as spoken. Query: from, to (by call start; default last 14 days, at most 92), page, limit (≤2000). List sits in "data".' },
   { m: 'GET', path: '/usage', scope: '—', what: 'Your limits and usage for today and the last 30 days.' },
 ];
 

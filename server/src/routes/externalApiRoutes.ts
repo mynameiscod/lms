@@ -1,10 +1,11 @@
 import express, { Response } from 'express';
 import * as api from '../services/externalApiService';
 import { listLeads } from '../services/externalLeadsService';
+import { listCalls } from '../services/externalCallsService';
 import { PbError } from '../services/problemBankService';
 
 /**
- * External API — /api/v1/external: the Problem Bank, plus a read-only leads feed for ad tools. Authenticated by API key (X-API-Key), not by a
+ * External API — /api/v1/external: the Problem Bank, plus read-only leads and calls feeds for ad and coaching tools. Authenticated by API key (X-API-Key), not by a
  * user session. Errors are `{ error: { code, message } }` with a real HTTP status, the shape
  * API consumers expect, rather than the app's internal `{ success, message }`.
  */
@@ -31,6 +32,7 @@ router.post('/problems/:id/run', api.requireScope('judge:run'), handle((req) => 
 router.post('/problems/:id/submissions', api.requireScope('judge:submit'), handle((req) => api.submit(req.apiClient!, req.params.id, req.body || {})));
 router.get('/submissions', api.requireScope('submissions:read'), handle((req) => api.listSubmissions(req.apiClient!, req.query as any)));
 router.get('/leads', api.requireScope('leads:read'), handle((req) => listLeads(req.apiClient!, req.query as any)));
+router.get('/calls', api.requireScope('calls:read'), handle((req) => listCalls(req.apiClient!, req.query as any)));
 router.get('/submissions/:id', api.requireScope('submissions:read'), handle((req) => api.getSubmission(req.apiClient!, req.params.id)));
 
 router.use((_req, res) => res.status(404).json({ error: { code: 'not_found', message: 'Unknown endpoint. See the API reference in Problem Bank → API access.' } }));

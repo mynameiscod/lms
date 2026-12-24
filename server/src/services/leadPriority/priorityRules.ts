@@ -71,7 +71,7 @@ const DEGREE_KEY = /qualif|degree|educat|graduat|branch|stream|speciali|stud(y|y
 const COURSE_KEY = /course|program|interest|looking_?for|want_?to_?learn|training/i;
 
 /** The degree / branch text: every answer under a qualification-like question (not a year-only answer). */
-function degreeText(customFields: any): string {
+export function degreeText(customFields: any): string {
   return entriesOf(customFields)
     .filter(([k, v]) => DEGREE_KEY.test(k) && !/^\s*(?:19|20)\d\d\s*$/.test(v) && !COURSE_KEY.test(k.replace(/course_?completed/i, '')))
     .map(([, v]) => v).join(' | ');

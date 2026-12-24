@@ -3708,6 +3708,16 @@ export const leadReportApi = {
     Object.entries(params).forEach(([k, v]) => { if (v) q.append(k, v); });
     return authenticatedFetch(`${API_BASE_URL}/lead-reports/admissions?${q.toString()}`);
   },
+  /** Leads Analysis (server: services/leadsAnalysisService.ts). Dates are YYYY-MM-DD (IST). */
+  analysisCampaigns: (from: string, to: string) => authenticatedFetch(`${API_BASE_URL}/lead-reports/analysis/campaigns?${new URLSearchParams({ from, to })}`),
+  analysisCampaign: (key: string, from: string, to: string, compare = true) =>
+    authenticatedFetch(`${API_BASE_URL}/lead-reports/analysis/campaign?${new URLSearchParams({ key, from, to, compare: compare ? '1' : '0' })}`),
+  /** The Excel workbook, as a Blob (needs the download permission). */
+  analysisCampaignXlsx: async (key: string, from: string, to: string): Promise<Blob> => {
+    const r = await fetch(`${API_BASE_URL}/lead-reports/analysis/campaign.xlsx?${new URLSearchParams({ key, from, to })}`, { headers: getAuthHeaders() as any });
+    if (!r.ok) { const e = await r.json().catch(() => ({})); throw new Error(e.message || 'Could not build the Excel file'); }
+    return r.blob();
+  },
 };
 
 // CRM automation rules (server: routes/leadAutomationRoutes.ts)

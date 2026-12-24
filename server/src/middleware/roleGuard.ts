@@ -133,6 +133,10 @@ export const PERMISSION_GROUPS: Record<string, { label: string; permissions: { k
       { key: 'assign_leads', label: 'Assign Leads to Users' },
       { key: 'export_leads', label: 'Export / Import Leads' },
       { key: 'view_lead_analytics', label: 'View Lead Analytics & Reports' },
+      // Leads Analysis (2026-12-24): System Admins have these; only a super admin gives them to other roles.
+      { key: 'view_leads_analysis', label: 'Leads Analysis: see every campaign\'s full report (leads, connected, lost reasons, lead quality)' },
+      { key: 'export_leads_analysis', label: 'Leads Analysis: download the report (Excel / PDF)' },
+      { key: 'view_leads_analysis_spend', label: 'Leads Analysis: see ad spend and cost per lead / per admission' },
       { key: 'manage_lead_stages', label: 'Manage Lead Stages & Form Config' },
       { key: 'convert_leads', label: 'Convert Leads to Students' },
       { key: 'archive_leads', label: 'Archive Leads, Restore, and Delete Leads Archived 3+ Years' },
@@ -480,6 +484,8 @@ export const SUPER_ADMIN_GRANTED = [
   'manage_careerpilot_limits', 'manage_lms_demo', 'manage_question_books',
   // Students' personal details leave the platform: only a super admin decides which roles may (2026-12-09).
   'manage_sheet_sync',
+  // Campaign results and ad money: a super admin decides which roles see them (2026-12-24).
+  'view_leads_analysis', 'export_leads_analysis', 'view_leads_analysis_spend',
 ];
 
 /**
@@ -525,7 +531,7 @@ export const ROLE_PERMISSIONS: Record<string, string[]> = {
     'manage_billing',
     // Leads (full access)
     'manage_leads', 'view_leads', 'create_leads', 'edit_leads', 'delete_leads',
-    'assign_leads', 'export_leads', 'view_lead_analytics', 'manage_lead_stages', 'convert_leads', 'archive_leads', 'manage_sales_teams', 'manage_lead_alerts', 'manage_demo_slots', 'view_website_analytics', 'view_website_performance', 'manage_website_batches', 'manage_website_content', 'view_job_applications', 'view_hiring_requests', 'view_internship_requests', 'view_campus2career_requests', 'view_project_requests',
+    'assign_leads', 'export_leads', 'view_lead_analytics', 'view_leads_analysis', 'export_leads_analysis', 'view_leads_analysis_spend', 'manage_lead_stages', 'convert_leads', 'archive_leads', 'manage_sales_teams', 'manage_lead_alerts', 'manage_demo_slots', 'view_website_analytics', 'view_website_performance', 'manage_website_batches', 'manage_website_content', 'view_job_applications', 'view_hiring_requests', 'view_internship_requests', 'view_campus2career_requests', 'view_project_requests',
     // Marketing
     'manage_marketing',
     // Coding Snippets

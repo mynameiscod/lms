@@ -67,6 +67,8 @@ export interface ISalesCallRecording extends Document {
   fileSize: number;                            // Bytes
   mimeType: string;
   durationSeconds?: number;
+  /** When the call itself started: read from the phone's file name, else the upload time. */
+  callStartedAt?: Date;
   status: SalesCallStatus;
   processingProgress: number;                  // 0-100
   analysis?: ISalesCallAnalysis;
@@ -139,6 +141,7 @@ const SalesCallRecordingSchema = new Schema(
     fileSize:            { type: Number, default: 0 },
     mimeType:            { type: String, default: 'audio/mpeg' },
     durationSeconds:     { type: Number },
+    callStartedAt:       { type: Date },
     status:              { type: String, enum: ['uploaded', 'processing', 'processed', 'failed'], default: 'uploaded' },
     processingProgress:  { type: Number, min: 0, max: 100, default: 0 },
     analysis:            { type: AnalysisSchema },
@@ -156,6 +159,7 @@ const SalesCallRecordingSchema = new Schema(
 SalesCallRecordingSchema.index({ tenantId: 1, leadId: 1 });
 SalesCallRecordingSchema.index({ tenantId: 1, recordedBy: 1 });
 SalesCallRecordingSchema.index({ tenantId: 1, status: 1 });
+SalesCallRecordingSchema.index({ tenantId: 1, callStartedAt: 1 });
 
 // Campaign-limited people see only their leads' rows (services/leadAccess.ts).
 SalesCallRecordingSchema.plugin(leadScopePlugin, { path: 'leadId' });

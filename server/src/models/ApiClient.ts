@@ -15,14 +15,18 @@ import mongoose, { Schema, Document } from 'mongoose';
  * difficulty/topic filter. A client owned by an institute additionally sees that institute's
  * own published problems when `includeTenantProblems` is on.
  */
-export type ApiScope = 'problems:read' | 'judge:run' | 'judge:submit' | 'submissions:read' | 'leads:read';
+export type ApiScope = 'problems:read' | 'judge:run' | 'judge:submit' | 'submissions:read' | 'leads:read' | 'calls:read';
 /** What a new key gets when no scopes are chosen: the Problem Bank, never leads. */
 export const DEFAULT_API_SCOPES: ApiScope[] = ['problems:read', 'judge:run', 'judge:submit', 'submissions:read'];
 /**
  * `leads:read` = the read-only leads feed for ad-attribution tools (campaign, ad, stage and
  * milestone dates, no personal details). Only ever granted when an admin ticks it.
  */
-export const API_SCOPES: ApiScope[] = [...DEFAULT_API_SCOPES, 'leads:read'];
+/**
+ * `calls:read` = recorded sales calls (counsellor, time, length, recording link, transcript), for
+ * call-coaching tools. Transcripts are what the student said, so it is a separate tick from leads.
+ */
+export const API_SCOPES: ApiScope[] = [...DEFAULT_API_SCOPES, 'leads:read', 'calls:read'];
 
 export interface IApiClient extends Document {
   tenantId: string;

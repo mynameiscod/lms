@@ -103,6 +103,18 @@ describe('validation', () => {
     expect(e.status).toBe(404);
   });
 
+  it('a Lost stage always needs a reason, even where the sub-stage does not ask for one', async () => {
+    const notEligible = await LeadSubStage.create({ tenantId: T, stageId: lost._id, name: 'Not eligible', requiresReason: false });
+    const graduate = await LeadReason.create({ tenantId: T, stageId: lost._id, subStageId: notEligible._id, name: 'Still studying' });
+    const timing = await LeadSubStage.create({ tenantId: T, stageId: lost._id, name: 'Timing', requiresReason: false });
+    const a = await newLead();
+    await expectError(move(a, { stageId: String(lost._id), subStageId: String(notEligible._id) }), 'REASON_REQUIRED');
+    expect((await move(a, { stageId: String(lost._id), subStageId: String(notEligible._id), reasonId: String(graduate._id) })).status).toBe('moved');
+    const b = await newLead();   // no reasons listed: a typed one is accepted
+    await expectError(move(b, { stageId: String(lost._id), subStageId: String(timing._id) }), 'REASON_REQUIRED');
+    expect((await move(b, { stageId: String(lost._id), subStageId: String(timing._id), reasonText: 'Joins next year' })).status).toBe('moved');
+  });
+
   it('keeps the legacy rule: "Not Interested" needs a typed reason', async () => {
     const ni = await LeadStage.create({ tenantId: T, name: 'Not Interested', order: 9, color: '#000000' } as any);
     const lead = await newLead();

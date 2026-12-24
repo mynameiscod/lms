@@ -260,6 +260,8 @@ router.get('/public/callyzer/recordings/:id/:sig', async (req, res) => {
 // Public: an uploaded sales call recording, played on the lead page. The signed, expiring link is the
 // permission — only people who can open the lead's recordings list are given it.
 router.get('/public/sales-call-recordings/:id/audio', playRecording as any);
+// The same, with the file type in the path (audio.wav, audio.m4a…) for tools that go by the extension.
+router.get('/public/sales-call-recordings/:id/audio.:ext([a-z0-9]{2,5})', playRecording as any);
 // Public: which institute owns the domain this page was opened on (custom domains).
 // PDFs for WhatsApp template headers — Meta downloads them from here at every send (public by design).
 router.get('/public/wa-files/:tenantId/:name', servePdf);

@@ -94,9 +94,12 @@ const StageChangeDialog: React.FC<Props> = ({ open, onClose, leadIds, initialSta
   const needSub = !bulk && subs.length > 0;
   // A sub-stage that requires a reason but has no reasons listed yet asks for a typed one
   // (the server accepts that too), instead of blocking with nothing to pick.
-  const needReasonFromList = !!sub?.requiresReason && reasons.length > 0;
-  const subNeedsTypedReason = !!sub?.requiresReason && reasons.length === 0;
-  const stageNeedsReason = !!stage && (!!stage.requiresReason || stage.name === 'Not Interested');
+  // A Lost stage always needs a reason (picked from the sub-stage's list, else typed).
+  const lostTarget = !!stage && (!!stage.isLostStage || stage.milestone === 'lost' || stage.milestoneEffective === 'lost');
+  const subNeedsReason = !!sub && (sub.requiresReason || lostTarget);
+  const needReasonFromList = subNeedsReason && reasons.length > 0;
+  const subNeedsTypedReason = subNeedsReason && reasons.length === 0;
+  const stageNeedsReason = !!stage && (!!stage.requiresReason || stage.name === 'Not Interested' || lostTarget);
   const needTypedReason = (stageNeedsReason && !reason && !needReasonFromList) || subNeedsTypedReason;
   const needDetail = !!reason?.requiresDetail;
   const needNote = !!(stage?.requiresNote || sub?.requiresNote);

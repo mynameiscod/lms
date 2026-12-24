@@ -160,8 +160,11 @@ export async function changeStage(input: StageChangeInput): Promise<StageChangeR
   const note = clean(input.note, 2000);
   const skipsRules = source === 'convert' || source === 'outpero' || source === 'automation' || source === 'reopen';
 
+  // A Lost stage always needs a reason (owner decision 2026-12-24: the lost reason feeds the ad
+  // tools and the reports, and 17 leads in a month were marked Lost with none).
+  const lostTarget = !!stage.isLostStage || stage.category === 'lost' || stage.milestone === 'lost';
   if (!skipsRules) {
-    if (sub?.requiresReason && !reason) {
+    if (sub && (sub.requiresReason || lostTarget) && !reason) {
       // A sub-stage can require a reason before anyone has added reasons to its list —
       // then a typed reason is accepted instead of leaving people stuck.
       const hasList = await LeadReason.exists({ tenantId: tid, subStageId: sub._id, isActive: true });
@@ -169,7 +172,7 @@ export async function changeStage(input: StageChangeInput): Promise<StageChangeR
       if (!reasonText) throw new LifecycleError(400, `Type a reason for "${sub.name}"`, 'REASON_REQUIRED');
     }
     if (reason?.requiresDetail && !reasonDetail) throw new LifecycleError(400, `Add details for "${reason.name}"`, 'DETAIL_REQUIRED');
-    const stageNeedsReason = !!stage.requiresReason || stage.name === 'Not Interested';
+    const stageNeedsReason = !!stage.requiresReason || stage.name === 'Not Interested' || lostTarget;
     if (stageNeedsReason && !reason && !reasonText) throw new LifecycleError(400, `A reason is required when moving a lead to "${stage.name}"`, 'REASON_REQUIRED');
     if ((stage.requiresNote || sub?.requiresNote) && !note) throw new LifecycleError(400, 'A note is required here', 'NOTE_REQUIRED');
   }

@@ -13,7 +13,7 @@ import './BulkReassignDialog.css';
 interface Counsellor { _id: string; name: string; roleName: string; openLeads: number; inRoundRobin: boolean; available: boolean }
 interface ReasonOpt { _id: string; name: string; isActive: boolean; requiresDetail?: boolean }
 interface SubOpt { _id: string; name: string; isActive: boolean; requiresReason?: boolean; requiresNote?: boolean; reasons?: ReasonOpt[] }
-interface StageOpt { _id: string; name: string; isActive: boolean; milestone?: string; requiresReason?: boolean; requiresNote?: boolean; subStages: SubOpt[] }
+interface StageOpt { _id: string; name: string; isActive: boolean; milestone?: string; milestoneEffective?: string; isLostStage?: boolean; requiresReason?: boolean; requiresNote?: boolean; subStages: SubOpt[] }
 interface Preview {
   total: number; toReassign: number; pickedLabel: string; stageName: string | null; warnings: string[];
   perCounsellor: { userId: string; name: string; count: number; openBefore: number }[];
@@ -104,9 +104,12 @@ const BulkReassignDialog: React.FC<Props> = ({ open, onClose, selectedIds, filte
   const reasons = useMemo(() => (sub?.reasons || []).filter(r => r.isActive), [sub]);
   const reason = useMemo(() => reasons.find(r => r._id === reasonId) || null, [reasons, reasonId]);
   // What the picked stage asks for: the same rules as moving one lead (the server checks them too).
-  const needReasonFromList = !!sub?.requiresReason && reasons.length > 0;
-  const stageNeedsReason = !!stage && (!!stage.requiresReason || stage.name === 'Not Interested');
-  const needTypedReason = (!!sub?.requiresReason && reasons.length === 0) || (stageNeedsReason && !reason && !needReasonFromList);
+  // A Lost stage always needs a reason (picked from the sub-stage's list, else typed).
+  const lostTarget = !!stage && (!!stage.isLostStage || stage.milestone === 'lost' || stage.milestoneEffective === 'lost');
+  const subNeedsReason = !!sub && (!!sub.requiresReason || lostTarget);
+  const needReasonFromList = subNeedsReason && reasons.length > 0;
+  const stageNeedsReason = !!stage && (!!stage.requiresReason || stage.name === 'Not Interested' || lostTarget);
+  const needTypedReason = (subNeedsReason && reasons.length === 0) || (stageNeedsReason && !reason && !needReasonFromList);
   const needDetail = !!reason?.requiresDetail;
   const needNote = !!(stage?.requiresNote || sub?.requiresNote);
   const missing = !stageId ? ''

@@ -176,7 +176,8 @@ const LeadsAnalysis: React.FC = () => {
     try {
       sessionStorage.setItem('leadDashboard.state.v1', JSON.stringify({
         rangeKey: 'custom', custom: { from: range.from, to: range.to }, tab: 'all', page: 1, countByV2: 'created',
-        filters: { stageId: '', subStageId: '', course: '', source: '', campaign: report.name, assignedTo: '', teamManager: '', gender: '', reached: '', dateField: '' },
+        // 'enquired' = came in or re-enquired in the dates, so the leads that came back are listed too.
+        filters: { stageId: '', subStageId: '', course: '', source: '', campaign: report.name, assignedTo: '', teamManager: '', gender: '', reached: '', dateField: 'enquired' },
       }));
     } catch { /* storage unavailable */ }
     navigate('/leads');
@@ -218,7 +219,7 @@ const LeadsAnalysis: React.FC = () => {
           <div>
             <p className="la-eyebrow">Leads › Leads Analysis</p>
             <h1>Leads Analysis</h1>
-            <p className="la-sub">Every campaign: leads that came in between the dates, and where they are today. Pick one for its full report.</p>
+            <p className="la-sub">Every campaign: leads that came in, or came back through it, between the dates, and where they are today. Pick one for its full report.</p>
           </div>
         </div>
         {dateBar}
@@ -237,7 +238,7 @@ const LeadsAnalysis: React.FC = () => {
                   {rows.map((r) => (
                     <tr key={r.key} tabIndex={0} onClick={() => update({ campaign: r.key })} onKeyDown={(e) => { if (e.key === 'Enter') update({ campaign: r.key }); }}>
                       <td className={r.key === 'none' ? 'la-muted' : 'la-strong'}>{r.name}<div className="la-small">{r.sources.map((s: string) => SOURCE_LABEL[s] || s).join(' · ')}</div></td>
-                      <td className="n la-strong">{num(r.leads)}</td>
+                      <td className="n la-strong">{num(r.leads)}{r.cameBack > 0 && <div className="la-small la-nowrap" title="Already a lead, filled this campaign's form again">{num(r.newLeads)} new · {num(r.cameBack)} back</div>}</td>
                       <td className="n">{num(r.connected)} <span className="la-muted">({pc(r.connectedPct)})</span></td>
                       <td className={`n ${r.lostPct >= 50 && r.leads >= 5 ? 'la-bad' : ''}`}>{num(r.lost)} <span className="la-muted">({pc(r.lostPct)})</span></td>
                       <td className="n">{num(r.seatReserved)} <span className="la-muted">({pc(r.seatReservedPct)})</span></td>
@@ -279,7 +280,7 @@ const LeadsAnalysis: React.FC = () => {
         <div>
           <p className="la-eyebrow"><button type="button" className="la-link la-noprint" onClick={() => update({ campaign: null })}>Leads Analysis</button><span className="la-print-only">Leads Analysis</span> › Campaign report</p>
           <h1>{report?.name || 'Loading…'}</h1>
-          {report && <p className="la-sub">{report.sources.map((s: string) => SOURCE_LABEL[s] || s).join(' · ') || '—'}{report.startedAt ? ` · first lead ${fmtDate(istIso(new Date(report.startedAt)))}` : ''} · leads that came in {rangeLabel}</p>}
+          {report && <p className="la-sub">{report.sources.map((s: string) => SOURCE_LABEL[s] || s).join(' · ') || '—'}{report.startedAt ? ` · started ${fmtDate(istIso(new Date(report.startedAt)))}` : ''} · leads that came in or came back {rangeLabel}</p>}
         </div>
         <div className="la-actions la-noprint">
           {canExport && <button type="button" className="la-btn" onClick={download} disabled={!report || downloading}><i className="bi bi-file-earmark-excel" aria-hidden="true" /> {downloading ? 'Preparing…' : 'Excel'}</button>}
@@ -302,7 +303,7 @@ const LeadsAnalysis: React.FC = () => {
       {!report || loading ? <div className="la-skeleton" /> : (
         <>
           <div className="la-kpis">
-            {kpi('Leads', t.leads, 'came in', '', prev?.leads)}
+            {kpi('Leads', t.leads, t.cameBack ? `${num(t.newLeads)} new · ${num(t.cameBack)} came back` : 'all new', '', prev?.leads)}
             {kpi('Contacted', t.contacted, `${pc(t.contactedPct)} of ${num(t.leads)}`)}
             {kpi('Connected', t.connected, `${pc(t.connectedPct)} of ${num(t.leads)}`, '', prev?.connected)}
             {kpi('Qualified', t.qualified, `${pc(t.qualifiedPct)} of ${num(t.leads)}`)}
@@ -328,7 +329,7 @@ const LeadsAnalysis: React.FC = () => {
               <h2>Funnel</h2>
               <p className="la-sub">Number and % of the {num(t.leads)} leads that reached each step.</p>
               {report.funnel.map((f: any, i: number) => <Bar key={f.key} label={f.label} count={f.count} pct={f.pct} max={t.leads} tone={i < 3 ? 'navy' : 'teal'} />)}
-              {t.medianFirstCallMin !== null && <p className="la-note">Half the leads got their first call within <b>{t.medianFirstCallMin < 120 ? `${t.medianFirstCallMin} min` : `${Math.round(t.medianFirstCallMin / 60)} h`}</b> of coming in.</p>}
+              {t.medianFirstCallMin !== null && <p className="la-note">Half the leads got their first call within <b>{t.medianFirstCallMin < 120 ? `${t.medianFirstCallMin} min` : `${Math.round(t.medianFirstCallMin / 60)} h`}</b> of coming in{t.cameBack ? ' (new leads only)' : ''}.</p>}
             </div>
             <div className="la-card">
               <h2>Why leads were lost</h2>
@@ -383,7 +384,7 @@ const LeadsAnalysis: React.FC = () => {
             </div>
           </div>
 
-          <p className="la-note">Counted: leads that came in between the dates, with where they are today. A step counts once the lead reached it, even if it moved on. Lost = in a Lost stage now.{report.truncated ? ' Only the first 50,000 leads are counted.' : ''}</p>
+          <p className="la-note">Counted: leads that came in between the dates, and leads that were already in the CRM and filled this campaign's form again then ("came back"), with where they are today. A step counts once the lead reached it, even if it moved on. Lost = in a Lost stage now.{report.truncated ? ' Only the first 50,000 leads are counted.' : ''}</p>
         </>
       )}
     </div>

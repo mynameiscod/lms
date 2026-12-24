@@ -15,6 +15,7 @@ import LeadStage from '../../models/LeadStage';
 import AdSpendDaily from '../../models/AdSpendDaily';
 import { campaignList, campaignReport, lossGroupOf, educationOf, NO_CAMPAIGN } from '../../services/leadsAnalysisService';
 import { permissionsOf, ROLE_PERMISSIONS, SUPER_ADMIN_GRANTED } from '../../middleware/roleGuard';
+import { reEnquiryAdFields } from '../../controllers/metaLeadAdsController';
 
 const T = new mongoose.Types.ObjectId();
 const U = new mongoose.Types.ObjectId();
@@ -126,6 +127,62 @@ it("builds one campaign's full report", async () => {
 
   const none: any = await campaignReport({ ...range(), key: NO_CAMPAIGN, showSpend: true });
   expect(none.totals.leads).toBe(1);
+});
+
+describe('leads that came back through another campaign', () => {
+  const DAY = 86_400_000; const ago = (d: number) => new Date(Date.now() - d * DAY);
+  const istDay = (d: Date) => new Date(d.getTime() + 330 * 60_000).toISOString().slice(0, 10);
+  async function seedReturns() {
+    const open = await LeadStage.create({ tenantId: T, name: 'Contacting', order: 0, color: '#000000', milestone: 'contacting' } as any);
+    const mk = async (createdAt: Date, extra: any) => {
+      const l: any = await Lead.create({ tenantId: T, name: 'x', phone: String(Math.random()).slice(2, 12), stageId: open._id, createdBy: U, courseInterest: [], ...extra } as any);
+      await Lead.collection.updateOne({ _id: l._id }, { $set: { createdAt, lastEnquiryAt: extra.lastEnquiryAt || createdAt } });
+    };
+    // A new lead from GetNos.
+    await mk(ago(2), { sourceDetails: { campaignName: 'GetNos', metaCampaignId: 'g1', adId: 'gA', adName: 'GN Reel' }, utmParams: { campaign: 'GetNos' } });
+    // From May (came through DA), filled the GetNos form 3 days ago: the old code renamed it but kept DA's id.
+    await mk(ago(200), { sourceDetails: { campaignName: 'GetNos', metaCampaignId: 'd1' }, utmParams: { campaign: 'DA' }, reEnquiryCount: 1,
+      reEnquiries: [{ at: ago(3), channel: 'meta_form', campaignName: 'GetNos', adId: 'gA', adName: 'GN Reel' }], lastEnquiryAt: ago(3) });
+    // An older return saved without the campaign on the repeat.
+    await mk(ago(100), { sourceDetails: { campaignName: 'GetNos', metaCampaignId: 'd1' }, reEnquiryCount: 1, reEnquiries: [{ at: ago(4), channel: 'meta_form' }], lastEnquiryAt: ago(4) });
+    // Came through DA 5 days ago and back through GetNos yesterday: one lead for each.
+    await mk(ago(5), { sourceDetails: { campaignName: 'GetNos', metaCampaignId: 'd1' }, utmParams: { campaign: 'DA' }, reEnquiryCount: 1,
+      reEnquiries: [{ at: ago(1), channel: 'meta_form', campaignName: 'GetNos' }], lastEnquiryAt: ago(1) });
+    const spend = (d: Date, campaignId: string, campaignName: string, adId: string, amount: number) => AdSpendDaily.create({ tenantId: T, day: istDay(d), date: d, campaignId, campaignName, adId, adName: adId, spend: amount, impressions: 1, clicks: 1, currency: 'INR' } as any);
+    await spend(ago(10), 'g1', 'GetNos', 'gA', 300);
+    await spend(ago(2), 'g1', 'GetNos', 'gA', 200);
+    await spend(ago(2), 'd1', 'DA', 'dA', 2000);
+  }
+  const last15 = () => ({ tenantId: String(T), from: ago(15), to: new Date(Date.now() + 60_000), scope: {} });
+
+  it('counts them as came back, adds only this campaign\'s spend, and starts on the first spend day', async () => {
+    await seedReturns();
+    const r: any = await campaignReport({ ...last15(), key: 'n:getnos', showSpend: true });
+    expect(r.totals).toMatchObject({ leads: 4, newLeads: 1, cameBack: 3 });
+    expect(r.cost.spend).toBe(500); // not + DA's 2000
+    expect(istDay(new Date(r.startedAt))).toBe(istDay(ago(10)));
+    expect(r.ads.find((a: any) => a.label === 'GN Reel')).toMatchObject({ leads: 2, spend: 500 });
+
+    const list: any = await campaignList({ ...last15(), showSpend: true });
+    const by = Object.fromEntries(list.campaigns.map((c: any) => [c.name, c]));
+    expect(by.GetNos).toMatchObject({ leads: 4, newLeads: 1, cameBack: 3, spend: 500 });
+    expect(by.DA).toMatchObject({ leads: 1, newLeads: 1, cameBack: 0, spend: 2000 });
+    expect(list.total.leads).toBe(4);
+  });
+
+  it('counts the May lead under the campaign it first came from, in May', async () => {
+    await seedReturns();
+    const may = { tenantId: String(T), from: ago(201), to: ago(199), scope: {} };
+    const list: any = await campaignList({ ...may, showSpend: false });
+    expect(list.campaigns.map((c: any) => [c.key, c.leads])).toEqual([['n:da', 1]]);
+    const r: any = await campaignReport({ ...may, key: 'n:getnos', showSpend: false });
+    expect(r.totals.leads).toBe(0);
+  });
+
+  it('a returning Meta lead takes the new ad and campaign id with the name', () => {
+    expect(reEnquiryAdFields({ id: '1', created_time: '', field_data: [], campaign_id: 'g1', campaign_name: 'GetNos', ad_id: 'gA', ad_name: 'GN Reel', adset_id: 's1', adset_name: 'Set' }))
+      .toEqual({ 'sourceDetails.metaCampaignId': 'g1', 'sourceDetails.metaAdSetId': 's1', 'sourceDetails.adId': 'gA', 'sourceDetails.adName': 'GN Reel', 'sourceDetails.adSetName': 'Set' });
+  });
 });
 
 it('System Admin has it by default; other roles only when a super admin gives it', async () => {

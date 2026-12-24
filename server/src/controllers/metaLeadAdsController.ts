@@ -120,6 +120,18 @@ function metaAttribution(leadData: MetaLeadData): Record<string, any> {
   return out;
 }
 
+/** For a person who came back through a new ad: that ad's names and ids (unset when Meta sent none). */
+export function reEnquiryAdFields(leadData: MetaLeadData): Record<string, any> {
+  const a = metaAttribution(leadData);
+  return {
+    'sourceDetails.metaCampaignId': a.metaCampaignId ?? null,
+    'sourceDetails.metaAdSetId': a.metaAdSetId ?? null,
+    'sourceDetails.adId': leadData.ad_id ? String(leadData.ad_id) : null,
+    'sourceDetails.adName': leadData.ad_name || null,
+    'sourceDetails.adSetName': leadData.adset_name || null,
+  };
+}
+
 // ===================== HELPER: Fetch Lead Data from Meta Graph API =====================
 
 // Meta sends only id, created_time and field_data unless the ad fields are asked for by name
@@ -687,6 +699,9 @@ async function importMetaSubmission(
         $set: {
           'sourceDetails.formId': formId,
           'sourceDetails.campaignName': leadData.campaign_name || existing.get('sourceDetails.campaignName'),
+          // The ad that brought them back, with its ids, so the name and the id always name the same
+          // campaign (before, an old campaign id stayed and reports added that campaign's spend).
+          ...(leadData.campaign_name ? reEnquiryAdFields(leadData) : {}),
         },
       }
     );

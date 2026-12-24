@@ -3,14 +3,19 @@
  * lost ones were lost, and who the leads are.
  *
  * DEFINITIONS (shown on the page too):
- *  - The leads are those that CAME IN between the dates (createdAt). Every number is where those
- *    leads are today: a lead that came in on 3 Dec and reserved a seat on 20 Dec counts as a seat.
+ *  - A campaign's leads are the people who filled its form between the dates: NEW leads (came in
+ *    then) and leads that CAME BACK (already a lead, filled this campaign's form again then — see
+ *    campaignVisits). Every number is where those leads are today: a lead that came in on 3 Dec and
+ *    reserved a seat on 20 Dec counts as a seat.
  *  - A lead "reached" a step if Lead.milestones.<step>At is set (written once, never undone).
  *  - Lost = the lead's stage is a Lost stage now. Open = neither lost nor enrolled.
  *  - A campaign is its name (Meta campaign name, else utm_campaign), case ignored, so the same
  *    campaign from a Meta form and from the website is one row. Leads with neither = "No campaign".
- *  - Spend is Meta spend synced for the same days (AdSpendDaily), matched on the Meta campaign id,
- *    else the name. Shown only to people allowed to see spend.
+ *  - Spend is Meta spend synced for the same days (AdSpendDaily) for the Meta campaigns of that
+ *    name, plus the campaign ids of new leads that never came back (a returning lead used to keep
+ *    its OLD campaign id under the new name, which added another campaign's spend). Shown only to
+ *    people allowed to see spend.
+ *  - "Since campaign started" = the first day Meta shows spend for it, else its first lead.
  *  - Loss reasons: whatever the counsellor picked or typed is put into ONE main group by the rules
  *    in lossGroupOf (the page lists every original text and the group it went to).
  *  - Education: read from the lead form's answers (the same reading as lead priority).
@@ -139,7 +144,49 @@ export function locationOf(lead: any): string {
 
 export const NO_CAMPAIGN = 'none';
 const campaignNameOf = (l: any) => String(l.sourceDetails?.campaignName || l.utmParams?.campaign || '').trim();
-export const campaignKeyOf = (l: any) => { const n = campaignNameOf(l); return n ? `n:${n.toLowerCase()}` : NO_CAMPAIGN; };
+const keyOfName = (n: unknown) => { const t = String(n || '').trim(); return t ? `n:${t.toLowerCase()}` : NO_CAMPAIGN; };
+export const campaignKeyOf = (l: any) => keyOfName(campaignNameOf(l));
+
+export interface Visit { kind: 'new' | 'back'; at: Date; adId?: string; adName?: string; adSetName?: string }
+/**
+ * The campaigns a lead counts for between the dates, and how:
+ *  - 'new': it came in then, under its campaign.
+ *  - 'back': it was already a lead and filled that campaign's form again then (reEnquiries). A
+ *    returning lead takes the new campaign's name but keeps its first date, so without this it was
+ *    counted under the new campaign on its OLD date (a lead from May showed up as this campaign's
+ *    "first lead") and was missing from the dates it actually came back in.
+ * Older returns were sometimes saved without a campaign on the repeat: a lead that came in before
+ * the dates, has its campaign name, no repeat naming it, and last enquired in the dates came back then.
+ */
+export function campaignVisits(l: any, from: Date, to: Date): Map<string, Visit> {
+  const out = new Map<string, Visit>();
+  const inRange = (d: any) => { if (!d) return false; const t = new Date(d).getTime(); return t >= from.getTime() && t <= to.getTime(); };
+  const reps: any[] = Array.isArray(l.reEnquiries) ? l.reEnquiries : [];
+  const cur = campaignKeyOf(l);
+  const created = new Date(l.createdAt);
+  if (inRange(created)) {
+    // A repeat renames the lead's campaign; utm_campaign keeps the first one, so when a repeat named
+    // the current campaign, the lead first came in through its utm campaign.
+    const renamed = reps.some((r) => keyOfName(r.campaignName) === cur);
+    const firstKey = renamed && keyOfName(l.utmParams?.campaign) !== NO_CAMPAIGN ? keyOfName(l.utmParams.campaign) : cur;
+    const ad = firstKey === cur ? { adId: l.sourceDetails?.adId, adName: l.sourceDetails?.adName, adSetName: l.sourceDetails?.adSetName } : {};
+    out.set(firstKey, { kind: 'new', at: created, ...ad });
+  }
+  for (const r of reps) {
+    const k = keyOfName(r.campaignName);
+    if (k === NO_CAMPAIGN || !inRange(r.at)) continue;
+    const prev = out.get(k);
+    if (prev?.kind === 'new') continue;
+    // Several returns through one campaign in the dates: one lead, dated by the latest.
+    if (!prev || new Date(r.at) > prev.at) out.set(k, { kind: 'back', at: new Date(r.at), adId: r.adId, adName: r.adName });
+  }
+  if (created < from && cur !== NO_CAMPAIGN && !out.has(cur) && !reps.some((r) => keyOfName(r.campaignName) === cur) && inRange(l.lastEnquiryAt)) {
+    out.set(cur, { kind: 'back', at: new Date(l.lastEnquiryAt) });
+  }
+  return out;
+}
+/** Leads whose campaign id can be trusted for spend: they came in through it and never came back. */
+const trustedCampaignId = (l: any) => (!l.reEnquiryCount && l.sourceDetails?.metaCampaignId ? String(l.sourceDetails.metaCampaignId) : null);
 
 // ── Shared counting ──────────────────────────────────────────────────────────
 
@@ -157,6 +204,11 @@ function tally(leads: any[], c: Ctx) {
   const enrolled = steps.enrolled;
   const open = leads.filter((l) => !isLost(l, c) && !isEnrolled(l)).length;
   return { leads: leads.length, ...steps, lost, open, enrolled };
+}
+/** tally() plus how many were new and how many came back. */
+function tallyVisits(rows: { lead: any; visit: Visit }[], c: Ctx) {
+  const back = rows.filter((r) => r.visit.kind === 'back').length;
+  return { ...tally(rows.map((r) => r.lead), c), newLeads: rows.length - back, cameBack: back };
 }
 
 /** One breakdown row: a group of leads and how far they got. */
@@ -190,17 +242,24 @@ export interface AnalysisInput { tenantId: string; scope: Record<string, any>; f
 
 const SELECT = 'name phone createdAt stageId assignedTo source milestones lostReason lostReasonCategory customFields interests.location priority '
   + 'sourceDetails.campaignName sourceDetails.metaCampaignId sourceDetails.adId sourceDetails.adName sourceDetails.adSetName utmParams.campaign '
-  + 'telecallerMetrics.firstCallAt assignment.firstCallAt assignment.assignedAt';
+  + 'telecallerMetrics.firstCallAt assignment.firstCallAt assignment.assignedAt reEnquiries reEnquiryCount lastEnquiryAt';
+const VISIT_FIELDS = 'createdAt sourceDetails.campaignName sourceDetails.adId sourceDetails.adName sourceDetails.adSetName utmParams.campaign reEnquiries.at reEnquiries.campaignName reEnquiries.adId reEnquiries.adName reEnquiryCount lastEnquiryAt';
 
 function baseFilter(i: AnalysisInput) {
-  const f: any = { tenantId: new mongoose.Types.ObjectId(i.tenantId), ...i.scope, createdAt: { $gte: i.from, $lte: i.to } };
-  if (i.source) f.source = String(i.source).slice(0, 60);
-  if (i.course) f.courseInterest = new RegExp(String(i.course).slice(0, 100).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
-  return f;
+  const range = { $gte: i.from, $lte: i.to };
+  // Came in, or came back, in the dates (campaignVisits decides which campaign each counts for).
+  // Each part in its own $and entry, so none can replace another's $or/$and (the role scope has them).
+  const parts: any[] = [{ tenantId: new mongoose.Types.ObjectId(i.tenantId) }, { $or: [{ createdAt: range }, { 'reEnquiries.at': range }, { lastEnquiryAt: range }] }];
+  if (i.scope && Object.keys(i.scope).length) parts.push(i.scope);
+  if (i.source) parts.push({ source: String(i.source).slice(0, 60) });
+  if (i.course) parts.push({ courseInterest: new RegExp(String(i.course).slice(0, 100).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i') });
+  return parts;
 }
 
 async function loadLeads(i: AnalysisInput, extra: any = {}, select = SELECT) {
-  const rows = await Lead.find({ ...baseFilter(i), ...extra }).select(select).limit(MAX_LEADS + 1).lean();
+  const parts = baseFilter(i);
+  if (Object.keys(extra).length) parts.push(extra);
+  const rows = await Lead.find({ $and: parts }).select(select).limit(MAX_LEADS + 1).lean();
   return { leads: rows.slice(0, MAX_LEADS), truncated: rows.length > MAX_LEADS };
 }
 
@@ -222,29 +281,41 @@ const FIT = new Set<EducationGroup>(['btech', 'computer', 'degree', 'pg', 'diplo
 
 export async function campaignList(i: AnalysisInput) {
   const c = await context(i.tenantId);
-  const { leads, truncated } = await loadLeads(i, {}, 'createdAt stageId source milestones customFields sourceDetails.campaignName sourceDetails.metaCampaignId sourceDetails.platform utmParams.campaign');
-  const spend = i.showSpend ? await getSpendByCampaign(i.tenantId, i.from, i.to).catch(() => [] as Spend[]) : [];
-  const groups = new Map<string, { name: string; ids: Set<string>; sources: Map<string, number>; leads: any[] }>();
+  const { leads, truncated } = await loadLeads(i, {}, `stageId source milestones customFields sourceDetails.metaCampaignId sourceDetails.platform ${VISIT_FIELDS}`);
+  // Loaded for everyone (Meta's spelling of a name); the money goes out only with showSpend.
+  const spend = await getSpendByCampaign(i.tenantId, i.from, i.to).catch(() => [] as Spend[]);
+  const groups = new Map<string, { name: string; metaName: boolean; ids: Set<string>; sources: Map<string, number>; rows: { lead: any; visit: Visit }[] }>();
+  const counted: any[] = [];
   for (const l of leads) {
-    const key = campaignKeyOf(l);
-    const g = groups.get(key) || { name: campaignNameOf(l) || 'No campaign', ids: new Set<string>(), sources: new Map(), leads: [] };
-    if (l.sourceDetails?.metaCampaignId) g.ids.add(String(l.sourceDetails.metaCampaignId));
-    // Show the Meta spelling of the name when there is one (utm_campaign is often lower case).
-    if (l.sourceDetails?.campaignName && !g.leads.some((x) => x.sourceDetails?.campaignName)) g.name = String(l.sourceDetails.campaignName).trim();
-    g.sources.set(l.source || 'other', (g.sources.get(l.source || 'other') || 0) + 1);
-    g.leads.push(l);
-    groups.set(key, g);
+    const visits = campaignVisits(l, i.from, i.to);
+    if (visits.size) counted.push(l);
+    for (const [key, visit] of visits) {
+      const g = groups.get(key) || { name: '', metaName: false, ids: new Set<string>(), sources: new Map(), rows: [] };
+      if (visit.kind === 'new') { const id = trustedCampaignId(l); if (id) g.ids.add(id); }
+      // Show the Meta spelling of the name when there is one (utm_campaign is often lower case).
+      const own = key !== NO_CAMPAIGN && keyOfName(l.sourceDetails?.campaignName) === key ? String(l.sourceDetails.campaignName).trim() : '';
+      const fromRep = (l.reEnquiries || []).map((r: any) => String(r.campaignName || '').trim()).find((n: string) => keyOfName(n) === key) || '';
+      if (own && !g.metaName) { g.name = own; g.metaName = true; } else if (!g.name) {
+        const utm = keyOfName(l.utmParams?.campaign) === key ? String(l.utmParams?.campaign || '').trim() : '';
+        g.name = key === NO_CAMPAIGN ? 'No campaign' : own || fromRep || utm || key.slice(2);
+      }
+      g.sources.set(l.source || 'other', (g.sources.get(l.source || 'other') || 0) + 1);
+      g.rows.push({ lead: l, visit });
+      groups.set(key, g);
+    }
   }
   const used = new Set<string>();
   const rows = [...groups.entries()].map(([key, g]) => {
-    const t = tally(g.leads, c);
+    const t = tallyVisits(g.rows, c);
+    const gl = g.rows.map((r) => r.lead);
     const sp = key === NO_CAMPAIGN || !i.showSpend ? null : spendFor(g.ids, g.name, spend, used);
-    const fit = g.leads.filter((l) => FIT.has(educationOf(l.customFields))).length;
-    const known = g.leads.filter((l) => educationOf(l.customFields) !== 'unknown').length;
+    const fit = gl.filter((l) => FIT.has(educationOf(l.customFields))).length;
+    const known = gl.filter((l) => educationOf(l.customFields) !== 'unknown').length;
     return {
-      key, name: key === NO_CAMPAIGN ? 'No campaign' : g.name,
+      key, name: key === NO_CAMPAIGN ? 'No campaign' : (g.metaName ? g.name : spend.find((x) => keyOfName(x.campaignName) === key)?.campaignName.trim() || g.name),
       sources: [...g.sources.entries()].sort((a, b) => b[1] - a[1]).map(([s]) => s).slice(0, 3),
-      leads: t.leads, connected: t.connected, connectedPct: pct(t.connected, t.leads),
+      leads: t.leads, newLeads: t.newLeads, cameBack: t.cameBack,
+      connected: t.connected, connectedPct: pct(t.connected, t.leads),
       lost: t.lost, lostPct: pct(t.lost, t.leads),
       seatReserved: t.seatReserved, seatReservedPct: pct(t.seatReserved, t.leads),
       enrolled: t.enrolled, enrolledPct: pct(t.enrolled, t.leads), open: t.open,
@@ -252,7 +323,7 @@ export async function campaignList(i: AnalysisInput) {
       ...(i.showSpend ? { spend: sp, costPerLead: per(sp, t.leads), costPerAdmission: per(sp, t.enrolled) } : {}),
     };
   }).sort((a, b) => (a.key === NO_CAMPAIGN ? 1 : b.key === NO_CAMPAIGN ? -1 : b.leads - a.leads));
-  return { range: { from: i.from, to: i.to }, truncated, showSpend: i.showSpend, canExport: !!i.canExport, total: tally(leads, c), campaigns: rows };
+  return { range: { from: i.from, to: i.to }, truncated, showSpend: i.showSpend, canExport: !!i.canExport, total: tally(counted, c), campaigns: rows };
 }
 
 // ── One campaign ─────────────────────────────────────────────────────────────
@@ -263,29 +334,63 @@ function campaignFilter(key: string) {
   }
   const name = key.replace(/^n:/, '');
   const re = new RegExp(`^\\s*${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`, 'i');
-  return { $or: [{ 'sourceDetails.campaignName': re }, { 'sourceDetails.campaignName': { $in: [null, ''] }, 'utmParams.campaign': re }, { 'sourceDetails.campaignName': { $exists: false }, 'utmParams.campaign': re }] };
+  return { $or: [{ 'sourceDetails.campaignName': re }, { 'sourceDetails.campaignName': { $in: [null, ''] }, 'utmParams.campaign': re }, { 'sourceDetails.campaignName': { $exists: false }, 'utmParams.campaign': re }, { 'reEnquiries.campaignName': re }] };
 }
 
 const median = (xs: number[]) => { if (!xs.length) return null; const s = [...xs].sort((a, b) => a - b); return s[Math.floor(s.length / 2)]; };
+
+const exactI = (n: string) => new RegExp(`^\\s*${n.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`, 'i');
+/**
+ * When the campaign started, for "Since campaign started": the first day Meta shows spend for it,
+ * else its first lead (a new one, or the first time somebody came back through it). Not the oldest
+ * lead carrying its name: a lead from May that came back through it in December carries the name.
+ */
+async function campaignStart(i: AnalysisInput, key: string, name: string, ids: Set<string>): Promise<Date | null> {
+  const tid = new mongoose.Types.ObjectId(i.tenantId);
+  if (key !== NO_CAMPAIGN) {
+    const sp: any = await AdSpendDaily.findOne({ tenantId: tid, spend: { $gt: 0 }, $or: [{ campaignName: exactI(name) }, ...(ids.size ? [{ campaignId: { $in: [...ids] } }] : [])] })
+      .sort({ day: 1 }).select('day date').lean();
+    if (sp?.date) return new Date(sp.date);
+    if (sp?.day) return new Date(`${sp.day}T00:00:00+05:30`);
+  }
+  const scope = i.scope && Object.keys(i.scope).length ? [i.scope] : [];
+  const fresh: any = await Lead.findOne({ $and: [{ tenantId: tid }, ...scope, campaignFilter(key), { $or: [{ reEnquiryCount: { $in: [0, null] } }, { reEnquiryCount: { $exists: false } }] }] })
+    .sort({ createdAt: 1 }).select('createdAt').lean();
+  let at: Date | null = fresh?.createdAt ? new Date(fresh.createdAt) : null;
+  if (key !== NO_CAMPAIGN) {
+    const rows = await Lead.aggregate([
+      { $match: { $and: [{ tenantId: tid }, ...scope, { 'reEnquiries.campaignName': exactI(name) }] } },
+      { $unwind: '$reEnquiries' }, { $match: { 'reEnquiries.campaignName': exactI(name) } },
+      { $group: { _id: null, at: { $min: '$reEnquiries.at' } } },
+    ]);
+    const back = rows[0]?.at ? new Date(rows[0].at) : null;
+    if (back && (!at || back < at)) at = back;
+  }
+  return at;
+}
 
 export async function campaignReport(i: AnalysisInput & { key: string; compare?: boolean }) {
   const key = i.key === NO_CAMPAIGN ? NO_CAMPAIGN : `n:${i.key.replace(/^n:/, '').trim().toLowerCase()}`;
   const c = await context(i.tenantId);
   const { leads: all, truncated } = await loadLeads(i, campaignFilter(key));
-  // The regex is a superset (a Meta name beats a utm one): keep exactly this campaign's leads.
-  const leads = all.filter((l) => campaignKeyOf(l) === key);
-  const t = tally(leads, c);
-  // The campaign's first lead ever (for "Since campaign started").
-  const first: any = await Lead.findOne({ tenantId: new mongoose.Types.ObjectId(i.tenantId), ...i.scope, ...campaignFilter(key) }).sort({ createdAt: 1 }).select('createdAt').lean();
-  const name = key === NO_CAMPAIGN ? 'No campaign' : (leads.map((l) => String(l.sourceDetails?.campaignName || '').trim()).find(Boolean) || leads.map(campaignNameOf).find(Boolean) || key.slice(2));
-  const ids = new Set<string>(leads.map((l) => l.sourceDetails?.metaCampaignId).filter(Boolean).map(String));
+  // The query is a superset: keep the leads that came in, or came back, through this campaign in the dates.
+  const visitRows = all.map((lead) => ({ lead, visit: campaignVisits(lead, i.from, i.to).get(key) })).filter((r): r is { lead: any; visit: Visit } => !!r.visit);
+  const leads = visitRows.map((r) => r.lead);
+  const visitOf = new Map<any, Visit>(visitRows.map((r) => [r.lead, r.visit]));
+  const t = tallyVisits(visitRows, c);
+  const name = key === NO_CAMPAIGN ? 'No campaign' : (leads.map((l) => String(l.sourceDetails?.campaignName || '').trim()).find((n) => keyOfName(n) === key)
+    || leads.flatMap((l) => (l.reEnquiries || []).map((r: any) => String(r.campaignName || '').trim())).find((n) => keyOfName(n) === key)
+    || leads.map(campaignNameOf).find(Boolean) || key.slice(2));
+  const ids = new Set<string>(visitRows.filter((r) => r.visit.kind === 'new').map((r) => trustedCampaignId(r.lead)).filter((x): x is string => !!x));
+  const startedAt = await campaignStart(i, key, name, ids);
 
   // Previous period of the same length, for ▲/▼.
-  let previous: ReturnType<typeof tally> | null = null;
+  let previous: ReturnType<typeof tallyVisits> | null = null;
   if (i.compare !== false) {
     const len = i.to.getTime() - i.from.getTime();
-    const p = await loadLeads({ ...i, from: new Date(i.from.getTime() - len - 1), to: new Date(i.from.getTime() - 1) }, campaignFilter(key), 'stageId milestones sourceDetails.campaignName utmParams.campaign');
-    previous = tally(p.leads.filter((l) => campaignKeyOf(l) === key), c);
+    const pFrom = new Date(i.from.getTime() - len - 1); const pTo = new Date(i.from.getTime() - 1);
+    const p = await loadLeads({ ...i, from: pFrom, to: pTo }, campaignFilter(key), `stageId milestones ${VISIT_FIELDS}`);
+    previous = tallyVisits(p.leads.map((lead) => ({ lead, visit: campaignVisits(lead, pFrom, pTo).get(key) })).filter((r): r is { lead: any; visit: Visit } => !!r.visit), c);
   }
 
   // Funnel: every step as a share of all leads.
@@ -329,9 +434,11 @@ export async function campaignReport(i: AnalysisInput & { key: string; compare?:
   // Ads in this campaign.
   const adMap = new Map<string, { name: string; adSet: string; ids: Set<string>; leads: any[] }>();
   for (const l of leads) {
-    const id = String(l.sourceDetails?.adId || ''); const nm = String(l.sourceDetails?.adName || '').trim();
+    // The ad of this visit: the one they came in through, or came back through.
+    const v = visitOf.get(l)!;
+    const id = String(v.adId || ''); const nm = String(v.adName || '').trim();
     const k = id || (nm ? `n:${nm.toLowerCase()}` : 'none');
-    const a = adMap.get(k) || { name: nm || (id ? `Ad ${id}` : 'Ad not known'), adSet: String(l.sourceDetails?.adSetName || ''), ids: new Set<string>(), leads: [] };
+    const a = adMap.get(k) || { name: nm || (id ? `Ad ${id}` : 'Ad not known'), adSet: String(v.adSetName || ''), ids: new Set<string>(), leads: [] };
     if (id) a.ids.add(id);
     a.leads.push(l); adMap.set(k, a);
   }
@@ -364,23 +471,24 @@ export async function campaignReport(i: AnalysisInput & { key: string; compare?:
     buckets.push({ start, end, label: unit === 'day' ? f(start) : `${f(start)} – ${f(end)}` });
     if (buckets.length >= 60) break;
   }
-  const trend = buckets.map((b) => groupRow(b.label, b.label, leads.filter((l) => l.createdAt >= b.start && l.createdAt <= b.end), c));
+  const trend = buckets.map((b) => groupRow(b.label, b.label, leads.filter((l) => { const at = visitOf.get(l)!.at; return at >= b.start && at <= b.end; }), c));
 
   // Counsellors (the current owner).
   const owners = byGroup((l) => (l.assignedTo ? String(l.assignedTo) : 'unassigned'));
   const people: any[] = await mongoose.model('User').find({ _id: { $in: [...owners.keys()].filter((k) => k !== 'unassigned') } }).select('firstName lastName').lean();
   const nameOf = new Map(people.map((u) => [String(u._id), `${u.firstName || ''} ${u.lastName || ''}`.trim() || 'Someone']));
   const counsellors = [...owners.entries()].map(([k, ls]) => {
-    const mins = ls.map((l) => { const at = l.telecallerMetrics?.firstCallAt; return at ? (new Date(at).getTime() - new Date(l.createdAt).getTime()) / 60_000 : null; }).filter((m): m is number => m !== null && m >= 0);
+    const mins = ls.filter((l) => visitOf.get(l)!.kind === 'new').map((l) => { const at = l.telecallerMetrics?.firstCallAt; return at ? (new Date(at).getTime() - new Date(l.createdAt).getTime()) / 60_000 : null; }).filter((m): m is number => m !== null && m >= 0);
     const m = median(mins);
     return { ...groupRow(k, k === 'unassigned' ? 'Not assigned' : nameOf.get(k) || 'Someone', ls, c), medianFirstCallMin: m === null ? null : Math.round(m) };
   }).sort((a, b) => b.leads - a.leads);
 
-  const firstCallMins = leads.map((l) => { const at = l.telecallerMetrics?.firstCallAt; return at ? (new Date(at).getTime() - new Date(l.createdAt).getTime()) / 60_000 : null; }).filter((m): m is number => m !== null && m >= 0);
+  // Time to first call only means something for new leads (a returning lead was called long ago).
+  const firstCallMins = leads.filter((l) => visitOf.get(l)!.kind === 'new').map((l) => { const at = l.telecallerMetrics?.firstCallAt; return at ? (new Date(at).getTime() - new Date(l.createdAt).getTime()) / 60_000 : null; }).filter((m): m is number => m !== null && m >= 0);
   const mfc = median(firstCallMins);
 
   return {
-    key, name, range: { from: i.from, to: i.to }, truncated, showSpend: i.showSpend, canExport: !!i.canExport, startedAt: first?.createdAt || null,
+    key, name, range: { from: i.from, to: i.to }, truncated, showSpend: i.showSpend, canExport: !!i.canExport, startedAt,
     sources: [...new Set(leads.map((l) => l.source).filter(Boolean))].slice(0, 4),
     totals: {
       ...t,
@@ -388,7 +496,7 @@ export async function campaignReport(i: AnalysisInput & { key: string; compare?:
       demoAttendedPct: pct(t.demoAttended, t.leads), seatReservedPct: pct(t.seatReserved, t.leads), enrolledPct: pct(t.enrolled, t.leads),
       lostPct: pct(t.lost, t.leads), openPct: pct(t.open, t.leads), medianFirstCallMin: mfc === null ? null : Math.round(mfc),
     },
-    previous: previous ? { leads: previous.leads, connected: previous.connected, seatReserved: previous.seatReserved, enrolled: previous.enrolled, lost: previous.lost } : null,
+    previous: previous ? { leads: previous.leads, newLeads: previous.newLeads, cameBack: previous.cameBack, connected: previous.connected, seatReserved: previous.seatReserved, enrolled: previous.enrolled, lost: previous.lost } : null,
     ...(i.showSpend ? { cost: {
       spend: campaignSpend,
       costPerLead: per(campaignSpend, t.leads), costPerConnected: per(campaignSpend, t.connected),

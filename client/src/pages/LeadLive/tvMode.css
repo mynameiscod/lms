@@ -75,6 +75,56 @@
 .tv-track > i { display: block; height: 100%; border-radius: 8px; }
 .tv-mark { position: absolute; top: -6px; bottom: -6px; width: 4px; margin-left: -2px; border-radius: 2px; background: var(--tv-ink); }
 
+/* counsellor scoreboard: a team strip, then rows that share the card's height (never overflow) */
+.tv-sb-strip { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 18px; }
+.tv-sb-stat { background: var(--tv-card); border-radius: 18px; padding: 14px 22px; box-shadow: 0 1px 3px rgba(11,27,63,.08); display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 14px; align-items: baseline; border-left: 6px solid var(--tv-teal); min-width: 0; }
+.tv-sb-stat span { grid-column: 1 / -1; font-size: 20px; font-weight: 600; color: var(--tv-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tv-sb-stat b { font-size: 50px; font-weight: 800; line-height: 1.1; white-space: nowrap; }
+.tv-sb-stat small { font-size: 19px; font-weight: 600; color: var(--tv-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tv-sb-stat.good { border-left-color: var(--tv-good); } .tv-sb-stat.good small { color: var(--tv-good); }
+.tv-sb-stat.warn { border-left-color: var(--tv-warn); } .tv-sb-stat.warn b, .tv-sb-stat.warn small { color: var(--tv-warn); }
+.tv-sb-stat.bad { border-left-color: var(--tv-bad); } .tv-sb-stat.bad b, .tv-sb-stat.bad small { color: var(--tv-bad); }
+
+.tv-sb { flex: 1; padding: 18px 26px 16px; gap: 10px; }
+.tv-sb-row { display: grid; grid-template-columns: 56px minmax(0, 2.1fr) minmax(0, 1.7fr) 150px 190px minmax(0, 1.25fr) 150px; column-gap: 28px; align-items: center; padding: 0 18px; border-radius: 14px; min-height: 0; }
+.tv-sb-row .r { text-align: right; justify-self: end; }
+.tv-sb-head { font-size: 19px; font-weight: 700; color: var(--tv-muted); text-transform: uppercase; letter-spacing: .6px; padding-bottom: 10px; border-bottom: 2px solid var(--tv-line); border-radius: 0; }
+.tv-sb-body { flex: 1; min-height: 0; display: grid; gap: 6px; }
+.tv-sb-body .tv-sb-row:nth-child(even) { background: #F6F8FB; }
+.tv-sb-body .tv-sb-row.lead { background: var(--tv-teal-soft); box-shadow: inset 6px 0 0 var(--tv-teal); }
+.tv-sb-rank { font-size: 30px; font-weight: 800; color: var(--tv-muted); text-align: center; }
+.tv-sb-row.lead .tv-sb-rank { color: var(--tv-teal); }
+.tv-sb-who { display: flex; align-items: center; gap: 18px; min-width: 0; font-size: 36px; font-weight: 800; }
+.tv-sb-calls { display: flex; align-items: center; gap: 18px; min-width: 0; }
+.tv-sb-calls .tv-track { height: 34px; }
+.tv-sb-calls b { font-size: 44px; font-weight: 800; min-width: 74px; text-align: right; }
+.tv-sb-row b { font-weight: 800; }
+.tv-sb-row > .r > b { font-size: 44px; }
+.tv-sb-row > .r > small, .tv-sb-sla small { font-size: 20px; font-weight: 600; color: var(--tv-muted); margin-left: 10px; }
+.tv-sb-chip { display: inline-block; font-size: 32px; font-weight: 800; padding: 6px 18px; border-radius: 12px; white-space: nowrap; color: var(--tv-muted); background: var(--tv-bg); }
+.tv-sb-chip.good { color: var(--tv-good); background: var(--tv-good-soft); }
+.tv-sb-chip.warn { color: var(--tv-warn); background: var(--tv-warn-soft); }
+.tv-sb-chip.bad { color: var(--tv-bad); background: var(--tv-bad-soft); }
+.tv-sb-sla { display: grid; grid-template-columns: auto 1fr; align-items: baseline; min-width: 0; }
+.tv-sb-sla b { font-size: 40px; }
+.tv-sb-sla small { white-space: nowrap; }
+.tv-sb-sla .tv-sb-none { grid-column: 1 / -1; margin-left: 0; }
+.tv-sb-mini { grid-column: 1 / -1; height: 8px; border-radius: 4px; background: var(--tv-bg); overflow: hidden; margin-top: 6px; }
+.tv-sb-mini i { display: block; height: 100%; border-radius: 4px; }
+.tv-sb-miss { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 96px; font-size: 32px; font-weight: 800; padding: 6px 16px; border-radius: 999px; }
+.tv-sb-miss.bad { color: var(--tv-bad); background: var(--tv-bad-soft); }
+.tv-sb-miss.good { color: var(--tv-good); background: var(--tv-good-soft); font-size: 26px; }
+.tv-sb-note { display: flex; gap: 28px; align-items: center; font-size: 19px; color: var(--tv-muted); padding: 8px 18px 0; border-top: 1px solid var(--tv-line); }
+.tv-sb-note .dot { display: inline-block; width: 14px; height: 14px; border-radius: 4px; margin-right: 8px; vertical-align: -1px; }
+.tv-sb-note .dot.good { background: var(--tv-good); } .tv-sb-note .dot.warn { background: var(--tv-warn); } .tv-sb-note .dot.bad { background: var(--tv-bad); }
+.tv-sb-note-r { margin-left: auto; }
+.tv-sb.dense .tv-sb-who { font-size: 30px; gap: 14px; }
+.tv-sb.dense .tv-sb-calls .tv-track { height: 26px; }
+.tv-sb.dense .tv-sb-calls b, .tv-sb.dense .tv-sb-row > .r > b { font-size: 36px; }
+.tv-sb.dense .tv-sb-chip, .tv-sb.dense .tv-sb-miss { font-size: 27px; padding: 4px 14px; }
+.tv-sb.dense .tv-sb-sla b { font-size: 34px; }
+.tv-sb.dense .tv-sb-rank { font-size: 26px; }
+
 /* status colours */
 .st-call { --st: var(--tv-good); --st-bg: var(--tv-good-soft); }
 .st-free { --st: var(--tv-teal); --st-bg: var(--tv-teal-soft); }

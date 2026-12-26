@@ -63,8 +63,12 @@ const SOURCE: Record<string, string> = { facebook: 'Meta Ads', meta: 'Meta Ads',
 const src = (s: string) => SOURCE[s] || (s ? s.charAt(0).toUpperCase() + s.slice(1).replace(/_/g, ' ') : 'Other');
 const initials = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0]).join('').toUpperCase() || '?';
 const first = (n: string | null) => (n || '').split(/\s+/)[0] || 'Someone';
+/** "Ramanamma B.": a first name plus the surname's initial, so two Priyas differ and long names fit. */
+const nameShort = (n: string | null) => { const w = (n || '').trim().split(/\s+/).filter(Boolean); return w.length > 1 ? `${w[0]} ${w[w.length - 1][0].toUpperCase()}.` : (w[0] || 'Someone'); };
 const tm = (iso: string | number | null) => (iso ? new Date(iso).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }) : '');
 const mins = (m: number) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`);
+/** Short enough never to wrap on the scoreboard: "24 min", "1h 33m". */
+const short = (m: number) => (m < 60 ? `${Math.round(m)} min` : `${Math.floor(m / 60)}h ${String(Math.round(m % 60)).padStart(2, '0')}m`);
 const hourLabel = (h: number) => `${((h + 11) % 12) + 1} ${h < 12 ? 'am' : 'pm'}`;
 const dur = (ms: number) => { const s = Math.max(0, Math.floor(ms / 1000)); return s < 3600 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : `${Math.floor(s / 3600)} h ${Math.floor((s % 3600) / 60)} min`; };
 
@@ -460,45 +464,57 @@ const TvMode: React.FC<{ data: TvData; fetchedAt: number; connected: boolean; so
   };
 
   const SLA_COLS = 'minmax(0, 1.5fr) minmax(0, 1fr) 130px 130px 140px 190px';
-  const BOARD_COLS = '280px 1.1fr 1.1fr 1.05fr 0.75fr 0.55fr';
   const boardSlide = () => {
     const rows = [...inToday].slice(0, 8);
     const maxCalls = Math.max(4, ...rows.map((c) => c.calls));
     const off = data.counsellors.length - inToday.length;
-    const target = data.thresholds.amber; const speedMax = Math.max(15, ...rows.map((c) => people[c.id]?.avgFirstCallMin || 0));
+    const more = inToday.length - rows.length;
+    const target = data.thresholds.amber;
     const sum = (k: 'calls' | 'connected') => rows.reduce((a, c) => a + c[k], 0);
-    const pad = rows.length > 6 ? 12 : 22;
+    const calls = sum('calls'); const conn = sum('connected');
+    const missed = rows.reduce((a, c) => a + (people[c.id]?.missed.total || 0), 0);
+    const speedTone = (m: number | null | undefined) => (m == null ? '' : m > 10 ? 'bad' : m > target ? 'warn' : 'good');
+    // Rows share the card's height, so 3 or 8 counsellors always fit; the type shrinks with more rows.
+    const dense = rows.length > 6;
     return (
       <div className="tv-slide">
-        {header('Counsellor scoreboard', 'Today so far · sorted by calls')}
-        <div className="tv-card" style={{ flex: 1 }}>
-          <div style={{ display: 'grid', gridTemplateColumns: BOARD_COLS, gap: 28, fontSize: 22, fontWeight: 700, color: C.muted, paddingBottom: 10, borderBottom: `2px solid ${C.line}` }}>
-            <span>Counsellor</span><span>Calls made</span><span>Connected</span><span>First call speed</span><span>Within {sla.minutes} min</span><span>Missed</span>
+        {header('Counsellor scoreboard', `Today so far · sorted by calls${off > 0 ? ` · ${off} not in today` : ''}`)}
+        <div className="tv-sb-strip">
+          <div className="tv-sb-stat"><span>Team calls</span><b className="tv-tab">{calls}</b></div>
+          <div className="tv-sb-stat"><span>Connected</span><b className="tv-tab">{conn}</b><small>{calls ? `${Math.round((conn / calls) * 100)}% of calls` : '—'}</small></div>
+          <div className={`tv-sb-stat ${speedTone(t.avgFirstCallMin)}`}><span>First call, team average</span><b className="tv-tab">{t.avgFirstCallMin == null ? '—' : short(t.avgFirstCallMin)}</b><small>target {target} min</small></div>
+          <div className={`tv-sb-stat ${slaTone(sla.pct) || ''}`}><span>Called within {sla.minutes} min</span><b className="tv-tab">{sla.pct == null ? '—' : `${sla.pct}%`}</b><small>{sla.total ? `${sla.met} of ${sla.total} new leads` : 'no first calls yet'}</small></div>
+          <div className={`tv-sb-stat ${missed ? 'bad' : 'good'}`}><span>Missed</span><b className="tv-tab">{missed}</b></div>
+        </div>
+        <div className={`tv-card tv-sb${dense ? ' dense' : ''}`}>
+          <div className="tv-sb-row tv-sb-head">
+            <span /><span>Counsellor</span><span>Calls made</span><span className="r">Connected</span><span className="r">First call</span><span>Within {sla.minutes} min</span><span className="r">Missed</span>
           </div>
-          {rows.map((c, i) => {
-            const p = people[c.id]; const sp = p?.avgFirstCallMin;
-            const spCol = sp == null ? C.line : sp > 10 ? C.bad : sp > target ? C.warn : C.good;
-            return (
-              <div key={c.id} style={{ display: 'grid', gridTemplateColumns: BOARD_COLS, gap: 28, alignItems: 'center', padding: `${pad}px 0`, borderBottom: `1px solid ${C.line}` }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 14, minWidth: 0 }}><span className="tv-tab" style={{ fontSize: 26, color: C.muted, width: 28 }}>{i + 1}</span>
-                  <Avatar name={c.name} color={avColor.get(c.id) || C.teal} size={rows.length > 6 ? 52 : 68} /><span className="tv-ellipsis" style={{ fontSize: 34, fontWeight: 800 }}>{first(c.name)}</span></div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}><div className="tv-track" style={{ height: 44 }}><i style={{ width: `${(c.calls / maxCalls) * 100}%`, background: C.teal }} /></div><b className="tv-tab" style={{ width: 60, fontSize: 38, textAlign: 'right' }}>{c.calls}</b></div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}><div className="tv-track" style={{ height: 44 }}><i style={{ width: `${(c.connected / maxCalls) * 100}%`, background: C.navy }} /></div><b className="tv-tab" style={{ width: 60, fontSize: 38, textAlign: 'right' }}>{c.connected}</b></div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}><div className="tv-track" style={{ height: 44 }}><i style={{ width: `${sp == null ? 0 : Math.max(2, (sp / speedMax) * 100)}%`, background: spCol }} /><span className="tv-mark" style={{ left: `${(target / speedMax) * 100}%` }} /></div>
-                  <b className="tv-tab" style={{ width: 140, fontSize: 36, textAlign: 'right', color: sp != null && sp > 10 ? C.bad : C.ink }}>{sp == null ? '—' : mins(sp)}</b></div>
-                <div style={{ minWidth: 0 }}><b className="tv-tab" style={{ fontSize: 38, color: slaCol(p?.sla?.pct ?? null) }}>{p?.sla?.pct == null ? '—' : `${p.sla.pct}%`}</b>
-                  {p?.sla?.total ? <span style={{ fontSize: 20, color: C.muted, marginLeft: 10 }}>{p.sla.met}/{p.sla.total}</span> : null}</div>
-                <div><span className="tv-pill tv-tab" style={{ fontSize: 30, color: p?.missed.total ? C.bad : C.good, background: p?.missed.total ? '#FBE7E7' : '#E5F5EA', minWidth: 90, justifyContent: 'center' }}>{p?.missed.total ? p.missed.total : '0 ✓'}</span></div>
-              </div>
-            );
-          })}
-          {!rows.length && <p className="tv-empty">Nobody has started yet today.</p>}
-          <div style={{ display: 'flex', gap: 40, fontSize: 22, color: C.muted, marginTop: 'auto', flexWrap: 'wrap' }}>
-            <span>Team calls <b style={{ color: C.ink, fontSize: 28 }}>{sum('calls')}</b></span>
-            <span>Team connected <b style={{ color: C.ink, fontSize: 28 }}>{sum('connected')}</b></span>
-            <span>Team first call avg <b style={{ color: t.avgFirstCallMin != null && t.avgFirstCallMin > target ? C.warn : C.ink, fontSize: 28 }}>{t.avgFirstCallMin == null ? '—' : mins(t.avgFirstCallMin)}</b></span>
-            <span>Black line = {target} min first-call target</span>
-            {off > 0 && <span>{off} not in today (not shown)</span>}
+          {rows.length ? (
+            <div className="tv-sb-body" style={{ gridTemplateRows: `repeat(${Math.max(rows.length, 5)}, minmax(0, 1fr))` }}>
+              {rows.map((c, i) => {
+                const p = people[c.id]; const sp = p?.avgFirstCallMin; const s = p?.sla;
+                const rate = c.calls ? Math.round((c.connected / c.calls) * 100) : null;
+                return (
+                  <div key={c.id} className={`tv-sb-row${i === 0 && c.calls > 0 ? ' lead' : ''}`}>
+                    <span className="tv-sb-rank tv-tab">{i + 1}</span>
+                    <div className="tv-sb-who"><Avatar name={c.name} color={avColor.get(c.id) || C.teal} size={dense ? 50 : 62} /><span className="tv-ellipsis" title={c.name || ''}>{nameShort(c.name)}</span></div>
+                    <div className="tv-sb-calls"><div className="tv-track"><i style={{ width: `${(c.calls / maxCalls) * 100}%`, background: C.teal }} /></div><b className="tv-tab">{c.calls}</b></div>
+                    <div className="r"><b className="tv-tab">{c.connected}</b><small>{rate == null ? '' : `${rate}%`}</small></div>
+                    <div className="r"><span className={`tv-sb-chip ${speedTone(sp)}`}>{sp == null ? '—' : short(sp)}</span></div>
+                    <div className="tv-sb-sla">
+                      {s?.total ? <><b className="tv-tab" style={{ color: slaCol(s.pct ?? null) }}>{s.pct == null ? '—' : `${s.pct}%`}</b><small>{s.met} of {s.total}</small>
+                        <div className="tv-sb-mini"><i style={{ width: `${s.pct || 0}%`, background: slaCol(s.pct ?? null) }} /></div></> : <small className="tv-sb-none">no new leads yet</small>}
+                    </div>
+                    <div className="r"><span className={`tv-sb-miss tv-tab ${p?.missed.total ? 'bad' : 'good'}`}>{p?.missed.total ? p.missed.total : <><i className="fa-solid fa-check" aria-hidden="true" /> 0</>}</span></div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : <p className="tv-empty">Nobody has started yet today.</p>}
+          <div className="tv-sb-note">
+            <span><i className="dot good" />First call within {target} min</span><span><i className="dot warn" />up to 10 min</span><span><i className="dot bad" />over 10 min</span>
+            <span className="tv-sb-note-r">Connected % = connected ÷ calls made{more > 0 ? ` · ${more} more not shown` : ''}</span>
           </div>
         </div>
         {footer}

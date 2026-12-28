@@ -1,3 +1,4 @@
+import { phoneCandidates } from '../utils/leadPhone';
 import mongoose from 'mongoose';
 import WhatsAppThread from '../models/WhatsAppThread';
 import WhatsAppBroadcast from '../models/WhatsAppBroadcast';
@@ -27,7 +28,6 @@ export const isPurpose = (v: any): v is BroadcastPurpose => typeof v === 'string
 export const REPLY_CONTEXT_DAYS = 30;
 const DAY = 24 * 3600 * 1000;
 const oid = (id: any) => new mongoose.Types.ObjectId(String(id));
-const tailRx = (p: string) => new RegExp(`${String(p).replace(/\D/g, '').slice(-10)}$`);
 
 /** Remember on each recipient's conversation that our last message to them was not sales. */
 export async function markRepliesNotLeads(
@@ -57,7 +57,7 @@ export async function quietReason(tenantId: string, rawPhone: string): Promise<{
   const ctx = t?.replyContext && t.replyContext.until && new Date(t.replyContext.until).getTime() > Date.now() ? t.replyContext : null;
   const known = !t?.links?.leadId && (t?.links?.userId || t?.links?.placementId);
   if (!ctx && !known) return null;
-  const isLead = await Lead.exists({ tenantId: oid(tenantId), phone: tailRx(phone), archivedAt: null });
+  const isLead = await Lead.exists({ tenantId: oid(tenantId), phone: { $in: phoneCandidates(phone) }, archivedAt: null });
   if (isLead) return null;
   if (ctx) return { kind: ctx.kind, label: `Reply to your ${PURPOSES[ctx.kind as BroadcastPurpose]?.label.toLowerCase() || 'message'} "${ctx.templateName}"` };
   return { kind: t.links.userId ? 'student' : 'placement', label: t.links.userId ? 'Existing student' : 'Placement candidate' };

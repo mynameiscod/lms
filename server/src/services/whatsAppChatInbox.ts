@@ -8,6 +8,7 @@ import { permissionsOf } from '../middleware/roleGuard';
 import { createNotifications } from '../notifications/notificationService';
 import { emitWaThread, emitWaUser } from '../realtime/whatsAppChatRealtime';
 import { ownerChange } from './leadFirstCallService';
+import { phoneCandidates } from '../utils/leadPhone';
 
 /**
  * The shared WhatsApp inbox: every conversation of an institute in one list, who owns each one,
@@ -35,7 +36,7 @@ export async function logLeadWhatsApp(tenantId: string, userId: string, phone: s
   try {
     const ten = last10(phone);
     if (ten.length < 10) return;
-    const lead: any = await Lead.findOne({ tenantId: oid(tenantId), phone: new RegExp(`${ten}$`) }).sort({ createdAt: -1 }).select('_id activities').lean();
+    const lead: any = await Lead.findOne({ tenantId: oid(tenantId), phone: { $in: phoneCandidates(phone) } }).sort({ createdAt: -1 }).select('_id activities').lean();
     if (!lead) return;
     const now = new Date();
     // A "WhatsApp opened" entry from the button press (already counted in Team Activity) is completed by the
@@ -57,13 +58,14 @@ export async function logLeadWhatsApp(tenantId: string, userId: string, phone: s
 /** Placement candidate, lead and student with this number, stored on the thread for filtering. */
 export async function linkThread(tenantId: string, phone: string) {
   const ten = last10(phone);
-  if (ten.length < 10) return;
   const tid = oid(tenantId);
-  const tail = new RegExp(`${ten}$`);
+  // Not a full number: nothing to link, but mark it done so it is not tried again on every inbox load.
+  if (ten.length < 10) { await WhatsAppThread.updateOne({ tenantId: tid, phone }, { $set: { linkedAt: new Date() } }); return; }
+  const forms = phoneCandidates(phone);
   const [pc, lead, user]: any[] = await Promise.all([
     PlacementCandidate.findOne({ tenantId: tid, mobile: ten }).select('name').lean(),
-    Lead.findOne({ tenantId: tid, phone: tail }).sort({ createdAt: -1 }).select('name').lean(),
-    User.findOne({ tenantId: tid, phone: tail, role: 'STUDENT' }).select('firstName lastName').lean(),
+    Lead.findOne({ tenantId: tid, phone: { $in: forms } }).sort({ createdAt: -1 }).select('name').lean(),
+    User.findOne({ tenantId: tid, phone: { $in: forms }, role: 'STUDENT' }).select('firstName lastName').lean(),
   ]);
   const links = {
     ...(pc ? { placementId: pc._id, placementName: pc.name } : {}),
@@ -185,11 +187,39 @@ const EPOCH = new Date(0);
 const DAY = 24 * 60 * 60 * 1000;
 const CLOSING_MS = 3 * 60 * 60 * 1000;
 
+/**
+ * Older threads (from before linking existed) get their records worked out once, so filters are right.
+ * In the background, one run per institute at a time: until 2026-12-28 every inbox load did up to 300
+ * of these one by one before answering, and a thread that failed was retried on every load.
+ */
+const relinking = new Set<string>();
+export function relinkInBackground(tenantId: string, batch = 100) {
+  if (relinking.has(tenantId)) return;
+  relinking.add(tenantId);
+  (async () => {
+    const tid = oid(tenantId);
+    const rows = await WhatsAppThread.find({ tenantId: tid, linkedAt: { $exists: false } }).select('phone').limit(batch).lean();
+    for (const u of rows as any[]) {
+      // A failure still counts as tried; refreshLinks will look again later when the chat is opened.
+      await linkThread(tenantId, u.phone).catch(() => WhatsAppThread.updateOne({ tenantId: tid, phone: u.phone }, { $set: { linkedAt: new Date() } }).catch(() => undefined));
+    }
+  })().catch((e) => console.warn('[wa-inbox] background linking failed', e?.message)).finally(() => relinking.delete(tenantId));
+}
+
+/** automationPhones, kept for a few seconds: every inbox load needs it and it reads three collections. */
+const autoCache = new Map<string, { at: number; phones: Promise<string[]> }>();
+function automationPhonesCached(tenantId: string): Promise<string[]> {
+  const hit = autoCache.get(tenantId);
+  if (hit && Date.now() - hit.at < 15_000) return hit.phones;
+  const phones = automationPhones(tenantId);
+  autoCache.set(tenantId, { at: Date.now(), phones });
+  phones.catch(() => autoCache.delete(tenantId));
+  return phones;
+}
+
 export async function listInbox(tenantId: string, userId: string, opts: InboxQuery) {
   const tid = oid(tenantId);
-  // Older threads (from before linking existed) get their records worked out once, so filters are right.
-  const unlinked = await WhatsAppThread.find({ tenantId: tid, linkedAt: { $exists: false } }).select('phone').limit(300).lean();
-  for (const u of unlinked as any[]) await linkThread(tenantId, u.phone).catch(() => {});
+  relinkInBackground(tenantId);
 
   const match: any = { tenantId: tid };
   // Hide conversations that belong only to a module this person cannot open.
@@ -211,7 +241,7 @@ export async function listInbox(tenantId: string, userId: string, opts: InboxQue
     ];
   }
 
-  const auto = await automationPhones(tenantId);
+  const auto = await automationPhonesCached(tenantId);
   const now = Date.now();
   const me = oid(userId);
 
@@ -285,7 +315,7 @@ export async function listInbox(tenantId: string, userId: string, opts: InboxQue
         unassigned: { $sum: { $cond: [{ $eq: ['$owner', null] }, 1, 0] } },
       } }],
     } },
-  ]);
+  ]).option({ maxTimeMS: 20_000 }).allowDiskUse(true); // fail in 20 s with a clear error, never hold a connection for 90
 
   const statusOf = (t: any): InboxStatus => {
     if (t.auto) return 'automation';

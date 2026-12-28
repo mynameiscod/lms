@@ -134,7 +134,8 @@ export const whatsAppChatApi = {
     axios.get(`${BASE}/unread`, { ...h(), params: { phones: phones.join(',') } }).then(d) as Promise<Record<string, number>>,
   inbox: (q: InboxQuery) => {
     const params = Object.fromEntries(Object.entries(q).filter(([, v]) => v !== '' && v !== undefined && v !== null));
-    return axios.get(`${BASE}/inbox`, { ...h(), params }).then(d) as Promise<InboxPage>;
+    // A time limit: a stuck request fails (and the inbox retries) instead of showing "Loading…" forever.
+    return axios.get(`${BASE}/inbox`, { ...h(), params, timeout: 30_000 }).then(d) as Promise<InboxPage>;
   },
   inboxOptions: () => axios.get(`${BASE}/inbox/options`, h()).then(d) as Promise<InboxOptions>,
   context: (phone: string) => axios.get(`${BASE}/threads/${encodeURIComponent(phone)}/context`, h()).then(d) as Promise<ThreadContext>,

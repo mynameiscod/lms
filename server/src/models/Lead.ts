@@ -920,6 +920,8 @@ LeadSchema.index({ tenantId: 1, 'sourceDetails.adId': 1 });
 LeadSchema.index({ 'utmParams.source': 1, 'utmParams.campaign': 1 });
 // NEW: Additional indexes for performance
 LeadSchema.index({ tenantId: 1, priority: 1 });
+// Exact phone lookups (utils/leadPhone.phoneCandidates) — the WhatsApp inbox links every chat to its lead.
+LeadSchema.index({ tenantId: 1, phone: 1 });
 LeadSchema.index({ tenantId: 1, visitorId: 1 }, { partialFilterExpression: { visitorId: { $type: 'string' } } });
 LeadSchema.index({ tenantId: 1, score: -1 });
 LeadSchema.index({ tenantId: 1, whatsappStatus: 1 });

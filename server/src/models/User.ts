@@ -557,6 +557,8 @@ UserSchema.set('toJSON', {
 
 // Placement batch member lists; sparse because almost nobody has one.
 UserSchema.index({ placementBatchIds: 1 }, { sparse: true });
+// Exact phone lookups (utils/leadPhone.phoneCandidates) — the WhatsApp inbox links a chat to its student.
+UserSchema.index({ tenantId: 1, phone: 1 });
 // LMS demo students: the LMS Demo screen lists them, every other list leaves them out.
 UserSchema.index({ tenantId: 1, 'lmsDemo.at': -1 }, { partialFilterExpression: { 'lmsDemo.at': { $exists: true } } });
 

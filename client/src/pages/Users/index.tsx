@@ -48,7 +48,8 @@ const UsersPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
-  const [warning, setWarning] = useState<{ message: string; setupLink?: string } | null>(null);
+  const [warning, setWarning] = useState<{ message: string; setupLink?: string; title?: string; ok?: boolean } | null>(null);
+  const [copied, setCopied] = useState(false);
   // Filters survive opening a user and coming back (per browser tab).
   const saved = useMemo(() => { try { return JSON.parse(sessionStorage.getItem(FILTER_KEY) || 'null') || {}; } catch { return {}; } }, []);
   const [searchTerm, setSearchTerm] = useState<string>(saved.searchTerm ?? '');
@@ -278,6 +279,19 @@ const UsersPage: React.FC = () => {
     catch (err: any) { setError(err.message || 'Failed to deactivate user'); }
   };
 
+  /** Invite again: the first setup link lasts 24 hours, and inviting the same email twice is refused. */
+  const handleResendInvite = async (user: User) => {
+    if (!window.confirm(`Send ${user.firstName} ${user.lastName} a new login link?\n\nIt goes to ${user.email} and works for 24 hours. Their current password (if any) keeps working until they use it.`)) return;
+    setError(''); setSuccess(''); setWarning(null); setCopied(false);
+    try {
+      const r = await userApi.resendInvite(user._id);
+      const seen = r.data?.lastLoginAt ? ` Note: they last logged in on ${new Date(r.data.lastLoginAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}.` : '';
+      setWarning(r.emailSent
+        ? { ok: true, title: 'Login link sent', message: `Emailed to ${r.data.email}. It works for 24 hours; ask them to check spam too.${seen} You can also copy the link and send it on WhatsApp.`, setupLink: r.data.setupLink }
+        : { title: 'Email could not be sent', message: `${r.emailError || 'Unknown error'}. Copy the link below and send it to them on WhatsApp — it works for 24 hours.${seen}`, setupLink: r.data.setupLink });
+    } catch (err: any) { setError(err.message || 'Failed to resend the invite'); }
+  };
+
   const handleDeleteUser = async (user: User) => {
     if (!window.confirm(`Delete ${user.firstName} ${user.lastName}? This action cannot be undone.`)) return;
     try { await userApi.deleteUser(user._id); setSuccess('User deleted successfully'); setUsers(prev => prev.filter(u => u._id !== user._id)); }
@@ -378,7 +392,7 @@ const UsersPage: React.FC = () => {
 
       {error && <Alert type="error" message={error} onClose={() => setError('')} />}
       {success && <Alert type="success" message={success} onClose={() => setSuccess('')} />}
-      {warning && <div className="users-warning"><i className="bi bi-exclamation-triangle" /><div><strong>Email delivery issue</strong><span>{warning.message}</span>{warning.setupLink && <button onClick={() => navigator.clipboard.writeText(warning.setupLink || '')}>Copy setup link</button>}</div><button className="icon-button" onClick={() => setWarning(null)}><i className="bi bi-x-lg" /></button></div>}
+      {warning && <div className={`users-warning${warning.ok ? ' ok' : ''}`} role="status"><i className={`bi ${warning.ok ? 'bi-envelope-check' : 'bi-exclamation-triangle'}`} /><div><strong>{warning.title || 'Email delivery issue'}</strong><span>{warning.message}</span>{warning.setupLink && <button onClick={() => { navigator.clipboard.writeText(warning.setupLink || ''); setCopied(true); }}>{copied ? 'Copied ✓' : 'Copy setup link'}</button>}</div><button className="icon-button" aria-label="Close" onClick={() => { setWarning(null); setCopied(false); }}><i className="bi bi-x-lg" /></button></div>}
 
       <div className="users-toolbar">
         <div className="users-search"><i className="bi bi-search" /><input value={searchTerm} onChange={e => setSearchTerm(e.target.value)} placeholder="Search by name, email or mobile..." /></div>
@@ -411,7 +425,7 @@ const UsersPage: React.FC = () => {
                 <td data-label="Batch"><span className="batch-cell">{batchName(user)}</span>{((user as any).placementBatchIds || []).map((id: string) => { const pb = batches.find(b => b._id === String(id)); return pb ? <span key={id} className="placement-chip" title="Placement batch (home batch unchanged)">🎯 {pb.name}</span> : null; })}</td>
                 <td data-label="Status"><StatusBadge user={user} fmt={formatJoined} /></td>
                 <td data-label="Joined / Access"><span className="joined-cell">{formatJoined((user as any).accessStart || user.createdAt)}</span>{accessState(user) !== 'none' && <small className={`access-cell ${accessState(user)}`} title="LMS access ends (365 days from first joining unless extended)">{accessState(user) === 'ended' ? 'Access ended ' : 'Access until '}{formatJoined((user as any).accessEndsAt)}</small>}</td>
-                <td data-label="Actions" className="actions-col"><details className="row-actions"><summary aria-label={`Actions for ${user.firstName} ${user.lastName}`}><i className="bi bi-three-dots-vertical" /></summary><div>{user.role === 'STUDENT' && <button onClick={() => navigate(`/users/${user._id}`, { state: { user } })}><i className="bi bi-eye" /> View details</button>}<button onClick={() => openEditModal(user)}><i className="bi bi-person-gear" /> Change role</button>{user.role === 'STUDENT' && canChangeStatus && accessState(user) !== 'none' && <button onClick={() => openAccessModal(user)}><i className="bi bi-calendar-plus" /> Extend access</button>}{user.role === 'STUDENT' && canChangeStatus ? <button onClick={() => openStatusModal(user)}><i className="bi bi-person-lines-fill" /> Change status</button> : user.isActive ? <button onClick={() => handleDeactivateUser(user)}><i className="bi bi-person-dash" /> Deactivate</button> : <button onClick={() => handleActivateUser(user)}><i className="bi bi-person-check" /> Activate</button>}<button className="danger" onClick={() => handleDeleteUser(user)}><i className="bi bi-trash3" /> Delete</button></div></details></td>
+                <td data-label="Actions" className="actions-col"><details className="row-actions"><summary aria-label={`Actions for ${user.firstName} ${user.lastName}`}><i className="bi bi-three-dots-vertical" /></summary><div>{user.role === 'STUDENT' && <button onClick={() => navigate(`/users/${user._id}`, { state: { user } })}><i className="bi bi-eye" /> View details</button>}<button onClick={() => openEditModal(user)}><i className="bi bi-person-gear" /> Change role</button>{user.isActive && user.role !== 'SUPER_ADMIN' && <button onClick={() => handleResendInvite(user)}><i className="bi bi-envelope-arrow-up" /> Resend invite</button>}{user.role === 'STUDENT' && canChangeStatus && accessState(user) !== 'none' && <button onClick={() => openAccessModal(user)}><i className="bi bi-calendar-plus" /> Extend access</button>}{user.role === 'STUDENT' && canChangeStatus ? <button onClick={() => openStatusModal(user)}><i className="bi bi-person-lines-fill" /> Change status</button> : user.isActive ? <button onClick={() => handleDeactivateUser(user)}><i className="bi bi-person-dash" /> Deactivate</button> : <button onClick={() => handleActivateUser(user)}><i className="bi bi-person-check" /> Activate</button>}<button className="danger" onClick={() => handleDeleteUser(user)}><i className="bi bi-trash3" /> Delete</button></div></details></td>
               </tr>)}</tbody>
             </table>
           </div>

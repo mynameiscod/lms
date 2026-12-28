@@ -15,6 +15,8 @@ export interface IUser extends Document {
   batchJoinedDate?: Date;
   /** Last time this person used the LMS (set at most hourly by authMiddleware) — drives inactivity alerts. */
   lmsLastActiveAt?: Date;
+  /** Last successful email+password login to the LMS (kept since 2026-12-28; unknown before). */
+  lastLoginAt?: Date;
   customRoleId?: mongoose.Types.ObjectId;
   managerId?: mongoose.Types.ObjectId;
   leadDataScope?: 'ALL' | 'TEAM' | 'OWN' | 'CAMPAIGNS';
@@ -245,6 +247,7 @@ const UserSchema: Schema = new Schema(
       default: null
     },
     lmsLastActiveAt: { type: Date },
+    lastLoginAt: { type: Date },
     customRoleId: {
       type: mongoose.Types.ObjectId,
       ref: 'Role',

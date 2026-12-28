@@ -176,6 +176,9 @@ export class AuthService {
       throw new Error('Your institute\'s account is not active. Please contact the platform administrator.');
     }
 
+    // So "Resend invite" can tell whether this person ever got in. Never blocks the login.
+    User.updateOne({ _id: user._id }, { $set: { lastLoginAt: new Date() } }).catch(() => undefined);
+
     const secret = jwtSecret();
     const expiresIn = process.env.JWT_EXPIRES_IN || '7d';
 

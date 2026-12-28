@@ -771,6 +771,56 @@ export const inviteStudent = async (req: AuthenticatedRequest, res: Response) =>
   }
 };
 
+/**
+ * POST /users/:userId/resend-invite — a fresh password-setup link for someone already invited.
+ *
+ * Inviting the same email again is refused ("User already exists") and the first link lives only
+ * 24 hours, so without this an admin had no way to help someone who missed it. The link is the same
+ * kind the invite sends (/setup-password, 24 hours); their current password keeps working until
+ * they use it. The link comes back to the admin as well, to share on WhatsApp if the email is lost.
+ * `lastLoginAt` (kept since this change) lets the screen warn before resending to someone who has
+ * already logged in; for older accounts it is unknown, so the screen just sends.
+ */
+export const resendInvite = async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { userId } = req.params;
+    if (!mongoose.isValidObjectId(userId) || !(await targetInOwnTenant(req, userId))) {
+      return res.status(404).json({ success: false, message: 'User not found' });
+    }
+    const user: any = await User.findById(userId).select('email firstName phone isActive role lastLoginAt lmsLastActiveAt').lean();
+    if (!user) return res.status(404).json({ success: false, message: 'User not found' });
+    if (!user.isActive) {
+      return res.status(400).json({ success: false, message: 'This account is deactivated. Activate it first, then resend the invite.' });
+    }
+    if (user.role === 'SUPER_ADMIN') {
+      return res.status(403).json({ success: false, message: 'Not allowed for this account.' });
+    }
+
+    const resetToken = crypto.randomBytes(32).toString('hex');
+    await userService.setResetToken(String(user._id), resetToken, new Date(Date.now() + 24 * 60 * 60 * 1000));
+    const setupLink = `${process.env.FRONTEND_URL || 'http://localhost:3000'}/setup-password?token=${resetToken}&email=${encodeURIComponent(user.email)}`;
+
+    let emailSent = false;
+    let emailError: string | null = null;
+    try {
+      await emailService.sendWelcomeEmail(user.email, user.firstName || '', setupLink, user.phone || undefined);
+      emailSent = true;
+    } catch (err: any) {
+      emailError = err?.message || 'Email could not be sent';
+    }
+
+    res.json({
+      success: true,
+      message: emailSent ? `A new login link was emailed to ${user.email}.` : 'The link was made, but the email could not be sent.',
+      data: { email: user.email, setupLink, expiresInHours: 24, lastLoginAt: user.lastLoginAt || user.lmsLastActiveAt || null },
+      emailSent,
+      emailError,
+    });
+  } catch (error: any) {
+    res.status(500).json({ success: false, message: error.message || 'Failed to resend the invite' });
+  }
+};
+
 export const getMyPermissions = async (req: AuthenticatedRequest, res: Response) => {
   try {
     const user = await User.findById(req.user.id).select('role customRoleId tenantId');

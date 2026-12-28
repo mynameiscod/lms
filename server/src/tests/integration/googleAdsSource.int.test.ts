@@ -17,6 +17,8 @@ import LeadStage from '../../models/LeadStage';
 import WebsiteVerification from '../../models/WebsiteVerification';
 import publicLeadRoutes from '../../routes/publicLeadRoutes';
 import { isGoogleAdVisit, websiteLeadSource } from '../../services/websiteLeadAttribution';
+import { buildLeadFilter } from '../../controllers/leadController';
+import { leadDashboard, uniqueCampaigns } from '../../services/leadDashboardService';
 
 const app = express();
 app.set('trust proxy', true);
@@ -143,5 +145,46 @@ describe('course form (course-lead, FDE)', () => {
     expect(l.utmParams.campaign).toBe('fde_hyderabad');
     expect(l.sourceDetails.formId).toBe('fde-callback');
     expect(l.activities[0].description).toMatch(/Google ad/);
+  });
+  it('saves the campaign name and the Google click id, like the other forms', async () => {
+    const p = freshPhone();
+    await post('course-lead', fde(p, await verified(p), { utm_source: 'google', utm_medium: 'cpc', utm_campaign: 'FDE_Hyderabad', utm_content: 'rsa_1', gclid: GCLID }));
+    const l = await leadByPhone(p);
+    expect(l.sourceDetails.campaignName).toBe('FDE_Hyderabad');
+    expect(l.sourceDetails.adName).toBe('rsa_1');
+    expect(l.sourceDetails.clickIds.gclid).toBe(GCLID);
+  });
+  it('an existing lead with no campaign takes this visit\'s campaign; source stays', async () => {
+    const p = freshPhone();
+    await post('course-lead', fde(p, await verified(p)));
+    expect((await post('course-lead', fde(p, await verified(p), { utm_source: 'google', utm_medium: 'cpc', utm_campaign: 'FDE_Hyderabad', gclid: GCLID }))).status).toBe(200);
+    const l = await leadByPhone(p);
+    expect(l.source).toBe('website');
+    expect(l.sourceDetails.campaignName).toBe('FDE_Hyderabad');
+    expect(l.sourceDetails.clickIds.gclid).toBe(GCLID);
+  });
+});
+
+describe('Campaign filter and list', () => {
+  it('lists Google campaigns, including leads that only have utm_campaign, once each', async () => {
+    const stage: any = await LeadStage.findOne({ tenantId: T });
+    // An older course-page lead: campaign only in the (lowercase) utm fields.
+    await Lead.create({ tenantId: T, createdBy: new mongoose.Types.ObjectId(), stageId: stage._id, name: 'Old', phone: `+91${freshPhone()}`, source: 'google_ads', utmParams: { campaign: 'fde_hyderabad' } } as any);
+    await Lead.create({ tenantId: T, createdBy: new mongoose.Types.ObjectId(), stageId: stage._id, name: 'Utm only', phone: `+91${freshPhone()}`, source: 'google_ads', utmParams: { campaign: 'fde_bangalore' } } as any);
+    const d: any = await leadDashboard({ tenantId: String(T), scope: {}, userId: String(new mongoose.Types.ObjectId()) });
+    const list: string[] = d.options.campaigns;
+    expect(list).toContain('fde_bangalore');
+    expect(list.filter((c) => c.toLowerCase() === 'fde_hyderabad')).toHaveLength(1);
+  });
+  it('picks exactly the chosen campaign, any case, not ones that start with it', async () => {
+    const stage: any = await LeadStage.findOne({ tenantId: T });
+    await Lead.create({ tenantId: T, createdBy: new mongoose.Types.ObjectId(), stageId: stage._id, name: 'Other', phone: `+91${freshPhone()}`, source: 'google_ads', sourceDetails: { campaignName: 'FDE_Hyderabad_2' } } as any);
+    const names = (await Lead.find(buildLeadFilter({ campaign: 'FDE_Hyderabad' }, String(T))).select('name sourceDetails.campaignName utmParams.campaign').lean()) as any[];
+    expect(names.length).toBeGreaterThan(0);
+    for (const l of names) expect(String(l.sourceDetails?.campaignName || l.utmParams?.campaign).toLowerCase()).toBe('fde_hyderabad');
+    expect(names.map((l) => l.name)).toContain('Old');
+  });
+  it('uniqueCampaigns keeps the newest spelling first', () => {
+    expect(uniqueCampaigns(['FDE_Hyderabad', 'java', 'fde_hyderabad ', '', 'Java'])).toEqual(['FDE_Hyderabad', 'java']);
   });
 });

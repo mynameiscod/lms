@@ -8,7 +8,7 @@ import WebsiteVerification, { IWebsiteVerification } from '../models/WebsiteVeri
 import { sendOtp, verifyOtp } from '../services/assessmentOtpService';
 import { recordReEnquiry } from '../services/leadReEnquiryService';
 import { websiteTrackingFrom, browserEventId } from '../services/metaWebsiteTracking';
-import { websiteLeadSource } from '../services/websiteLeadAttribution';
+import { websiteLeadSource, websiteAdFieldsFrom } from '../services/websiteLeadAttribution';
 
 import { recordWebsiteEnquiry } from '../services/metaCrmEventService';
 import { WEBSITE_COURSES } from '../config/websiteCourses';
@@ -202,12 +202,21 @@ export const submitCourseLead = async (req: Request, res: Response) => {
     const profile = { degree, graduationYear: String(gradYear), designation, phoneVerified: 'yes', landingPath: pagePath, program: course.key };
     // Meta browser ids + ad consent, when the website sends them (docs/integration/website-meta-tracking-spec.md).
     const webTracking = websiteTrackingFrom(req);
+    // Ad click ids (gclid/gbraid/wbraid/fbclid) the page passes on, as the website-lead form keeps them.
+    const clickIds = websiteAdFieldsFrom(b).clickIds;
 
     try {
       // Same person whatever format the number was saved in (old leads: 10 digits; now +91…).
-      const existing: any = await Lead.findOne({ tenantId, $or: [{ phone: { $regex: `${phoneTail(phone)}$` } }, { email }] }).select('_id').lean();
+      const existing: any = await Lead.findOne({ tenantId, $or: [{ phone: { $regex: `${phoneTail(phone)}$` } }, { email }] }).select('_id sourceDetails.campaignName sourceDetails.clickIds utmParams.campaign').lean();
       if (existing) {
         const set: any = { archivedAt: null, 'customFields.phoneVerified': 'yes', 'customFields.program': course.key, 'customFields.landingPath': pagePath };
+        // A lead with no campaign yet takes this visit's, so it shows under that campaign in the filters.
+        if (utm.campaign && !existing.sourceDetails?.campaignName && !existing.utmParams?.campaign) {
+          set['sourceDetails.campaignName'] = utm.campaign;
+          if (utm.content) set['sourceDetails.adName'] = utm.content;
+          for (const [k, v] of Object.entries(utm)) if (v) set[`utmParams.${k}`] = v.toLowerCase();
+        }
+        for (const [k, v] of Object.entries(clickIds)) if (v && !existing.sourceDetails?.clickIds?.[k]) set[`sourceDetails.clickIds.${k}`] = v;
         await Lead.updateOne({ _id: existing._id }, { $set: set, $addToSet: { courseInterest: course.name } });
         await recordReEnquiry(tenantId, existing._id, { channel: 'website', ...(utm.campaign ? { campaignName: utm.campaign } : {}), note: detail.slice(0, 300) });
         await recordWebsiteEnquiry(tenantId, existing._id, webTracking, { isNew: false });
@@ -224,7 +233,11 @@ export const submitCourseLead = async (req: Request, res: Response) => {
         tenantId: tenant._id, createdBy: adminId, name, phone, email,
         source, priority: 'hot', stageId: stage._id,
         courseInterest: [course.name],
-        sourceDetails: { platform: 'website', landingPage: pagePath, referrerUrl: pageUrl, formId: `${course.key}-callback`, ...(webTracking ? { metaWeb: webTracking } : {}) },
+        sourceDetails: { platform: 'website', landingPage: pagePath, referrerUrl: pageUrl, formId: `${course.key}-callback`, ...(webTracking ? { metaWeb: webTracking } : {}),
+          // utm_campaign is the lead's Campaign (the Campaign filter and Leads Analysis read it).
+          ...(utm.campaign ? { campaignName: utm.campaign } : {}),
+          ...(utm.content ? { adName: utm.content } : {}),
+          ...(Object.keys(clickIds).length ? { clickIds } : {}) },
         customFields: new Map(Object.entries(profile)),
         utmParams: utm,
         activities: [{ type: 'created', description: `New lead from ${via}. ${detail}`, createdBy: adminId, createdAt: new Date() }],

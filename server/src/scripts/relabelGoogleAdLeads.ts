@@ -9,7 +9,8 @@ import { isGoogleAdVisit, GOOGLE_ADS_SOURCE } from '../services/websiteLeadAttri
  * Google's click id on the lead, or utm google + a paid medium, or either in the saved page URL.
  *
  * Only leads whose source is a website form ("website" or a landing page "…_page") are looked at;
- * Meta, WhatsApp, walk-in and every other source is left alone. Each changed lead gets a timeline note.
+ * Meta, WhatsApp, walk-in and every other source is left alone. Each changed lead gets a timeline note, and
+ * its utm_campaign becomes its Campaign when it had none (so it shows in the Campaign filter).
  *
  *   node dist/scripts/relabelGoogleAdLeads.js                 dry run: counts and a sample
  *   node dist/scripts/relabelGoogleAdLeads.js --apply         write
@@ -37,7 +38,7 @@ dotenv.config();
     { 'sourceDetails.metaWeb.pageUrl': /[?&](gclid|gbraid|wbraid|utm_source=google)/i },
   ];
 
-  const rows: any[] = await Lead.find(filter).select('name source createdAt utmParams sourceDetails.clickIds sourceDetails.landingPage sourceDetails.referrerUrl sourceDetails.metaWeb.pageUrl').lean();
+  const rows: any[] = await Lead.find(filter).select('name source createdAt utmParams sourceDetails.campaignName sourceDetails.clickIds sourceDetails.landingPage sourceDetails.referrerUrl sourceDetails.metaWeb.pageUrl').lean();
   const hits = rows.filter((l) => {
     const u = l.utmParams || {};
     const body = { utm_source: u.source, utm_medium: u.medium, ...(l.sourceDetails?.clickIds || {}) };
@@ -57,7 +58,8 @@ dotenv.config();
       updateOne: {
         filter: { _id: l._id, source: l.source },
         update: {
-          $set: { source: GOOGLE_ADS_SOURCE },
+          // The Campaign filter and Leads Analysis read campaignName first; older course-page leads had only utm.
+          $set: { source: GOOGLE_ADS_SOURCE, ...(!l.sourceDetails?.campaignName && l.utmParams?.campaign ? { 'sourceDetails.campaignName': l.utmParams.campaign } : {}) },
           $push: { activities: { type: 'note', description: `Source changed from "${l.source}" to "Google Ads": this enquiry came from a Google ad.`, createdAt: now } },
         },
       },

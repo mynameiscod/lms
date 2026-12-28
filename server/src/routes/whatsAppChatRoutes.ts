@@ -28,9 +28,11 @@ const tId = (req: Request) => (req as any).tenantId as string;
 const uId = (req: Request) => (req as any).user?.id as string;
 const wrap = (fn: (req: Request, res: Response) => Promise<any>) => async (req: Request, res: Response) => {
   try { await fn(req, res); } catch (e: any) {
-    const status = e instanceof svc.ChatError || e instanceof inbox.InboxError ? e.status : 500;
-    if (status === 500) console.error('[wa-chat]', e);
-    res.status(status).json({ success: false, message: e?.message || 'Something went wrong' });
+    // The database gave up (time limit or a lost connection): say "busy, try again", not a raw driver error.
+    const busy = e?.code === 50 || /MongoNetworkTimeoutError|MongoServerSelectionError/.test(e?.name || '');
+    const status = e instanceof svc.ChatError || e instanceof inbox.InboxError ? e.status : busy ? 503 : 500;
+    if (status >= 500) console.error('[wa-chat]', e);
+    res.status(status).json({ success: false, message: busy ? 'The inbox is busy right now. Please try again in a moment.' : e?.message || 'Something went wrong' });
   }
 };
 

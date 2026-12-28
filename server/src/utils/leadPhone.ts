@@ -41,5 +41,21 @@ export function normalizeLeadPhone(raw: unknown): LeadPhone {
   return { phone: text.slice(0, 40), ok: false, kind: 'unknown' };
 }
 
+/**
+ * Every way this number is saved on a lead or a user, for an exact `{ phone: { $in } }` lookup that
+ * uses the { tenantId, phone } index. A "phone ends with these 10 digits" regex cannot use any index,
+ * so it read every lead of the institute — the WhatsApp inbox did that hundreds of times per load
+ * (2026-12-28: 90-second requests and database timeouts). Leads are saved as +91XXXXXXXXXX; the other
+ * forms cover older leads and users, whose phone is free text.
+ */
+export function phoneCandidates(raw: unknown): string[] {
+  const d = String(raw ?? '').replace(/\D/g, '');
+  if (!d) return [];
+  const out = new Set<string>([`+${d}`, d]);
+  const ten = d.slice(-10);
+  if (ten.length === 10) for (const v of [`+91${ten}`, ten, `91${ten}`, `0${ten}`, `+91 ${ten}`]) out.add(v);
+  return Array.from(out);
+}
+
 /** The last ten digits, for "is this the same person?" lookups across old and new formats. */
 export const phoneTail = (raw: unknown) => String(raw ?? '').replace(/\D/g, '').slice(-10);

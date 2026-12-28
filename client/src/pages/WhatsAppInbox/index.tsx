@@ -119,24 +119,52 @@ const WhatsAppInbox: React.FC = () => {
 
   const query = useCallback((page?: number): InboxQuery => ({ ...drop, filter, q: q.trim() || undefined, page }), [drop, filter, q]);
 
+  const retry = useRef<ReturnType<typeof setTimeout> | null>(null);
   const load = useCallback(async () => {
     const id = ++reqId.current;
+    if (retry.current) { clearTimeout(retry.current); retry.current = null; }
     try {
       const page = await whatsAppChatApi.inbox(query());
       if (id !== reqId.current) return; // a newer request superseded this one
       setData(page); setMore([]); setErr('');
-    } catch (e) { if (id === reqId.current) setErr(chatErr(e)); }
+    } catch (e) {
+      if (id !== reqId.current) return;
+      setErr(chatErr(e));
+      // Try once more by itself a little later (a busy moment or a network blip), while the tab is in view.
+      retry.current = setTimeout(() => { retry.current = null; if (!document.hidden) load(); }, 10_000);
+    }
   }, [query]);
+  const loadRef = useRef(load);
+  loadRef.current = load;
 
   useEffect(() => { const t = setTimeout(load, q ? 300 : 0); return () => clearTimeout(t); }, [load, q]);
 
-  // A burst of events (status ticks, several messages) refreshes the list once.
+  /*
+   * Live refresh, kept light (2026-12-28). Every open inbox used to reload the whole list 0.8 s after
+   * ANY WhatsApp event in the institute — every message sent by a broadcast or workflow, and every
+   * sent/delivered/read tick. With 20 people on the page that was a reload a second each, which is
+   * what made the inbox time out. Now: ticks don't reload the list (they don't change it), other
+   * events reload it at most every 5 s, and a tab in the background waits until it is looked at.
+   */
   const pending = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useWaLive(() => {
+  const lastLive = useRef(0);
+  const stale = useRef(false);
+  useWaLive((ev) => {
+    if (ev?.reason === 'status') return;
+    if (document.hidden) { stale.current = true; return; }
     if (pending.current) return;
-    pending.current = setTimeout(() => { pending.current = null; load(); }, 800);
+    const wait = Math.max(800, 5_000 - (Date.now() - lastLive.current));
+    pending.current = setTimeout(() => { pending.current = null; lastLive.current = Date.now(); loadRef.current(); }, wait);
   });
-  useEffect(() => () => { if (pending.current) clearTimeout(pending.current); }, []);
+  useEffect(() => {
+    const onShow = () => { if (!document.hidden && stale.current) { stale.current = false; lastLive.current = Date.now(); loadRef.current(); } };
+    // Back online (Wi-Fi reconnected): fetch again, whatever happened while offline.
+    const onOnline = () => { stale.current = true; onShow(); };
+    document.addEventListener('visibilitychange', onShow);
+    window.addEventListener('online', onOnline);
+    return () => { document.removeEventListener('visibilitychange', onShow); window.removeEventListener('online', onOnline); };
+  }, []);
+  useEffect(() => () => { if (pending.current) clearTimeout(pending.current); if (retry.current) clearTimeout(retry.current); }, []);
 
   const loadMore = async () => {
     if (!data) return;
@@ -205,9 +233,9 @@ const WhatsAppInbox: React.FC = () => {
           </select>
           {activeDrops > 0 && <button type="button" className="wai-clear" onClick={() => setDrop(EMPTY)}>Clear filters ({activeDrops})</button>}
         </div>
-        {err && <div className="wai-err">{err}</div>}
+        {err && <div className="wai-err" role="alert">{err} <button type="button" className="wai-retry" onClick={() => load()}>Retry</button></div>}
         <ul className="wai-list">
-          {!data ? <li className="wai-empty">Loading…</li> : !rows.length ? (
+          {!data ? <li className="wai-empty">{err ? "Couldn't load the conversations. Trying again…" : 'Loading…'}</li> : !rows.length ? (
             <li className="wai-empty">
               {q || activeDrops ? 'No conversations match these filters.'
                 : filter === 'needs_reply' ? <><i className="bi bi-emoji-smile" /> All caught up. Nobody is waiting for a reply.</>

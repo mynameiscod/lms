@@ -54,7 +54,7 @@ describe('a new website enquiry with ad details', () => {
     const r = await send(FULL);
     expect(r.status).toBe(201);
     const lead: any = await Lead.findOne({ tenantId }).lean();
-    expect(lead.source).toBe('website');
+    expect(lead.source).toBe('google_ads');   // google / cpc = a Google ad click (2026-12-28)
     expect(lead.sourceDetails.campaignName).toBe('JFS_Dec_Search');   // case kept for display
     expect(lead.sourceDetails.adName).toBe('video_v2');
     expect(lead.utmParams).toMatchObject({ source: 'google', medium: 'cpc', campaign: 'jfs_dec_search', content: 'video_v2', term: 'java course' });

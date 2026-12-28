@@ -690,6 +690,14 @@ export const userApi = {
     return response.json();
   },
 
+  /** A fresh 24-hour password-setup link for someone already invited (emailed; also returned to share). */
+  resendInvite: async (userId: string): Promise<{ message: string; emailSent: boolean; emailError?: string | null; data: { email: string; setupLink: string; lastLoginAt: string | null } }> => {
+    const response = await fetch(`${API_BASE_URL}/users/${userId}/resend-invite`, { method: 'POST', headers: getAuthHeaders() });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.message || 'Failed to resend the invite');
+    return data;
+  },
+
   inviteStudent: async (email: string, firstName: string, lastName: string, batchId?: string, role?: string, customRoleId?: string, mobileNumber?: string) => {
     const body: any = { email, firstName, lastName };
     if (batchId) body.batchId = batchId;

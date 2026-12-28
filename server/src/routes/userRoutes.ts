@@ -9,6 +9,7 @@ import {
   updateUserRole,
   deleteUser,
   deactivateUser,
+  resendInvite,
   activateUser,
   setStudentStatus,
   setStudentStatusMany,
@@ -95,6 +96,8 @@ router.delete('/:userId', roleGuard(['manage_tenant_users']), deleteUser);
 // Onboarding Routes
 // Invite a student (requires manage_tenant_users permission)
 router.post('/invite/student', roleGuard(['manage_tenant_users']), inviteStudent);
+// A fresh password-setup link for someone already invited (the first one lasts 24 hours).
+router.post('/:userId/resend-invite', roleGuard(['manage_tenant_users']), resendInvite);
 
 // Bulk upload students (requires manage_tenant_users permission)
 router.post('/bulk-upload', roleGuard(['manage_tenant_users']), bulkUploadStudents);

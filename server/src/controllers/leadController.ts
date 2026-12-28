@@ -126,7 +126,7 @@ const mergeMatch = (target: Record<string, any>, extra: Record<string, any>) => 
 };
 
 // Build common filter from query params, merged with scope filter
-const buildLeadFilter = (query: any, tenantId: string, scopeFilter: Record<string, any> = {}) => {
+export const buildLeadFilter = (query: any, tenantId: string, scopeFilter: Record<string, any> = {}) => {
   const { stageId, source, assignedTo, search, dateFrom, dateTo, priority, hasPendingApproval, adId, reEnquiry, subStageId, course, campaign, followUp, reached, dateField } = query;
   // Archived leads are out of the working lists; Leads → Archive shows them.
   const filter: any = { tenantId, ...scopeFilter, archivedAt: null };
@@ -153,7 +153,12 @@ const buildLeadFilter = (query: any, tenantId: string, scopeFilter: Record<strin
   const esc = (s: any) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   if (course) filter.courseInterest = new RegExp(esc(course), 'i');
   // Inside $and so the search box's own $or cannot overwrite it.
-  if (campaign) mergeMatch(filter, { $and: [{ $or: [{ 'sourceDetails.campaignName': new RegExp(esc(campaign), 'i') }, { 'utmParams.campaign': new RegExp(esc(campaign), 'i') }] }] });
+  // The picked campaign exactly (case and spaces aside), as Leads Analysis counts it: "FDE_Hyderabad" must
+  // not also bring in "FDE_Hyderabad_2". Website/Google leads may have only utm_campaign (saved lowercase).
+  if (campaign) {
+    const rx = new RegExp(`^\\s*${esc(String(campaign).trim())}\\s*$`, 'i');
+    mergeMatch(filter, { $and: [{ $or: [{ 'sourceDetails.campaignName': rx }, { 'utmParams.campaign': rx }] }] });
+  }
   // getLeads resolves ?openOnly=1 into these (lost / enrolled stages left out).
   // A Lost lead that enquired again and nobody has worked since stays in the open view (2026-12-11).
   if (!stageId && !query._milestoneStageIds && Array.isArray(query._closedStageIds)) {

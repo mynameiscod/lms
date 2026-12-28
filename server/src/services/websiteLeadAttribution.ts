@@ -68,3 +68,48 @@ export function websiteAdFieldsFrom(body: any, now = new Date()): WebsiteAdField
 
 /** `test: true` (or "true" from a form post): check the enquiry, save nothing. */
 export const isTestEnquiry = (body: any): boolean => body?.test === true || String(body?.test ?? '').toLowerCase() === 'true';
+
+/* ── Which source a website enquiry gets ───────────────────────────────────────────────────── */
+
+export const GOOGLE_ADS_SOURCE = 'google_ads';
+const GOOGLE_CLICK_KEYS = ['gclid', 'gbraid', 'wbraid'] as const;
+const GOOGLE_UTM_SOURCE = /^(google|adwords|google[\s_-]?ads)$/i;
+/** Paid traffic only: `utm_source=google&utm_medium=organic` is not an ad. */
+const PAID_MEDIUM = /^(cpc|ppc|paid|paid[\s_-]?(search|social|media)|sem|search|display|video|youtube|pmax|performance[\s_-]?max|cpm)$/i;
+
+/** Query values of a page URL (gclid and utm_* stay in the address bar when the page sends nothing else). */
+function urlParams(raw: unknown): URLSearchParams | null {
+  const s = typeof raw === 'string' ? raw.trim() : '';
+  if (!s || s.length > 4000) return null;
+  try { return new URL(s).searchParams; } catch { return null; }
+}
+
+/**
+ * Did this website enquiry come from clicking a Google ad? (2026-12-28)
+ *
+ * Yes when Google's click id is there (gclid / gbraid / wbraid — Google adds one to every ad click
+ * when auto-tagging is on), or the ad's UTM tags say google + a paid medium. Read from the form
+ * fields and from the page URL the form was sent from, because some pages only pass the URL.
+ * Anything else — someone typing the address, a Google search result, a Meta ad — is not a Google ad.
+ */
+export function isGoogleAdVisit(body: any, ...urls: unknown[]): boolean {
+  const b = body || {};
+  const lists = [null, ...urls.map(urlParams)];
+  for (const q of lists) {
+    const get = (k: string) => (q ? q.get(k) : b[k]);
+    if (GOOGLE_CLICK_KEYS.some((k) => { const v = get(k); return typeof v === 'string' && v.trim().length > 0; })) return true;
+    const src = String(get('utm_source') ?? '').trim();
+    const med = String(get('utm_medium') ?? '').trim();
+    if (GOOGLE_UTM_SOURCE.test(src) && PAID_MEDIUM.test(med)) return true;
+  }
+  return false;
+}
+
+/**
+ * The source a NEW lead from a website form gets: "google_ads" when the visitor came from a Google ad,
+ * otherwise the form's own source ("website", "apply_page" ...). A lead that already exists keeps the
+ * source it first came from; a later Google visit is a repeat enquiry with the Google campaign.
+ */
+export function websiteLeadSource(fallback: string, body: any, ...urls: unknown[]): string {
+  return isGoogleAdVisit(body, ...urls) ? GOOGLE_ADS_SOURCE : fallback;
+}

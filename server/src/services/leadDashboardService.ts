@@ -88,8 +88,9 @@ export async function leadDashboard({ tenantId, scope, userId, from, to, countBy
     Lead.distinct('courseInterest', { tenantId: tid, archivedAt: null }),
     // Newest campaigns first: an A–Z list buries the running ones under years of old names.
     Lead.aggregate([
-      { $match: { tenantId: tid, archivedAt: null, 'sourceDetails.campaignName': { $nin: [null, ''] } } },
-      { $group: { _id: '$sourceDetails.campaignName', last: { $max: '$createdAt' } } },
+      // The campaign name, or the utm_campaign of a website/Google lead saved without one.
+      { $match: { tenantId: tid, archivedAt: null, $or: [{ 'sourceDetails.campaignName': { $nin: [null, ''] } }, { 'utmParams.campaign': { $nin: [null, ''] } }] } },
+      { $group: { _id: { $cond: [{ $gt: [{ $strLenCP: { $ifNull: ['$sourceDetails.campaignName', ''] } }, 0] }, '$sourceDetails.campaignName', '$utmParams.campaign'] }, last: { $max: '$createdAt' } } },
       { $sort: { last: -1 } },
       { $limit: 200 },
     ]),
@@ -171,7 +172,21 @@ export async function leadDashboard({ tenantId, scope, userId, from, to, countBy
     tabs: { all: total + (activity ? reEnquired : 0), mine: mine + mineRe, dueToday, overdue, nurture, lost },
     options: {
       courses: (courses as any[]).filter(Boolean).map(String).sort().slice(0, 200),
-      campaigns: (campaigns as any[]).map((r) => String(r._id)),
+      // One entry per campaign: utm_campaign is saved lowercase, so "FDE_Hyderabad" and "fde_hyderabad" are one.
+      campaigns: uniqueCampaigns((campaigns as any[]).map((r) => String(r._id))),
     },
   };
+}
+
+/** Newest first, one per name whatever its case or spaces: the first (newest) spelling is kept. */
+export function uniqueCampaigns(names: string[]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const raw of names) {
+    const n = String(raw || '').trim();
+    if (!n || seen.has(n.toLowerCase())) continue;
+    seen.add(n.toLowerCase());
+    out.push(n);
+  }
+  return out;
 }

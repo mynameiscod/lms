@@ -12,7 +12,7 @@ import LeadStage from '../models/LeadStage';
 import * as placement from '../services/placementProgramService';
 import { applyPriority } from '../services/leadPriority/applyPriority';
 import { courseNamesForLead } from '../services/leadCourseCodes';
-import { websiteAdFieldsFrom, isTestEnquiry, WebsiteAdFields } from '../services/websiteLeadAttribution';
+import { websiteAdFieldsFrom, isTestEnquiry, WebsiteAdFields, websiteLeadSource } from '../services/websiteLeadAttribution';
 
 // Rate limiting map (simple in-memory)
 const submitCounts = new Map<string, { count: number; resetAt: number }>();
@@ -193,7 +193,8 @@ export const submitWebsiteLead = async (req: Request, res: Response) => {
       name:      contactName,
       phone:     contactPhone || undefined,
       email:     contactEmail || undefined,
-      source:    'website',
+      // Came from a Google ad → "Google Ads"; otherwise "Website".
+      source:    websiteLeadSource('website', req.body, req.body?.pageUrl, req.headers.referer),
       sourceDetails: {
         platform: 'website', referrerUrl: req.headers.referer || '', ...(webTracking ? { metaWeb: webTracking } : {}),
         // utm_campaign is the lead's Campaign (as for Meta lead-form leads); none = plain "website".

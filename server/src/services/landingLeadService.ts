@@ -1,3 +1,4 @@
+import { websiteLeadSource } from './websiteLeadAttribution';
 /**
  * Landing-page leads (2026-12-10) — POST /api/v1/public/:tenantSlug/landing-page-leads
  *
@@ -161,7 +162,8 @@ export async function submitLandingLead(tenantSlug: string, req: { body: any; ip
   if (!stage) throw new LandingLeadError('Lead pipeline not configured. Please contact support.', 500);
 
   const lead = new Lead({
-    tenantId, createdBy: adminId, name, phone: ph.phone, source,
+    // Came from a Google ad → "Google Ads"; otherwise the page's own source (apply_page ...).
+    tenantId, createdBy: adminId, name, phone: ph.phone, source: websiteLeadSource(source, b, b.pageUrl, req.headers?.referer),
     sourceDetails: {
       platform: 'website', landingPage: pageUrl || undefined, referrerUrl: clip(req.headers?.referer, 500) || undefined,
       campaignName: utm.campaign, adSetName: utm.term, adName: utm.content, ...(web ? { metaWeb: web } : {}),

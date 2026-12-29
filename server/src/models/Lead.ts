@@ -959,9 +959,24 @@ LeadSchema.pre(['findOneAndUpdate', 'updateOne', 'updateMany'] as any, function 
     if (u.phone !== undefined) applyPhone(u);
     if (u.$set && u.$set.phone !== undefined) applyPhone(u.$set);
     if (u.$setOnInsert && u.$setOnInsert.phone !== undefined) applyPhone(u.$setOnInsert);
+    // The lead's WhatsApp chat follows its number and counsellor (services/waChatOwnership.ts).
+    const touches = (o: any) => !!o && ['phone', 'assignedTo', 'assignment.assignedTo'].some((k) => o[k] !== undefined);
+    if (touches(u) || touches(u.$set) || touches(u.$unset)) this.$locals = { ...(this.$locals || {}), waChatSync: true };
   }
   next();
 });
+/** After a write that changed a lead's number or counsellor: its chat is re-tied and inboxes refresh. */
+function syncChatsAfter(q: any) {
+  if (!q?.$locals?.waChatSync) return;
+  const f = q.getFilter?.() || {};
+  // Only writes that name their leads; a broad updateMany is caught by the 20 s assignment job.
+  if (!f._id) return;
+  runUnscoped(() => {
+    import('../services/waChatOwnership')
+      .then((m) => m.syncAfterWrite(() => (q.model as any).find({ _id: f._id }).select('tenantId phone').limit(500).lean()))
+      .catch(() => undefined);
+  });
+}
 /** A guessed gender follows the name; one a person set is kept. */
 function applyGender(doc: any) {
   if (!doc || doc.genderSource === 'set' || !doc.name) return;
@@ -975,6 +990,7 @@ LeadSchema.pre('insertMany', function (next: (err?: any) => void, docs: any[]) {
 
 LeadSchema.pre('save', function (next) {
   (this as any).$locals.wasNew = this.isNew;
+  (this as any).$locals.waChatSync = this.isNew || this.isModified('phone') || this.isModified('assignedTo');
   if (this.isNew && !(this as any).lastEnquiryAt) (this as any).lastEnquiryAt = (this as any).createdAt || new Date();
   if (this.isNew ? !(this as any).gender : this.isModified('name')) applyGender(this);
   // Course asked in the lead form but stored only as a raw answer: show it as the course interest.
@@ -991,19 +1007,27 @@ const pulse = (tenantId: any, kind: 'created' | 'changed', leadId?: any) => runU
 });
 LeadSchema.post(['findOneAndUpdate'] as any, function (this: any, doc: any) {
   pulse(doc?.tenantId || this.getFilter?.()?.tenantId, 'changed');
+  syncChatsAfter(this);
 });
 LeadSchema.post(['updateOne', 'updateMany'] as any, function (this: any) {
   // The filter names the institute on most writes; one that names only an _id is caught by the page's 30 s refresh.
   pulse(this.getFilter?.()?.tenantId, 'changed');
+  syncChatsAfter(this);
 });
 LeadSchema.post('insertMany', function (docs: any) {
   const list = Array.isArray(docs) ? docs : [docs];
   for (const t of new Set(list.map((d: any) => String(d?.tenantId || '')).filter(Boolean))) pulse(t, 'changed');
+  const rows = list.filter((d: any) => d?.tenantId && d?.phone).map((d: any) => ({ tenantId: d.tenantId, phone: d.phone }));
+  if (rows.length) runUnscoped(() => { import('../services/waChatOwnership').then((m) => m.syncAfterWrite(async () => rows)).catch(() => undefined); });
 });
 // Work done for the whole institute, never limited to what an agency's request may see (services/leadAccess.ts).
 LeadSchema.post('save', function (doc: any) { runUnscoped(() => afterLeadSaved(doc)); });
 function afterLeadSaved(doc: any) {
   pulse(doc?.tenantId, doc?.$locals?.wasNew ? 'created' : 'changed', doc?._id);
+  if (doc?.$locals?.waChatSync && doc.tenantId && doc.phone) {
+    const row = { tenantId: doc.tenantId, phone: doc.phone };
+    import('../services/waChatOwnership').then((m) => m.syncAfterWrite(async () => [row])).catch(() => undefined);
+  }
   if (!doc?.$locals?.wasNew) return;
   import('../services/outperoForwardService')
     .then((m) => m.onLeadCreated(doc))

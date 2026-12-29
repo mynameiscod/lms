@@ -271,9 +271,9 @@ export async function unreadFor(tenantId: string, mobiles: string[]) {
 /** The stored copy of a photo/PDF/voice note a person sent. */
 export async function mediaOf(tenantId: string, messageId: string) {
   if (!mongoose.isValidObjectId(messageId)) throw new ChatError('Not found', 404);
-  const m: any = await WhatsAppChatMessage.findOne({ _id: messageId, tenantId: oid(tenantId) }).select('media').lean();
+  const m: any = await WhatsAppChatMessage.findOne({ _id: messageId, tenantId: oid(tenantId) }).select('phone media').lean();
   if (!m?.media?.storedKey) throw new ChatError('This file was not saved (too large, or storage is not configured).', 404);
-  return m.media as { storedKey: string; mime?: string; fileName?: string };
+  return { ...m.media, phone: m.phone } as { storedKey: string; mime?: string; fileName?: string; phone: string };
 }
 
 /** Approved templates the reply box can offer when the window is closed. */

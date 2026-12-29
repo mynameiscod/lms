@@ -75,9 +75,13 @@ export async function linkThread(tenantId: string, phone: string) {
   await WhatsAppThread.updateOne({ tenantId: tid, phone }, { $set: { links, linkedAt: new Date() } });
 }
 
-/** Re-link a thread whose links are missing or stale (a lead may have been created since). */
-export async function refreshLinks(tenantId: string, phone: string, linkedAt?: Date | null) {
-  if (linkedAt && Date.now() - new Date(linkedAt).getTime() < RELINK_MS) return;
+/**
+ * Re-link a thread whose links are missing or stale. A chat with no lead looks again on every message
+ * (the lead is often created just after the first one); one already tied to a lead, every 6 hours.
+ * Lead creation and assignment also link straight away (services/waChatOwnership.syncLeadChats).
+ */
+export async function refreshLinks(tenantId: string, phone: string, linkedAt?: Date | null, hasLead = true) {
+  if (hasLead && linkedAt && Date.now() - new Date(linkedAt).getTime() < RELINK_MS) return;
   await linkThread(tenantId, phone).catch((e) => console.warn('[wa-inbox] link failed', e?.message));
 }
 
@@ -105,28 +109,28 @@ export async function chatStaff(tenantId: string): Promise<{ _id: string; name: 
 // ── Bell when someone writes in ─────────────────────────────────────────────
 
 /**
- * Notify the owner of the conversation (the lead's counsellor when it is a lead), or — when nobody owns it — everyone who can chat.
- * A burst of messages from one person rings once per 10 minutes.
+ * Who hears that someone wrote (2026-12-29, services/waChatOwnership.ts):
+ *   the chat has an owner (the lead's counsellor, else whoever took it) → ONLY that person, always;
+ *   nobody owns it → nobody at once; after a 2-minute grace admins and sales-team managers are told,
+ *   and the counsellor who then gets the lead is handed what came in meanwhile.
+ * Never every counsellor. A burst of messages from one person rings once per 10 minutes.
  */
 export async function notifyInbound(tenantId: string, phone: string, preview: string, info: { at?: Date; replyToWamid?: string } = {}) {
   const t: any = await WhatsAppThread.findOne({ tenantId: oid(tenantId), phone })
-    .select('assignedTo lastNotifiedAt contactName links leadReply').lean();
+    .select('phone assignedTo lastNotifiedAt contactName links leadReply waiting').lean();
   if (!t) return;
-  // A lead's reply: their owner hears what they wrote and what it answered, and the bell opens the lead.
-  const recipientsOf = async () => {
-    const owner = (await effectiveOwner(tenantId, t)).id;
-    return owner ? [owner] : (await chatStaff(tenantId)).map((s) => s._id);
-  };
-  const { alertLeadReply } = await import('./leadReplyAlertService');
-  if (await alertLeadReply(tenantId, phone, t, { at: info.at, preview, replyToWamid: info.replyToWamid }, recipientsOf)) return;
-  if (t.lastNotifiedAt && Date.now() - new Date(t.lastNotifiedAt).getTime() < NOTIFY_GAP_MS) return;
+  const own = await import('./waChatOwnership');
   const owner = (await effectiveOwner(tenantId, t)).id;
-  const recipients = owner ? [owner] : (await chatStaff(tenantId)).map((s) => s._id);
-  if (!recipients.length) return;
+  if (!owner) { await own.noteUnowned(tenantId, t, preview, info.at); return; }
+  // It waited for an owner: the owner gets everything in one alert, this message included.
+  if (t.waiting?.count && await own.handOverWaiting(tenantId, phone, { preview })) return;
+  const { alertLeadReply } = await import('./leadReplyAlertService');
+  if (await alertLeadReply(tenantId, phone, t, { at: info.at, preview, replyToWamid: info.replyToWamid }, async () => [owner])) return;
+  if (t.lastNotifiedAt && Date.now() - new Date(t.lastNotifiedAt).getTime() < NOTIFY_GAP_MS) return;
   const who = t.links?.placementName || t.links?.leadName || t.links?.userName || t.contactName || `+${phone}`;
-  await createNotifications(tenantId, recipients, 'general', `💬 WhatsApp from ${who}`, preview || 'New message', `/whatsapp-inbox?phone=${phone}`);
+  await createNotifications(tenantId, [owner], 'general', `💬 WhatsApp from ${who}`, preview || 'New message', `/whatsapp-inbox?phone=${phone}`);
   await WhatsAppThread.updateOne({ _id: t._id }, { $set: { lastNotifiedAt: new Date() } });
-  for (const r of recipients) emitWaUser(r, 'wa:notify', { phone, who });
+  emitWaUser(owner, 'wa:notify', { phone, who });
 }
 
 // ── One owner ────────────────────────────────────────────────────────────────
@@ -181,6 +185,8 @@ export interface InboxQuery {
   filter?: InboxFilter; q?: string; page?: number; limit?: number;
   owner?: string; stageId?: string; source?: string; type?: 'lead' | 'placement' | 'student' | 'not_sales' | ''; window?: 'open' | 'closing' | 'closed' | '';
   access?: { placement: boolean; leads: boolean };
+  /** false: a counsellor, who sees only the chats they own (admins and team managers see all). */
+  seeAll?: boolean;
 }
 
 const EPOCH = new Date(0);
@@ -262,6 +268,8 @@ export async function listInbox(tenantId: string, userId: string, opts: InboxQue
     { $addFields: {
       needsReply: { $and: [{ $gt: [{ $ifNull: ['$lastInboundAt', EPOCH] }, '$seenAt'] }, { $not: ['$auto'] }] },
     } },
+    // A counsellor's inbox is their own chats only, counts included.
+    ...(opts.seeAll === false ? [{ $match: { owner: me } }] : []),
   ];
 
   const f: any = {};
@@ -342,6 +350,8 @@ export async function listInbox(tenantId: string, userId: string, opts: InboxQue
       waitingSince: t.needsReply ? t.lastInboundAt : undefined,
       assignedTo: t.ownerDoc?.[0] ? { _id: String(t.ownerDoc[0]._id), name: fullName(t.ownerDoc[0]) || t.ownerDoc[0].email } : null,
       ownerFrom: t.lead?.assignedTo ? 'lead' : t.assignedTo ? 'chat' : null,
+      // A lead with no counsellor yet (round robin has not given it to anyone).
+      waitingForCounsellor: !!t.lead && !t.lead.assignedTo && !t.assignedTo,
       replyTo: !t.links?.leadId && t.replyContext?.kind && t.replyContext.kind !== 'sales' ? { kind: t.replyContext.kind, templateName: t.replyContext.templateName || '' } : null,
       lead: t.lead ? {
         stage: t.stageDoc?.[0] ? { name: t.stageDoc[0].name, color: t.stageDoc[0].color } : null,
@@ -356,6 +366,7 @@ export async function listInbox(tenantId: string, userId: string, opts: InboxQue
       all: c.all || 0, needs_reply: c.needs_reply || 0, automation: c.automation || 0,
       unread: c.unread || 0, mine: c.mine || 0, unassigned: c.unassigned || 0,
     },
+    seeAll: opts.seeAll !== false,
   };
 }
 

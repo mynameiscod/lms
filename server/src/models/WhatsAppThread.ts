@@ -41,6 +41,14 @@ export interface IWhatsAppThread extends Document {
   lastNotifiedAt?: Date;
   /** The last "lead replied" bell (services/leadReplyAlertService.ts): later messages fold into it. */
   leadReply?: { at: Date; count: number; leadId: mongoose.Types.ObjectId; userIds: mongoose.Types.ObjectId[] };
+  /**
+   * Messages that came in while nobody owned the chat (services/waChatOwnership.ts): the lead had no
+   * counsellor yet, or the number is not a lead. Admins and managers are told after a short grace;
+   * the counsellor who then gets the lead is told what they missed, and this is cleared.
+   */
+  waiting?: { since: Date; lastAt: Date; count: number; preview?: string; toldAt?: Date | null } | null;
+  /** The lead message (its lastInboundAt) whose late answer was already raised with the team manager. */
+  replyEscalatedFor?: Date | null;
   /** Our last broadcast to them was not sales (hiring, wishes, update): replies stay with people until `until`. */
   replyContext?: { kind: string; templateName?: string; broadcastId?: mongoose.Types.ObjectId; until?: Date } | null;
   /** The person sent STOP: workflows never message them (START undoes it). */
@@ -106,11 +114,16 @@ const WhatsAppThreadSchema = new Schema<IWhatsAppThread>({
   },
   inboundLockUntil: { type: Date, default: null },
   replyContext: { kind: String, templateName: String, broadcastId: { type: Schema.Types.ObjectId, ref: 'WhatsAppBroadcast' }, until: Date },
+  waiting: { since: Date, lastAt: Date, count: Number, preview: String, toldAt: { type: Date, default: null } },
+  replyEscalatedFor: { type: Date, default: null },
 }, { timestamps: true });
 
 WhatsAppThreadSchema.index({ tenantId: 1, phone: 1 }, { unique: true });
 WhatsAppThreadSchema.index({ tenantId: 1, lastMessageAt: -1 });
 WhatsAppThreadSchema.index({ tenantId: 1, assignedTo: 1, lastMessageAt: -1 });
+// The alert jobs (services/waChatOwnership.ts): chats waiting for an owner, and late answers to leads.
+WhatsAppThreadSchema.index({ 'waiting.since': 1 }, { partialFilterExpression: { 'waiting.since': { $exists: true } } });
+WhatsAppThreadSchema.index({ lastInboundAt: 1 });
 
 // Campaign-limited people see only their leads' rows (services/leadAccess.ts).
 WhatsAppThreadSchema.plugin(leadScopePlugin, { phonePath: 'phone' });

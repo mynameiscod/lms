@@ -67,6 +67,8 @@ export interface InboxRow {
   replyTo: { kind: string; templateName: string } | null;
   status: InboxStatus;
   waitingSince?: string;
+  /** A lead that round robin has not given to a counsellor yet. */
+  waitingForCounsellor?: boolean;
   lead: { stage: { name: string; color: string } | null; source: string; priority: string } | null;
 }
 
@@ -101,6 +103,8 @@ export interface InboxPage {
   page: number;
   limit: number;
   counts: { all: number; needs_reply: number; automation: number; unread: number; mine: number; unassigned: number };
+  /** false: a counsellor, shown only the chats they own (admins and sales-team managers see all). */
+  seeAll?: boolean;
 }
 
 export interface QuickReply { _id: string; title: string; body: string }

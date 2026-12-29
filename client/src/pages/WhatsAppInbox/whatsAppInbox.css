@@ -73,6 +73,9 @@
 .wai-owner i { color: #94a3b8; }
 .wai-owner.none { color: #b45309; }
 .wai-owner.none i { color: #f59e0b; }
+/* A lead that round robin has not given to anyone yet (2026-12-29). */
+.wai-owner.waiting { color: #92400e; background: #fef3c7; border: 1px solid #fde68a; border-radius: 999px; padding: 1px 8px; white-space: nowrap; }
+.wai-owner.waiting i { color: #d97706; }
 .wai-more { border: 0; background: none; color: #4f46e5; font-weight: 700; font-size: 12.5px; cursor: pointer; padding: 8px; }
 
 .wai-placeholder { margin: auto; text-align: center; color: #94a3b8; max-width: 420px; }
@@ -102,6 +105,8 @@
 .wai-card h3 i { color: #16a34a; font-size: 13px; }
 .wai-big { font-size: 15px; font-weight: 800; color: #0f172a; margin: 0 0 4px; }
 .wai-big.none { color: #b45309; }
+.wai-big.waiting { color: #92400e; display: flex; gap: 6px; align-items: center; }
+.wai-big.waiting i { color: #d97706; }
 .wai-hint { font-size: 12px; color: #64748b; margin: 6px 0 0; line-height: 1.45; }
 .wai-hint a { color: #4f46e5; font-weight: 700; text-decoration: none; }
 .wai-ok { font-size: 12.5px; color: #15803d; margin: 0; display: flex; gap: 6px; align-items: flex-start; }

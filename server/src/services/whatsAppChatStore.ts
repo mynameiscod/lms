@@ -95,9 +95,9 @@ export async function recordInbound(tenantId: string, m: any, contactName: strin
       $inc: { unreadCount: 1 },
     },
     { upsert: true, new: true },
-  ).select('linkedAt').lean();
+  ).select('linkedAt links.leadId').lean();
   // Which records share the number (for inbox filters), then live update + the bell. None of it may lose the message.
-  await refreshLinks(tenantId, phone, thread?.linkedAt);
+  await refreshLinks(tenantId, phone, thread?.linkedAt, !!thread?.links?.leadId);
   // College Data: record the reply on the contact; "STOP" opts them out of college sends. Never throws.
   await import('./collegeDataService').then((m) => m.onInboundWhatsApp(tenantId, phone, parsed.body || '')).catch(() => undefined);
   emitWaThread(tenantId, { phone, reason: 'in' });

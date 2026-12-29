@@ -61,11 +61,11 @@ const ContextPanel: React.FC<{ phone: string; onClose?: () => void }> = ({ phone
         <h3><i className="bi bi-person-badge" /> Counsellor</h3>
         {ctx.owner ? (
           <p className="wai-big">{ctx.owner.name}</p>
-        ) : <p className="wai-big none">Nobody yet</p>}
+        ) : lead ? <p className="wai-big waiting"><i className="bi bi-hourglass-split" /> Waiting for a counsellor</p> : <p className="wai-big none">Nobody yet</p>}
         <p className="wai-hint">
-          {ctx.owner?.from === 'lead' ? "Same person as the lead's counsellor in CRM. Change it here or on the lead, and both change."
-            : lead ? 'This lead has no counsellor. The first person to reply becomes it, or pick one above the chat.'
-              : 'Not a lead. Whoever replies first owns the chat.'}
+          {ctx.owner?.from === 'lead' ? "Same person as the lead's counsellor in CRM. Change it here or on the lead, and both change. Only they are alerted when this person writes."
+            : lead ? 'Round robin has not given this lead to anyone yet. It shows here the moment it does. Until then admins and managers are alerted; pick a counsellor above the chat to give it now.'
+              : 'Not a lead. Admins and managers are alerted. Whoever replies first owns the chat.'}
         </p>
       </section>
 

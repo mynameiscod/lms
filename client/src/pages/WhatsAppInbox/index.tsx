@@ -89,7 +89,9 @@ const Row: React.FC<{ r: InboxRow; active: boolean; onOpen: () => void }> = ({ r
             {!r.replyTo && !r.links.leadId && !r.links.placementId && !r.links.userId && <span className="wai-tag n">Not in CRM</span>}
             {r.assignedTo
               ? <span className="wai-owner" title={r.ownerFrom === 'lead' ? "Lead's counsellor" : 'Owns this chat'}><i className="bi bi-person-fill" /> {r.assignedTo.name}</span>
-              : <span className="wai-owner none"><i className="bi bi-person-dash" /> No counsellor</span>}
+              : r.waitingForCounsellor
+                ? <span className="wai-owner waiting" title="The lead is in CRM but round robin has not given it to a counsellor yet. It updates here the moment it does."><i className="bi bi-hourglass-split" /> Waiting for a counsellor</span>
+                : <span className="wai-owner none"><i className="bi bi-person-dash" /> No counsellor</span>}
           </span>
         </span>
       </button>
@@ -180,6 +182,9 @@ const WhatsAppInbox: React.FC = () => {
   const count = (k: InboxFilter) => (data?.counts && k in data.counts ? (data.counts as any)[k] : undefined);
   const setD = (k: keyof InboxQuery, v: string) => setDrop((d) => ({ ...d, [k]: v }));
   const activeDrops = Object.values(drop).filter(Boolean).length;
+  // Counsellors see only their own chats: no "Mine" / "No counsellor" tabs and no counsellor picker.
+  const seeAll = data?.seeAll !== false;
+  const tabs = seeAll ? TABS : TABS.filter((t) => t.key !== 'mine' && t.key !== 'unassigned');
 
   const handled = async () => {
     if (!selected) return;
@@ -191,25 +196,27 @@ const WhatsAppInbox: React.FC = () => {
       <section className="wai-left" aria-label="Conversations">
         <div className="wai-head">
           <h1><i className="bi bi-whatsapp" /> WhatsApp Inbox</h1>
-          <p>Chats waiting for a reply from us come first.</p>
+          <p>{seeAll ? 'Chats waiting for a reply from us come first.' : 'Your leads’ chats. Waiting-for-a-reply first.'}</p>
         </div>
         <div className="wai-search-wrap">
           <i className="bi bi-search" />
           <input className="wai-search" placeholder="Search name, number or message" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search conversations" />
         </div>
         <div className="wai-tabs" role="tablist">
-          {TABS.map((t) => (
+          {tabs.map((t) => (
             <button key={t.key} role="tab" title={t.hint} aria-selected={filter === t.key} className={`${filter === t.key ? 'on' : ''} ${t.key === 'needs_reply' && count('needs_reply') ? 'hot' : ''}`} onClick={() => setFilter(t.key)}>
               {t.label}{count(t.key) !== undefined && <span>{count(t.key)}</span>}
             </button>
           ))}
         </div>
         <div className="wai-drops">
-          <select value={drop.owner} onChange={(e) => setD('owner', e.target.value)} aria-label="Counsellor" className={drop.owner ? 'set' : ''}>
-            <option value="">All counsellors</option>
-            <option value="none">No counsellor</option>
-            {options?.staff.map((s) => <option key={s._id} value={s._id}>{s.name}</option>)}
-          </select>
+          {seeAll && (
+            <select value={drop.owner} onChange={(e) => setD('owner', e.target.value)} aria-label="Counsellor" className={drop.owner ? 'set' : ''}>
+              <option value="">All counsellors</option>
+              <option value="none">No counsellor</option>
+              {options?.staff.map((s) => <option key={s._id} value={s._id}>{s.name}</option>)}
+            </select>
+          )}
           <select value={drop.stageId} onChange={(e) => setD('stageId', e.target.value)} aria-label="Lead stage" className={drop.stageId ? 'set' : ''}>
             <option value="">All stages</option>
             {options?.stages.map((s) => <option key={s._id} value={s._id}>{s.name}</option>)}
@@ -239,7 +246,7 @@ const WhatsAppInbox: React.FC = () => {
             <li className="wai-empty">
               {q || activeDrops ? 'No conversations match these filters.'
                 : filter === 'needs_reply' ? <><i className="bi bi-emoji-smile" /> All caught up. Nobody is waiting for a reply.</>
-                  : filter === 'all' ? 'No WhatsApp conversations yet. They appear here as soon as someone writes to your number.' : 'Nothing here.'}
+                  : filter === 'all' ? (seeAll ? 'No WhatsApp conversations yet. They appear here as soon as someone writes to your number.' : 'No chats yet. Chats with the leads assigned to you appear here.') : 'Nothing here.'}
             </li>
           ) : rows.map((r) => <Row key={r.phone} r={r} active={r.phone === selected} onOpen={() => open(r.phone)} />)}
         </ul>

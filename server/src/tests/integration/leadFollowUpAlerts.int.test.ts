@@ -9,7 +9,7 @@ import LeadStage from '../../models/LeadStage';
 import User from '../../models/User';
 import Notification from '../../models/Notification';
 import { SalesTeam } from '../../models/SalesTeam';
-import { LeadAlertSetting, LeadAlertLog, PushDevice } from '../../models/LeadAlert';
+import { LeadAlertSetting, LeadAlertLog, PushDevice, LeadAlertMark } from '../../models/LeadAlert';
 import * as alerts from '../../services/leadAlertService';
 import { runFollowUpAlertsFor, followUpsOf } from '../../services/leadFollowUpAlertService';
 import { saveSettings } from '../../controllers/leadAlertController';
@@ -24,6 +24,8 @@ const emailed: any[] = [];
 
 beforeAll(async () => {
   await startMongo();
+  // "Alerted once" is a unique index: wait for it, not for autoIndex to win a race with the first claim.
+  await LeadAlertMark.syncIndexes();
   alerts.outbound.push = (async (_s: any, payload: any) => { pushed.push(payload); return { ok: true, status: 201 }; }) as any;
   alerts.outbound.email = (async (_t: string, to: string, subject: string) => { emailed.push({ to, subject }); return true; }) as any;
 });

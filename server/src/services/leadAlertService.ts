@@ -302,8 +302,9 @@ const brief = (l: any): LeadBrief => ({
 export async function alertNewAssignments(now = new Date()): Promise<number> {
   const since = new Date(now.getTime() - 10 * 60_000);
   const leads: any[] = await Lead.find({ 'assignment.assignedAt': { $gte: since, $lte: now }, assignedTo: { $ne: null }, archivedAt: null })
-    .select('tenantId name courseInterest source assignedTo assignment.assignedAt assignment.assignedBy').limit(500).lean();
+    .select('tenantId name phone courseInterest source assignedTo assignment.assignedAt assignment.assignedBy').limit(500).lean();
   const byUser = new Map<string, { tenantId: string; leads: LeadBrief[] }>();
+  const fresh: any[] = [];
   for (const l of leads) {
     if (!l.assignment?.assignedAt) continue;
     // Someone who took a lead themselves needs no alert.
@@ -314,6 +315,7 @@ export async function alertNewAssignments(now = new Date()): Promise<number> {
       if (e?.code === 11000) continue; // already alerted
       throw e;
     }
+    fresh.push(l);
     const k = String(l.assignedTo);
     const cur = byUser.get(k) || { tenantId: String(l.tenantId), leads: [] };
     cur.leads.push(brief(l));
@@ -328,6 +330,11 @@ export async function alertNewAssignments(now = new Date()): Promise<number> {
     // Switched off: what it always did — the bell and a short popup.
     await createNotifications(v.tenantId, [userId], 'general', a.title, a.body, a.link).catch((e: any) => console.error('[sales-teams] assign alert failed', e?.message));
     emitToUser(userId, 'lead:assigned', { title: a.title, body: a.body, link: a.link, count: v.leads.length });
+  }
+  // Safety net for writes the Lead hook cannot see (bulk writes): their WhatsApp chats show the new counsellor.
+  if (fresh.length) {
+    const { syncLeadChats } = await import('./waChatOwnership');
+    await syncLeadChats(fresh).catch((e: any) => console.warn('[lead-alerts] chat sync failed', e?.message));
   }
   return byUser.size;
 }
@@ -430,10 +437,19 @@ export async function releaseHeld(now = new Date()): Promise<number> {
 let lastSlowRun = 0;
 /** Called from the Sales Teams tick (every 20 s); escalations and summaries run once a minute. */
 export async function runLeadAlertJobs(now = new Date()): Promise<void> {
+  // WhatsApp chats nobody owns (2-minute grace) — every tick, so it is not a minute late.
+  try {
+    const { runUnownedChatAlerts } = await import('./waChatOwnership');
+    await runUnownedChatAlerts(now);
+  } catch (e: any) { console.error('[lead-alerts] unowned chat alerts failed', e?.message); }
   if (now.getTime() - lastSlowRun < 55_000) return;
   lastSlowRun = now.getTime();
   try { await runEscalations(now); } catch (e: any) { console.error('[lead-alerts] escalations failed', e?.message); }
   try { await releaseHeld(now); } catch (e: any) { console.error('[lead-alerts] summaries failed', e?.message); }
+  try {
+    const { runReplyEscalations } = await import('./waChatOwnership');
+    await runReplyEscalations(now);
+  } catch (e: any) { console.error('[lead-alerts] WhatsApp reply escalations failed', e?.message); }
   try {
     const { runMentionReminders } = await import('./leadMentionService');
     await runMentionReminders(now);

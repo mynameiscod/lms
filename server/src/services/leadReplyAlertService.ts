@@ -13,8 +13,8 @@ import { settingsOf, deliver, Alert } from './leadAlertService';
  * tells the lead's owner straight away, with what the lead wrote and which of our messages they
  * were answering (the one they swiped to reply on, else the last one we sent them).
  *
- *   Who        the lead's current owner (the new one after a reassign); no owner → the chat's
- *              owner, else everyone who can chat on WhatsApp (as before).
+ *   Who        the lead's current owner (the new one after a reassign), only. No owner → not here:
+ *              services/waChatOwnership.ts holds it for admins/managers and the next counsellor.
  *   How        bell + popup always; push too when Lead Alerts is switched on. Never email or
  *              WhatsApp: a chat can be many messages, and those channels cost or flood.
  *   Bursts     more messages within 10 minutes do not ring again: the same bell item shows the

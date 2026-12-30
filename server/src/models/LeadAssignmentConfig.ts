@@ -31,6 +31,13 @@ export interface IAssignmentRuleV2 {
   sources: string[];          // lead.source values; empty = any source
   courses: string[];          // matched (case-insensitive, contains) against lead.courseInterest; empty = any
   members: mongoose.Types.ObjectId[];
+  /**
+   * "Always these people" (owner decision 2026-12-30, FDE → Siva Prasad): leave and daily limits
+   * are ignored, and a lead that already has another counsellor moves to them when it asks again
+   * for this course. Rule members need not be in the main rotation; those who are not get only
+   * this rule's leads.
+   */
+  always?: boolean;
 }
 
 export interface ILeadAssignmentConfig extends Document {
@@ -65,6 +72,7 @@ const RuleSchema = new Schema<IAssignmentRuleV2>({
   sources: [{ type: String, trim: true }],
   courses: [{ type: String, trim: true }],
   members: [{ type: Schema.Types.ObjectId, ref: 'User' }],
+  always: { type: Boolean, default: false },
 }, { _id: false });
 
 const LeadAssignmentConfigSchema = new Schema<ILeadAssignmentConfig>({

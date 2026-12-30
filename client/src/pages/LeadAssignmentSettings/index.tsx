@@ -14,7 +14,7 @@ const roleLabel = (name: string) =>
 type Mode = 'manual' | 'round_robin' | 'rules';
 type G = 'male' | 'female' | null;
 interface Member { userId: string; available: boolean; maxPerDay: number | null; gender: G; genderFromHr?: boolean }
-interface Rule { name: string; enabled: boolean; sources: string[]; courses: string[]; members: string[] }
+interface Rule { name: string; enabled: boolean; sources: string[]; courses: string[]; members: string[]; always?: boolean }
 interface ReceiverRole { _id: string; name: string; receives: boolean }
 interface Counsellor { _id: string; firstName?: string; lastName?: string; email: string; roleName?: string }
 
@@ -69,8 +69,8 @@ const LeadAssignmentSettings: React.FC = () => {
 
   const setMember = (id: string, patch: Partial<Member>) => setMembers(ms => ms.map(m => (m.userId === id ? { ...m, ...patch } : m)));
   const removeMember = (id: string) => {
+    // A rule may keep them: they then get only that rule's leads.
     setMembers(ms => ms.filter(m => m.userId !== id));
-    setRules(rs => rs.map(r => ({ ...r, members: r.members.filter(x => x !== id) })));
   };
   const move = (i: number, d: number) => setMembers(ms => {
     const j = i + d; if (j < 0 || j >= ms.length) return ms;
@@ -282,12 +282,22 @@ const LeadAssignmentSettings: React.FC = () => {
               <div className="las-field">
                 <span className="las-label">Give to</span>
                 <div className="las-chips">
-                  {members.length === 0 && <span className="las-muted small">Add counsellors above first.</span>}
-                  {members.map(m => (
-                    <button type="button" key={m.userId} className={`las-chip${r.members.includes(m.userId) ? ' on' : ''}`} onClick={() => setRule(i, { members: toggleIn(r.members, m.userId) })}>{name(byId.get(m.userId))}</button>
+                  {counsellors.length === 0 && <span className="las-muted small">No one can receive leads yet.</span>}
+                  {[...members.map(m => m.userId), ...notAdded.map(c => c._id)].map(id => (
+                    <button type="button" key={id} className={`las-chip${r.members.includes(id) ? ' on' : ''}`} onClick={() => setRule(i, { members: toggleIn(r.members, id) })}
+                      title={memberIds.includes(id) ? undefined : 'Not in the rotation above: gets only this rule’s leads'}>
+                      {name(byId.get(id))}{!memberIds.includes(id) && <span className="las-chip-note"> · this rule only</span>}
+                    </button>
                   ))}
                 </div>
               </div>
+              <label className="las-always">
+                <input className="form-check-input" type="checkbox" checked={!!r.always} onChange={e => setRule(i, { always: e.target.checked })} />
+                <span>
+                  <b>Always these people</b>
+                  <span className="las-muted small d-block">Ignores leave and daily limits. A lead that already has another counsellor moves to them when it asks again for this course. You can still reassign by hand.</span>
+                </span>
+              </label>
             </div>
           ))}
         </section>
@@ -296,7 +306,7 @@ const LeadAssignmentSettings: React.FC = () => {
       <section className="las-card las-notes">
         <h2>Always true</h2>
         <ul>
-          <li>A lead that already has a counsellor keeps them.</li>
+          <li>A lead that already has a counsellor keeps them — except when it asks again for a course an <b>Always these people</b> rule covers.</li>
           <li>Leads Outpero is calling wait for the call result, then get a counsellor (or after the wait set in Outpero settings).</li>
           <li>When the AI call says <b>not interested</b>, <b>wrong number</b> or <b>opt-out</b>, the lead stays unassigned. Admins can still assign it by hand.</li>
           <li>Admins can assign or reassign any lead from the Leads screen (row menu → Assign, or select several → Assign).</li>

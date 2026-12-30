@@ -48,11 +48,13 @@ export const createCampaign = async (req: AuthenticatedRequest, res: Response<Ap
       tenantId: req.tenantId,
       createdBy: req.user!.id
     });
+    // Leads that already came in with these UTM tags show under it straight away.
+    await linkExistingLeads(campaign).catch((e) => console.error('[campaigns] linking existing leads failed', e?.message));
 
     res.status(201).json({
       success: true,
       message: 'Campaign created successfully',
-      data: campaign
+      data: (await AdCampaign.findById(campaign._id)) || campaign
     });
   } catch (error: any) {
     res.status(500).json({ success: false, message: error.message });
@@ -180,11 +182,13 @@ export const updateCampaign = async (req: AuthenticatedRequest, res: Response<Ap
     if (!campaign) {
       return res.status(404).json({ success: false, message: 'Campaign not found' });
     }
+    // New UTM tags: the leads that carry them are filed under it too.
+    if (updates.utmSource || updates.utmCampaign) await linkExistingLeads(campaign).catch((e) => console.error('[campaigns] linking existing leads failed', e?.message));
 
     res.json({
       success: true,
       message: 'Campaign updated successfully',
-      data: campaign
+      data: (await AdCampaign.findById(campaign._id)) || campaign
     });
   } catch (error: any) {
     res.status(500).json({ success: false, message: error.message });
@@ -418,34 +422,61 @@ export const getCampaignLeads = async (req: AuthenticatedRequest, res: Response)
 // ===================== AUTO-LINK LEAD TO CAMPAIGN =====================
 // This is called internally when a lead is created with UTM params
 
+/**
+ * The same ad platform however its utm_source is spelled (2026-12-30): a campaign saved with
+ * "google" must take the leads tagged "google_ads" or "adwords", and "facebook" the "fb" / "ig" ones.
+ */
+const SOURCE_FAMILIES: string[][] = [
+  ['google', 'adwords', 'google_ads', 'googleads', 'google-ads', 'gads'],
+  ['facebook', 'fb', 'meta', 'instagram', 'ig', 'meta_ads', 'facebook_ads'],
+];
+export function sameSources(source: string): string[] {
+  const s = String(source || '').trim().toLowerCase();
+  return SOURCE_FAMILIES.find((f) => f.includes(s)) || [s];
+}
+const exactI = (v: string) => new RegExp(`^\\s*${String(v).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`, 'i');
+
+/** A new lead whose UTM tags name a campaign on the Campaigns page is filed under it. */
 export const linkLeadToCampaign = async (
   leadId: mongoose.Types.ObjectId,
   utmParams: { source?: string; medium?: string; campaign?: string },
   tenantId: mongoose.Types.ObjectId
 ): Promise<void> => {
   try {
-    if (!utmParams.source || !utmParams.campaign) return;
-
-    // Find matching campaign by UTM params
+    if (!utmParams?.source || !utmParams?.campaign) return;
     const campaign = await AdCampaign.findOne({
       tenantId,
-      utmSource: utmParams.source.toLowerCase(),
-      utmCampaign: utmParams.campaign.toLowerCase(),
+      utmSource: { $in: sameSources(utmParams.source) },
+      utmCampaign: String(utmParams.campaign).trim().toLowerCase(),
       status: { $in: ['active', 'paused'] }
     });
-
-    if (campaign) {
-      await Lead.findByIdAndUpdate(leadId, { campaignId: campaign._id });
-      
-      // Increment campaign lead count
-      await AdCampaign.findByIdAndUpdate(campaign._id, {
-        $inc: { 'metrics.leads': 1 }
-      });
-    }
+    if (!campaign) return;
+    const r = await Lead.updateOne({ _id: leadId, $or: [{ campaignId: null }, { campaignId: { $exists: false } }] }, { campaignId: campaign._id });
+    if (r.modifiedCount) await AdCampaign.findByIdAndUpdate(campaign._id, { $inc: { 'metrics.leads': 1 } });
   } catch (error) {
     console.error('Error linking lead to campaign:', error);
   }
 };
+
+/**
+ * Leads that came in before the campaign was added (or through a form that never linked them) are
+ * filed under it now, and its lead / conversion counts are recounted from the leads themselves.
+ */
+export async function linkExistingLeads(campaign: any): Promise<{ linked: number; leads: number; conversions: number }> {
+  const tenantId = campaign.tenantId;
+  const res = await Lead.updateMany({
+    tenantId,
+    $or: [{ campaignId: null }, { campaignId: { $exists: false } }],
+    'utmParams.source': { $in: sameSources(campaign.utmSource) },
+    'utmParams.campaign': exactI(campaign.utmCampaign),
+  }, { $set: { campaignId: campaign._id } });
+  const [leads, conversions] = await Promise.all([
+    Lead.countDocuments({ tenantId, campaignId: campaign._id }),
+    Lead.countDocuments({ tenantId, campaignId: campaign._id, convertedStudentId: { $exists: true, $ne: null } }),
+  ]);
+  await AdCampaign.updateOne({ _id: campaign._id }, { $set: { 'metrics.leads': leads, 'metrics.conversions': conversions } });
+  return { linked: res.modifiedCount || 0, leads, conversions };
+}
 
 // ===================== SYNC CAMPAIGN METRICS =====================
 // Recalculate metrics from actual leads
@@ -461,27 +492,14 @@ export const syncCampaignMetrics = async (req: AuthenticatedRequest, res: Respon
       return res.status(404).json({ success: false, message: 'Campaign not found' });
     }
 
-    // Count actual leads linked to this campaign
-    const actualLeads = await Lead.countDocuments({
-      tenantId: req.tenantId,
-      campaignId: campaign._id
-    });
-
-    // Count conversions (leads with convertedStudentId)
-    const conversions = await Lead.countDocuments({
-      tenantId: req.tenantId,
-      campaignId: campaign._id,
-      convertedStudentId: { $exists: true, $ne: null }
-    });
-
-    campaign.metrics.leads = actualLeads;
-    campaign.metrics.conversions = conversions;
-    await campaign.save();
+    // File any matching lead not linked yet (website forms did not link before 2026-12-30), then recount.
+    const r = await linkExistingLeads(campaign);
+    const fresh = await AdCampaign.findById(campaign._id);
 
     res.json({
       success: true,
-      message: 'Campaign metrics synced',
-      data: campaign
+      message: r.linked ? `Campaign metrics synced: ${r.linked} more lead${r.linked === 1 ? '' : 's'} linked` : 'Campaign metrics synced',
+      data: fresh as any
     });
   } catch (error: any) {
     res.status(500).json({ success: false, message: error.message });

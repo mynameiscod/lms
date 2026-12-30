@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { OTHER_COURSE, mainCoursesLeft, otherCourses } from '../../../utils/leadCourses';
 import { leadApi } from '../../../api';
 import { Modal } from '../../../components/common';
 
@@ -50,6 +51,8 @@ const EditLeadModal: React.FC<Props> = ({ open, lead, customDefs, busy, onClose,
   const [courseDraft, setCourseDraft] = useState('');
   const [custom, setCustom] = useState<Record<string, any>>({});
   const [knownCourses, setKnownCourses] = useState<string[]>([]);
+  const [mainCourses, setMainCourses] = useState<string[]>([]);
+  const [typingOther, setTypingOther] = useState(false);
   const [sources, setSources] = useState<string[]>([]);
   const [err, setErr] = useState('');
 
@@ -69,7 +72,12 @@ const EditLeadModal: React.FC<Props> = ({ open, lead, customDefs, busy, onClose,
     setCourseDraft('');
     setCustom({ ...(lead.customFields || {}) });
     setErr('');
-    leadApi.getQueue('today', 1, { limit: 1 }).then((r: any) => setKnownCourses(r?.data?.options?.courses || r?.options?.courses || [])).catch(() => {});
+    setTypingOther(false);
+    leadApi.getQueue('today', 1, { limit: 1 }).then((r: any) => {
+      const o = r?.data?.options || r?.options || {};
+      setKnownCourses(o.courses || []);
+      setMainCourses(o.mainCourses || []);
+    }).catch(() => {});
     leadApi.getSources().then((r: any) => setSources((r?.data || []).map((s: any) => (typeof s === 'string' ? s : s._id || s.source || s.name)).filter(Boolean))).catch(() => {});
   }, [open, lead]);
 
@@ -120,16 +128,26 @@ const EditLeadModal: React.FC<Props> = ({ open, lead, customDefs, busy, onClose,
         </Section>
 
         <Section icon="bi-mortarboard" title="What they want">
-          <Field label="Interested courses" wide hint="Type a course and press Enter, or pick one from the list.">
+          <Field label="Interested courses" wide hint={mainCourses.length ? 'Pick one of our courses, or choose Other… to type a name.' : 'Type a course and press Enter, or pick one from the list.'}>
             <div className="ele-chips">
               {courses.map((c) => (
                 <span key={c} className="ele-chip">{c}<button type="button" aria-label={`Remove ${c}`} onClick={() => setCourses(courses.filter((x) => x !== c))}>×</button></span>
               ))}
-              <input className="ele-chip-input" list="ele-courses" value={courseDraft} placeholder={courses.length ? 'Add another…' : 'e.g. Java Full Stack with AI'}
+              {mainCourses.length > 0 && !typingOther && (
+                <select className="ele-chip-select" value="" aria-label="Add a course"
+                  onChange={(e) => { const v = e.target.value; if (v === OTHER_COURSE) setTypingOther(true); else if (v) addCourse(v); }}>
+                  <option value="">{courses.length ? 'Add another…' : 'Choose a course…'}</option>
+                  {mainCoursesLeft(mainCourses, courses).length > 0 && (
+                    <optgroup label="Main courses">{mainCoursesLeft(mainCourses, courses).map((c) => <option key={c} value={c}>{c}</option>)}</optgroup>
+                  )}
+                  <option value={OTHER_COURSE}>Other…</option>
+                </select>
+              )}
+              {(!mainCourses.length || typingOther) && <input className="ele-chip-input" list="ele-courses" value={courseDraft} placeholder={courses.length ? 'Add another…' : 'e.g. Java Full Stack with AI'}
                 onChange={(e) => { const v = e.target.value; if (knownCourses.includes(v)) addCourse(v); else setCourseDraft(v); }}
                 onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); addCourse(courseDraft); } }}
-                onBlur={() => courseDraft.trim() && addCourse(courseDraft)} aria-label="Add a course" />
-              <datalist id="ele-courses">{knownCourses.filter((c) => !courses.includes(c)).map((c) => <option key={c} value={c} />)}</datalist>
+                onBlur={() => { if (courseDraft.trim()) addCourse(courseDraft); if (mainCourses.length) setTypingOther(false); }} aria-label="Add a course" autoFocus={typingOther} />}
+              <datalist id="ele-courses">{otherCourses(knownCourses, mainCourses).filter((c) => !courses.includes(c)).map((c) => <option key={c} value={c} />)}</datalist>
             </div>
           </Field>
           <Field label="Training mode">

@@ -158,6 +158,7 @@
 .ldb-fc.red { color: var(--ldb-bad); }
 .ldb-fc .bi { font-size: 0.72rem; }
 .ldb-chip { display: inline-block; background: var(--ldb-accent-soft); color: var(--ldb-info); border-radius: 999px; padding: 2px 10px; font-size: 0.78rem; font-weight: 600; margin: 1px 4px 1px 0; white-space: nowrap; }
+.ldb-chip-new { margin-left: 6px; padding: 0 6px; border-radius: 999px; background: #fff; color: var(--ldb-info); font-size: 0.66rem; font-weight: 700; text-transform: uppercase; letter-spacing: .02em; vertical-align: 1px; }
 .ldb-src-icon { color: var(--ldb-ink-2); margin-right: 4px; }
 .ldb-stage { --stage: #64748b; display: inline-block; border-radius: 999px; padding: 3px 12px; font-weight: 600; font-size: 0.8rem; white-space: nowrap;
   color: var(--ldb-ink); background: color-mix(in srgb, var(--stage) 16%, white); border: 1px solid color-mix(in srgb, var(--stage) 35%, white); }
@@ -303,4 +304,11 @@ button.ldb-tile-split.ldb-link:hover .ldb-tile-re { text-decoration: underline; 
     grid-template-areas: "check person person person person" ". stage fu owner mgr" ". course source last age"; }
   .ldb-table td.ldb-actions .ldb-icon-btn[title="Open and edit"] { display: inline-grid; }
   .ldb-c-person { padding-right: 172px !important; }
+}
+
+/* Card layout: a long course chip (with its "latest" tag) wraps inside its cell instead of running into Source. */
+@media (max-width: 1024px) {
+  .ldb-c-course { min-width: 0; }
+  .ldb-c-course .ldb-chip { white-space: normal; max-width: 100%; }
+  .ldb-c-course .ldb-chip-new { white-space: nowrap; }
 }

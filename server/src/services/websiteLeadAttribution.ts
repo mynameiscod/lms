@@ -84,6 +84,24 @@ function urlParams(raw: unknown): URLSearchParams | null {
   try { return new URL(s).searchParams; } catch { return null; }
 }
 
+const URL_TAG_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', ...CLICK_ID_KEYS] as const;
+
+/**
+ * The form fields, with any ad tag the form left out taken from the page address (2026-12-30).
+ * Some pages send the enquiry without the utm_* fields while the address bar still has them
+ * (?utm_campaign=fde_hyderabad&gclid=…), so the lead came in as Google Ads with no campaign and
+ * never showed under its campaign. A value the form did send always wins.
+ */
+export function withUrlTags(body: any, ...urls: unknown[]): any {
+  const out: any = { ...(body || {}) };
+  const lists = urls.map(urlParams).filter(Boolean) as URLSearchParams[];
+  for (const k of URL_TAG_KEYS) {
+    if (typeof out[k] === 'string' && out[k].trim()) continue;
+    for (const q of lists) { const v = q.get(k); if (v && v.trim()) { out[k] = v; break; } }
+  }
+  return out;
+}
+
 /**
  * Did this website enquiry come from clicking a Google ad? (2026-12-28)
  *

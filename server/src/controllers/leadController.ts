@@ -157,7 +157,8 @@ export const buildLeadFilter = (query: any, tenantId: string, scopeFilter: Recor
   // not also bring in "FDE_Hyderabad_2". Website/Google leads may have only utm_campaign (saved lowercase).
   if (campaign) {
     const rx = new RegExp(`^\\s*${esc(String(campaign).trim())}\\s*$`, 'i');
-    mergeMatch(filter, { $and: [{ $or: [{ 'sourceDetails.campaignName': rx }, { 'utmParams.campaign': rx }] }] });
+    const linked = Array.isArray(query._campaignIds) && query._campaignIds.length ? [{ campaignId: { $in: query._campaignIds } }] : [];
+    mergeMatch(filter, { $and: [{ $or: [{ 'sourceDetails.campaignName': rx }, { 'utmParams.campaign': rx }, ...linked] }] });
   }
   // getLeads resolves ?openOnly=1 into these (lost / enrolled stages left out).
   // A Lost lead that enquired again and nobody has worked since stays in the open view (2026-12-11).
@@ -261,7 +262,15 @@ export async function resolveLeadListFilter(req: AuthenticatedRequest, params: a
   const scopeFilter = scope || await buildLeadScopeFilter(req);
   const query: any = { ...(params || {}) };
   // Server-only keys are never taken from the request.
-  for (const k of ['_milestoneStageIds', '_closedStageIds', '_lostStageIds', '_teamOwnerIds']) delete query[k];
+  for (const k of ['_milestoneStageIds', '_closedStageIds', '_lostStageIds', '_teamOwnerIds', '_campaignIds']) delete query[k];
+  // A campaign added on the Campaigns page also brings in the leads filed under it there.
+  if (query.campaign && typeof query.campaign === 'string') {
+    const AdCampaign = (await import('../models/AdCampaign')).default;
+    const esc = String(query.campaign).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const rx = new RegExp(`^\\s*${esc}\\s*$`, 'i');
+    const ids = await AdCampaign.find({ tenantId: req.tenantId, $or: [{ utmCampaign: rx }, { name: rx }] }).distinct('_id');
+    if (ids.length) query._campaignIds = ids;
+  }
   const milestone = String(query.milestone || '');
   if (milestone && isMilestone(milestone)) {
     // Stages carrying this milestone (or, for stages saved before milestones, the one it is guessed from).
@@ -2176,7 +2185,10 @@ export const getFollowUpQueue = async (req: AuthenticatedRequest, res: Response<
       success: true, message: 'ok',
       data: {
         leads, total, page, limit, totalPages: Math.max(1, Math.ceil(total / limit)), counts,
-        options: { courses: (courses as any[]).filter(c => typeof c === 'string' && c.trim()).sort().slice(0, 200) },
+        options: {
+          courses: (courses as any[]).filter(c => typeof c === 'string' && c.trim()).sort().slice(0, 200),
+          mainCourses: await import('../services/leadCourseCodes').then((m) => m.mainCourseNames(String(req.tenantId))).catch(() => [] as string[]),
+        },
       },
     });
   } catch (error: any) {

@@ -3294,7 +3294,7 @@ export const leadAssignmentApi = {
   save: async (data: {
     mode: 'manual' | 'round_robin' | 'rules';
     members: { userId: string; available: boolean; maxPerDay: number | null; gender?: 'male' | 'female' | null }[];
-    rules: { name: string; enabled: boolean; sources: string[]; courses: string[]; members: string[] }[];
+    rules: { name: string; enabled: boolean; sources: string[]; courses: string[]; members: string[]; always?: boolean }[];
     genderPreference?: 'off' | 'opposite';
     receiverRoleIds?: string[];
   }) => authenticatedFetch(`${API_BASE_URL}/lead-assignment`, { method: 'PUT', body: JSON.stringify(data) }),

@@ -15,6 +15,8 @@ import ActionMenu from '../../components/common/ActionMenu';
 import SendResourcesDialog from '../../components/leads/SendResourcesDialog';
 import UpdatedAgo from '../../components/leads/UpdatedAgo';
 import { useRefreshOnReturn } from '../../hooks/useRefreshOnReturn';
+import CoursePicker from '../../components/leads/CoursePicker';
+import { coursesLatestFirst, courseAskTitle, otherCourses } from '../../utils/leadCourses';
 import './LeadDashboard.css';
 
 /**
@@ -734,7 +736,12 @@ const LeadDashboard: React.FC = () => {
         </select>
         <select value={filters.course} onChange={e => setFilter('course', e.target.value)} aria-label="Course">
           <option value="">Course: All</option>
-          {(dash?.options?.courses || []).map((c: string) => <option key={c} value={c}>{c}</option>)}
+          {(dash?.options?.mainCourses || []).length > 0 ? (<>
+            <optgroup label="Main courses">{(dash.options.mainCourses as string[]).map((c) => <option key={c} value={c}>{c}</option>)}</optgroup>
+            {otherCourses(dash?.options?.courses, dash.options.mainCourses).length > 0 && (
+              <optgroup label="Other courses">{otherCourses(dash?.options?.courses, dash.options.mainCourses).map((c) => <option key={c} value={c}>{c}</option>)}</optgroup>
+            )}
+          </>) : (dash?.options?.courses || []).map((c: string) => <option key={c} value={c}>{c}</option>)}
         </select>
         <select value={filters.source} onChange={e => setFilter('source', e.target.value)} aria-label="Source">
           <option value="">Source: All</option>
@@ -855,7 +862,7 @@ const LeadDashboard: React.FC = () => {
                     <CopyPhone phone={l.phone} />
                     </div>
                   </td>
-                  <td className="ldb-c-course" data-label="Course">{(l.courseInterest || []).slice(0, 2).map((c: string) => <span key={c} className="ldb-chip">{c}</span>)}{!l.courseInterest?.length && <span className="ldb-muted">—</span>}</td>
+                  <td className="ldb-c-course" data-label="Course" title={courseAskTitle(l) || undefined}>{coursesLatestFirst(l).slice(0, 2).map((c: string, i: number) => <span key={c} className="ldb-chip">{c}{i === 0 && (l.courseInterest || []).length > 1 && <span className="ldb-chip-new">latest</span>}</span>)}{!l.courseInterest?.length && <span className="ldb-muted">—</span>}</td>
                   <td className="ldb-nowrap ldb-c-source" data-label="Source"><i className={`bi ${SOURCE_ICON[l.source] || 'bi-dot'} ldb-src-icon`} aria-hidden="true" /> {SOURCE_LABEL[l.source] || (l.source || '').replace(/_/g, ' ')}</td>
                   <td className="ldb-c-stage" data-label="Stage">
                     <span className="ldb-stage" style={{ ['--stage' as any]: stage?.color || '#64748b' }}>{stage?.name || '—'}</span>
@@ -961,10 +968,9 @@ const LeadDashboard: React.FC = () => {
           <label className="small fw-semibold">Name<input className="form-control" value={addForm.name} onChange={e => setAddForm(f => ({ ...f, name: e.target.value }))} autoFocus /></label>
           <label className="small fw-semibold">Mobile number<input className="form-control" inputMode="tel" value={addForm.phone} onChange={e => setAddForm(f => ({ ...f, phone: e.target.value }))} /></label>
           <label className="small fw-semibold">Email <span className="text-muted fw-normal">(optional)</span><input className="form-control" type="email" value={addForm.email} onChange={e => setAddForm(f => ({ ...f, email: e.target.value }))} /></label>
-          <label className="small fw-semibold">Course interest
-            <input className="form-control" list="ldb-courses" value={addForm.course} onChange={e => setAddForm(f => ({ ...f, course: e.target.value }))} />
-            <datalist id="ldb-courses">{(dash?.options?.courses || []).map((c: string) => <option key={c} value={c} />)}</datalist>
-          </label>
+          <div className="small fw-semibold">Course interest
+            <CoursePicker main={dash?.options?.mainCourses || []} value={addForm.course} ariaLabel="Course interest" onChange={v => setAddForm(f => ({ ...f, course: v }))} />
+          </div>
           <label className="small fw-semibold">Source
             <select className="form-select" value={addForm.source} onChange={e => setAddForm(f => ({ ...f, source: e.target.value }))}>
               {['walkin', 'phone', 'referral', 'website', 'whatsapp', 'meta_form', 'google_ads', 'other'].map(s => <option key={s} value={s}>{SOURCE_LABEL[s] || s}</option>)}

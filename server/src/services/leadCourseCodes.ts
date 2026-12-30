@@ -154,3 +154,21 @@ export async function courseNamesForLead(tenantId: string, sent: unknown, ctx: C
 
 /** Exposed for the backfill script, which reads the same signals off a stored lead. */
 export const _internals = { pickAiCourse, courseRows, nameOf };
+
+/**
+ * The institute's main courses for the CRM's course pickers (2026-12-30): its active Website Batches
+ * courses in their set order, each under the name leads are filed with (page title, else name).
+ */
+export async function mainCourseNames(tenantId: string): Promise<string[]> {
+  const docs: any[] = await WebsiteCourse.find({ tenantId: String(tenantId), active: { $ne: false } })
+    .select('key name order site.title').sort({ order: 1, name: 1 }).lean();
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const d of docs) {
+    const n = String(d.site?.title || d.name || '').trim().slice(0, 120);
+    if (!n || seen.has(n.toLowerCase())) continue;
+    seen.add(n.toLowerCase());
+    out.push(n);
+  }
+  return out;
+}

@@ -1,4 +1,4 @@
-import { websiteLeadSource } from './websiteLeadAttribution';
+import { websiteLeadSource, withUrlTags } from './websiteLeadAttribution';
 /**
  * Landing-page leads (2026-12-10) — POST /api/v1/public/:tenantSlug/landing-page-leads
  *
@@ -132,9 +132,11 @@ export async function submitLandingLead(tenantSlug: string, req: { body: any; ip
   const where = host || label;
   const summary = answers.lines.join(' · ');
   const web = websiteTrackingFrom(req as any);
+  // Ad tags the form left out are read from the page address (?utm_campaign=…&gclid=…).
+  const tg = withUrlTags(b, b.pageUrl, req.headers?.referer);
   const utm = {
-    source: clip(b.utm_source, 100) || undefined, medium: clip(b.utm_medium, 100) || undefined, campaign: clip(b.utm_campaign, 200) || undefined,
-    content: clip(b.utm_content, 200) || undefined, term: clip(b.utm_term, 200) || undefined,
+    source: clip(tg.utm_source, 100) || undefined, medium: clip(tg.utm_medium, 100) || undefined, campaign: clip(tg.utm_campaign, 200) || undefined,
+    content: clip(tg.utm_content, 200) || undefined, term: clip(tg.utm_term, 200) || undefined,
   };
 
   const existing: any = await Lead.findOne({ tenantId, phone: { $regex: `${phoneTail(ph.phone)}$` } }).select('_id archivedAt customFields interests').lean();
@@ -175,6 +177,8 @@ export async function submitLandingLead(tenantSlug: string, req: { body: any; ip
     utmParams: utm,
   });
   await lead.save();
+  const { linkLeadToCampaign } = await import('../controllers/adCampaignController');
+  await linkLeadToCampaign(lead._id as any, utm, tenantId as any);
   // Hot / warm / cold from year + qualification. Assignment (round robin) and the lead_created
   // workflows start from the Lead model's save hook, like every other source.
   await applyPriority(lead._id, tenantId);

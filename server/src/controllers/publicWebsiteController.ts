@@ -8,7 +8,8 @@ import WebsiteVerification, { IWebsiteVerification } from '../models/WebsiteVeri
 import { sendOtp, verifyOtp } from '../services/assessmentOtpService';
 import { recordReEnquiry } from '../services/leadReEnquiryService';
 import { websiteTrackingFrom, browserEventId } from '../services/metaWebsiteTracking';
-import { websiteLeadSource, websiteAdFieldsFrom } from '../services/websiteLeadAttribution';
+import { websiteLeadSource, websiteAdFieldsFrom, withUrlTags } from '../services/websiteLeadAttribution';
+import { linkLeadToCampaign } from './adCampaignController';
 
 import { recordWebsiteEnquiry } from '../services/metaCrmEventService';
 import { WEBSITE_COURSES } from '../config/websiteCourses';
@@ -197,13 +198,15 @@ export const submitCourseLead = async (req: Request, res: Response) => {
     const pageUrl = clip(b.pageUrl, 500) || clip(req.headers.referer, 500);
     let pagePath = '';
     try { pagePath = pageUrl ? new URL(pageUrl, 'https://x.invalid').pathname : ''; } catch { /* no usable path */ }
-    const utm = { source: clip(b.utm_source, 100), medium: clip(b.utm_medium, 100), campaign: clip(b.utm_campaign, 100), content: clip(b.utm_content, 100), term: clip(b.utm_term, 100) };
+    // Ad tags the form left out are read from the page address (?utm_campaign=…&gclid=…).
+    const tagged = withUrlTags(b, b.pageUrl, req.headers.referer);
+    const utm = { source: clip(tagged.utm_source, 100), medium: clip(tagged.utm_medium, 100), campaign: clip(tagged.utm_campaign, 100), content: clip(tagged.utm_content, 100), term: clip(tagged.utm_term, 100) };
     const detail = `Course: ${course.name}. Page: ${pagePath || 'unknown'}. Degree ${degree}, graduated ${gradYear}, ${designation}. Phone verified by WhatsApp OTP.`;
     const profile = { degree, graduationYear: String(gradYear), designation, phoneVerified: 'yes', landingPath: pagePath, program: course.key };
     // Meta browser ids + ad consent, when the website sends them (docs/integration/website-meta-tracking-spec.md).
     const webTracking = websiteTrackingFrom(req);
     // Ad click ids (gclid/gbraid/wbraid/fbclid) the page passes on, as the website-lead form keeps them.
-    const clickIds = websiteAdFieldsFrom(b).clickIds;
+    const clickIds = websiteAdFieldsFrom(tagged).clickIds;
 
     try {
       // Same person whatever format the number was saved in (old leads: 10 digits; now +91…).
@@ -242,6 +245,7 @@ export const submitCourseLead = async (req: Request, res: Response) => {
         utmParams: utm,
         activities: [{ type: 'created', description: `New lead from ${via}. ${detail}`, createdBy: adminId, createdAt: new Date() }],
       }).save();
+      await linkLeadToCampaign(created._id as any, utm, tenant._id as any);
       await recordWebsiteEnquiry(tenantId, created._id, webTracking, { isNew: true, browserId: browserEventId(b) });
       await applyPriority(created._id, tenant._id);
       return res.status(201).json({ success: true, message: 'Thank you! We will call you within 24 hours.', isExisting: false });

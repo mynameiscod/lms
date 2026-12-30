@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { coursesLatestFirst, courseAskTitle } from '../../../utils/leadCourses';
 import { telHref, waNumber, displayPhone, phoneNeedsCheck } from '../../../utils/phone';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { leadApi, leadPipelineApi, qualificationApi, followUpApi, meetingApi, leadFormConfigApi } from '../../../api';
@@ -475,7 +476,7 @@ const LeadDetailV3: React.FC = () => {
               </div>
             ) : null}
             <dl className="ldx-keys">
-              <div><dt>Course interested</dt><dd>{(lead.courseInterest || []).length ? lead.courseInterest.map((c: string) => <span key={c} className="ldx-pill blue">{c}</span>) : <span className="ldx-muted">Not set</span>}</dd></div>
+              <div><dt>Course interested</dt><dd title={courseAskTitle(lead) || undefined}>{(lead.courseInterest || []).length ? coursesLatestFirst(lead).map((c: string, i: number) => <span key={c} className="ldx-pill blue">{c}{i === 0 && lead.courseInterest.length > 1 ? ' · latest' : ''}</span>) : <span className="ldx-muted">Not set</span>}</dd></div>
               <div><dt>Source</dt><dd><span className="ldx-pill slate"><i className={`bi ${SOURCE_ICON[source] || 'bi-dot'}`} aria-hidden="true" /> {SOURCE_LABEL[source] || source.replace(/_/g, ' ')}</span>{campaign && <span className="ldx-muted ldx-campaign">{campaign}</span>}{utmFrom && <span className="ldx-muted ldx-campaign">{utmFrom}</span>}</dd></div>
               <div><dt>Current owner</dt><dd><span className="ldx-pill slate"><i className="bi bi-person" aria-hidden="true" /> {owner || 'Unassigned'}</span></dd></div>
               {joining && <div><dt>Joining</dt><dd>{String(joining)}</dd></div>}

@@ -59,13 +59,13 @@ export async function getAssignmentConfig(tenantId: string): Promise<ILeadAssign
 export interface AssignmentInput {
   mode: LeadAssignmentMode;
   members: { userId: string; available?: boolean; maxPerDay?: number | null; gender?: string | null }[];
-  rules: { name?: string; enabled?: boolean; sources?: string[]; courses?: string[]; members?: string[] }[];
+  rules: { name?: string; enabled?: boolean; sources?: string[]; courses?: string[]; members?: string[]; always?: boolean }[];
   genderPreference?: GenderPreference;
 }
 
 const GENDERS: Gender[] = ['male', 'female'];
 
-/** Validate and save. Only counsellors can be members; rules may only use members. */
+/** Validate and save. Only counsellors can be members, of the rotation or of a rule. */
 export async function saveAssignmentConfig(tenantId: string, input: AssignmentInput, userId: string): Promise<ILeadAssignmentConfig> {
   if (!['manual', 'round_robin', 'rules'].includes(input?.mode)) throw Object.assign(new Error('Choose how leads are assigned'), { status: 400 });
   const counsellorIds = new Set((await listCounsellors(tenantId)).map(c => c._id));
@@ -81,8 +81,9 @@ export async function saveAssignmentConfig(tenantId: string, input: AssignmentIn
   });
   const clean = (a?: string[]) => [...new Set((a || []).map(s => String(s || '').trim()).filter(Boolean))];
   const rules = (input.rules || []).map((r, i) => {
-    const ruleMembers = clean(r.members).filter(id => seen.has(id));
-    return { name: String(r.name || '').trim() || `Rule ${i + 1}`, enabled: r.enabled !== false, sources: clean(r.sources), courses: clean(r.courses), members: ruleMembers.map(oid) };
+    // A rule may name someone outside the main rotation (e.g. FDE → the founder): they get only that rule's leads.
+    const ruleMembers = clean(r.members).filter(id => counsellorIds.has(id));
+    return { name: String(r.name || '').trim() || `Rule ${i + 1}`, enabled: r.enabled !== false, sources: clean(r.sources), courses: clean(r.courses), members: ruleMembers.map(oid), always: r.always === true };
   });
   if (input.mode !== 'manual' && !members.length) throw Object.assign(new Error('Add at least one counsellor, or choose Manual'), { status: 400 });
   if (input.mode === 'rules') {
@@ -109,11 +110,16 @@ function istDayStart(): Date {
   return new Date(Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate()) - 330 * 60_000);
 }
 
-/** Members who can take a lead right now: counsellor, available, under their daily cap. */
-async function eligible(tenantId: string, config: ILeadAssignmentConfig, pool: string[]): Promise<string[]> {
+/**
+ * Members who can take a lead right now: counsellor, available, under their daily cap.
+ * `ruleOnly` = a rule's own pool, whose members need not be in the main rotation (no leave or cap
+ * set for them there); `always` = an "always these people" rule, which ignores leave and caps.
+ */
+async function eligible(tenantId: string, config: ILeadAssignmentConfig, pool: string[], opts: { ruleOnly?: boolean; always?: boolean } = {}): Promise<string[]> {
   const counsellorIds = new Set((await listCounsellors(tenantId)).map(c => c._id));
   const byId = new Map(config.members.map(m => [String(m.userId), m]));
-  const candidates = pool.filter(id => counsellorIds.has(id) && byId.get(id)?.available !== false && byId.has(id));
+  if (opts.always) return pool.filter(id => counsellorIds.has(id));
+  const candidates = pool.filter(id => counsellorIds.has(id) && (byId.has(id) ? byId.get(id)?.available !== false : !!opts.ruleOnly));
   const capped = candidates.filter(id => (byId.get(id)?.maxPerDay ?? null) !== null);
   if (!capped.length) return candidates;
   const counts: { _id: any; n: number }[] = await Lead.aggregate([
@@ -175,14 +181,63 @@ export async function memberGenders(tenantId: string, config: ILeadAssignmentCon
   return out;
 }
 
+const coursesMatch = (rule: any, courses: any): boolean => {
+  const interests = (Array.isArray(courses) ? courses : [courses]).map((c: any) => String(c || '').toLowerCase()).filter(Boolean);
+  return rule.courses.some((c: string) => interests.some((i: string) => i.includes(c.toLowerCase())));
+};
+
 function ruleMatches(rule: any, lead: any): boolean {
   if (!rule.enabled || !rule.members?.length) return false;
   if (rule.sources?.length && !rule.sources.includes(String(lead.source || ''))) return false;
-  if (rule.courses?.length) {
-    const interests = (Array.isArray(lead.courseInterest) ? lead.courseInterest : [lead.courseInterest]).map((c: any) => String(c || '').toLowerCase());
-    if (!rule.courses.some((c: string) => interests.some((i: string) => i.includes(c.toLowerCase())))) return false;
-  }
+  if (rule.courses?.length && !coursesMatch(rule, lead.courseInterest)) return false;
   return true;
+}
+
+/** The first "always these people" rule whose courses match `courses` (and the lead's source, if the rule names sources). */
+function alwaysRuleFor(config: ILeadAssignmentConfig, lead: any, courses: string[]): { rule: any; idx: number } | null {
+  if (config.mode !== 'rules') return null;
+  const idx = config.rules.findIndex((r: any) => r.always && r.enabled && r.members?.length && r.courses?.length
+    && (!r.sources?.length || r.sources.includes(String(lead.source || ''))) && coursesMatch(r, courses));
+  return idx >= 0 ? { rule: config.rules[idx], idx } : null;
+}
+
+/**
+ * A lead that already has a counsellor asked again, for a course an "always these people" rule
+ * covers (FDE → Siva Prasad): it moves to that rule's person. Already theirs = nothing changes.
+ * Called from the Lead model when a re-enquiry adds a course ($addToSet courseInterest).
+ */
+export function routeCourseAsk(leadId: string, courses: string[]): Promise<string | null> {
+  return runUnscoped(() => routeCourseAskUnscoped(leadId, courses));
+}
+async function routeCourseAskUnscoped(leadId: string, courses: string[]): Promise<string | null> {
+  try {
+    const lead: any = await Lead.findById(leadId).select('tenantId name source assignedTo assignment createdAt createdBy archivedAt').lean();
+    if (!lead || lead.archivedAt) return null;
+    const owner = lead.assignedTo || lead.assignment?.assignedTo;
+    if (!owner) return null; // no counsellor yet: the normal assignment applies the rule
+    const tenantId = String(lead.tenantId);
+    const config = await getAssignmentConfig(tenantId);
+    const hit = alwaysRuleFor(config, lead, courses);
+    if (!hit) return null;
+    const pool = hit.rule.members.map(String);
+    if (pool.includes(String(owner))) return String(owner);
+    const chosen = await rotate(tenantId, `rule:${hit.idx}`, pool, await eligible(tenantId, config, pool, { always: true }));
+    if (!chosen) return null;
+    const { ownerChange } = await import('./leadFirstCallService');
+    const now = new Date();
+    const asked = courses.filter((c) => coursesMatch(hit.rule, c)).join(', ') || courses.join(', ');
+    const change = ownerChange(lead, chosen, now, `Asked about ${asked}`);
+    const res = await Lead.updateOne(
+      { _id: lead._id, assignedTo: owner },
+      { ...change, $push: { ...(change.$push || {}), activities: { type: 'assignment', description: `Moved by rule "${hit.rule.name}": asked about ${asked}`, createdBy: lead.createdBy, createdAt: now } } },
+    );
+    if (!res.modifiedCount) return null;
+    await createFirstContactTask(tenantId, String(lead._id), chosen).catch(() => {});
+    return chosen;
+  } catch (err: any) {
+    console.error('[LeadAssignment] routeCourseAsk failed:', err?.message);
+    return null;
+  }
 }
 
 export interface AssignOptions {
@@ -225,8 +280,9 @@ async function assignLeadUnscoped(tenantId: string, leadId: string, opts: Assign
     }
     let preferred = false;
     /** The pool's next counsellor — first among the preferred gender when that applies, each group with its own place. */
-    const pick = async (key: string, pool: string[]): Promise<string | null> => {
-      const free = await eligible(tenantId, config, pool);
+    const pick = async (key: string, pool: string[], ruleOpts: { ruleOnly?: boolean; always?: boolean } = {}): Promise<string | null> => {
+      const free = await eligible(tenantId, config, pool, ruleOpts);
+      if (ruleOpts.always) return rotate(tenantId, key, pool, free); // fixed people: no gender preference
       if (want) {
         const mine = free.filter(id => genders.get(id) === want);
         const c = await rotate(tenantId, `${key}:to-${want}`, pool, mine);
@@ -241,7 +297,7 @@ async function assignLeadUnscoped(tenantId: string, leadId: string, opts: Assign
       const idx = config.rules.findIndex(r => ruleMatches(r, lead));
       if (idx >= 0) {
         const rule = config.rules[idx];
-        chosen = await pick(`rule:${idx}`, rule.members.map(String));
+        chosen = await pick(`rule:${idx}`, rule.members.map(String), { ruleOnly: true, always: !!(rule as any).always });
         if (chosen) how = `rule "${rule.name}"`;
       }
     }

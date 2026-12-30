@@ -12,7 +12,8 @@ import LeadStage from '../models/LeadStage';
 import * as placement from '../services/placementProgramService';
 import { applyPriority } from '../services/leadPriority/applyPriority';
 import { courseNamesForLead } from '../services/leadCourseCodes';
-import { websiteAdFieldsFrom, isTestEnquiry, WebsiteAdFields, websiteLeadSource } from '../services/websiteLeadAttribution';
+import { websiteAdFieldsFrom, isTestEnquiry, WebsiteAdFields, websiteLeadSource, withUrlTags } from '../services/websiteLeadAttribution';
+import { linkLeadToCampaign } from './adCampaignController';
 
 // Rate limiting map (simple in-memory)
 const submitCounts = new Map<string, { count: number; resetAt: number }>();
@@ -72,7 +73,8 @@ export const submitWebsiteLead = async (req: Request, res: Response) => {
 
     const { name, phone, mobile, email, courseInterest, course, message, notes, visitorId, sessionId } = req.body;
     // Ad details (UTMs, click ids, degree / year, leadEventId) — services/websiteLeadAttribution.ts.
-    const ad = websiteAdFieldsFrom(req.body);
+    // Ad tags the form left out are read from the page address (?utm_campaign=…&gclid=…).
+    const ad = websiteAdFieldsFrom(withUrlTags(req.body, req.body?.pageUrl, req.headers.referer));
 
     // Test mode: the same checks, nothing saved, and what we read back so the website can see it.
     if (isTestEnquiry(req.body)) {
@@ -222,6 +224,7 @@ export const submitWebsiteLead = async (req: Request, res: Response) => {
     });
 
     await lead.save();
+    await linkLeadToCampaign(lead._id as any, ad.utm, tenant._id as any);
     await recordWebsiteEnquiry(String(tenant._id), lead._id, webTracking, { isNew: true, browserId: browserEventId(req.body) });
     // Priority by the rules (year, degree, course); a website enquiry with none of them yet is Warm.
     await applyPriority(lead._id, tenant._id);

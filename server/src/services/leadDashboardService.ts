@@ -172,8 +172,15 @@ export async function leadDashboard({ tenantId, scope, userId, from, to, countBy
     tabs: { all: total + (activity ? reEnquired : 0), mine: mine + mineRe, dueToday, overdue, nurture, lost },
     options: {
       courses: (courses as any[]).filter(Boolean).map(String).sort().slice(0, 200),
+      // The institute's main courses (Website Batches), for the Add-lead picker and the Course filter.
+      mainCourses: await import('./leadCourseCodes').then((m) => m.mainCourseNames(tenantId)).catch(() => [] as string[]),
       // One entry per campaign: utm_campaign is saved lowercase, so "FDE_Hyderabad" and "fde_hyderabad" are one.
-      campaigns: uniqueCampaigns((campaigns as any[]).map((r) => String(r._id))),
+      // Then the campaigns added on the Campaigns page, even before a lead names them.
+      campaigns: uniqueCampaigns([
+        ...(campaigns as any[]).map((r) => String(r._id)),
+        ...await import('../models/AdCampaign').then((m) => m.default.find({ tenantId: tid, status: { $in: ['active', 'paused'] } }).sort({ createdAt: -1 }).select('utmCampaign').limit(100).lean())
+          .then((rows: any[]) => rows.map((r) => String(r.utmCampaign || ''))).catch(() => [] as string[]),
+      ]),
     },
   };
 }

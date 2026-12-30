@@ -1,4 +1,5 @@
 import React from 'react';
+import { coursesLatestFirst, courseAskTitle } from '../../../utils/leadCourses';
 import { TimelineRow } from './LeadTimeline';
 import { TYPE_LABEL } from './LeadActivityFeed';
 
@@ -135,7 +136,7 @@ export const LeadOverviewCard: React.FC<{ lead: any; stage: any; sourceLabel: st
     <dl className="ldx-overview">
       <div><dt>Status</dt><dd>{stage ? <span className="ldx-pill" style={{ ['--pill' as any]: stage.color || '#16a34a' }}>{stage.name}</span> : '—'}</dd></div>
       <div><dt>Created on</dt><dd>{fmtWhen(lead.createdAt)}</dd></div>
-      <div><dt>Course</dt><dd>{(lead.courseInterest || []).length ? (lead.courseInterest as string[]).map((c) => <span key={c} className="ldx-pill blue">{c}</span>) : '—'}</dd></div>
+      <div><dt>Course</dt><dd title={courseAskTitle(lead) || undefined}>{(lead.courseInterest || []).length ? coursesLatestFirst(lead).map((c) => <span key={c} className="ldx-pill blue">{c}</span>) : '—'}</dd></div>
       <div><dt>Last activity</dt><dd>{lastActivity ? fmtWhen(lastActivity) : '—'}</dd></div>
       <div><dt>Source</dt><dd><span className="ldx-pill slate">{sourceLabel}</span></dd></div>
       <div><dt>Lead age</dt><dd><i className="bi bi-clock" aria-hidden="true" /> {ageDays} day{ageDays === 1 ? '' : 's'}</dd></div>

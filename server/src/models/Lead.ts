@@ -188,6 +188,12 @@ export interface ILead extends Document {
   gender?: 'male' | 'female' | 'unknown';
   genderSource?: 'guessed' | 'set';
   courseInterest: string[];
+  /**
+   * When each course was asked for (2026-12-30): a lead who enquires again for another course keeps
+   * both, and the screens show the latest first. Written by the hooks below on create and on every
+   * re-enquiry that adds a course; the last 30 kept.
+   */
+  courseAsks?: { name: string; at: Date }[];
   source: string;
   stageId: mongoose.Types.ObjectId;
   subStageId?: mongoose.Types.ObjectId;
@@ -448,6 +454,7 @@ const LeadSchema: Schema = new Schema(
       type: String,
       trim: true
     }],
+    courseAsks: { type: [{ name: { type: String, trim: true }, at: Date, _id: false }], default: undefined },
     source: {
       type: String,
       required: true,
@@ -959,6 +966,16 @@ LeadSchema.pre(['findOneAndUpdate', 'updateOne', 'updateMany'] as any, function 
     if (u.phone !== undefined) applyPhone(u);
     if (u.$set && u.$set.phone !== undefined) applyPhone(u.$set);
     if (u.$setOnInsert && u.$setOnInsert.phone !== undefined) applyPhone(u.$setOnInsert);
+    // A course added on a re-enquiry is dated, so the screens can show the latest first.
+    const added = u.$addToSet?.courseInterest;
+    if (added !== undefined) {
+      const names = (Array.isArray(added?.$each) ? added.$each : [added]).map((c: any) => String(c || '').trim()).filter(Boolean);
+      if (names.length && !u.$push?.courseAsks) {
+        const at = new Date();
+        u.$push = { ...(u.$push || {}), courseAsks: { $each: names.map((name: string) => ({ name, at })), $slice: -30 } };
+      }
+      if (names.length) this.$locals = { ...(this.$locals || {}), courseAdded: names };
+    }
     // The lead's WhatsApp chat follows its number and counsellor (services/waChatOwnership.ts).
     const touches = (o: any) => !!o && ['phone', 'assignedTo', 'assignment.assignedTo'].some((k) => o[k] !== undefined);
     if (touches(u) || touches(u.$set) || touches(u.$unset)) this.$locals = { ...(this.$locals || {}), waChatSync: true };
@@ -999,6 +1016,11 @@ LeadSchema.pre('save', function (next) {
     const courses = coursesFromCustomFields(self.customFields);
     if (courses.length) self.courseInterest = courses;
   }
+  // The course(s) a new lead asked for, dated.
+  if (this.isNew && !self.courseAsks?.length && self.courseInterest?.length) {
+    const at = self.createdAt || new Date();
+    self.courseAsks = self.courseInterest.filter(Boolean).map((name: string) => ({ name, at }));
+  }
   next();
 });
 // Live Dashboard: every change tells the institute's staff room (services/leadLiveBus).
@@ -1008,11 +1030,20 @@ const pulse = (tenantId: any, kind: 'created' | 'changed', leadId?: any) => runU
 LeadSchema.post(['findOneAndUpdate'] as any, function (this: any, doc: any) {
   pulse(doc?.tenantId || this.getFilter?.()?.tenantId, 'changed');
   syncChatsAfter(this);
+  routeCourseAfter(this);
 });
+/** A re-enquiry that added a course: an "always these people" rule (FDE → Siva Prasad) may move the lead. */
+function routeCourseAfter(q: any) {
+  const names = q?.$locals?.courseAdded;
+  const id = q.getFilter?.()?._id;
+  if (!names?.length || !id || typeof id === 'object' && !mongoose.isValidObjectId(id)) return;
+  import('../services/leadAssignmentService').then((m) => m.routeCourseAsk(String(id), names)).catch(() => undefined);
+}
 LeadSchema.post(['updateOne', 'updateMany'] as any, function (this: any) {
   // The filter names the institute on most writes; one that names only an _id is caught by the page's 30 s refresh.
   pulse(this.getFilter?.()?.tenantId, 'changed');
   syncChatsAfter(this);
+  routeCourseAfter(this);
 });
 LeadSchema.post('insertMany', function (docs: any) {
   const list = Array.isArray(docs) ? docs : [docs];

@@ -231,6 +231,7 @@
   background: color-mix(in srgb, var(--pill) 14%, white); color: color-mix(in srgb, var(--pill) 80%, black); margin: 0 4px 4px 0; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .ldx-pill.blue { --pill: #4f46e5; }
 .ldx-pill.slate { --pill: #475569; }
+.ldx-pill.green { --pill: #047857; }
 .ldx-pill.good { --pill: #16a34a; border-radius: 999px; }
 .ldx-pill.prio-hot { --pill: #dc2626; }
 .ldx-pill.prio-warm { --pill: #d97706; }

@@ -58,7 +58,7 @@ function reEnquiredPill(l: any, from?: string): { text: string; title: string } 
 /** Where a returning lead came back from, when no campaign is known. */
 const COMEBACK_CHANNEL: Record<string, string> = {
   meta_form: 'Meta form', website: 'Website', landing_page: 'Landing page', enquiry_form: 'Enquiry form',
-  google_ads: 'Google Ads', whatsapp: 'WhatsApp', assessment: 'Skill assessment',
+  google_ads: 'Google Ads', chatgpt_ads: 'ChatGPT Ads', whatsapp: 'WhatsApp', assessment: 'Skill assessment',
 };
 const REACHED_STEPS: [string, string][] = [['connected', 'Connected'], ['qualified', 'Qualified'], ['demoAttended', 'Demo Attended'], ['seatReserved', 'Seat Reserved'], ['enrolled', 'Enrolled']];
 const STEP_KEYS = REACHED_STEPS.map(([k]) => k);
@@ -68,11 +68,11 @@ const RANGE_LABEL: Record<RangeKey, string> = {
   today: 'Today', yesterday: 'Yesterday', this_month: 'This month', last_month: 'Last month', '7': 'Last 7 days', '30': 'Last 30 days', '90': 'Last 90 days', all: 'All time', custom: 'Custom',
 };
 const SOURCE_LABEL: Record<string, string> = {
-  meta_form: 'Meta Ads', meta_ads: 'Meta Ads', facebook: 'Facebook', instagram: 'Instagram', google_ads: 'Google Ads', website: 'Website',
+  meta_form: 'Meta Ads', meta_ads: 'Meta Ads', facebook: 'Facebook', instagram: 'Instagram', google_ads: 'Google Ads', chatgpt_ads: 'ChatGPT Ads', website: 'Website',
   whatsapp: 'WhatsApp', walkin: 'Walk-in', apply_page: 'Apply page', referral: 'Referral', phone: 'Phone', google_sheet: 'Google Sheet', linkedin: 'LinkedIn', youtube: 'YouTube', assessment: 'Assessment', other: 'Other',
 };
 const SOURCE_ICON: Record<string, string> = {
-  meta_form: 'bi-meta', meta_ads: 'bi-meta', facebook: 'bi-facebook', instagram: 'bi-instagram', google_ads: 'bi-google', website: 'bi-globe',
+  meta_form: 'bi-meta', meta_ads: 'bi-meta', facebook: 'bi-facebook', instagram: 'bi-instagram', google_ads: 'bi-google', chatgpt_ads: 'bi-stars', website: 'bi-globe',
   whatsapp: 'bi-whatsapp', walkin: 'bi-door-open', apply_page: 'bi-window', referral: 'bi-people', phone: 'bi-telephone', google_sheet: 'bi-table', linkedin: 'bi-linkedin', youtube: 'bi-youtube', assessment: 'bi-clipboard-check',
 };
 
@@ -863,7 +863,7 @@ const LeadDashboard: React.FC = () => {
                     </div>
                   </td>
                   <td className="ldb-c-course" data-label="Course" title={courseAskTitle(l) || undefined}>{coursesLatestFirst(l).slice(0, 2).map((c: string, i: number) => <span key={c} className="ldb-chip">{c}{i === 0 && (l.courseInterest || []).length > 1 && <span className="ldb-chip-new">latest</span>}</span>)}{!l.courseInterest?.length && <span className="ldb-muted">—</span>}</td>
-                  <td className="ldb-nowrap ldb-c-source" data-label="Source"><i className={`bi ${SOURCE_ICON[l.source] || 'bi-dot'} ldb-src-icon`} aria-hidden="true" /> {SOURCE_LABEL[l.source] || (l.source || '').replace(/_/g, ' ')}</td>
+                  <td className="ldb-nowrap ldb-c-source" data-label="Source"><i className={`bi ${SOURCE_ICON[l.source] || 'bi-dot'} ldb-src-icon`} aria-hidden="true" /> {SOURCE_LABEL[l.source] || (l.source || '').replace(/_/g, ' ')}{l.sourceDetails?.via === 'chatgpt' && <span className="ldb-via" title="Came from a link in a ChatGPT answer (free, not an ad)"><i className="bi bi-stars" aria-hidden="true" /> via ChatGPT</span>}</td>
                   <td className="ldb-c-stage" data-label="Stage">
                     <span className="ldb-stage" style={{ ['--stage' as any]: stage?.color || '#64748b' }}>{stage?.name || '—'}</span>
                     {l.subStageId?.name && <span className="ldb-sub">{l.subStageId.name}</span>}
@@ -973,7 +973,7 @@ const LeadDashboard: React.FC = () => {
           </div>
           <label className="small fw-semibold">Source
             <select className="form-select" value={addForm.source} onChange={e => setAddForm(f => ({ ...f, source: e.target.value }))}>
-              {['walkin', 'phone', 'referral', 'website', 'whatsapp', 'meta_form', 'google_ads', 'other'].map(s => <option key={s} value={s}>{SOURCE_LABEL[s] || s}</option>)}
+              {['walkin', 'phone', 'referral', 'website', 'whatsapp', 'meta_form', 'google_ads', 'chatgpt_ads', 'other'].map(s => <option key={s} value={s}>{SOURCE_LABEL[s] || s}</option>)}
             </select>
           </label>
           <div className="d-flex justify-content-end gap-2 mt-2">

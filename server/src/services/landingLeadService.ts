@@ -1,4 +1,4 @@
-import { websiteLeadSource, withUrlTags } from './websiteLeadAttribution';
+import { websiteLeadSource, withUrlTags, websiteVia } from './websiteLeadAttribution';
 /**
  * Landing-page leads (2026-12-10) — POST /api/v1/public/:tenantSlug/landing-page-leads
  *
@@ -167,7 +167,7 @@ export async function submitLandingLead(tenantSlug: string, req: { body: any; ip
     // Came from a Google ad → "Google Ads"; otherwise the page's own source (apply_page ...).
     tenantId, createdBy: adminId, name, phone: ph.phone, source: websiteLeadSource(source, b, b.pageUrl, req.headers?.referer),
     sourceDetails: {
-      platform: 'website', landingPage: pageUrl || undefined, referrerUrl: clip(req.headers?.referer, 500) || undefined,
+      platform: 'website', landingPage: pageUrl || undefined, referrerUrl: clip(req.headers?.referer, 500) || undefined, ...websiteVia(b, b.pageUrl, req.headers?.referer),
       campaignName: utm.campaign, adSetName: utm.term, adName: utm.content, ...(web ? { metaWeb: web } : {}),
     },
     priority: 'warm', stageId: stage._id,

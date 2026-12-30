@@ -12,7 +12,7 @@ import LeadStage from '../models/LeadStage';
 import * as placement from '../services/placementProgramService';
 import { applyPriority } from '../services/leadPriority/applyPriority';
 import { courseNamesForLead } from '../services/leadCourseCodes';
-import { websiteAdFieldsFrom, isTestEnquiry, WebsiteAdFields, websiteLeadSource, withUrlTags } from '../services/websiteLeadAttribution';
+import { websiteAdFieldsFrom, isTestEnquiry, WebsiteAdFields, websiteLeadSource, withUrlTags, websiteVia } from '../services/websiteLeadAttribution';
 import { linkLeadToCampaign } from './adCampaignController';
 
 // Rate limiting map (simple in-memory)
@@ -195,10 +195,11 @@ export const submitWebsiteLead = async (req: Request, res: Response) => {
       name:      contactName,
       phone:     contactPhone || undefined,
       email:     contactEmail || undefined,
-      // Came from a Google ad → "Google Ads"; otherwise "Website".
+      // Came from a ChatGPT / Google ad → "ChatGPT Ads" / "Google Ads"; otherwise "Website" (a free ChatGPT visit is noted as via ChatGPT).
       source:    websiteLeadSource('website', req.body, req.body?.pageUrl, req.headers.referer),
       sourceDetails: {
         platform: 'website', referrerUrl: req.headers.referer || '', ...(webTracking ? { metaWeb: webTracking } : {}),
+        ...websiteVia(req.body, req.body?.pageUrl, req.headers.referer),
         // utm_campaign is the lead's Campaign (as for Meta lead-form leads); none = plain "website".
         ...(ad.utm.campaign ? { campaignName: ad.utm.campaign } : {}),
         ...(ad.utm.content ? { adName: ad.utm.content } : {}),

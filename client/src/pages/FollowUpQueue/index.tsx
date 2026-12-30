@@ -45,7 +45,7 @@ interface QLead {
 /** Where they came back from, in words (server: leadReEnquiryService CHANNEL_LABELS). */
 const CHANNEL: Record<string, string> = {
   meta_form: 'Meta form', website: 'Website', landing_page: 'Landing page', enquiry_form: 'Enquiry form',
-  google_ads: 'Google Ads', whatsapp: 'WhatsApp', assessment: 'Skill assessment',
+  google_ads: 'Google Ads', chatgpt_ads: 'ChatGPT Ads', whatsapp: 'WhatsApp', assessment: 'Skill assessment',
 };
 interface Filters { stageId: string; course: string; assignedTo: string }
 const EMPTY: Filters = { stageId: '', course: '', assignedTo: '' };

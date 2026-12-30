@@ -19,7 +19,7 @@ interface ReceiverRole { _id: string; name: string; receives: boolean }
 interface Counsellor { _id: string; firstName?: string; lastName?: string; email: string; roleName?: string }
 
 const SOURCE_LABEL: Record<string, string> = {
-  meta_form: 'Meta Ads', meta_ads: 'Meta Ads', facebook: 'Facebook', instagram: 'Instagram', google_ads: 'Google Ads', website: 'Website',
+  meta_form: 'Meta Ads', meta_ads: 'Meta Ads', facebook: 'Facebook', instagram: 'Instagram', google_ads: 'Google Ads', chatgpt_ads: 'ChatGPT Ads', website: 'Website',
   whatsapp: 'WhatsApp', walkin: 'Walk-in', apply_page: 'Apply page', referral: 'Referral', phone: 'Phone', google_sheet: 'Google Sheet', linkedin: 'LinkedIn',
   youtube: 'YouTube', assessment: 'Assessment', other: 'Other',
 };

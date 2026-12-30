@@ -159,6 +159,7 @@
 .ldb-fc .bi { font-size: 0.72rem; }
 .ldb-chip { display: inline-block; background: var(--ldb-accent-soft); color: var(--ldb-info); border-radius: 999px; padding: 2px 10px; font-size: 0.78rem; font-weight: 600; margin: 1px 4px 1px 0; white-space: nowrap; }
 .ldb-chip-new { margin-left: 6px; padding: 0 6px; border-radius: 999px; background: #fff; color: var(--ldb-info); font-size: 0.66rem; font-weight: 700; text-transform: uppercase; letter-spacing: .02em; vertical-align: 1px; }
+.ldb-via { display: inline-flex; align-items: center; gap: 3px; margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: #ECFDF5; color: #047857; font-size: 0.7rem; font-weight: 700; white-space: nowrap; vertical-align: 1px; }
 .ldb-src-icon { color: var(--ldb-ink-2); margin-right: 4px; }
 .ldb-stage { --stage: #64748b; display: inline-block; border-radius: 999px; padding: 3px 12px; font-weight: 600; font-size: 0.8rem; white-space: nowrap;
   color: var(--ldb-ink); background: color-mix(in srgb, var(--stage) 16%, white); border: 1px solid color-mix(in srgb, var(--stage) 35%, white); }

@@ -8,7 +8,7 @@ import WebsiteVerification, { IWebsiteVerification } from '../models/WebsiteVeri
 import { sendOtp, verifyOtp } from '../services/assessmentOtpService';
 import { recordReEnquiry } from '../services/leadReEnquiryService';
 import { websiteTrackingFrom, browserEventId } from '../services/metaWebsiteTracking';
-import { websiteLeadSource, websiteAdFieldsFrom, withUrlTags } from '../services/websiteLeadAttribution';
+import { websiteLeadSource, websiteAdFieldsFrom, withUrlTags, websiteVia } from '../services/websiteLeadAttribution';
 import { linkLeadToCampaign } from './adCampaignController';
 
 import { recordWebsiteEnquiry } from '../services/metaCrmEventService';
@@ -231,12 +231,12 @@ export const submitCourseLead = async (req: Request, res: Response) => {
       const adminId = (tenant as any).adminId;
       // Came from a Google ad → source "Google Ads"; typed in or any other visit → "Website".
       const source = websiteLeadSource('website', b, b.pageUrl, req.headers.referer);
-      const via = source === 'website' ? 'the website' : 'a Google ad (website form)';
+      const via = source === 'chatgpt_ads' ? 'a ChatGPT ad (website form)' : source === 'google_ads' ? 'a Google ad (website form)' : 'the website';
       const created = await new Lead({
         tenantId: tenant._id, createdBy: adminId, name, phone, email,
         source, priority: 'hot', stageId: stage._id,
         courseInterest: [course.name],
-        sourceDetails: { platform: 'website', landingPage: pagePath, referrerUrl: pageUrl, formId: `${course.key}-callback`, ...(webTracking ? { metaWeb: webTracking } : {}),
+        sourceDetails: { platform: 'website', landingPage: pagePath, referrerUrl: pageUrl, formId: `${course.key}-callback`, ...(webTracking ? { metaWeb: webTracking } : {}), ...websiteVia(b, b.pageUrl, req.headers.referer),
           // utm_campaign is the lead's Campaign (the Campaign filter and Leads Analysis read it).
           ...(utm.campaign ? { campaignName: utm.campaign } : {}),
           ...(utm.content ? { adName: utm.content } : {}),

@@ -38,6 +38,7 @@ export interface ISourceDetails {
   formId?: string;
   landingPage?: string;
   referrerUrl?: string;
+  via?: string;
   /** Click-to-WhatsApp ads: Meta's click id and the headline the person saw. */
   ctwaClid?: string;
   adHeadline?: string;
@@ -614,6 +615,8 @@ const LeadSchema: Schema = new Schema(
       formId: { type: String, trim: true },
       landingPage: { type: String, trim: true },
       referrerUrl: { type: String, trim: true },
+      // "chatgpt" = a free visit from a ChatGPT answer (not an ad); the screens show "via ChatGPT".
+      via: { type: String, trim: true, maxlength: 40 },
       ctwaClid: { type: String, trim: true },
       adHeadline: { type: String, trim: true },
       // Meta's own ids (strings) — join keys for ad spend and CRM conversion events.

@@ -386,7 +386,7 @@ function ProbableDialog({ row, onClose, onSaved }: { row: ReportRow; onClose: ()
   const [err, setErr] = useState('');
   const [saving, setSaving] = useState(false);
 
-  useEffect(() => { leadReportApi.batches().then(setBatches).catch(e => setErr(stErr(e, 'Could not load batches.'))); }, []);
+  useEffect(() => { leadReportApi.batches(row.leadId).then(setBatches).catch(e => setErr(stErr(e, 'Could not load batches.'))); }, [row.leadId]);
 
   async function save() {
     if (!batchId) { setErr('Choose a batch.'); return; }
@@ -404,6 +404,9 @@ function ProbableDialog({ row, onClose, onSaved }: { row: ReportRow; onClose: ()
   const options = batches && row.probable && !batches.some(b => b._id === row.probable!.batchId)
     ? [{ _id: row.probable.batchId, name: row.probable.batchName, startDate: row.probable.batchStart, mode: null, course: '' }, ...batches]
     : batches;
+  const forLead = (options || []).filter(b => b.forLead);
+  const others = (options || []).filter(b => !b.forLead);
+  const label = (b: BatchOption) => `${b.name} · starts ${dateOnly(b.startDate)}${b.onWebsite === false ? ' (not on website)' : ''}`;
 
   return (
     <Dialog title={row.probable ? 'Change probable' : 'Mark as probable'} onClose={onClose}>
@@ -415,9 +418,14 @@ function ProbableDialog({ row, onClose, onSaved }: { row: ReportRow; onClose: ()
             : options.length ? (
               <select className="stm-select" value={batchId} onChange={e => setBatchId(e.target.value)}>
                 <option value="">Choose a batch</option>
-                {options.map(b => <option key={b._id} value={b._id}>{b.name} · starts {dateOnly(b.startDate)}{b.course ? ` · ${b.course}` : ''}</option>)}
+                {forLead.length ? (
+                  <>
+                    <optgroup label="This lead's course">{forLead.map(b => <option key={b._id} value={b._id}>{label(b)}</option>)}</optgroup>
+                    {others.length > 0 && <optgroup label="Other courses">{others.map(b => <option key={b._id} value={b._id}>{label(b)}</option>)}</optgroup>}
+                  </>
+                ) : others.map(b => <option key={b._id} value={b._id}>{label(b)}</option>)}
               </select>
-            ) : <span className="stm-muted">No upcoming batches. Batches are created under Batches; ones starting from two weeks ago onward are listed here.</span>}
+            ) : <span className="stm-muted">No upcoming batches. Add batch dates under Website Batches; ones starting today or later are listed here.</span>}
         </label>
         <div className="stm-field">
           <span>Chance</span>

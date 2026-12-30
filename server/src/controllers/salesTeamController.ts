@@ -56,6 +56,6 @@ export const myHistory = wrap((_req, v) => svc.myHistory(v));
 
 // Lead report (stages, sub-stages, follow-ups, probables) — services/salesLeadReport.ts
 export const leadReport = wrap((req, v) => report.leadReport(v, { ...(req.query as any), exportAll: req.query.export === '1' }));
-export const probableBatches = wrap((_req, v) => report.probableBatches(v));
+export const probableBatches = wrap((req, v) => report.probableBatches(v, typeof req.query.leadId === 'string' ? req.query.leadId : undefined));
 export const markProbable = wrap((req, v) => report.markProbable(v, req.params.leadId, req.body || {}));
 export const unmarkProbable = wrap((req, v) => report.unmarkProbable(v, req.params.leadId));

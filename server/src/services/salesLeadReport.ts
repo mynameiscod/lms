@@ -6,6 +6,8 @@ import Batch from '../models/Batch';
 import User from '../models/User';
 import LeadProbable, { PROBABLE_CHANCES } from '../models/LeadProbable';
 import { SalesTeam } from '../models/SalesTeam';
+import { WebsiteCourse, WebsiteBatch } from '../models/WebsiteBatch';
+import { todayIST, COMMON, COMMON_NAME } from './websiteBatchService';
 import { milestoneFromLegacy } from '../config/leadMilestones';
 import { istDay, istRange } from '../utils/istTime';
 import { SalesError, Viewer } from './salesTeamService';
@@ -409,12 +411,69 @@ async function batchSummary(probables: any[], visible: any, book: Awaited<Return
 
 /* ═══════════════════════════════ Marking probables ═══════════════════════════════ */
 
-/** Batches a lead can be marked for: active ones starting from two weeks ago onward. */
-export async function probableBatches(viewer: Viewer) {
-  const from = new Date(Date.now() - 14 * 86400000);
-  const rows: any[] = await Batch.find({ tenantId: oid(viewer.tenantId), isActive: { $ne: false }, startDate: { $gte: from }, kind: { $ne: 'placement' } })
-    .select('name startDate mode courseId').populate('courseId', 'title name').sort({ startDate: 1 }).limit(200).lean();
-  return rows.map((b) => ({ _id: String(b._id), name: b.name, startDate: b.startDate, mode: b.mode || null, course: b.courseId?.title || b.courseId?.name || '' }));
+/*
+ * Batches a lead can be marked for (2026-12-30): the institute's Website Batches starting today or later
+ * (Indian time), soonest first — the same dates the website announces. Ones hidden from the website are
+ * listed too (a planned date can take probables before it is public) and flagged. With a lead, batches
+ * of the course it asked for most recently come first, then its other courses, then the rest.
+ * Probables marked earlier against LMS batches stay as they were (markProbable still accepts those).
+ */
+const ymdToDate = (ymd: string) => new Date(`${ymd}T00:00:00+05:30`);
+const norm = (s: unknown) => String(s || '').trim().toLowerCase();
+
+/** The website course names by key, under the name leads are filed with (page title, else name). */
+async function websiteCourseNames(tenantId: string) {
+  const docs: any[] = await WebsiteCourse.find({ tenantId: String(tenantId) }).select('key name site.title').lean();
+  const m = new Map<string, string>(docs.map((d) => [d.key, String(d.site?.title || d.name || d.key)]));
+  m.set(COMMON, COMMON_NAME);
+  return m;
+}
+
+function websiteBatchOption(b: any, names: Map<string, string>) {
+  const course = names.get(b.courseKey) || b.courseKey;
+  return {
+    _id: String(b._id), name: b.mode ? `${course} · ${b.mode}` : course, startDate: ymdToDate(b.startDate),
+    mode: b.mode || null, course, onWebsite: b.showOnWebsite !== false, forLead: false,
+  };
+}
+
+/** The lead's courses, the one it asked for most recently first. */
+function leadCoursesLatestFirst(lead: any): string[] {
+  const asks = [...(lead?.courseAsks || [])].sort((a: any, b: any) => +new Date(b.at || 0) - +new Date(a.at || 0)).map((a: any) => a.name);
+  const all = [...asks, ...[...(lead?.courseInterest || [])].reverse()];
+  return [...new Set(all.map(norm).filter(Boolean))];
+}
+
+export async function probableBatches(viewer: Viewer, leadId?: string) {
+  const tenantId = String(viewer.tenantId);
+  const [names, rows] = await Promise.all([
+    websiteCourseNames(tenantId),
+    WebsiteBatch.find({ tenantId, startDate: { $gte: todayIST() } }).sort({ startDate: 1, courseKey: 1 }).limit(300).lean(),
+  ]);
+  const out = rows.map((b) => websiteBatchOption(b, names));
+  if (!leadId || !validId(leadId)) return out;
+  const lead: any = await Lead.findOne({ _id: oid(leadId), tenantId: oid(tenantId) }).select('courseInterest courseAsks').lean();
+  const wanted = leadCoursesLatestFirst(lead);
+  if (!wanted.length) return out;
+  const rank = (course: string) => {
+    const c = norm(course);
+    const i = wanted.findIndex((w) => w === c || w.includes(c) || c.includes(w));
+    return i < 0 ? wanted.length : i;
+  };
+  return out
+    .map((b, i) => ({ b, i, r: rank(b.course) }))
+    .sort((x, y) => x.r - y.r || x.i - y.i)
+    .map(({ b, r }) => ({ ...b, forLead: r < wanted.length }));
+}
+
+/** The batch a probable points at: a Website Batch, or (for probables marked before 2026-12-30) an LMS batch. */
+async function batchForProbable(tenantId: string, batchId: string) {
+  const wb: any = await WebsiteBatch.findOne({ _id: oid(batchId), tenantId: String(tenantId) }).lean();
+  if (wb) {
+    const o = websiteBatchOption(wb, await websiteCourseNames(tenantId));
+    return { _id: wb._id, name: o.name, startDate: o.startDate };
+  }
+  return Batch.findOne({ _id: oid(batchId), tenantId: oid(tenantId) }).select('name startDate').lean() as Promise<any>;
 }
 
 async function leadInScope(viewer: Viewer, leadId: string) {
@@ -429,7 +488,7 @@ async function leadInScope(viewer: Viewer, leadId: string) {
 export async function markProbable(viewer: Viewer, leadId: string, body: any) {
   await leadInScope(viewer, leadId);
   if (!validId(body?.batchId)) throw new SalesError(400, 'Choose a batch.');
-  const batch: any = await Batch.findOne({ _id: oid(body.batchId), tenantId: oid(viewer.tenantId) }).select('name startDate').lean();
+  const batch: any = await batchForProbable(String(viewer.tenantId), String(body.batchId));
   if (!batch) throw new SalesError(404, 'That batch was not found.');
   const chance = (PROBABLE_CHANCES as readonly string[]).includes(body?.chance) ? body.chance : 'medium';
   const me: any = await User.findById(oid(viewer.userId)).select('firstName lastName email').lean();

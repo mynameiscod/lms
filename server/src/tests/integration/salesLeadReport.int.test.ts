@@ -12,6 +12,7 @@ import { SalesTeam } from '../../models/SalesTeam';
 import * as svc from '../../services/salesTeamService';
 import * as report from '../../services/salesLeadReport';
 import { istDay, istRange } from '../../utils/istTime';
+import { WebsiteCourse, WebsiteBatch } from '../../models/WebsiteBatch';
 
 jest.setTimeout(240_000);
 const tid = new mongoose.Types.ObjectId();
@@ -38,8 +39,17 @@ describe('Sales lead report', () => {
     sEnrolled = await LeadStage.create({ tenantId: tid, name: 'Enrolled', color: '#0a0', order: 3, milestone: 'enrolled' } as any);
     subBusy = await LeadSubStage.create({ tenantId: tid, stageId: sContact._id, name: 'Busy', order: 1 });
     subNoAns = await LeadSubStage.create({ tenantId: tid, stageId: sContact._id, name: 'No answer', order: 2 });
-    batch1 = (await db().collection('batches').insertOne({ tenantId: tid, name: 'Java Dec', startDate: new Date(start.getTime() + 10 * 86400_000), endDate: new Date(start.getTime() + 100 * 86400_000), isActive: true, timings: [] })).insertedId;
-    batch2 = (await db().collection('batches').insertOne({ tenantId: tid, name: 'Python Jan', startDate: new Date(start.getTime() + 40 * 86400_000), endDate: new Date(start.getTime() + 140 * 86400_000), isActive: true, timings: [] })).insertedId;
+    // Website Batches (2026-12-30): the probable dropdown lists these, not LMS batches.
+    const ymd = (days: number) => new Date(start.getTime() + 5.5 * 3600_000 + days * 86400_000).toISOString().slice(0, 10);
+    await WebsiteCourse.create([
+      { tenantId: String(tid), key: 'java_full_stack', name: 'Java Full Stack', site: { title: 'Java Full Stack with AI' } },
+      { tenantId: String(tid), key: 'python_full_stack', name: 'Python Full Stack with AI' },
+    ] as any);
+    batch1 = (await WebsiteBatch.create({ tenantId: String(tid), courseKey: 'java_full_stack', startDate: ymd(10), seatsLeft: 20, mode: 'Weekday' }))._id;
+    batch2 = (await WebsiteBatch.create({ tenantId: String(tid), courseKey: 'python_full_stack', startDate: ymd(40), seatsLeft: 20, showOnWebsite: false }))._id;
+    await WebsiteBatch.create({ tenantId: String(tid), courseKey: 'java_full_stack', startDate: ymd(-3), seatsLeft: 5 }); // already started: not listed
+    await WebsiteBatch.create({ tenantId: String(tid), courseKey: 'python_full_stack', startDate: ymd(0), seatsLeft: 5 }); // starts today: listed
+    await WebsiteBatch.create({ tenantId: new mongoose.Types.ObjectId().toString(), courseKey: 'java_full_stack', startDate: ymd(5), seatsLeft: 5 }); // other institute
 
     const mk = (name: string, owner: string, extra: any = {}) => new Lead({ tenantId: tid, name, phone: `9${Math.floor(Math.random() * 1e9)}`, source: 'walkin', createdBy: ids.mgr, assignedTo: ids[owner], ...extra } as any).save();
     // bda1: two new today (one created earlier and reassigned today), one due today, one overdue, one enrolled with an old follow-up.
@@ -99,7 +109,14 @@ describe('Sales lead report', () => {
   it('probables: mark for a batch, move it, group by batch start, joined from the stage, scope enforced', async () => {
     const [asha, chitra, esha, hari]: any[] = await Promise.all(['Asha', 'Chitra', 'Esha', 'Hari'].map((n) => Lead.findOne({ name: n }).lean()));
     const batches = await report.probableBatches(V('bda1'));
-    expect(batches.map((b: any) => b.name)).toEqual(['Java Dec', 'Python Jan']);
+    expect(batches.map((b: any) => b.name)).toEqual(['Python Full Stack with AI', 'Java Full Stack with AI · Weekday', 'Python Full Stack with AI']);
+    expect(batches[1]).toMatchObject({ _id: String(batch1), course: 'Java Full Stack with AI', mode: 'Weekday', onWebsite: true, forLead: false });
+    expect(batches[2]).toMatchObject({ _id: String(batch2), onWebsite: false });
+    // With a lead: its latest course's batches first, flagged.
+    await Lead.updateOne({ _id: asha._id }, { $set: { courseInterest: ['Python Full Stack with AI', 'Java Full Stack with AI'], courseAsks: [{ name: 'Python Full Stack with AI', at: new Date(start.getTime() - 86400_000) }, { name: 'Java Full Stack with AI', at: at(1) }] } });
+    const forAsha = await report.probableBatches(V('bda1'), String(asha._id));
+    expect(forAsha.map((b: any) => [b.course, b.forLead])).toEqual([['Java Full Stack with AI', true], ['Python Full Stack with AI', true], ['Python Full Stack with AI', true]]);
+    expect(forAsha[1].startDate < forAsha[2].startDate).toBe(true);
     await report.markProbable(V('bda1'), String(asha._id), { batchId: String(batch2), chance: 'high', note: 'weekend' });
     await report.markProbable(V('bda1'), String(asha._id), { batchId: String(batch1), chance: 'high' }); // moved, not duplicated
     await report.markProbable(V('mgr'), String(chitra._id), { batchId: String(batch1) });
@@ -111,14 +128,21 @@ describe('Sales lead report', () => {
     const r: any = await report.leadReport(V('mgr'), { view: 'probables' });
     expect(r.tabs.probables).toBe(3);
     expect(r.batches).toEqual([
-      expect.objectContaining({ name: 'Java Dec', count: 2, high: 1, joined: 0 }),
-      expect.objectContaining({ name: 'Python Jan', count: 1, joined: 1 }),
+      expect.objectContaining({ name: 'Java Full Stack with AI · Weekday', count: 2, high: 1, joined: 0 }),
+      expect.objectContaining({ name: 'Python Full Stack with AI', count: 1, joined: 1 }),
     ]);
     expect(r.rows.map((x: any) => x.name)).toEqual(['Asha', 'Chitra', 'Esha']); // soonest batch first
-    expect(r.rows[0].probable).toMatchObject({ batchName: 'Java Dec', chance: 'high', markedByName: 'bda1 K' });
+    expect(r.rows[0].probable).toMatchObject({ batchName: 'Java Full Stack with AI · Weekday', chance: 'high', markedByName: 'bda1 K' });
     const jan: any = await report.leadReport(V('mgr'), { view: 'probables', batchId: String(batch2) });
     expect(jan.rows.map((x: any) => x.name)).toEqual(['Esha']);
     expect(jan.rows[0].probable.joined).toBe(true);
+
+    // A probable marked before 2026-12-30 against an LMS batch can still be saved (e.g. chance changed).
+    const lms = (await db().collection('batches').insertOne({ tenantId: tid, name: 'Java Dec (LMS)', startDate: new Date(start.getTime() + 20 * 86400_000), isActive: true })).insertedId;
+    await report.markProbable(V('mgr'), String(chitra._id), { batchId: String(lms), chance: 'low' });
+    expect(await LeadProbable.findOne({ leadId: chitra._id }).lean()).toMatchObject({ batchName: 'Java Dec (LMS)', chance: 'low' });
+    await expect(report.markProbable(V('mgr'), String(chitra._id), { batchId: String(new mongoose.Types.ObjectId()) })).rejects.toThrow(/not found/);
+    await report.markProbable(V('mgr'), String(chitra._id), { batchId: String(batch1) });
 
     await report.unmarkProbable(V('bda1'), String(esha._id));
     expect((await report.leadReport(V('bda1'), { view: 'probables' })).tabs.probables).toBe(2);

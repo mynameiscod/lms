@@ -136,12 +136,13 @@ export interface LeadReport {
   members: { userId: string; new: number; worked: number; workedNew: number; dueToday: number; overdue: number; all: number; probables: number }[] | null;
   batches: { batchId: string; name: string; startDate: string; count: number; joined: number; high: number }[] | null;
 }
-export interface BatchOption { _id: string; name: string; startDate: string; mode: string | null; course: string }
+/** A Website Batch a lead can be marked probable for. forLead: the lead asked for this course. */
+export interface BatchOption { _id: string; name: string; startDate: string; mode: string | null; course: string; onWebsite?: boolean; forLead?: boolean }
 export interface ReportParams { view?: ReportView; day?: string; teamId?: string; userId?: string; stageId?: string; subStageId?: string; due?: string; batchId?: string; q?: string; page?: number; export?: '1' }
 
 export const leadReportApi = {
   report: (p: ReportParams) => get<LeadReport>('/report', p),
-  batches: () => get<BatchOption[]>('/probables/batches'),
+  batches: (leadId?: string) => get<BatchOption[]>(`/probables/batches${leadId ? `?leadId=${encodeURIComponent(leadId)}` : ''}`),
   mark: (leadId: string, b: { batchId: string; chance: Chance; note?: string }) => send<Probable>('put', `/probables/${leadId}`, b),
   unmark: (leadId: string) => send<{ removed: boolean }>('delete', `/probables/${leadId}`),
 };

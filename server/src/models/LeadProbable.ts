@@ -12,6 +12,7 @@ import { leadScopePlugin } from '../services/leadAccess';
 export interface ILeadProbable extends Document {
   tenantId: mongoose.Types.ObjectId;
   leadId: mongoose.Types.ObjectId;
+  /** A Website Batch (from 2026-12-30); probables marked before then point at an LMS Batch. */
   batchId: mongoose.Types.ObjectId;
   /** Copied when marked, so a renamed or deleted batch still reads sensibly. */
   batchName: string;
@@ -30,7 +31,7 @@ export const PROBABLE_CHANCES = ['high', 'medium', 'low'] as const;
 const LeadProbableSchema = new Schema<ILeadProbable>({
   tenantId:     { type: Schema.Types.ObjectId, ref: 'Tenant', required: true },
   leadId:       { type: Schema.Types.ObjectId, ref: 'Lead', required: true },
-  batchId:      { type: Schema.Types.ObjectId, ref: 'Batch', required: true },
+  batchId:      { type: Schema.Types.ObjectId, required: true },
   batchName:    { type: String, required: true, trim: true },
   batchStart:   { type: Date, required: true },
   chance:       { type: String, enum: PROBABLE_CHANCES, default: 'medium' },

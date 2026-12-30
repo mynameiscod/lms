@@ -1,6 +1,6 @@
 import mongoose, { Schema, Document } from 'mongoose';
 
-export type CampaignPlatform = 'Facebook' | 'Instagram' | 'Google' | 'LinkedIn' | 'YouTube' | 'WhatsApp' | 'Twitter' | 'Other';
+export type CampaignPlatform = 'Facebook' | 'Instagram' | 'Google' | 'ChatGPT' | 'LinkedIn' | 'YouTube' | 'WhatsApp' | 'Twitter' | 'Other';
 export type CampaignStatus = 'draft' | 'active' | 'paused' | 'completed' | 'archived';
 export type CampaignObjective = 'awareness' | 'traffic' | 'leads' | 'conversions' | 'engagement';
 
@@ -86,7 +86,7 @@ const AdCampaignSchema: Schema = new Schema(
     platform: {
       type: String,
       required: true,
-      enum: ['Facebook', 'Instagram', 'Google', 'LinkedIn', 'YouTube', 'WhatsApp', 'Twitter', 'Other']
+      enum: ['Facebook', 'Instagram', 'Google', 'ChatGPT', 'LinkedIn', 'YouTube', 'WhatsApp', 'Twitter', 'Other']
     },
     status: {
       type: String,

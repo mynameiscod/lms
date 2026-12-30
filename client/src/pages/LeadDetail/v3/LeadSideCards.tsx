@@ -138,7 +138,7 @@ export const LeadOverviewCard: React.FC<{ lead: any; stage: any; sourceLabel: st
       <div><dt>Created on</dt><dd>{fmtWhen(lead.createdAt)}</dd></div>
       <div><dt>Course</dt><dd title={courseAskTitle(lead) || undefined}>{(lead.courseInterest || []).length ? coursesLatestFirst(lead).map((c) => <span key={c} className="ldx-pill blue">{c}</span>) : '—'}</dd></div>
       <div><dt>Last activity</dt><dd>{lastActivity ? fmtWhen(lastActivity) : '—'}</dd></div>
-      <div><dt>Source</dt><dd><span className="ldx-pill slate">{sourceLabel}</span></dd></div>
+      <div><dt>Source</dt><dd><span className="ldx-pill slate">{sourceLabel}</span>{lead.sourceDetails?.via === 'chatgpt' && <span className="ldx-pill green" title="Came from a link in a ChatGPT answer (free, not an ad)">via ChatGPT</span>}</dd></div>
       <div><dt>Lead age</dt><dd><i className="bi bi-clock" aria-hidden="true" /> {ageDays} day{ageDays === 1 ? '' : 's'}</dd></div>
       {priority && <div><dt>Priority</dt><dd>{priority}</dd></div>}
     </dl>

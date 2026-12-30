@@ -59,7 +59,7 @@ const STATUS: Record<Status, { label: string; icon: string }> = {
   idle: { label: 'Idle', icon: 'fa-pause' }, free: { label: 'Free', icon: 'fa-check' }, off: { label: 'Offline', icon: 'fa-circle' },
 };
 const ACT: Record<string, string> = { call: 'called', note: 'note on', whatsapp: 'WhatsApp to', email: 'email to', meeting: 'meeting with', status_change: 'moved' };
-const SOURCE: Record<string, string> = { facebook: 'Meta Ads', meta: 'Meta Ads', instagram: 'Instagram', website: 'Website', whatsapp: 'WhatsApp', google: 'Google', google_ads: 'Google Ads', referral: 'Referral', walkin: 'Walk-in', apply_page: 'Apply page', phone: 'Phone', manual: 'Added by hand', other: 'Other' };
+const SOURCE: Record<string, string> = { facebook: 'Meta Ads', meta: 'Meta Ads', instagram: 'Instagram', website: 'Website', whatsapp: 'WhatsApp', google: 'Google', google_ads: 'Google Ads', chatgpt_ads: 'ChatGPT Ads', referral: 'Referral', walkin: 'Walk-in', apply_page: 'Apply page', phone: 'Phone', manual: 'Added by hand', other: 'Other' };
 const src = (s: string) => SOURCE[s] || (s ? s.charAt(0).toUpperCase() + s.slice(1).replace(/_/g, ' ') : 'Other');
 const initials = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0]).join('').toUpperCase() || '?';
 const first = (n: string | null) => (n || '').split(/\s+/)[0] || 'Someone';

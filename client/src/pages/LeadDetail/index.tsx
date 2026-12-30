@@ -106,7 +106,7 @@ interface CustomFieldConfig { fieldKey: string; label: string; type: string; isB
 
 const SOURCE_LABELS: Record<string,string> = {
   website:'Website', walkin:'Walk-in', referral:'Referral', social_media:'Social Media',
-  google_ads:'Google Ads', whatsapp:'WhatsApp', phone:'Phone', other:'Other'
+  google_ads:'Google Ads', chatgpt_ads: 'ChatGPT Ads', whatsapp:'WhatsApp', phone:'Phone', other:'Other'
 };
 
 const ACTIVITY_ICONS: Record<string,string> = {

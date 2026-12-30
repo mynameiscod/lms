@@ -387,7 +387,7 @@ export const DEFAULT_FIELDS: Omit<ILeadFormField, '_id'>[] = [
   }
 ];
 
-export const DEFAULT_SOURCES = ['website', 'walkin', 'referral', 'social_media', 'google_ads', 'meta', 'linkedin', 'whatsapp', 'phone', 'other'];
+export const DEFAULT_SOURCES = ['website', 'walkin', 'referral', 'social_media', 'google_ads', 'chatgpt_ads', 'meta', 'linkedin', 'whatsapp', 'phone', 'other'];
 
 export const DEFAULT_FIELD_GROUPS = [
   { key: 'contact' as FieldGroup, label: 'Contact Information', order: 0 },

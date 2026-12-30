@@ -23,7 +23,7 @@ const fmtDate = (iso: string) => new Date(`${iso}T12:00:00+05:30`).toLocaleDateS
 const num = (n?: number | null) => (n === null || n === undefined ? '—' : n.toLocaleString('en-IN'));
 const pc = (n?: number | null) => (n === null || n === undefined ? '—' : `${n}%`);
 const inr = (n?: number | null) => (n === null || n === undefined ? '—' : `₹${Math.round(n).toLocaleString('en-IN')}`);
-const SOURCE_LABEL: Record<string, string> = { meta_form: 'Meta', google_ads: 'Google Ads', website: 'Website', whatsapp: 'WhatsApp', walkin: 'Walk-in', apply_page: 'Apply page', referral: 'Referral', google_sheet: 'Google Sheet', other: 'Other' };
+const SOURCE_LABEL: Record<string, string> = { meta_form: 'Meta', google_ads: 'Google Ads', chatgpt_ads: 'ChatGPT Ads', website: 'Website', whatsapp: 'WhatsApp', walkin: 'Walk-in', apply_page: 'Apply page', referral: 'Referral', google_sheet: 'Google Sheet', other: 'Other' };
 
 /** From/to for a preset (IST calendar days). "Since campaign started" goes back at most a year. */
 function rangeOf(p: Preset, custom: { from: string; to: string }, startedAt?: string | null): { from: string; to: string } {

@@ -123,11 +123,69 @@ export function isGoogleAdVisit(body: any, ...urls: unknown[]): boolean {
   return false;
 }
 
+/* ── ChatGPT (2026-12-30) ──────────────────────────────────────────────────────────────────── */
+
+export const CHATGPT_ADS_SOURCE = 'chatgpt_ads';
+/** utm_source values that mean ChatGPT / OpenAI. */
+export const CHATGPT_UTM_SOURCE = /^(chatgpt(\.com)?|chat\.openai\.com|openai(\.com)?|chatgpt[\s_-]?ads|openai[\s_-]?ads)$/i;
+const CHATGPT_HOST = /(^|\.)(chatgpt\.com|chat\.openai\.com)$/i;
+
 /**
- * The source a NEW lead from a website form gets: "google_ads" when the visitor came from a Google ad,
- * otherwise the form's own source ("website", "apply_page" ...). A lead that already exists keeps the
- * source it first came from; a later Google visit is a repeat enquiry with the Google campaign.
+ * Did this enquiry come from clicking an ad in ChatGPT? Yes when ChatGPT's ad click id is there
+ * (oppref), or the UTM tags say chatgpt/openai + a paid medium. Not when only
+ * utm_source=chatgpt.com is there: ChatGPT adds that to ordinary links in its answers, so that is a
+ * free visit (see cameViaChatGpt), not an ad.
+ */
+export function isChatGptAdVisit(body: any, ...urls: unknown[]): boolean {
+  const b = body || {};
+  for (const q of [null, ...urls.map(urlParams)]) {
+    const get = (k: string) => (q ? q.get(k) : b[k]);
+    const opp = get('oppref');
+    if (typeof opp === 'string' && opp.trim()) return true;
+    if (CHATGPT_UTM_SOURCE.test(String(get('utm_source') ?? '').trim()) && PAID_MEDIUM.test(String(get('utm_medium') ?? '').trim())) return true;
+  }
+  return false;
+}
+
+/**
+ * A free (not paid) visit from ChatGPT: a ChatGPT answer linked to the site (utm_source=chatgpt.com),
+ * or the browser says it came from chatgpt.com (`referrer` the website sends). The lead keeps its
+ * normal source and gets the note "via ChatGPT".
+ */
+export function cameViaChatGpt(body: any, ...urls: unknown[]): boolean {
+  if (isChatGptAdVisit(body, ...urls)) return false;
+  const b = body || {};
+  for (const q of [null, ...urls.map(urlParams)]) {
+    const get = (k: string) => (q ? q.get(k) : b[k]);
+    if (CHATGPT_UTM_SOURCE.test(String(get('utm_source') ?? '').trim())) return true;
+  }
+  for (const r of [b.referrer, b.document_referrer, b.documentReferrer]) {
+    if (typeof r !== 'string' || !r.trim()) continue;
+    try { if (CHATGPT_HOST.test(new URL(r.trim()).hostname)) return true; } catch { /* not a URL */ }
+  }
+  return false;
+}
+
+/** sourceDetails.via for a new website lead: "chatgpt" for a free ChatGPT visit, else nothing. */
+export const websiteVia = (body: any, ...urls: unknown[]): { via?: 'chatgpt' } => (cameViaChatGpt(body, ...urls) ? { via: 'chatgpt' } : {});
+
+/**
+ * The source a NEW lead from a website form gets: "chatgpt_ads" from a ChatGPT ad, "google_ads" from a
+ * Google ad, otherwise the form's own source ("website", "apply_page" ...). A lead that already exists
+ * keeps the source it first came from; a later ad visit is a repeat enquiry with that campaign.
  */
 export function websiteLeadSource(fallback: string, body: any, ...urls: unknown[]): string {
-  return isGoogleAdVisit(body, ...urls) ? GOOGLE_ADS_SOURCE : fallback;
+  const chatgpt = isChatGptAdVisit(body, ...urls);
+  const google = isGoogleAdVisit(body, ...urls);
+  // Both seen (e.g. ChatGPT's click id carried along on a Google ad link): the utm_source decides.
+  if (chatgpt && google) return GOOGLE_UTM_SOURCE.test(firstUtmSource(body, ...urls)) ? GOOGLE_ADS_SOURCE : CHATGPT_ADS_SOURCE;
+  return chatgpt ? CHATGPT_ADS_SOURCE : google ? GOOGLE_ADS_SOURCE : fallback;
+}
+
+/** The utm_source the form sent, else the first one in the page URLs. */
+function firstUtmSource(body: any, ...urls: unknown[]): string {
+  const own = String(body?.utm_source ?? '').trim();
+  if (own) return own;
+  for (const q of urls.map(urlParams)) { const v = q?.get('utm_source')?.trim(); if (v) return v; }
+  return '';
 }

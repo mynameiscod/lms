@@ -48,11 +48,11 @@ function priorityWhy(f: any): string {
  */
 type Tab = 'timeline' | 'communications' | 'calls' | 'whatsapp' | 'emails' | 'notes' | 'documents' | 'assignments' | 'summary' | 'demo' | 'payments';
 const SOURCE_LABEL: Record<string, string> = {
-  meta_form: 'Meta Ads', meta_ads: 'Meta Ads', facebook: 'Facebook', instagram: 'Instagram', google_ads: 'Google Ads', website: 'Website',
+  meta_form: 'Meta Ads', meta_ads: 'Meta Ads', facebook: 'Facebook', instagram: 'Instagram', google_ads: 'Google Ads', chatgpt_ads: 'ChatGPT Ads', website: 'Website',
   whatsapp: 'WhatsApp', walkin: 'Walk-in', apply_page: 'Apply page', referral: 'Referral', phone: 'Phone', google_sheet: 'Google Sheet', assessment: 'Assessment', other: 'Other',
 };
 const SOURCE_ICON: Record<string, string> = {
-  meta_form: 'bi-meta', meta_ads: 'bi-meta', facebook: 'bi-facebook', instagram: 'bi-instagram', google_ads: 'bi-google', website: 'bi-globe',
+  meta_form: 'bi-meta', meta_ads: 'bi-meta', facebook: 'bi-facebook', instagram: 'bi-instagram', google_ads: 'bi-google', chatgpt_ads: 'bi-stars', website: 'bi-globe',
   whatsapp: 'bi-whatsapp', walkin: 'bi-door-open', apply_page: 'bi-window', referral: 'bi-people', phone: 'bi-telephone', google_sheet: 'bi-table', assessment: 'bi-clipboard-check',
 };
 const AFFORD: Record<string, string> = { ready: 'Ready to pay', needs_emi: 'Needs EMI', budget_concern: 'Budget concern' };
@@ -79,7 +79,7 @@ const duration = (ms: number) => {
 /** Where a returning lead came back from (server: leadReEnquiryService CHANNEL_LABELS). */
 const COMEBACK_CHANNEL: Record<string, string> = {
   meta_form: 'a Meta form', website: 'the website', landing_page: 'a landing page', enquiry_form: 'an enquiry form',
-  google_ads: 'Google Ads', whatsapp: 'WhatsApp', assessment: 'the skill assessment',
+  google_ads: 'Google Ads', chatgpt_ads: 'ChatGPT Ads', whatsapp: 'WhatsApp', assessment: 'the skill assessment',
 };
 const when = (iso?: string) => {
   if (!iso) return '—';
@@ -477,7 +477,7 @@ const LeadDetailV3: React.FC = () => {
             ) : null}
             <dl className="ldx-keys">
               <div><dt>Course interested</dt><dd title={courseAskTitle(lead) || undefined}>{(lead.courseInterest || []).length ? coursesLatestFirst(lead).map((c: string, i: number) => <span key={c} className="ldx-pill blue">{c}{i === 0 && lead.courseInterest.length > 1 ? ' · latest' : ''}</span>) : <span className="ldx-muted">Not set</span>}</dd></div>
-              <div><dt>Source</dt><dd><span className="ldx-pill slate"><i className={`bi ${SOURCE_ICON[source] || 'bi-dot'}`} aria-hidden="true" /> {SOURCE_LABEL[source] || source.replace(/_/g, ' ')}</span>{campaign && <span className="ldx-muted ldx-campaign">{campaign}</span>}{utmFrom && <span className="ldx-muted ldx-campaign">{utmFrom}</span>}</dd></div>
+              <div><dt>Source</dt><dd><span className="ldx-pill slate"><i className={`bi ${SOURCE_ICON[source] || 'bi-dot'}`} aria-hidden="true" /> {SOURCE_LABEL[source] || source.replace(/_/g, ' ')}</span>{lead.sourceDetails?.via === 'chatgpt' && <span className="ldx-pill green" title="Came from a link in a ChatGPT answer (free, not an ad)"><i className="bi bi-stars" aria-hidden="true" /> via ChatGPT</span>}{campaign && <span className="ldx-muted ldx-campaign">{campaign}</span>}{utmFrom && <span className="ldx-muted ldx-campaign">{utmFrom}</span>}</dd></div>
               <div><dt>Current owner</dt><dd><span className="ldx-pill slate"><i className="bi bi-person" aria-hidden="true" /> {owner || 'Unassigned'}</span></dd></div>
               {joining && <div><dt>Joining</dt><dd>{String(joining)}</dd></div>}
             </dl>

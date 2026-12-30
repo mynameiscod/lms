@@ -428,6 +428,7 @@ export const getCampaignLeads = async (req: AuthenticatedRequest, res: Response)
  */
 const SOURCE_FAMILIES: string[][] = [
   ['google', 'adwords', 'google_ads', 'googleads', 'google-ads', 'gads'],
+  ['chatgpt', 'chatgpt.com', 'chatgpt_ads', 'chatgpt-ads', 'chatgptads', 'openai', 'openai.com', 'openai_ads'],
   ['facebook', 'fb', 'meta', 'instagram', 'ig', 'meta_ads', 'facebook_ads'],
 ];
 export function sameSources(source: string): string[] {

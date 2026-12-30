@@ -34,7 +34,7 @@ import { milestoneFromLegacy } from '../config/leadMilestones';
 export const RE_ENQUIRY_QUIET_MS = 10 * 60 * 1000;
 const MAX_HISTORY = 20;
 
-export type ReEnquiryChannel = 'meta_form' | 'website' | 'enquiry_form' | 'landing_page' | 'google_ads' | 'whatsapp' | 'assessment';
+export type ReEnquiryChannel = 'meta_form' | 'website' | 'enquiry_form' | 'landing_page' | 'google_ads' | 'chatgpt_ads' | 'whatsapp' | 'assessment';
 
 export interface ReEnquiryInput {
   channel: ReEnquiryChannel;
@@ -47,7 +47,7 @@ export interface ReEnquiryInput {
 
 const CHANNEL_LABELS: Record<ReEnquiryChannel, string> = {
   meta_form: 'a Meta ad form', website: 'the website', landing_page: 'a landing page', enquiry_form: 'an enquiry form',
-  google_ads: 'a Google Ads form', whatsapp: 'WhatsApp', assessment: 'the skill assessment',
+  google_ads: 'a Google Ads form', chatgpt_ads: 'a ChatGPT ad', whatsapp: 'WhatsApp', assessment: 'the skill assessment',
 };
 const channelLabel = (c: ReEnquiryChannel) => CHANNEL_LABELS[c] || 'an enquiry form';
 

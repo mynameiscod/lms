@@ -215,14 +215,27 @@ router.get('/counsellors.xlsx', authMiddleware, tenantResolver, roleGuard(['view
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([
       ['Counsellor Report', rangeText], [],
       ['New leads', t.new], ['Called', t.called], ['Connected', t.connected], ['Not reached', t.notReached], ['Not called', t.notCalled],
-      ['Old leads worked', t.old], ['Lost', t.lost], ['Probables', t.probables], ['Joined', t.joined], [],
-      ['Counsellor', 'New', 'Called', 'Connected', 'Connected %', 'Not reached', 'Not called', 'Old worked', 'Lost', 'Probables', 'High chance', 'Joined'],
-      ...r.counsellors.map((c: any) => [c.name, c.new, c.called, c.connected, c.connectedPct ?? '', c.notReached, c.notCalled, c.old, c.lost, c.probables, c.probablesHigh, c.joined]),
+      ['Old leads worked', t.old], ['WhatsApp replies (leads)', t.waReplied], ['  not answered yet', t.waUnanswered],
+      ['Follow-ups due today (now)', t.dueToday], ['Overdue follow-ups (now)', t.overdue],
+      ['Lost', t.lost], ['Probables', t.probables], ['Joined', t.joined], [],
+      ['Counsellor', 'New', 'Called', 'Connected', 'Connected %', 'Not reached', 'Not called', 'Old worked', 'WhatsApp replies', 'Not answered', 'Due today', 'Overdue', 'Lost', 'Probables', 'High chance', 'Joined'],
+      ...r.counsellors.map((c: any) => [c.name, c.new, c.called, c.connected, c.connectedPct ?? '', c.notReached, c.notCalled, c.old, c.waReplied, c.waUnanswered, c.dueToday, c.overdue, c.lost, c.probables, c.probablesHigh, c.joined]),
       [], ['Lost reason', 'Leads'], ...r.lostReasons.map((g: any) => [g.label, g.count]),
     ]), 'Summary');
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(leadRows(await list('new'))), 'New leads');
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(leadRows(await list('old'))), 'Old leads worked');
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(leadRows(await list('lost'))), 'Lost');
+    const waRows = await list('waReplied');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([
+      ['Name', 'Phone', 'Course', 'Counsellor', 'Stage', 'Sub-stage', 'Messages from lead', 'First message', 'Last message', 'Last message text', 'Answered'],
+      ...waRows.map((x) => [x.name, x.phone, x.course, x.owner, x.stage?.name || '', x.subStage || '', x.wa?.messages || 0, ist(x.wa?.firstAt), ist(x.wa?.lastAt), x.wa?.lastText || '', x.wa?.answered ? 'Yes' : 'Not yet']),
+    ]), 'WhatsApp replies');
+    const fuRows = (rows: any[]) => [
+      ['Name', 'Phone', 'Course', 'Counsellor', 'Follow-up due', 'Stage', 'Sub-stage', 'Last call', 'Last call outcome', 'Notes'],
+      ...rows.map((x) => [x.name, x.phone, x.course, x.owner, ist(x.followUpAt), x.stage?.name || '', x.subStage || '', ist(x.lastCall?.at), outcome(x.lastCall?.outcome), notes(x)]),
+    ];
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(fuRows(await list('dueToday'))), 'Follow-ups today');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(fuRows(await list('overdue'))), 'Overdue follow-ups');
     const probs = await list('probables');
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([
       ['Name', 'Phone', 'Course', 'Counsellor', 'Stage', 'Sub-stage', 'Batch', 'Batch starts', 'Chance', 'Joined', 'Note', 'Marked by', 'Marked on'],

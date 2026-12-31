@@ -4,6 +4,10 @@ import LeadStage from '../models/LeadStage';
 import LeadSubStage from '../models/LeadSubStage';
 import LeadProbable from '../models/LeadProbable';
 import User from '../models/User';
+import WhatsAppChatMessage from '../models/WhatsAppChatMessage';
+import WhatsAppThread from '../models/WhatsAppThread';
+import { phoneCandidates } from '../utils/leadPhone';
+import { istDay, istRange } from '../utils/istTime';
 import { milestoneFromLegacy } from '../config/leadMilestones';
 import { isSystemEntry, groupEntries } from './salesDayAnalysis';
 import { lossGroupOf, LOSS_GROUPS } from './leadsAnalysisService';
@@ -25,6 +29,12 @@ import { mainCourseNames } from './leadCourseCodes';
  *                  its reason (the counsellor's text) and one main reason group (as Leads Analysis).
  *   PROBABLES      marked probable in the dates (all time: every probable); JOINED = now enrolled.
  *   NOTES          notes written in the dates, newest first, plus remarks typed on calls.
+ *   WA REPLIES     (2026-12-31) leads who sent us at least one WhatsApp message in the dates — leads, not
+ *                  messages. ANSWERED = someone on our side wrote back (or marked the chat dealt with)
+ *                  after the lead's last message. Chats from numbers that are not leads are left out.
+ *   FOLLOW-UPS     (2026-12-31) right now, whatever the dates: open leads (not lost, not enrolled) whose
+ *                  next follow-up is today, and OVERDUE ones whose follow-up was before today
+ *                  (the same rule as Sales Teams).
  */
 
 const MAX_LEADS = 30_000;
@@ -43,7 +53,7 @@ export interface CounsellorReportInput {
   userId?: string; course?: string; source?: string;
 }
 
-export const LEAD_KINDS = ['new', 'called', 'connected', 'notReached', 'notCalled', 'old', 'lost', 'probables'] as const;
+export const LEAD_KINDS = ['new', 'called', 'connected', 'notReached', 'notCalled', 'old', 'lost', 'probables', 'waReplied', 'dueToday', 'overdue'] as const;
 export type LeadKind = typeof LEAD_KINDS[number];
 
 interface Ctx { lostStages: Set<string>; enrolledStages: Set<string>; stageName: Map<string, { name: string; color: string }>; subName: Map<string, string> }
@@ -118,7 +128,7 @@ async function loadLeads(i: CounsellorReportInput) {
     {
       $project: {
         name: 1, phone: 1, source: 1, courseInterest: 1, assignedTo: 1, stageId: 1, subStageId: 1, createdAt: 1,
-        'assignment.assignedAt': 1, milestones: 1, lostReason: 1, lostReasonCategory: 1, lostReasonDetail: 1, lostAt: 1,
+        'assignment.assignedAt': 1, milestones: 1, nextFollowUp: 1, lostReason: 1, lostReasonCategory: 1, lostReasonDetail: 1, lostAt: 1,
         acts: activityProjection(i),
       },
     },
@@ -161,7 +171,93 @@ const kindOf: Record<LeadKind, (r: Row) => boolean> = {
   old: (r) => !r.isNew && r.worked,
   lost: (r) => r.lost,
   probables: () => false, // listed from LeadProbable, see probablesOf()
+  waReplied: () => false,  // from the WhatsApp inbox, see waRepliesOf()
+  dueToday: () => false,   // current state, see followUpFilter()
+  overdue: () => false,
 };
+
+// ── WhatsApp replies ──────────────────────────────────────────────────────────
+
+interface WaReply { messages: number; firstAt: Date; lastAt: Date; lastText: string; answered: boolean; ownerId?: string }
+
+/** Leads (in the filters) who wrote to us on WhatsApp in the dates → what they sent and whether we answered. */
+async function waRepliesOf(i: CounsellorReportInput): Promise<Map<string, WaReply>> {
+  const t = oid(i.tenantId);
+  const match: any = { tenantId: t, direction: 'in' };
+  if (!allTime(i)) match.createdAt = { ...(i.from ? { $gte: i.from } : {}), ...(i.to ? { $lte: i.to } : {}) };
+  const byPhone: any[] = await WhatsAppChatMessage.aggregate([
+    { $match: match },
+    { $sort: { createdAt: 1 } },
+    { $group: { _id: '$phone', messages: { $sum: 1 }, firstAt: { $first: '$createdAt' }, lastAt: { $last: '$createdAt' }, lastText: { $last: '$body' }, lastKind: { $last: '$kind' } } },
+  ]).allowDiskUse(true);
+  if (!byPhone.length) return new Map();
+  const phones = byPhone.map((p) => p._id);
+  const threads: any[] = await WhatsAppThread.find({ tenantId: t, phone: { $in: phones } }).select('phone links.leadId lastStaffReplyAt handledAt').lean();
+  const thread = new Map(threads.map((x) => [x.phone, x]));
+  // Chats not linked to a lead yet: find the lead by number (newest lead for the number).
+  const unlinked = phones.filter((ph) => !thread.get(ph)?.links?.leadId);
+  const byNumber = new Map<string, string>();
+  if (unlinked.length) {
+    const forms = [...new Set(unlinked.flatMap((ph) => phoneCandidates(ph)))];
+    const found: any[] = await Lead.find({ tenantId: t, archivedAt: null, phone: { $in: forms } }).select('phone createdAt').sort({ createdAt: 1 }).lean();
+    for (const l of found) byNumber.set(String(l.phone).replace(/\D/g, '').slice(-10), String(l._id));
+  }
+  const leadOf = (ph: string) => {
+    const linked = thread.get(ph)?.links?.leadId;
+    return linked ? String(linked) : byNumber.get(String(ph).replace(/\D/g, '').slice(-10)) || '';
+  };
+  const raw = new Map<string, WaReply>();
+  for (const p of byPhone) {
+    const id = leadOf(p._id);
+    if (!id) continue;
+    const th = thread.get(p._id);
+    const ours = Math.max(+new Date(th?.lastStaffReplyAt || 0), +new Date(th?.handledAt || 0));
+    const text = String(p.lastText || '').trim() || (p.lastKind && p.lastKind !== 'text' ? `(${p.lastKind})` : '');
+    const prev = raw.get(id);
+    const cur: WaReply = { messages: p.messages, firstAt: p.firstAt, lastAt: p.lastAt, lastText: text.slice(0, 300), answered: ours >= +new Date(p.lastAt) };
+    if (!prev) { raw.set(id, cur); continue; }
+    const later = +cur.lastAt > +prev.lastAt ? cur : prev;
+    raw.set(id, { messages: prev.messages + cur.messages, firstAt: +cur.firstAt < +prev.firstAt ? cur.firstAt : prev.firstAt, lastAt: later.lastAt, lastText: later.lastText, answered: later.answered });
+  }
+  if (!raw.size) return raw;
+  // Only leads inside the report's filters (scope, counsellor, course, source, not archived).
+  const keep: any[] = await Lead.find({ ...leadFilter(i), _id: { $in: [...raw.keys()].map(oid) } }).select('_id assignedTo').lean();
+  const owner = new Map(keep.map((l) => [String(l._id), String(l.assignedTo)]));
+  return new Map([...raw].filter(([id]) => owner.has(id)).map(([id, w]) => [id, { ...w, ownerId: owner.get(id) }]));
+}
+
+// ── Follow-ups (now, whatever the dates) ──────────────────────────────────────
+
+function todayBounds() {
+  const d = istDay();
+  return istRange(d, d);
+}
+function followUpFilter(i: CounsellorReportInput, c: Ctx, which: 'dueToday' | 'overdue') {
+  const { start, end } = todayBounds();
+  const closed = [...c.lostStages, ...c.enrolledStages].map(oid);
+  return { ...leadFilter(i), stageId: { $nin: closed }, nextFollowUp: which === 'dueToday' ? { $gte: start, $lte: end } : { $lt: start } };
+}
+async function followUpCounts(i: CounsellorReportInput, c: Ctx) {
+  const by = new Map<string, { dueToday: number; overdue: number }>();
+  for (const which of ['dueToday', 'overdue'] as const) {
+    const rows: any[] = await Lead.aggregate([{ $match: followUpFilter(i, c, which) }, { $group: { _id: '$assignedTo', n: { $sum: 1 } } }]);
+    for (const r of rows) { const k = String(r._id); const e = by.get(k) || { dueToday: 0, overdue: 0 }; e[which] = r.n; by.set(k, e); }
+  }
+  return by;
+}
+
+/** Leads by id or filter, worked out over all their history (for lists outside the dates' leads). */
+async function loadByFilter(i: CounsellorReportInput, c: Ctx, match: Record<string, any>, sort: Record<string, 1 | -1>) {
+  const leads = await Lead.aggregate([
+    { $match: match }, { $sort: sort }, { $limit: 5000 },
+    { $project: {
+      name: 1, phone: 1, source: 1, courseInterest: 1, assignedTo: 1, stageId: 1, subStageId: 1, createdAt: 1, nextFollowUp: 1,
+      'assignment.assignedAt': 1, milestones: 1, lostReason: 1, lostReasonCategory: 1, lostReasonDetail: 1, lostAt: 1,
+      acts: activityProjection({ tenantId: i.tenantId }),
+    } },
+  ]);
+  return leads.map((l) => analyse(l, { tenantId: i.tenantId }, c));
+}
 
 async function probablesOf(i: CounsellorReportInput, c: Ctx) {
   const pf: any = { tenantId: oid(i.tenantId) };
@@ -184,10 +280,10 @@ async function names(ids: string[]) {
 
 async function build(i: CounsellorReportInput) {
   const c = await context(i.tenantId);
-  const [{ leads, truncated }, probs] = await Promise.all([loadLeads(i), probablesOf(i, c)]);
+  const [{ leads, truncated }, probs, wa, fu] = await Promise.all([loadLeads(i), probablesOf(i, c), waRepliesOf(i), followUpCounts(i, c)]);
   const rows = leads.map((l) => analyse(l, i, c));
-  const who = await names([...rows.map((r) => String(r.l.assignedTo)), ...probs.map((x) => String(x.l.assignedTo)), ...probs.map((x) => String(x.p.markedBy)), ...rows.flatMap((r) => r.notes.map((n) => n.by))]);
-  return { c, rows, probs, who, truncated };
+  const who = await names([...rows.map((r) => String(r.l.assignedTo)), ...[...wa.values()].map((w) => w.ownerId || ''), ...fu.keys(), ...probs.map((x) => String(x.l.assignedTo)), ...probs.map((x) => String(x.p.markedBy)), ...rows.flatMap((r) => r.notes.map((n) => n.by))]);
+  return { c, rows, probs, who, truncated, wa, fu };
 }
 
 function counts(rows: Row[]) {
@@ -219,7 +315,7 @@ async function options(i: CounsellorReportInput) {
 
 /** The summary: tiles, one row per counsellor, lost reasons, probables per batch. */
 export async function counsellorReport(i: CounsellorReportInput) {
-  const [{ rows, probs, who, truncated }, opts] = await Promise.all([build(i), options(i)]);
+  const [{ rows, probs, who, truncated, wa, fu }, opts] = await Promise.all([build(i), options(i)]);
   const people = new Map<string, Row[]>();
   for (const r of rows) { const k = String(r.l.assignedTo); if (!people.has(k)) people.set(k, []); people.get(k)!.push(r); }
   const probBy = new Map<string, { n: number; high: number; joined: number }>();
@@ -227,11 +323,22 @@ export async function counsellorReport(i: CounsellorReportInput) {
     const k = String(x.l.assignedTo); const e = probBy.get(k) || { n: 0, high: 0, joined: 0 };
     e.n++; if (x.p.chance === 'high') e.high++; if (x.joined) e.joined++; probBy.set(k, e);
   }
-  const ids = new Set([...people.keys(), ...probBy.keys()]);
-  const counsellors = [...ids].map((id) => {
+  const waBy = new Map<string, { n: number; unanswered: number }>();
+  for (const w of wa.values()) {
+    const k = w.ownerId || ''; const e = waBy.get(k) || { n: 0, unanswered: 0 };
+    e.n++; if (!w.answered) e.unanswered++; waBy.set(k, e);
+  }
+  const ids = new Set([...people.keys(), ...probBy.keys(), ...waBy.keys(), ...fu.keys()]);
+  const counsellors = [...ids].filter(Boolean).map((id) => {
     const pr = probBy.get(id) || { n: 0, high: 0, joined: 0 };
-    return { userId: id, name: who.get(id) || 'Someone', ...counts(people.get(id) || []), probables: pr.n, probablesHigh: pr.high, joined: pr.joined };
+    const w = waBy.get(id) || { n: 0, unanswered: 0 };
+    const f = fu.get(id) || { dueToday: 0, overdue: 0 };
+    return {
+      userId: id, name: who.get(id) || 'Someone', ...counts(people.get(id) || []), probables: pr.n, probablesHigh: pr.high, joined: pr.joined,
+      waReplied: w.n, waUnanswered: w.unanswered, dueToday: f.dueToday, overdue: f.overdue,
+    };
   }).sort((a, b) => b.new - a.new || b.old - a.old || a.name.localeCompare(b.name));
+  const sum = (k: 'dueToday' | 'overdue') => [...fu.values()].reduce((n, e) => n + e[k], 0);
   const batches = new Map<string, { batchId: string; name: string; startDate: Date; count: number; high: number; joined: number }>();
   for (const x of probs) {
     const k = String(x.p.batchId);
@@ -240,7 +347,9 @@ export async function counsellorReport(i: CounsellorReportInput) {
   }
   return {
     range: { from: i.from || null, to: i.to || null, allTime: allTime(i) },
-    totals: { ...counts(rows), probables: probs.length, probablesHigh: probs.filter((x) => x.p.chance === 'high').length, joined: probs.filter((x) => x.joined).length },
+    totals: {
+      ...counts(rows), waReplied: wa.size, waUnanswered: [...wa.values()].filter((w) => !w.answered).length, dueToday: sum('dueToday'), overdue: sum('overdue'),
+      probables: probs.length, probablesHigh: probs.filter((x) => x.p.chance === 'high').length, joined: probs.filter((x) => x.joined).length },
     counsellors,
     lostReasons: lostGroups(rows),
     batches: [...batches.values()].sort((a, b) => +new Date(a.startDate) - +new Date(b.startDate)),
@@ -249,14 +358,15 @@ export async function counsellorReport(i: CounsellorReportInput) {
   };
 }
 
-function leadView(r: Row, c: Ctx, who: Map<string, string>) {
+function leadView(r: Row, c: Ctx, who: Map<string, string>, wa?: WaReply) {
   const l = r.l;
   const st = l.stageId ? c.stageName.get(String(l.stageId)) : null;
   return {
     leadId: String(l._id), name: l.name, phone: l.phone, source: l.source || '', course: (l.courseInterest || []).slice(-1)[0] || '',
     owner: who.get(String(l.assignedTo)) || '', ownerId: String(l.assignedTo || ''), arrivedAt: l.createdAt, reassigned: r.reassigned, isNew: r.isNew,
     stage: st ? { name: st.name, color: st.color } : null, subStage: l.subStageId ? c.subName.get(String(l.subStageId)) || null : null,
-    calls: r.calls, connected: r.connected, lastCall: r.lastCall,
+    calls: r.calls, connected: r.connected, lastCall: r.lastCall, followUpAt: l.nextFollowUp || null,
+    wa: wa ? { messages: wa.messages, firstAt: wa.firstAt, lastAt: wa.lastAt, lastText: wa.lastText, answered: wa.answered } : null,
     notes: r.notes.slice(0, 5).map((n) => ({ ...n, byName: who.get(n.by) || '' })), notesCount: r.notes.length,
     lost: r.lost ? {
       at: l.lostAt || null, reason: l.lostReason || '', detail: l.lostReasonDetail || '',
@@ -281,10 +391,24 @@ export interface LeadListInput extends CounsellorReportInput { kind: LeadKind; o
 
 /** The leads behind one number: a kind, optionally one counsellor / one lost reason / one batch. */
 export async function counsellorLeads(i: LeadListInput, all = false) {
-  const { c, rows, probs, who } = await build(i);
+  const { c, rows, probs, who, wa } = await build(i);
   const owner = i.ownerId && mongoose.Types.ObjectId.isValid(i.ownerId) ? i.ownerId : '';
+  const ownerMatch = owner ? { assignedTo: oid(owner) } : {};
   let list: any[];
-  if (i.kind === 'probables') {
+  if (i.kind === 'waReplied') {
+    const ids = [...wa.entries()].filter(([, w]) => !owner || w.ownerId === owner).map(([id]) => oid(id));
+    const got = ids.length ? await loadByFilter(i, c, { ...leadFilter(i), ...ownerMatch, _id: { $in: ids } }, { createdAt: -1 }) : [];
+    const more = await names(got.flatMap((r) => r.notes.map((n) => n.by)));
+    more.forEach((v, k) => who.set(k, v));
+    list = got
+      .sort((a, b) => Number(wa.get(String(a.l._id))!.answered) - Number(wa.get(String(b.l._id))!.answered) || +new Date(wa.get(String(b.l._id))!.lastAt) - +new Date(wa.get(String(a.l._id))!.lastAt))
+      .map((r) => leadView(r, c, who, wa.get(String(r.l._id))));
+  } else if (i.kind === 'dueToday' || i.kind === 'overdue') {
+    const got = await loadByFilter(i, c, { ...followUpFilter(i, c, i.kind), ...ownerMatch }, { nextFollowUp: 1 });
+    const more = await names([...got.map((r) => String(r.l.assignedTo)), ...got.flatMap((r) => r.notes.map((n) => n.by))]);
+    more.forEach((v, k) => who.set(k, v));
+    list = got.map((r) => leadView(r, c, who));
+  } else if (i.kind === 'probables') {
     list = probs
       .filter((x) => (!owner || String(x.l.assignedTo) === owner) && (!i.batchId || String(x.p.batchId) === i.batchId) && (!i.chance || x.p.chance === i.chance))
       .sort((a, b) => +new Date(a.p.batchStart) - +new Date(b.p.batchStart) || +new Date(b.p.updatedAt) - +new Date(a.p.updatedAt))

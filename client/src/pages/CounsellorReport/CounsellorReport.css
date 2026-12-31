@@ -11,7 +11,8 @@
 .cr-selects { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; }
 .cr-selects select { border: 1px solid var(--la-line); border-radius: 10px; padding: 7px 10px; font-size: 0.86rem; color: var(--la-ink); background: #fff; font-weight: 600; max-width: 260px; min-width: 0; }
 
-/* tiles are buttons: click to list those leads */
+/* tiles are buttons: click to list those leads. 11 tiles → rows of 6 + 5 on wide screens. */
+@media (min-width: 1000px) { .la-kpis.cr-kpis { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
 .cr-kpi { text-align: left; font: inherit; cursor: pointer; transition: border-color .15s, box-shadow .15s; }
 .cr-kpi:hover { border-color: var(--la-teal); }
 .cr-kpi.on { border-color: var(--la-navy); box-shadow: 0 0 0 2px rgba(5, 29, 100, .12); }
@@ -35,6 +36,10 @@
 .cr-num.good { color: var(--la-good); }
 .cr-num.good.on { background: var(--la-good); color: #fff; }
 .cr-warn .cr-num { color: #B45309; }
+.cr-bad .cr-num { color: var(--la-bad); }
+.cr-warn-text { color: #B45309; font-weight: 600; }
+.cr-wa-text { display: block; color: var(--la-ink); font-style: italic; overflow-wrap: anywhere; margin-bottom: 2px; }
+.cr-wa-text + .la-small + .cr-pill { margin: 4px 0 0; }
 
 /* lost reasons: bars are buttons */
 .cr-bar { width: 100%; background: none; border: 0; border-radius: 8px; padding: 6px 6px; text-align: left; font: inherit; cursor: pointer; }

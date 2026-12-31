@@ -7,6 +7,8 @@ import { startMongo, stopMongo } from './mongoHarness';
 import Lead from '../../models/Lead';
 import LeadStage from '../../models/LeadStage';
 import LeadProbable from '../../models/LeadProbable';
+import WhatsAppChatMessage from '../../models/WhatsAppChatMessage';
+import WhatsAppThread from '../../models/WhatsAppThread';
 import * as rep from '../../services/counsellorReportService';
 import { istDay, istRange } from '../../utils/istTime';
 
@@ -121,5 +123,46 @@ describe('Counsellor Report', () => {
     expect((await rep.counsellorReport({ ...TODAY, course: 'data science with ai' })).totals.new).toBe(1);
     expect((await rep.counsellorReport({ ...TODAY, source: 'website' })).totals.new).toBe(1);
     expect(await LeadProbable.countDocuments({ tenantId: tid })).toBe(2);
+  });
+  it('WhatsApp replies (leads, not messages) and follow-ups due today / overdue', async () => {
+    const L: any = Object.fromEntries((await Lead.find({ tenantId: tid }).select('name phone').lean()).map((l: any) => [l.name, l]));
+    const wa = (l: any) => `91${String(l.phone).replace(/\D/g, '').slice(-10)}`;
+    const msg = (phone: string, direction: 'in' | 'out', when: Date, body = 'hi') => ({ tenantId: tid, phone, direction, kind: 'text', body, status: 'received', source: 'chat', createdAt: when });
+    await WhatsAppChatMessage.collection.insertMany([
+      msg(wa(L.Asha), 'in', at(10), 'Is weekend batch available?'), msg(wa(L.Asha), 'in', at(10.1), 'What is the fee?'), // 2 messages, 1 lead
+      msg(wa(L.Deepa), 'in', at(12), 'Call me after 6'),           // old lead, chat not linked: found by number
+      msg(wa(L.Bhanu), 'in', daysAgo(3), 'ok'),                     // not today
+      msg('919999999999', 'in', at(11), 'who is this'),             // not a lead
+      msg(wa(L.Chitra), 'out', at(11), 'Hello from CodeBegun'),     // ours, not a reply
+    ]);
+    await WhatsAppThread.collection.insertMany([
+      { tenantId: tid, phone: wa(L.Asha), links: { leadId: L.Asha._id }, lastStaffReplyAt: at(10.5), unreadCount: 0 }, // answered
+      { tenantId: tid, phone: wa(L.Deepa), unreadCount: 1 },                                                        // not answered
+    ]);
+    const set = (name: string, v: any) => Lead.updateOne({ tenantId: tid, name }, { $set: v });
+    await set('Bhanu', { nextFollowUp: at(18) });                    // Anu, due today
+    await set('Chitra', { nextFollowUp: daysAgo(1) });               // Anu, overdue
+    await set('Hari', { nextFollowUp: daysAgo(2) });                 // Bala, overdue
+    await set('Farah', { nextFollowUp: daysAgo(1) });                // lost: not counted
+    await set('Indu', { nextFollowUp: daysAgo(1) });                 // enrolled: not counted
+    await set('Esha', { nextFollowUp: daysAgo(-1) });                // tomorrow: neither
+
+    const r: any = await rep.counsellorReport(TODAY);
+    expect(r.totals).toMatchObject({ waReplied: 2, waUnanswered: 1, dueToday: 1, overdue: 2 });
+    expect(r.counsellors.find((c: any) => c.name === 'Anu K')).toMatchObject({ waReplied: 2, waUnanswered: 1, dueToday: 1, overdue: 1 });
+    expect(r.counsellors.find((c: any) => c.name === 'Bala R')).toMatchObject({ waReplied: 0, dueToday: 0, overdue: 1 });
+
+    const w: any = await rep.counsellorLeads({ ...TODAY, kind: 'waReplied' });
+    expect(w.rows.map((x: any) => [x.name, x.wa.messages, x.wa.answered])).toEqual([['Deepa', 1, false], ['Asha', 2, true]]); // not answered first
+    expect(w.rows[1].wa.lastText).toBe('What is the fee?');
+    expect((await rep.counsellorReport(ALL)).totals.waReplied).toBe(3);
+
+    expect(names(await rep.counsellorLeads({ ...TODAY, kind: 'dueToday' }))).toEqual(['Bhanu']);
+    expect(names(await rep.counsellorLeads({ ...TODAY, kind: 'overdue' }))).toEqual(['Chitra', 'Hari']);
+    const [hari]: any[] = (await rep.counsellorLeads({ ...TODAY, kind: 'overdue', ownerId: String(B) })).rows;
+    expect(hari).toMatchObject({ name: 'Hari', owner: 'Bala R' });
+    expect(new Date(hari.followUpAt).getTime()).toBe(daysAgo(2).getTime());
+    // Follow-ups are "now": the same whatever dates are picked.
+    expect((await rep.counsellorReport(ALL)).totals).toMatchObject({ dueToday: 1, overdue: 2 });
   });
 });

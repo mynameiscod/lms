@@ -17,10 +17,11 @@ const PRESETS: { key: Preset; label: string }[] = [
   { key: 'today', label: 'Today' }, { key: 'yesterday', label: 'Yesterday' }, { key: 'week', label: 'This week' },
   { key: 'month', label: 'This month' }, { key: '30', label: 'Last 30 days' }, { key: 'all', label: 'All time' }, { key: 'custom', label: 'Custom' },
 ];
-type Kind = 'new' | 'called' | 'connected' | 'notReached' | 'notCalled' | 'old' | 'lost' | 'probables';
+type Kind = 'new' | 'called' | 'connected' | 'notReached' | 'notCalled' | 'old' | 'lost' | 'probables' | 'waReplied' | 'dueToday' | 'overdue';
 const KIND_LABEL: Record<Kind, string> = {
   new: 'New leads', called: 'Called', connected: 'Connected', notReached: 'Not reached', notCalled: 'Not called yet',
   old: 'Old leads worked', lost: 'Lost', probables: 'Probables',
+  waReplied: 'WhatsApp replies', dueToday: 'Follow-ups today', overdue: 'Overdue follow-ups',
 };
 const KIND_HELP: Record<Kind, string> = {
   new: 'Leads that came in between the dates, with the counsellor who has them now.',
@@ -31,6 +32,9 @@ const KIND_HELP: Record<Kind, string> = {
   old: 'Leads that came in earlier and were worked in the dates (call, WhatsApp, note or stage change).',
   lost: 'Leads marked Lost in the dates, with the reason the counsellor gave.',
   probables: 'Leads marked probable in the dates.',
+  waReplied: 'Leads who wrote to us on WhatsApp in the dates (each lead once, however many messages). Not answered yet are first.',
+  dueToday: 'Right now, whatever the dates: open leads whose next follow-up is today.',
+  overdue: 'Right now, whatever the dates: open leads whose follow-up date has passed.',
 };
 const CHANCE: Record<string, string> = { high: 'High', medium: 'Medium', low: 'Low' };
 const SOURCE_LABEL: Record<string, string> = {
@@ -235,13 +239,16 @@ export default function CounsellorReportPage() {
 
       {tab === 'report' ? (
         <>
-          <div className="la-kpis">
+          <div className="la-kpis cr-kpis">
             <Tile k="new" v={t?.new} sub={t?.old ? `+ ${num(t.old)} old worked` : undefined} />
             <Tile k="called" v={t?.called} />
             <Tile k="connected" v={t?.connected} sub={t?.connectedPct !== null && t?.connectedPct !== undefined ? `${t.connectedPct}% of new` : undefined} tone="good" />
             <Tile k="notReached" v={t?.notReached} />
             <Tile k="notCalled" v={t?.notCalled} tone={t?.notCalled ? 'warn' : ''} />
             <Tile k="old" v={t?.old} />
+            <Tile k="waReplied" v={t?.waReplied} sub={t?.waReplied ? (t.waUnanswered ? `${num(t.waUnanswered)} not answered yet` : 'all answered') : undefined} tone={t?.waUnanswered ? 'warn' : ''} />
+            <Tile k="dueToday" v={t?.dueToday} sub="right now" />
+            <Tile k="overdue" v={t?.overdue} sub="right now" tone={t?.overdue ? 'bad' : ''} />
             <Tile k="lost" v={t?.lost} tone="bad" />
             <Tile k="probables" v={t?.probables} sub={t?.probables ? `${num(t.probablesHigh)} high · ${num(t.joined)} joined` : undefined} />
           </div>
@@ -254,10 +261,13 @@ export default function CounsellorReportPage() {
                   <table className="la-table cr-table">
                     <thead><tr>
                       <th>Counsellor</th><th className="n">New</th><th className="n">Called</th><th className="n">Connected</th><th className="n">Not reached</th>
-                      <th className="n">Not called</th><th className="n">Old worked</th><th className="n">Lost</th><th className="n">Probables</th><th className="n">Joined</th>
+                      <th className="n">Not called</th><th className="n">Old worked</th>
+                      <th className="n" title="Leads who wrote on WhatsApp in the dates">WA replies</th>
+                      <th className="n" title="Follow-ups due today, right now">Due today</th><th className="n" title="Follow-ups overdue, right now">Overdue</th>
+                      <th className="n">Lost</th><th className="n">Probables</th><th className="n">Joined</th>
                     </tr></thead>
                     <tbody>
-                      {report.counsellors.length === 0 && <tr><td colSpan={10} className="la-empty">No leads in these dates</td></tr>}
+                      {report.counsellors.length === 0 && <tr><td colSpan={13} className="la-empty">No leads in these dates</td></tr>}
                       {report.counsellors.map((c: any) => (
                         <tr key={c.userId} className={owner === c.userId ? 'cr-sel' : ''}>
                           <td className="la-strong">{c.name}</td>
@@ -268,6 +278,10 @@ export default function CounsellorReportPage() {
                           <Cell k="notReached" v={c.notReached} ownerId={c.userId} />
                           <Cell k="notCalled" v={c.notCalled} ownerId={c.userId} tone={c.notCalled ? 'cr-warn' : ''} />
                           <Cell k="old" v={c.old} ownerId={c.userId} />
+                          <td className="n">{c.waReplied ? <button type="button" className={`cr-num ${kind === 'waReplied' && owner === c.userId ? 'on' : ''}`} onClick={() => showList('waReplied', c.userId)}>{num(c.waReplied)}</button> : <span className="la-muted">0</span>}
+                            {c.waUnanswered > 0 && <span className="la-small cr-warn-text" title="Not answered yet"> {c.waUnanswered} open</span>}</td>
+                          <Cell k="dueToday" v={c.dueToday} ownerId={c.userId} />
+                          <Cell k="overdue" v={c.overdue} ownerId={c.userId} tone={c.overdue ? 'cr-bad' : ''} />
                           <Cell k="lost" v={c.lost} ownerId={c.userId} />
                           <Cell k="probables" v={c.probables} ownerId={c.userId} />
                           <td className={`n ${c.joined ? 'la-good' : ''}`}>{num(c.joined)}</td>
@@ -277,7 +291,8 @@ export default function CounsellorReportPage() {
                     {report.counsellors.length > 1 && (
                       <tfoot><tr>
                         <td>Total</td><td className="n">{num(t.new)}</td><td className="n">{num(t.called)}</td><td className="n">{num(t.connected)}</td><td className="n">{num(t.notReached)}</td>
-                        <td className="n">{num(t.notCalled)}</td><td className="n">{num(t.old)}</td><td className="n">{num(t.lost)}</td><td className="n">{num(t.probables)}</td><td className="n">{num(t.joined)}</td>
+                        <td className="n">{num(t.notCalled)}</td><td className="n">{num(t.old)}</td>
+                        <td className="n">{num(t.waReplied)}</td><td className="n">{num(t.dueToday)}</td><td className="n">{num(t.overdue)}</td><td className="n">{num(t.lost)}</td><td className="n">{num(t.probables)}</td><td className="n">{num(t.joined)}</td>
                       </tr></tfoot>
                     )}
                   </table>
@@ -313,7 +328,7 @@ export default function CounsellorReportPage() {
                 {(owner || loss || kind !== 'new') && <button type="button" className="la-link" onClick={() => update({ kind: null, owner: null, loss: null })}>Show all new leads</button>}
               </div>
             </div>
-            <LeadList rows={list?.rows} loading={loadingList} showLost={kind === 'lost'} />
+            <LeadList rows={list?.rows} loading={loadingList} showLost={kind === 'lost'} mode={kind === 'waReplied' ? 'wa' : kind === 'dueToday' || kind === 'overdue' ? 'followup' : 'calls'} />
             {pager}
           </div>
         </>
@@ -407,20 +422,34 @@ function Notes({ notes, count }: { notes: any[]; count: number }) {
   );
 }
 
-function LeadList({ rows, loading, showLost }: { rows?: any[]; loading: boolean; showLost: boolean }) {
+function LeadList({ rows, loading, showLost, mode }: { rows?: any[]; loading: boolean; showLost: boolean; mode: 'calls' | 'wa' | 'followup' }) {
   if (!rows) return <div className="la-skeleton cr-skel" />;
+  const cols = 6 + (showLost ? 1 : 0) + (mode !== 'calls' ? 1 : 0);
   return (
     <div className={`la-table-wrap ${loading ? 'cr-dim' : ''}`}>
       <table className="la-table cr-leads">
         <thead><tr>
-          <th>Lead</th><th>Counsellor</th><th>Arrived</th><th>Stage</th><th>Calls</th>{showLost && <th>Lost reason</th>}<th>Notes</th>
+          <th>Lead</th><th>Counsellor</th>{mode === 'wa' && <th>WhatsApp</th>}{mode === 'followup' && <th>Follow-up</th>}
+          <th>Arrived</th><th>Stage</th><th>Calls</th>{showLost && <th>Lost reason</th>}<th>Notes</th>
         </tr></thead>
         <tbody>
-          {rows.length === 0 && <tr><td colSpan={showLost ? 7 : 6} className="la-empty">No leads here</td></tr>}
+          {rows.length === 0 && <tr><td colSpan={cols} className="la-empty">No leads here</td></tr>}
           {rows.map((r) => (
             <tr key={r.leadId}>
               <td data-label="Lead"><LeadName r={r} /></td>
               <td data-label="Counsellor" className="la-nowrap">{r.owner || '—'}{r.reassigned && <span className="cr-pill violet" title="Given to this counsellor after it came in">Reassigned</span>}</td>
+              {mode === 'wa' && (
+                <td data-label="WhatsApp" className="cr-reason">
+                  {r.wa ? <>
+                    <span className="cr-wa-text">“{r.wa.lastText || '…'}”</span>
+                    <div className="la-small">{r.wa.messages} message{r.wa.messages === 1 ? '' : 's'} · last {when(r.wa.lastAt)}</div>
+                    {r.wa.answered ? <span className="cr-pill good">Answered</span> : <span className="cr-pill amber">Not answered yet</span>}
+                  </> : '—'}
+                </td>
+              )}
+              {mode === 'followup' && (
+                <td data-label="Follow-up" className="la-nowrap">{r.followUpAt ? <span className={new Date(r.followUpAt).getTime() < Date.now() ? 'la-bad' : 'la-strong'}><i className="bi bi-calendar3" aria-hidden="true" /> {when(r.followUpAt)}</span> : '—'}</td>
+              )}
               <td data-label="Arrived" className="la-nowrap">{when(r.arrivedAt)}{!r.isNew && <div className="la-small">old lead</div>}</td>
               <td data-label="Stage"><Stage r={r} /></td>
               <td data-label="Calls" className="la-nowrap">

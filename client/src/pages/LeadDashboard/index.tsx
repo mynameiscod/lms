@@ -823,8 +823,8 @@ const LeadDashboard: React.FC = () => {
               <th className="ldb-th-sort"><button type="button" onClick={() => toggleSort('lastContactedAt')}>Last Contact{sortMark('lastContactedAt')}</button></th>
               <th className="ldb-th-sort"><button type="button" onClick={() => toggleSort('nextFollowUp')}>Next Follow-up{sortMark('nextFollowUp')}</button></th>
               <th>Counsellor</th>
-              <th>Team Manager</th>
-              <th className="ldb-th-sort"><button type="button" onClick={() => toggleSort('createdAt')}>Lead Age{sortMark('createdAt')}</button></th>
+              <th className="ldb-th-sort"><button type="button" onClick={() => toggleSort('createdAt')} title="When the lead first came in">Arrived{sortMark('createdAt')}</button></th>
+              <th>Lead Age</th>
               <th className="ldb-actions-h">Actions</th>
             </tr>
           </thead>
@@ -871,7 +871,7 @@ const LeadDashboard: React.FC = () => {
                   <td className="ldb-nowrap ldb-c-last" data-label="Last contact">{lastContact ? when(lastContact) : <span className="ldb-muted">—</span>}<FirstCallLine fc={l.firstCall} /></td>
                   <td className="ldb-nowrap ldb-c-fu" data-label="Follow-up">{fu ? <span className={`ldb-fu ${fuTone}`}><i className="bi bi-calendar3" aria-hidden="true" /> {when(l.nextFollowUp)}</span> : <span className="ldb-muted">—</span>}</td>
                   <td className="ldb-nowrap ldb-c-owner" data-label="Counsellor">{owner ? <><span className="ldb-avatar ldb-avatar-sm" aria-hidden="true">{initials(owner)}</span> {owner}</> : <span className="ldb-muted">Unassigned</span>}</td>
-                  <td className="ldb-nowrap ldb-c-mgr" data-label="Team manager" title={l.teamManager?.team ? `Team: ${l.teamManager.team}` : undefined}>{l.teamManager ? <><span className="ldb-avatar ldb-avatar-sm ldb-avatar-mgr" aria-hidden="true">{initials(l.teamManager.name)}</span> {l.teamManager.name}</> : <span className="ldb-muted">—</span>}</td>
+                  <td className="ldb-nowrap ldb-c-arr" data-label="Arrived" title={l.createdAt ? new Date(l.createdAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : undefined}>{l.createdAt ? <><i className="bi bi-box-arrow-in-down-right ldb-src-icon" aria-hidden="true" /> {when(l.createdAt)}</> : <span className="ldb-muted">—</span>}</td>
                   <td className="ldb-nowrap ldb-c-age" data-label="Lead age">{ageDays(l.createdAt)} day{ageDays(l.createdAt) === 1 ? '' : 's'}</td>
                   <td className="ldb-actions">
                     <button className="ldb-icon-btn" onClick={() => callLead(l)} title={`Call ${l.name}`} aria-label={`Call ${l.name}`}><i className="bi bi-telephone" /></button>

@@ -274,7 +274,7 @@ button.ldb-tile-split.ldb-link:hover .ldb-tile-re { text-decoration: underline; 
   .ldb-c-stage { grid-area: stage; }
   .ldb-c-fu { grid-area: fu; }
   .ldb-c-owner { grid-area: owner; overflow: hidden; text-overflow: ellipsis; }
-  .ldb-c-mgr { grid-area: mgr; overflow: hidden; text-overflow: ellipsis; }
+  .ldb-c-arr { grid-area: mgr; overflow: hidden; text-overflow: ellipsis; }
   .ldb-c-age { grid-area: age; }
   .ldb-c-course { grid-area: course; }
   .ldb-c-source { grid-area: source; overflow: hidden; text-overflow: ellipsis; }

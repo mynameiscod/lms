@@ -8,6 +8,7 @@ import { AuthenticatedRequest } from '../types';
 import { admissionsReport } from '../services/admissionsReportService';
 import { leadDashboard } from '../services/leadDashboardService';
 import { campaignList, campaignReport, AnalysisInput } from '../services/leadsAnalysisService';
+import { counsellorReport, counsellorLeads, CounsellorReportInput, LEAD_KINDS, LeadKind } from '../services/counsellorReportService';
 import { resolveLeadListFilter, plainListParams } from '../controllers/leadController';
 
 /** Query keys of /dashboard that are not part of the Lead Dashboard's filter row. */
@@ -149,5 +150,92 @@ router.get('/analysis/campaign.xlsx', authMiddleware, tenantResolver, roleGuard(
     res.status(500).json({ success: false, message: err.message || 'Failed to build the download' });
   }
 });
+
+// ── Counsellor Report (2026-12-31) ───────────────────────────────────────────
+// Every counsellor's new / old leads, connected, notes, lost reasons, and every probable.
+// Definitions: services/counsellorReportService.ts. No from/to = all time.
+
+async function counsellorInput(req: AuthenticatedRequest): Promise<CounsellorReportInput | string> {
+  const q = req.query as Record<string, string>;
+  const ok = (d?: string) => !d || /^\d{4}-\d{2}-\d{2}$/.test(d);
+  if (!ok(q.from) || !ok(q.to)) return 'Invalid date range';
+  const from = q.from ? new Date(`${q.from}T00:00:00.000+05:30`) : null;
+  const to = q.to ? new Date(`${q.to}T23:59:59.999+05:30`) : null;
+  if ((from && Number.isNaN(from.getTime())) || (to && Number.isNaN(to.getTime())) || (from && to && from > to)) return 'Invalid date range';
+  return {
+    tenantId: String(req.tenantId), from, to, scope: await buildLeadScopeFilter(req),
+    userId: q.userId || undefined, course: q.course ? String(q.course).slice(0, 120) : undefined, source: q.source ? String(q.source).slice(0, 60) : undefined,
+  };
+}
+
+/** GET /counsellors?from&to&userId&course&source — tiles, one row per counsellor, lost reasons, probables per batch. */
+router.get('/counsellors', authMiddleware, tenantResolver, roleGuard(['view_counsellor_report']), async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const input = await counsellorInput(req);
+    if (typeof input === 'string') return res.status(400).json({ success: false, message: input });
+    res.json({ success: true, data: await counsellorReport(input) });
+  } catch (err: any) {
+    res.status(500).json({ success: false, message: err.message || 'Failed to build the counsellor report' });
+  }
+});
+
+/** GET /counsellors/leads?kind=&ownerId&lossGroup&batchId&chance&page — the leads behind one number. */
+router.get('/counsellors/leads', authMiddleware, tenantResolver, roleGuard(['view_counsellor_report']), async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const input = await counsellorInput(req);
+    if (typeof input === 'string') return res.status(400).json({ success: false, message: input });
+    const q = req.query as Record<string, string>;
+    const kind = (LEAD_KINDS as readonly string[]).includes(q.kind) ? q.kind as LeadKind : 'new';
+    res.json({ success: true, data: await counsellorLeads({ ...input, kind, ownerId: q.ownerId, lossGroup: q.lossGroup, batchId: q.batchId, chance: q.chance, page: Number(q.page) || 1 }) });
+  } catch (err: any) {
+    res.status(500).json({ success: false, message: err.message || 'Failed to load the leads' });
+  }
+});
+
+/** GET /counsellors.xlsx — the summary and every list, one sheet each. */
+router.get('/counsellors.xlsx', authMiddleware, tenantResolver, roleGuard(['view_counsellor_report']), async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const input = await counsellorInput(req);
+    if (typeof input === 'string') return res.status(400).json({ success: false, message: input });
+    const ownerId = String(req.query.ownerId || '') || undefined;
+    const r: any = await counsellorReport(input);
+    const list = async (kind: LeadKind) => (await counsellorLeads({ ...input, kind, ownerId }, true)).rows as any[];
+    const ist = (d: any) => (d ? new Date(new Date(d).getTime() + 330 * 60_000).toISOString().replace('T', ' ').slice(0, 16) : '');
+    const day = (d: any) => ist(d).slice(0, 10);
+    const outcome = (o?: string | null) => (o ? o.replace(/_/g, ' ') : '');
+    const notes = (x: any) => (x.notes || []).map((n: any) => `${ist(n.at)} ${n.byName ? `(${n.byName}) ` : ''}${n.text}`).join('\n');
+    const leadRows = (rows: any[]) => [
+      ['Name', 'Phone', 'Course', 'Source', 'Counsellor', 'Reassigned', 'Arrived', 'Stage', 'Sub-stage', 'Calls in dates', 'Connected', 'Last call', 'Last call outcome', 'Lost on', 'Lost reason', 'Reason group', 'Notes'],
+      ...rows.map((x) => [x.name, x.phone, x.course, x.source, x.owner, x.reassigned ? 'Yes' : '', ist(x.arrivedAt), x.stage?.name || '', x.subStage || '', x.calls, x.connected ? 'Yes' : 'No',
+        ist(x.lastCall?.at), outcome(x.lastCall?.outcome), ist(x.lost?.at), [x.lost?.reason, x.lost?.detail].filter(Boolean).join(' — '), x.lost?.group || '', notes(x)]),
+    ];
+    const wb = XLSX.utils.book_new();
+    const t = r.totals;
+    const rangeText = r.range.allTime ? 'All time' : `${day(r.range.from)} to ${day(r.range.to)}`;
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([
+      ['Counsellor Report', rangeText], [],
+      ['New leads', t.new], ['Called', t.called], ['Connected', t.connected], ['Not reached', t.notReached], ['Not called', t.notCalled],
+      ['Old leads worked', t.old], ['Lost', t.lost], ['Probables', t.probables], ['Joined', t.joined], [],
+      ['Counsellor', 'New', 'Called', 'Connected', 'Connected %', 'Not reached', 'Not called', 'Old worked', 'Lost', 'Probables', 'High chance', 'Joined'],
+      ...r.counsellors.map((c: any) => [c.name, c.new, c.called, c.connected, c.connectedPct ?? '', c.notReached, c.notCalled, c.old, c.lost, c.probables, c.probablesHigh, c.joined]),
+      [], ['Lost reason', 'Leads'], ...r.lostReasons.map((g: any) => [g.label, g.count]),
+    ]), 'Summary');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(leadRows(await list('new'))), 'New leads');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(leadRows(await list('old'))), 'Old leads worked');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(leadRows(await list('lost'))), 'Lost');
+    const probs = await list('probables');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([
+      ['Name', 'Phone', 'Course', 'Counsellor', 'Stage', 'Sub-stage', 'Batch', 'Batch starts', 'Chance', 'Joined', 'Note', 'Marked by', 'Marked on'],
+      ...probs.map((x) => [x.name, x.phone, x.course, x.owner, x.stage?.name || '', x.subStage || '', x.batchName, day(x.batchStart), x.chance, x.joined ? 'Yes' : '', x.note, x.markedBy, ist(x.markedAt)]),
+    ]), 'Probables');
+    const buf = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="counsellor-report.xlsx"`);
+    res.send(buf);
+  } catch (err: any) {
+    res.status(500).json({ success: false, message: err.message || 'Failed to build the Excel file' });
+  }
+});
+
 
 export default router;

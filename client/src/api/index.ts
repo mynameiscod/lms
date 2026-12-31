@@ -3726,7 +3726,21 @@ export const leadReportApi = {
     if (!r.ok) { const e = await r.json().catch(() => ({})); throw new Error(e.message || 'Could not build the Excel file'); }
     return r.blob();
   },
+  /** Counsellor Report (server: services/counsellorReportService.ts). No from/to = all time. */
+  counsellors: (params: Record<string, string | undefined>) => authenticatedFetch(`${API_BASE_URL}/lead-reports/counsellors?${reportQuery(params)}`),
+  counsellorLeads: (params: Record<string, string | undefined>) => authenticatedFetch(`${API_BASE_URL}/lead-reports/counsellors/leads?${reportQuery(params)}`),
+  counsellorsXlsx: async (params: Record<string, string | undefined>): Promise<Blob> => {
+    const r = await fetch(`${API_BASE_URL}/lead-reports/counsellors.xlsx?${reportQuery(params)}`, { headers: getAuthHeaders() as any });
+    if (!r.ok) { const e = await r.json().catch(() => ({})); throw new Error(e.message || 'Could not build the Excel file'); }
+    return r.blob();
+  },
 };
+/** Query string from the params that have a value. */
+function reportQuery(params: Record<string, string | undefined>) {
+  const q = new URLSearchParams();
+  Object.entries(params).forEach(([k, v]) => { if (v) q.append(k, v); });
+  return q.toString();
+}
 
 // CRM automation rules (server: routes/leadAutomationRoutes.ts)
 export const leadAutomationApi = {

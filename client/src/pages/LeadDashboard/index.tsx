@@ -102,6 +102,35 @@ const sameDay = (a: Date, b: Date) => istIso(a) === istIso(b);
 /** "12 min", "3 h 5 min", "2 days". */
 const spanText = (m: number) => (m < 60 ? `${m} min` : m < 1440 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}` : `${Math.floor(m / 1440)} day${Math.floor(m / 1440) === 1 ? '' : 's'}`);
 
+/**
+ * A second, synced horizontal scrollbar above the leads table (2026-12-31). The table fits most screens;
+ * on a narrow window it still scrolls sideways, and its own scrollbar is far down at the bottom of
+ * the list. This one sits at the top and only shows while the table is wider than its box.
+ */
+const TopScrollbar: React.FC<{ target: React.RefObject<HTMLDivElement> }> = ({ target }) => {
+  const bar = useRef<HTMLDivElement>(null);
+  const [w, setW] = useState({ inner: 0, outer: 0 });
+  useEffect(() => {
+    const el = target.current;
+    if (!el) return undefined;
+    const measure = () => setW({ inner: el.scrollWidth, outer: el.clientWidth });
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    if (el.firstElementChild) ro.observe(el.firstElementChild);
+    const fromTable = () => { if (bar.current && bar.current.scrollLeft !== el.scrollLeft) bar.current.scrollLeft = el.scrollLeft; };
+    el.addEventListener('scroll', fromTable, { passive: true });
+    return () => { ro.disconnect(); el.removeEventListener('scroll', fromTable); };
+  }, [target]);
+  if (w.inner <= w.outer + 1) return null;
+  return (
+    <div className="ldb-topscroll" ref={bar} aria-hidden="true"
+      onScroll={(e) => { const el = target.current; if (el && el.scrollLeft !== e.currentTarget.scrollLeft) el.scrollLeft = e.currentTarget.scrollLeft; }}>
+      <div style={{ width: w.inner, height: 1 }} />
+    </div>
+  );
+};
+
 /** The current owner's time to first call, under Last contact: from when they got the lead. */
 const FirstCallLine: React.FC<{ fc: any }> = ({ fc }) => {
   if (!fc) return null;
@@ -162,6 +191,7 @@ const LeadDashboard: React.FC = () => {
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
   const [loadingLeads, setLoadingLeads] = useState(true);
+  const tableWrap = useRef<HTMLDivElement>(null);
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
   const [stages, setStages] = useState<any[]>([]);
   // Sub-stages per stage id, for the second-level filter (shown once a stage is picked).
@@ -813,7 +843,8 @@ const LeadDashboard: React.FC = () => {
         <span><b>{loadingLeads && !leads.length ? '…' : fmtN(total)}</b> lead{total === 1 ? '' : 's'} {filterSummary ? 'match these filters' : 'in this list'}</span>
         {totalPages > 1 && <span className="ldb-muted">Page {page} of {totalPages}</span>}
       </div>
-      <div className="ldb-table-wrap">
+      <TopScrollbar target={tableWrap} />
+      <div className="ldb-table-wrap" ref={tableWrap}>
         <table className="ldb-table">
           <thead>
             <tr>
@@ -824,15 +855,14 @@ const LeadDashboard: React.FC = () => {
               <th className="ldb-th-sort"><button type="button" onClick={() => toggleSort('nextFollowUp')}>Next Follow-up{sortMark('nextFollowUp')}</button></th>
               <th>Counsellor</th>
               <th className="ldb-th-sort"><button type="button" onClick={() => toggleSort('createdAt')} title="When the lead first came in">Arrived{sortMark('createdAt')}</button></th>
-              <th>Lead Age</th>
               <th className="ldb-actions-h">Actions</th>
             </tr>
           </thead>
           <tbody>
             {loadingLeads && !leads.length ? (
-              <tr><td colSpan={11} className="ldb-empty">Loading…</td></tr>
+              <tr><td colSpan={10} className="ldb-empty">Loading…</td></tr>
             ) : !leads.length ? (
-              <tr><td colSpan={11} className="ldb-empty">No leads here.</td></tr>
+              <tr><td colSpan={10} className="ldb-empty">No leads here.</td></tr>
             ) : leads.map(l => {
               const stage = typeof l.stageId === 'object' ? l.stageId : null;
               const owner = l.assignedTo ? `${l.assignedTo.firstName || ''} ${l.assignedTo.lastName || ''}`.trim() : '';
@@ -870,9 +900,8 @@ const LeadDashboard: React.FC = () => {
                   </td>
                   <td className="ldb-nowrap ldb-c-last" data-label="Last contact">{lastContact ? when(lastContact) : <span className="ldb-muted">—</span>}<FirstCallLine fc={l.firstCall} /></td>
                   <td className="ldb-nowrap ldb-c-fu" data-label="Follow-up">{fu ? <span className={`ldb-fu ${fuTone}`}><i className="bi bi-calendar3" aria-hidden="true" /> {when(l.nextFollowUp)}</span> : <span className="ldb-muted">—</span>}</td>
-                  <td className="ldb-nowrap ldb-c-owner" data-label="Counsellor">{owner ? <><span className="ldb-avatar ldb-avatar-sm" aria-hidden="true">{initials(owner)}</span> {owner}</> : <span className="ldb-muted">Unassigned</span>}</td>
-                  <td className="ldb-nowrap ldb-c-arr" data-label="Arrived" title={l.createdAt ? new Date(l.createdAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : undefined}>{l.createdAt ? <><i className="bi bi-box-arrow-in-down-right ldb-src-icon" aria-hidden="true" /> {when(l.createdAt)}</> : <span className="ldb-muted">—</span>}</td>
-                  <td className="ldb-nowrap ldb-c-age" data-label="Lead age">{ageDays(l.createdAt)} day{ageDays(l.createdAt) === 1 ? '' : 's'}</td>
+                  <td className="ldb-c-owner" data-label="Counsellor">{owner ? <span className="ldb-owner"><span className="ldb-avatar ldb-avatar-sm" aria-hidden="true">{initials(owner)}</span><span>{owner}</span></span> : <span className="ldb-muted">Unassigned</span>}</td>
+                  <td className="ldb-nowrap ldb-c-arr" data-label="Arrived" title={l.createdAt ? new Date(l.createdAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : undefined}>{l.createdAt ? <><i className="bi bi-box-arrow-in-down-right ldb-src-icon" aria-hidden="true" /> {when(l.createdAt)}{ageDays(l.createdAt) > 0 && <span className="ldb-sub">{ageDays(l.createdAt)} day{ageDays(l.createdAt) === 1 ? '' : 's'} old</span>}</> : <span className="ldb-muted">—</span>}</td>
                   <td className="ldb-actions">
                     <button className="ldb-icon-btn" onClick={() => callLead(l)} title={`Call ${l.name}`} aria-label={`Call ${l.name}`}><i className="bi bi-telephone" /></button>
                     <button className="ldb-icon-btn" onClick={() => setSendFor(l._id)} title="Send brochure, placements, location or links on WhatsApp" aria-label={`Send details to ${l.name}`}><i className="bi bi-send" /></button>
